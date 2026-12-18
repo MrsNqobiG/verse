@@ -31,50 +31,70 @@ export function clearPersonal(store: Storage = localStorage): string[] {
   return gone.map((k) => k.slice(PREFIX.length));
 }
 
-/** uid: whose data is on this device. dirty: changes not yet backed up. */
+/** uid: whose data is on this device. dirty: changed since the last backup. at: when it was last backed up. */
 type Meta = { uid?: string; dirty?: boolean; at?: number };
 const META = PREFIX + 'sync-meta';
 const readMeta = (): Meta => { try { return JSON.parse(localStorage.getItem(META) || '{}'); } catch { return {}; } };
 const writeMeta = (m: Meta) => { localStorage.setItem(META, JSON.stringify(m)); window.dispatchEvent(new CustomEvent('verse-sync', { detail: m })); };
 export const lastSynced = () => readMeta().at;
+const backedUp = (m: Meta) => !!m.at && !m.dirty;
+const announce = (keys: string[]) => { for (const k of keys) window.dispatchEvent(new CustomEvent('verse-store', { detail: k })); };
 
-/** What to do with the data on this device when `uid` signs in (LEG-001, LEG-003: one person's data never
- *  reaches another person's backup). 'merge': same person, or data made before anyone signed in on this device.
- *  'replace': someone else's data that is safely backed up, so it can be cleared before pulling.
- *  'hold': someone else's data with unsynced changes; don't sync until they sign back in or it is cleared. */
-export function onSignIn(meta: Meta, uid: string): 'merge' | 'replace' | 'hold' {
-  if (!meta.uid || meta.uid === uid) return 'merge';
-  return meta.dirty ? 'hold' : 'replace';
+/** Every change to personal data is tracked, with or without sync, so "backed up" is never a guess. Call once. */
+let tracking = false;
+export function trackChanges() {
+  if (tracking) return; tracking = true;
+  window.addEventListener('verse-store', (e) => {
+    const key = (e as CustomEvent).detail as string;
+    if (key === '*' || !syncable(PREFIX + key)) return;
+    const m = readMeta(); if (!m.dirty) writeMeta({ ...m, dirty: true });
+  });
 }
 
-/** After sign-out on a shared device: clear the person's data if it is safely backed up. */
+/** What happens to the data on this device when `uid` signs in (LEG-001, LEG-003: one person's data never
+ *  reaches another person's account).
+ *  'merge': it is this person's, or it was made signed out after the device was last cleared.
+ *  'replace': it is someone else's and safely backed up, so it can be cleared.
+ *  'hold': it is someone else's and not backed up; this person must choose before going on. */
+export function onSignIn(meta: Meta, uid: string): 'merge' | 'replace' | 'hold' {
+  if (!meta.uid || meta.uid === uid) return 'merge';
+  return backedUp(meta) ? 'replace' : 'hold';
+}
+
+/** Runs on every sign-in, whether or not sync is on. Returns false if the person chose to sign out instead. */
+export async function claimDevice(uid: string, ask: (msg: string) => boolean = (m) => window.confirm(m), signOut?: () => Promise<void>): Promise<boolean> {
+  const meta = readMeta();
+  const plan = onSignIn(meta, uid);
+  if (plan === 'hold' && !ask("This phone has another account's Verse data that hasn't been backed up. Remove it from this phone and carry on as you? Cancel signs you out and leaves it untouched.")) {
+    await signOut?.(); return false;
+  }
+  if (plan === 'merge') writeMeta({ ...meta, uid });
+  else { announce(clearPersonal()); writeMeta({ uid }); }
+  return true;
+}
+
+/** After signing out: clear the person's data if it is safely backed up. Otherwise it stays, still marked as
+ *  theirs, so the next person to sign in can't take it over without choosing to remove it. */
 export function afterSignOut() {
   stopSync();
   const m = readMeta();
-  if (m.uid && !m.dirty) { for (const k of clearPersonal()) window.dispatchEvent(new CustomEvent('verse-store', { detail: k })); writeMeta({}); }
+  if (m.uid && backedUp(m)) { announce(clearPersonal()); writeMeta({}); }
 }
 
 let stop: (() => void) | null = null;
 
-/** Start syncing for this person. Unsaved changes made offline win; otherwise the backup is pulled first. */
+/** Start syncing for this person, after claimDevice. Unsaved changes win; otherwise the backup is pulled first. */
 export async function startSync(uid: string) {
   stopSync();
-  const plan = onSignIn(readMeta(), uid);
-  if (plan === 'hold') {
-    window.dispatchEvent(new CustomEvent('verse-note', { detail: "This phone has someone else's changes that haven't been backed up yet. Sync is paused until they sign back in." }));
-    return;
-  }
-  if (plan === 'replace') { for (const k of clearPersonal()) window.dispatchEvent(new CustomEvent('verse-store', { detail: k })); writeMeta({ uid }); }
-  else writeMeta({ ...readMeta(), uid });
+  if (readMeta().uid !== uid) return;
   let timer: number | undefined;
   const push = async () => {
-    try { await pushBackup(uid, snapshot()); writeMeta({ uid, dirty: false, at: Date.now() }); }
+    try { if (readMeta().uid !== uid) return; await pushBackup(uid, snapshot()); writeMeta({ uid, dirty: false, at: Date.now() }); }
     catch { /* offline: stays dirty and is pushed next time */ }
   };
   const onStore = (e: Event) => {
     const key = (e as CustomEvent).detail as string;
     if (key === '*' || !syncable(PREFIX + key)) return;
-    writeMeta({ ...readMeta(), dirty: true });
     clearTimeout(timer); timer = window.setTimeout(push, 1500);
   };
   window.addEventListener('verse-store', onStore);

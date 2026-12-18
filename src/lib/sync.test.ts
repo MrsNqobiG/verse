@@ -30,8 +30,10 @@ describe('shared devices (LEG-001)', () => {
     const { onSignIn } = await import('./sync');
     expect(onSignIn({}, 'a')).toBe('merge');
     expect(onSignIn({ uid: 'a', dirty: true }, 'a')).toBe('merge');
-    expect(onSignIn({ uid: 'a', dirty: false }, 'b')).toBe('replace');
-    expect(onSignIn({ uid: 'a', dirty: true }, 'b')).toBe('hold');
+    expect(onSignIn({ uid: 'a', at: 1, dirty: false }, 'b')).toBe('replace');
+    expect(onSignIn({ uid: 'a', at: 1, dirty: true }, 'b')).toBe('hold');
+    // signed in without sync: never backed up, so never silently replaced or merged
+    expect(onSignIn({ uid: 'a' }, 'b')).toBe('hold');
   });
   it('clears personal data but keeps device-only data', async () => {
     const { clearPersonal } = await import('./sync');
@@ -40,5 +42,28 @@ describe('shared devices (LEG-001)', () => {
       { ownKeys: () => [...m.keys()], getOwnPropertyDescriptor: (_, k) => (m.has(k as string) ? { enumerable: true, configurable: true, value: m.get(k as string) } : undefined) });
     expect(clearPersonal(s)).toEqual(['journal:x']);
     expect([...m.keys()]).toEqual(['verse:consents', 'verse:bible:kjv:John:3']);
+  });
+});
+
+describe('claiming a shared device', () => {
+  const setup = (init: Record<string, string>) => {
+    const m = new Map(Object.entries(init));
+    const ls = new Proxy({ getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) },
+      { ownKeys: (o) => [...Reflect.ownKeys(o), ...m.keys()], getOwnPropertyDescriptor: (o, k) => (m.has(k as string) ? { enumerable: true, configurable: true, value: m.get(k as string) } : Reflect.getOwnPropertyDescriptor(o, k)) });
+    vi.stubGlobal('localStorage', ls);
+    vi.stubGlobal('window', { dispatchEvent: () => true, addEventListener: () => {} });
+    vi.stubGlobal('CustomEvent', class { constructor(public type: string, public init?: unknown) {} });
+    return m;
+  };
+  it("lets the second person keep the first person's unsaved data only by removing it", async () => {
+    const { claimDevice } = await import('./sync');
+    const m = setup({ 'verse:journal:x': '"A wrote this"', 'verse:sync-meta': '{"uid":"a"}' });
+    const signOut = vi.fn(async () => {});
+    expect(await claimDevice('b', () => false, signOut)).toBe(false);
+    expect(signOut).toHaveBeenCalled();
+    expect(m.get('verse:journal:x')).toBe('"A wrote this"');
+    expect(await claimDevice('b', () => true, signOut)).toBe(true);
+    expect(m.has('verse:journal:x')).toBe(false);
+    expect(JSON.parse(m.get('verse:sync-meta')!).uid).toBe('b');
   });
 });
