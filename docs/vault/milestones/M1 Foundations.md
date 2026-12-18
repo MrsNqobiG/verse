@@ -1,6 +1,6 @@
 # M1 Foundations
 
-72 not built, 12 partial, 1 mockup
+71 not built, 13 partial, 1 mockup
 
 Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM)]] · [[3.0 Architecture (ARC)]] · [[3.13 Legal compliance (LEG) — South Africa first]] · [[3.5 Notifications (NOT)]] · [[3.2 Identity and onboarding (ONB)]]
 
@@ -76,7 +76,7 @@ Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM
 - [[LEG-033]] (not built) Plain-language, fair Terms of Use with clear disclaimers (Church Finder "listed, not endorsed"; community use …
 - [[NOT-001]] (mockup) Push (FCM / APNs via Capacitor) and in-app inbox.
 - [[NOT-002]] (not built) Categories with separate toggles: study reminders, partner/Circle, prayer, content (live now, new uploads, tre…
-- [[NOT-003]] (not built) Bible/Study: quiet hours on by default; reminders by time or attached to a habit ("after my morning coffee"); …
+- [[NOT-003]] (partial) Bible/Study: quiet hours on by default; reminders by time or attached to a habit ("after my morning coffee"); …
 - [[NOT-004]] (not built) Social sections: engagement-optimised pushes, subject to minors' rules (no late-night pushes to under-18s) and…
 - [[NOT-005]] (not built) Support modes override frequency (Calm: no surprises; Gentle: fewer).
 - [[ONB-001]] (partial) Sign-up/sign-in: email, Google, Apple. Age gate at sign-up.

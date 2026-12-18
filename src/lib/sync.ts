@@ -4,7 +4,7 @@
 import { pullBackup, pushBackup } from './cloud';
 
 const PREFIX = 'verse:';
-const DEVICE_ONLY = ['bible:', 'audio:', 'consents', 'signin-email', 'sync-meta'];
+const DEVICE_ONLY = ['bible:', 'audio:', 'consents', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting'];
 export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
 
 /** The data to back up: raw stored strings keyed without the prefix. */

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, CalendarCheck, Check, ChevronRight, Coffee, Pause, Play, Plus, Telescope, Trash2, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, CalendarCheck, Check, ChevronRight, Coffee, Pause, Play, Plus, Telescope, Trash2, Trophy, CalendarDays, Timer } from 'lucide-react';
 import { BOOKS } from '../lib/bible';
 import {
   BIG_PICTURE_NOTE, CHALLENGES, PACES, STANDARD, WEEKDAYS, buildPlan, busyWeek, catchUp, dayLabel, daysOf, endDate, fmtMin,
@@ -148,6 +148,10 @@ export default function Plans() {
   return <div className="scr"><div className="scr-in">
     <TitleBar title="Reading plans" lead={<button className="ibtn" aria-label="Back" onClick={() => go(-1)}><ArrowLeft size={20} /></button>} />
     <p className="hint">Every day opens in Study, with the world timeline, family tree and notes for that chapter. Miss a day? It waits. No guilt trips here.</p>
+    <div className="group">
+      <button className="row plan-row" onClick={() => { tap(); go('/study/planner'); }}><span className="ic violet" aria-hidden="true"><CalendarDays size={20} /></span><span className="row-label">Your week<small className="row-sub">Readings, focus rounds, reminders</small></span><ChevronRight size={18} className="chev" aria-hidden="true" /></button>
+      <button className="row plan-row" onClick={() => { tap(); go('/study/focus'); }}><span className="ic gold" aria-hidden="true"><Timer size={20} /></span><span className="row-label">Focus timer<small className="row-sub">25 and 5, or a whole Deep Study Day</small></span><ChevronRight size={18} className="chev" aria-hidden="true" /></button>
+    </div>
     <div className="stack">
       <p className="field-label" id="pace-l">How fast do you read?</p>
       <Seg label="Reading speed" value={String(wpm)} onChange={(v) => setWpm(Number(v))} options={PACES.map(([l, w]) => ({ id: String(w), label: l }))} />

@@ -5,6 +5,8 @@ import Today from './screens/Today';
 import Bible from './screens/Bible';
 import Study from './screens/Study';
 import Plans from './screens/Plans';
+import Planner from './screens/Planner';
+import Focus from './screens/Focus';
 import Content from './screens/Content';
 import Connect from './screens/Connect';
 import Play from './screens/Play';
@@ -26,6 +28,8 @@ export default function App() {
         <Route path="/bible" element={<Bible />} />
         <Route path="/study" element={<Study />} />
         <Route path="/study/plans" element={<Plans />} />
+        <Route path="/study/planner" element={<Planner />} />
+        <Route path="/study/focus" element={<Focus />} />
         <Route path="/content" element={<Content />} />
         <Route path="/connect" element={<Connect />} />
         <Route path="/connect/play" element={<Play />} />

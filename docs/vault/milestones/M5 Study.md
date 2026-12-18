@@ -1,6 +1,6 @@
 # M5 Study
 
-63 not built, 16 partial, 2 overridden, 2 built
+58 not built, 18 partial, 2 overridden, 5 built
 
 Sections: [[6.1 Learning backbone (built in quietly)]] · [[6.2 Ways to study]] · [[6.3 The flow Before → Through → After]] · [[6.4 Lenses (depth set by level; any user can open any lens)]] · [[6.7 Theme plans]] · [[6.5 Journals (all use Before → Through → After)]] · [[6.6 But God cards and Beyond Nature]] · [[6.8 Planner and productivity]] · [[6.9 Accountability (Strava for Bible study, with substance)]] · [[6.10 Levels, growth and kids]] · [[6.11 Emotional support inside Study]]
 
@@ -60,13 +60,13 @@ Sections: [[6.1 Learning backbone (built in quietly)]] · [[6.2 Ways to study]] 
 - [[STU-090]] (partial) Standard plans: Bible in a Year (~10 min/day), 6 months (~20), 3 months (~40–45), 30 days (~2 hours), plus boo…
 - [[STU-091]] (partial) Build your own: goal, minutes per day, days per week, format mix, pace, rest days → generated plan the user ca…
 - [[STU-092]] (partial) Time estimates everywhere (words in the chosen version ÷ reading speed; audio durations from Bible Brain); per…
-- [[STU-093]] (not built) Weekly planner view (drag/tap to schedule sessions).
-- [[STU-094]] (not built) Reminders by time or attached to a habit; optional second nudge.
-- [[STU-095]] (not built) Focus timer / Pomodoro: 25/5 default, adjustable; focus mode silences other notifications.
-- [[STU-096]] (not built) Deep Study Day: chained focus rounds with longer breaks and break reminders.
+- [[STU-093]] (built) Weekly planner view (drag/tap to schedule sessions).
+- [[STU-094]] (partial) Reminders by time or attached to a habit; optional second nudge.
+- [[STU-095]] (built) Focus timer / Pomodoro: 25/5 default, adjustable; focus mode silences other notifications.
+- [[STU-096]] (built) Deep Study Day: chained focus rounds with longer breaks and break reminders.
 - [[STU-097]] (built) Auto-adjusting plans after missed days: user chooses spread catch-up or move the end date. Never a wall of ove…
 - [[STU-098]] (built) Busy-week mode lightens the plan.
-- [[STU-099]] (not built) Calendar sync (Google, Apple); widgets (TOD-007); offline downloads.
+- [[STU-099]] (partial) Calendar sync (Google, Apple); widgets (TOD-007); offline downloads.
 - [[STU-100]] (not built) Partners (1:1) and Circles (3–12).
 - [[STU-101]] (not built) Activity logs substance, not minutes: "Studied Romans 8 · 25 min · mapped 12 connections · 3 questions · 5 car…
 - [[STU-102]] (not built) Study feed with "Amen" reactions and comments; share insights or maps optionally.

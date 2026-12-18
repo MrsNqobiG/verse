@@ -246,5 +246,29 @@
  "STU-098": {
   "s": "built",
   "note": "Busy week: a reading every other reading day for 7 days; end date moves out"
+ },
+ "STU-093": {
+  "s": "built",
+  "note": "Your week: plan readings placed on their dates automatically; add focus rounds, Deep Study Days or study time; move with a tap (ACC-006); export the week to a calendar"
+ },
+ "STU-094": {
+  "s": "partial",
+  "note": "Reminders by time or tied to a habit, optional second nudge 30 min later, delivered through the person's own calendar (.ics). Real push waits for NOT-001"
+ },
+ "STU-095": {
+  "s": "built",
+  "note": "25/5 default, adjustable; clock can be hidden; Just 2 minutes; waits for a tap between phases (ACC-007); focus mode holds Verse's own messages until the break"
+ },
+ "STU-096": {
+  "s": "built",
+  "note": "Chained rounds, long break after every fourth (15/20/30 min), break ideas, one five-minute extension per round"
+ },
+ "STU-099": {
+  "s": "partial",
+  "note": "One-way calendar files for reminders and the week (Google, Apple). No two-way sync; widgets wait for Capacitor (TOD-007); plans already work offline"
+ },
+ "NOT-003": {
+  "s": "partial",
+  "note": "Quiet hours 21:00 to 07:00 on by default for study reminders; habit-tied reminders; second nudge. No push yet"
  }
 }

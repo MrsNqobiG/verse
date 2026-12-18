@@ -15,9 +15,13 @@ export function Toaster() {
   const [msg, setMsg] = useState('');
   useEffect(() => {
     let t: number | undefined;
-    const on = (e: Event) => { setMsg((e as CustomEvent).detail); clearTimeout(t); t = window.setTimeout(() => setMsg(''), 3600); };
-    window.addEventListener('verse-note', on);
-    return () => { window.removeEventListener('verse-note', on); clearTimeout(t); };
+    const held: string[] = [];
+    const show = (m: string) => { setMsg(m); clearTimeout(t); t = window.setTimeout(() => setMsg(''), 3600); };
+    // Focus mode (STU-095): while a focus round runs, messages wait for the break.
+    const on = (e: Event) => { const m = (e as CustomEvent).detail as string; if (document.documentElement.dataset.focus === 'on') held.push(m); else show(m); };
+    const off = () => { if (!held.length) return; show(held.length === 1 ? held[0] : `${held.length} messages waited for your break. Latest: ${held[held.length - 1]}`); held.length = 0; };
+    window.addEventListener('verse-note', on); window.addEventListener('verse-focus-off', off);
+    return () => { window.removeEventListener('verse-note', on); window.removeEventListener('verse-focus-off', off); clearTimeout(t); };
   }, []);
   return <div className="toaster" role="status" aria-live="polite">{msg && <button className="toast-pill" onClick={() => setMsg('')}>{msg}</button>}</div>;
 }
