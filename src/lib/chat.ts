@@ -123,7 +123,8 @@ async function takeOut(gid: string, who: string) {
   const g = await getGroup(gid);
   if (!g) return;
   const parent = g.parents[who];
-  const stillWatching = !!parent && Object.entries(g.parents).some(([t, pp]) => t !== who && pp === parent);
+  const others = g.teens.filter((t) => t !== who);
+  const stillWatching = !!parent && (others.some((t) => g.parents[t] === parent) || others.some((t) => !(t in g.parents)));
   await f.updateDoc(f.doc(db, 'groups', gid), {
     memberIds: f.arrayRemove(who), teens: f.arrayRemove(who), [`names.${who}`]: f.deleteField(), [`parents.${who}`]: f.deleteField(),
     ...(parent && !stillWatching ? { watchers: f.arrayRemove(parent) } : {}),

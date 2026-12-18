@@ -127,7 +127,10 @@ service cloud.firestore {
       function np() { return n().get('parents', {}); }
       // After 'who' is out: their parent stops watching unless another of their teens is still in.
       function watchersAfter(who) {
-        return n().watchers == ((who in p()) && !(p()[who] in np().values()) ? g().watchers.removeAll([p()[who]]) : g().watchers);
+        // Only when every remaining teen has a recorded parent, so a teen from older data never loses their watcher.
+        return n().watchers == ((who in p()) && !(p()[who] in np().values())
+          && g().teens.removeAll([who]).toSet().difference(np().keys().toSet()).size() == 0
+          ? g().watchers.removeAll([p()[who]]) : g().watchers);
       }
       function outOfParents(who) { return np().diff(p()).affectedKeys().hasOnly([who]) && !(who in np()); }
       // A teen joins: church group, parent linked, and the parent approved exactly the members now in it.
@@ -173,8 +176,9 @@ service cloud.firestore {
       match /messages/{mid} {
         function group() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
         // Moderators see a group's messages only while a report about it is open (SAFE-002).
-        allow read: if signedIn() && (me() in group().memberIds || (isMod() && caseOpen(gid)));
-        allow create: if signedIn() && me() in group().memberIds && free(me())
+        // A live profile is required too, so someone half-way through deleting their account can't stay in the chat.
+        allow read: if signedIn() && ((me() in group().memberIds && hasProfile(me())) || (isMod() && caseOpen(gid)));
+        allow create: if signedIn() && me() in group().memberIds && hasProfile(me()) && free(me())
           && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'ref'])
           && request.resource.data.from == me()
           && request.resource.data.at == request.time

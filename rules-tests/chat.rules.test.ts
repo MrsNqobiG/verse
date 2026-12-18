@@ -228,6 +228,21 @@ describe('cleanup when people leave (LEG-005, SAFE-004)', () => {
     await assertSucceeds(getDocs(query(collection(db('mom'), 'approvals'), where('parent', '==', 'mom'))));
     await assertSucceeds(deleteDoc(doc(db('tia'), 'links/tk')));
   });
+  it('cuts off a member whose profile is gone, so skipping the leave step gains nothing', async () => {
+    await linkTia(); await withTia();
+    await seed('groups/g1/messages/m1', { from: 'ana', text: 'hi', at: new Date() });
+    const d = db('tia'); const b = writeBatch(d);
+    b.delete(doc(d, 'guardians/tia')); b.delete(doc(d, 'profiles/tia')); b.set(doc(d, 'profileGone/tia'), {});
+    await assertSucceeds(b.commit());
+    await assertFails(getDocs(collection(db('tia'), 'groups/g1/messages')));
+    await assertFails(addDoc(collection(db('tia'), 'groups/g1/messages'), { from: 'tia', text: 'still here', at: serverTimestamp() }));
+  });
+  it('keeps the parent watching if another teen has no recorded parent (older data)', async () => {
+    await linkTia();
+    await withTia({ memberIds: ['ana', 'tia', 'tom'], names: { ana: 'Ana', tia: 'Tia', tom: 'Tom' }, teens: ['tia', 'tom'], parents: { tia: 'mom' } });
+    await assertFails(out('tia', 'tia', true));
+    await assertSucceeds(out('tia', 'tia', false));
+  });
   it('lets a teen remove their parent link only as part of deleting their account', async () => {
     await linkTia();
     await assertFails(deleteDoc(doc(db('tia'), 'guardians/tia')));
