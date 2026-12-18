@@ -24,3 +24,21 @@ describe('sync', () => {
     expect((s as any).m.get('verse:consents')).toBeUndefined();
   });
 });
+
+describe('shared devices (LEG-001)', () => {
+  it("never mixes one person's data into another's backup", async () => {
+    const { onSignIn } = await import('./sync');
+    expect(onSignIn({}, 'a')).toBe('merge');
+    expect(onSignIn({ uid: 'a', dirty: true }, 'a')).toBe('merge');
+    expect(onSignIn({ uid: 'a', dirty: false }, 'b')).toBe('replace');
+    expect(onSignIn({ uid: 'a', dirty: true }, 'b')).toBe('hold');
+  });
+  it('clears personal data but keeps device-only data', async () => {
+    const { clearPersonal } = await import('./sync');
+    const m = new Map(Object.entries({ 'verse:journal:x': '"j"', 'verse:consents': '{}', 'verse:bible:kjv:John:3': '[]' }));
+    const s = new Proxy({ getItem: (k: string) => m.get(k) ?? null, removeItem: (k: string) => void m.delete(k) } as unknown as Storage,
+      { ownKeys: () => [...m.keys()], getOwnPropertyDescriptor: (_, k) => (m.has(k as string) ? { enumerable: true, configurable: true, value: m.get(k as string) } : undefined) });
+    expect(clearPersonal(s)).toEqual(['journal:x']);
+    expect([...m.keys()]).toEqual(['verse:consents', 'verse:bible:kjv:John:3']);
+  });
+});

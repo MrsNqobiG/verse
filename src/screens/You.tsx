@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { SubHeader } from '../components/TopActions';
 import { usePersist } from '../lib/store';
 import { getSoundPrefs, play, setSoundPrefs } from '../lib/sound';
+import { afterSignOut } from '../lib/sync';
 import { cloudConfigured, deleteCloudAccount, googleSignIn, sendEmailLink, signOutCloud } from '../lib/cloud';
 import { useAccount } from '../lib/useAccount';
 import { lastSynced } from '../lib/sync';
@@ -141,7 +142,7 @@ export default function You() {
       {user === undefined ? <p className="set-hint">Checking…</p>
         : user ? <>
           <div className="set-row"><div><div className="set-label">Signed in</div><div className="set-hint">{user.email}</div></div>
-            <button className="btn-ghost" disabled={busy} onClick={() => attempt(signOutCloud, 'Could not sign out. Try again.')}>Sign out</button></div>
+            <button className="btn-ghost" disabled={busy} onClick={() => attempt(async () => { await signOutCloud(); afterSignOut(); }, 'Could not sign out. Try again.')}>Sign out</button></div>
           {consents.sync && <p className="set-hint" role="status">{synced ? `Backed up ${new Date(synced).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Backing up…'}</p>}
         </>
         : sent ? <p className="set-hint" role="status">We sent a sign-in link to {sent}. Open it on this device to finish. <button className="link-btn" onClick={() => setSent('')}>Use a different email</button></p>
