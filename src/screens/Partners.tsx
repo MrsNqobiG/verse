@@ -122,7 +122,7 @@ function Home({ uid, me, guardian }: P) {
             <span className="ic violet" aria-hidden="true">{g.kind === 'partner' ? <HeartHandshake size={20} /> : <Users size={20} />}</span>
             <span className="row-label">{g.name}<small className="row-sub">{g.memberIds.filter((m) => m !== uid).map((m) => g.names[m]).join(', ') || 'Waiting for someone to join'}</small></span>
           </button>)}</div>}
-      {(!teen || guardian) && <div className="btn-row">
+      {teen ? <p className="row-sub">Teens join groups an adult starts, like your youth leader. Ask them for the link.</p> : <div className="btn-row">
         <button className="btn" onClick={() => go('/connect/partners?new=partner')}><HeartHandshake size={16} />Partner</button>
         <button className="btn" onClick={() => go('/connect/partners?new=circle')}><Users size={16} />Circle</button>
       </div>}
@@ -225,7 +225,7 @@ function ParentAccept({ uid, me, token }: P & { token: string }) {
   </div></div>;
 }
 
-function NewGroup({ uid, me, guardian }: P) {
+function NewGroup({ uid, me }: P) {
   const go = useNavigate();
   const [params] = useSearchParams();
   const [kind, setKind] = useState<Group['kind']>(params.get('new') === 'circle' ? 'circle' : 'partner');
@@ -233,11 +233,11 @@ function NewGroup({ uid, me, guardian }: P) {
   const [church, setChurch] = useState('');
   const [busy, setBusy] = useState(false);
   const teen = isTeen(me);
-  const ok = name.trim() && (!teen || church.trim());
+  const ok = !teen && name.trim();
   const make = async () => {
     if (!ok) return; setBusy(true);
     try {
-      const id = await createGroup(uid, me, kind, name, church, guardian);
+      const id = await createGroup(uid, me, kind, name, church);
       await share(`Join my ${kind === 'partner' ? 'study partnership' : 'Circle'} on Verse: ${name.trim()}`, inviteLink(id));
       go(`/connect/partners?g=${id}`, { replace: true });
     } catch { notify(OFFLINE); setBusy(false); }
@@ -248,8 +248,8 @@ function NewGroup({ uid, me, guardian }: P) {
       <Seg label="Kind of group" value={kind} onChange={setKind} options={[{ id: 'partner', label: 'Partner' }, { id: 'circle', label: 'Circle' }]} />
       <p className="row-sub">{kind === 'partner' ? 'Just you and one friend.' : 'Three to twelve people. Small enough that everyone gets a word in.'}</p>
       <label><span className="field-label">Name</span><input className="field2" value={name} maxLength={60} placeholder={kind === 'partner' ? 'Romans with Lindi' : 'Thursday young adults'} onChange={(e) => setName(e.target.value)} /></label>
-      <label><span className="field-label">Church {teen ? '' : '(optional)'}</span><input className="field2" value={church} maxLength={80} placeholder="Which church is this group part of?" onChange={(e) => setChurch(e.target.value)} /></label>
-      <p className="row-sub">{teen ? 'Teen groups are church groups. Only other teens can join yours, each with their parent\'s yes.' : 'Name a church if teens from it might join. Teens can only join church groups, and once one joins, no new adults can.'}</p>
+      <label><span className="field-label">Church (optional)</span><input className="field2" value={church} maxLength={80} placeholder="Which church is this group part of?" onChange={(e) => setChurch(e.target.value)} /></label>
+      <p className="row-sub">{teen ? 'Teens join groups an adult starts, like your youth leader.' : 'Name a church if teens from it might join. Teens can only join church groups, and once one joins, no new adults can.'}</p>
       <button className="btn-sunset block" disabled={!ok || busy}>Make it and share the link</button>
     </form>
   </div></div>;

@@ -62,7 +62,10 @@ export async function acceptParentLink(parent: string, t: string) {
   const link = await readParentLink(t);
   if (!link) throw new Error('gone');
   const [{ db }, f] = await fs();
-  await f.setDoc(f.doc(db, 'guardians', link.teen), { parent, token: t, teenName: link.name });
+  const b = f.writeBatch(db); // the link works once
+  b.set(f.doc(db, 'guardians', link.teen), { parent, token: t, teenName: link.name });
+  b.delete(f.doc(db, 'links', t));
+  await b.commit();
   return link;
 }
 export async function myTeens(parent: string) {
@@ -71,13 +74,13 @@ export async function myTeens(parent: string) {
   return s.docs.map((d) => ({ teen: d.id, ...(d.data() as Guardian) }));
 }
 
-export async function createGroup(uid: string, me: Profile, kind: Group['kind'], name: string, church: string, guardian: Guardian | null) {
+/** Adults start groups. Teens join them with a parent's yes (decision 18 Dec 2026). */
+export async function createGroup(uid: string, me: Profile, kind: Group['kind'], name: string, church: string) {
   const [{ db }, f] = await fs();
   const id = token();
-  const teen = isTeen(me);
   await f.setDoc(f.doc(db, 'groups', id), {
     kind, name: name.trim(), church: church.trim(), owner: uid, memberIds: [uid], names: { [uid]: me.name },
-    teens: teen ? [uid] : [], watchers: teen && guardian ? [guardian.parent] : [], at: f.serverTimestamp(),
+    teens: [], watchers: [], at: f.serverTimestamp(),
   });
   return id;
 }
@@ -107,7 +110,11 @@ export async function joinGroup(g: Group, uid: string, me: Profile, guardian: Gu
   const [{ db }, f] = await fs();
   const ref = f.doc(db, 'groups', g.id);
   const base = { memberIds: f.arrayUnion(uid), [`names.${uid}`]: me.name };
-  await f.updateDoc(ref, isTeen(me) && guardian ? { ...base, teens: f.arrayUnion(uid), watchers: f.arrayUnion(guardian.parent) } : base);
+  if (!isTeen(me) || !guardian) { await f.updateDoc(ref, base); return; }
+  const b = f.writeBatch(db); // joining uses up the parent's yes, so a removed teen can't walk back in
+  b.update(ref, { ...base, teens: f.arrayUnion(uid), watchers: f.arrayUnion(guardian.parent) });
+  b.delete(f.doc(db, 'approvals', `${uid}_${g.id}`));
+  await b.commit();
 }
 export async function leaveGroup(gid: string, uid: string) {
   const [{ db }, f] = await fs();
@@ -178,11 +185,16 @@ export async function exportChat(uid: string) {
 }
 /** LEG-005 / POPIA s.24: remove this person's chat data before the account goes. */
 export async function deleteChat(uid: string) {
+  // Someone who never set up chat has nothing here, and must never be blocked from deleting their account.
+  if (!(await getProfile(uid).catch(() => null))) return;
   const [{ db }, f] = await fs();
   for (const d of (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
   for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs) {
     if (d.data().owner === uid && d.data().memberIds.length === 1) await f.deleteDoc(d.ref); else await leaveGroup(d.id, uid);
   }
   for (const t of await myTeens(uid)) await f.deleteDoc(f.doc(db, 'guardians', t.teen));
-  await f.deleteDoc(f.doc(db, 'profiles', uid)).catch(() => undefined);
+  const b = f.writeBatch(db); // an empty marker stops the profile being re-made with a new birth date
+  b.delete(f.doc(db, 'profiles', uid));
+  b.set(f.doc(db, 'profileGone', uid), {});
+  await b.commit();
 }

@@ -13,6 +13,7 @@ Newest first. Each one names the spec IDs it changes.
   - Parents see their teen's groups and members and can take the teen out. Parents do not read messages.
   - For everyone: report on every message (SAFE-001), leave and block (SAFE-005), phone numbers and bank details blocked from messages (SAFE-003).
   - Verse cannot verify ages or churches yet: LEGAL_REVIEW before launch.
+  - Build detail: adults start groups and teens join them, so no group exists without a parent's yes. A parent's yes is used up by joining, and a parent link works once.
 
 ## 18 Dec 2026: Study
 - **Original languages wherever they apply** (STU-042, STU-014, BIB-002). The user asked for Hebrew, Greek and Aramaic in the Language lens. The spec already requires this:

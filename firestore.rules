@@ -28,6 +28,7 @@ service cloud.firestore {
       allow get: if signedIn() && me() == uid;
       // Under-13s get no profile, so they can never chat (the Kid setting, STU-115, comes later).
       allow create: if signedIn() && me() == uid
+        && !exists(/databases/$(database)/documents/profileGone/$(uid))
         && request.resource.data.keys().hasOnly(['by', 'bm', 'name'])
         && request.resource.data.by is int && request.resource.data.bm is int
         && request.resource.data.bm >= 1 && request.resource.data.bm <= 12
@@ -38,7 +39,11 @@ service cloud.firestore {
       allow update: if signedIn() && me() == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
         && validName(request.resource.data.name);
-      allow delete: if signedIn() && me() == uid;
+      // Deleting leaves an empty marker, so a profile can't be re-made with a different birth date.
+      allow delete: if signedIn() && me() == uid && existsAfter(/databases/$(database)/documents/profileGone/$(uid));
+    }
+    match /profileGone/{uid} {
+      allow create: if signedIn() && me() == uid && request.resource.data.keys().size() == 0;
     }
     function validName(n) { return n is string && n.size() >= 1 && n.size() <= 40; }
 
@@ -47,7 +52,8 @@ service cloud.firestore {
       allow get: if signedIn();
       allow create: if signedIn() && isTeen(me())
         && request.resource.data.keys().hasOnly(['teen', 'name']) && request.resource.data.teen == me() && validName(request.resource.data.name);
-      allow delete: if signedIn() && resource.data.teen == me();
+      allow delete: if signedIn() && (resource.data.teen == me()
+        || getAfter(/databases/$(database)/documents/guardians/$(resource.data.teen)).data.parent == me());
     }
     match /guardians/{teen} {
       allow get: if signedIn() && (me() == teen || resource.data.parent == me());
@@ -56,6 +62,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['parent', 'token', 'teenName'])
         && request.resource.data.parent == me()
         && get(/databases/$(database)/documents/links/$(request.resource.data.token)).data.teen == teen
+        && !existsAfter(/databases/$(database)/documents/links/$(request.resource.data.token)) // the link works once
         && validName(request.resource.data.teenName);
       allow delete: if signedIn() && resource.data.parent == me();
     }
@@ -78,9 +85,8 @@ service cloud.firestore {
         && n().owner == me() && n().memberIds == [me()]
         && n().names.keys().hasOnly([me()]) && validName(n().names[me()])
         && n().at == request.time
-        && (isAdult(me())
-          ? (n().teens == [] && n().watchers == [])
-          : (n().church.size() > 0 && hasGuardian(me()) && n().teens == [me()] && n().watchers == [guardianOf(me())]));
+        // Adults start groups; teens join them with a parent's yes (no group without that yes).
+        && isAdult(me()) && n().teens == [] && n().watchers == [];
 
       allow update: if signedIn() && same(['kind', 'name', 'church', 'owner', 'at'])
         && (adultJoins() || teenJoins() || leaves() || guardianRemoves());
@@ -99,6 +105,7 @@ service cloud.firestore {
           && g().church.size() > 0
           && hasGuardian(me())
           && ap.parent == guardianOf(me()) && ap.members == g().memberIds
+          && !existsAfter(/databases/$(database)/documents/approvals/$(me() + '_' + gid)) // a yes is used up by joining
           && joinsSelf()
           && n().teens == g().teens.concat([me()])
           && n().watchers == (guardianOf(me()) in g().watchers ? g().watchers : g().watchers.concat([guardianOf(me())]));

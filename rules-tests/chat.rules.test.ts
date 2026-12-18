@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { arrayRemove, arrayUnion, deleteDoc, deleteField, doc, getDoc, getDocs, collection, query, where, collectionGroup, serverTimestamp, setDoc, updateDoc, addDoc } from 'firebase/firestore';
+import { writeBatch, arrayRemove, arrayUnion, deleteDoc, deleteField, doc, getDoc, getDocs, collection, query, where, collectionGroup, serverTimestamp, setDoc, updateDoc, addDoc } from 'firebase/firestore';
 
 // Partner chat and teen safety (STU-100, STU-104, SAFE-003, SAFE-004, LEG-004), checked against the real rules engine.
 let env: RulesTestEnvironment;
@@ -23,6 +23,9 @@ beforeEach(async () => {
 });
 
 const group = (over: object = {}) => ({ kind: 'circle', name: 'Romans Circle', church: 'Grace Church', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, teens: [], watchers: [], at: new Date(), ...over });
+const teenJoin = (who: string, parent: string) => { const d = db(who); const b = writeBatch(d);
+    b.update(doc(d, 'groups/g1'), { memberIds: arrayUnion(who), [`names.${who}`]: who, teens: arrayUnion(who), watchers: arrayUnion(parent) });
+    b.delete(doc(d, `approvals/${who}_g1`)); return b.commit(); };
 const linkTia = () => seed('guardians/tia', { parent: 'mom', token: 't', teenName: 'Tia' });
 
 describe('age gate', () => {
@@ -34,6 +37,13 @@ describe('age gate', () => {
     await assertFails(updateDoc(doc(db('tia'), 'profiles/tia'), { by: Y - 30 }));
     await assertSucceeds(updateDoc(doc(db('tia'), 'profiles/tia'), { name: 'Tia M' }));
   });
+  it('stops a birth date change by deleting and re-creating the profile', async () => {
+    const d = db('tia');
+    await assertFails(deleteDoc(doc(d, 'profiles/tia')));
+    const b = writeBatch(d); b.delete(doc(d, 'profiles/tia')); b.set(doc(d, 'profileGone/tia'), {});
+    await assertSucceeds(b.commit());
+    await assertFails(setDoc(doc(d, 'profiles/tia'), { by: Y - 30, bm: 1, name: 'Tia' }));
+  });
   it('keeps profiles private', async () => {
     await assertFails(getDoc(doc(db('ben'), 'profiles/tia')));
   });
@@ -44,7 +54,10 @@ describe('parent link', () => {
     await assertSucceeds(setDoc(doc(db('tia'), 'links/tok1'), { teen: 'tia', name: 'Tia' }));
     await assertFails(setDoc(doc(db('tom'), 'guardians/tia'), { parent: 'tom', token: 'tok1', teenName: 'Tia' }));
     await assertFails(setDoc(doc(db('mom'), 'guardians/tom'), { parent: 'mom', token: 'tok1', teenName: 'Tom' }));
-    await assertSucceeds(setDoc(doc(db('mom'), 'guardians/tia'), { parent: 'mom', token: 'tok1', teenName: 'Tia' }));
+    await assertFails(setDoc(doc(db('mom'), 'guardians/tia'), { parent: 'mom', token: 'tok1', teenName: 'Tia' }));
+    const m = db('mom'); const b = writeBatch(m);
+    b.set(doc(m, 'guardians/tia'), { parent: 'mom', token: 'tok1', teenName: 'Tia' }); b.delete(doc(m, 'links/tok1'));
+    await assertSucceeds(b.commit());
   });
   it('stops a teen from naming themselves or a friend as parent', async () => {
     await setDoc(doc(db('tia'), 'links/tok2'), { teen: 'tia', name: 'Tia' });
@@ -74,19 +87,32 @@ describe('groups', () => {
     await seed('groups/g1', group());
     await assertFails(updateDoc(doc(db('tia'), 'groups/g1'), { memberIds: arrayUnion('tia'), 'names.tia': 'Tia', teens: ['tia'], watchers: ['mom'] }));
   });
-  it('lets a teen join once their parent approves the exact members', async () => {
+  it('lets a teen join once their parent approves the exact members, using the yes up', async () => {
     await linkTia();
     await seed('groups/g1', group());
     await assertFails(setDoc(doc(db('tia'), 'approvals/tia_g1'), { teen: 'tia', gid: 'g1', parent: 'tia', members: ['ana'] }));
     await assertSucceeds(setDoc(doc(db('mom'), 'approvals/tia_g1'), { teen: 'tia', gid: 'g1', parent: 'mom', members: ['ana'] }));
-    await assertSucceeds(updateDoc(doc(db('tia'), 'groups/g1'), { memberIds: arrayUnion('tia'), 'names.tia': 'Tia', teens: ['tia'], watchers: ['mom'] }));
+    await assertFails(updateDoc(doc(db('tia'), 'groups/g1'), { memberIds: arrayUnion('tia'), 'names.tia': 'Tia', teens: ['tia'], watchers: ['mom'] }));
+    await assertSucceeds(teenJoin('tia', 'mom'));
+  });
+  it('keeps a teen out after their parent takes them out', async () => {
+    await linkTia();
+    await seed('groups/g1', group());
+    await setDoc(doc(db('mom'), 'approvals/tia_g1'), { teen: 'tia', gid: 'g1', parent: 'mom', members: ['ana'] });
+    await teenJoin('tia', 'mom');
+    await updateDoc(doc(db('mom'), 'groups/g1'), { memberIds: arrayRemove('tia'), teens: arrayRemove('tia'), 'names.tia': deleteField() });
+    await assertFails(teenJoin('tia', 'mom'));
+  });
+  it('stops a teen starting a group', async () => {
+    await linkTia();
+    await assertFails(setDoc(doc(db('tia'), 'groups/g9'), { ...group({ owner: 'tia', memberIds: ['tia'], names: { tia: 'Tia' }, teens: ['tia'], watchers: ['mom'] }), at: serverTimestamp() }));
   });
   it('voids the approval if someone joined after the parent looked', async () => {
     await linkTia();
     await seed('groups/g1', group());
     await setDoc(doc(db('mom'), 'approvals/tia_g1'), { teen: 'tia', gid: 'g1', parent: 'mom', members: ['ana'] });
     await updateDoc(doc(db('ben'), 'groups/g1'), { memberIds: arrayUnion('ben'), 'names.ben': 'Ben' });
-    await assertFails(updateDoc(doc(db('tia'), 'groups/g1'), { memberIds: arrayUnion('tia'), 'names.tia': 'Tia', teens: ['tia'], watchers: ['mom'] }));
+    await assertFails(teenJoin('tia', 'mom'));
   });
   it('refuses approval for a group with no church', async () => {
     await linkTia();
@@ -153,7 +179,7 @@ describe('own data (LEG-005)', () => {
     await seed('guardians/tom', { parent: 'mom', token: 't2', teenName: 'Tom' });
     await seed('groups/g1', group({ memberIds: ['ana', 'tia'], names: { ana: 'Ana', tia: 'Tia' }, teens: ['tia'], watchers: ['mom'] }));
     await setDoc(doc(db('mom'), 'approvals/tom_g1'), { teen: 'tom', gid: 'g1', parent: 'mom', members: ['ana', 'tia'] });
-    await assertSucceeds(updateDoc(doc(db('tom'), 'groups/g1'), { memberIds: arrayUnion('tom'), 'names.tom': 'Tom', teens: arrayUnion('tom'), watchers: arrayUnion('mom') }));
+    await assertSucceeds(teenJoin('tom', 'mom'));
   });
 });
 

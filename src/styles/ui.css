@@ -589,7 +589,7 @@ fieldset { min-width: 0; min-inline-size: 0; }
 .bubble-from { font: 600 13px var(--font-body); color: #F6C9A2; }
 .bubble-meta { display: flex; align-items: center; justify-content: flex-end; gap: 2px; color: var(--text-secondary); font: 400 12px var(--font-body); }
 .bubble .chip2 { justify-self: start; display: inline-flex; gap: 4px; align-items: center; }
-.ibtn.sm { width: 32px; height: 32px; min-height: 32px; }
+.ibtn.sm { width: 44px; height: 44px; min-height: 44px; margin: -6px -8px -6px 0; }
 .composer { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); display: grid; gap: 6px; padding: 8px; border-radius: 22px; background: rgba(20,16,44,.92); border: 1px solid rgba(250,248,255,.12); backdrop-filter: blur(12px); }
 .composer-row { display: flex; align-items: flex-end; gap: 6px; }
 .composer textarea { flex: 1; min-height: 44px; max-height: 140px; resize: none; field-sizing: content; padding: 11px 12px; border-radius: 16px; border: 1px solid rgba(250,248,255,.14); background: rgba(250,248,255,.06); color: inherit; font: 400 16px/1.35 var(--font-body); }
