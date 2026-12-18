@@ -13,7 +13,7 @@
  },
  "ONB-001": {
   "s": "partial",
-  "note": "Email link and Google; no Apple, no age gate"
+  "note": "Birth month and year asked once before first chat, never editable in the app. Not yet at sign-up"
  },
  "ONB-002": {
   "s": "partial",
@@ -270,5 +270,41 @@
  "NOT-003": {
   "s": "partial",
   "note": "Quiet hours 21:00 to 07:00 on by default for study reminders; habit-tied reminders; second nudge. No push yet"
+ },
+ "STU-100": {
+  "s": "partial",
+  "note": "Partners (2) and Circles (up to 12) by invite link, live text chat. No study feed or group goals yet"
+ },
+ "STU-104": {
+  "s": "partial",
+  "note": "Passage-linked messages (a passage tag on any message). Voice notes wait for pay-as-you-go (decision 18 Dec 2026). No nudge or weekly check-in yet"
+ },
+ "STU-106": {
+  "s": "partial",
+  "note": "Invite links only, no matching. Teens join only church groups with parent approval"
+ },
+ "SAFE-001": {
+  "s": "partial",
+  "note": "Report on every chat message with legal categories. Not yet on other content. Nobody reads reports until ADM-001 exists"
+ },
+ "SAFE-003": {
+  "s": "partial",
+  "note": "Phone and bank numbers refused in chat by the app and by firestore.rules. Not yet in prayer requests or needs"
+ },
+ "SAFE-004": {
+  "s": "partial",
+  "note": "Chat: under-13s blocked, teens need a linked parent, parent approves each group pinned to its members, no new adults once a teen joins, all enforced in firestore.rules (25 emulator tests). LEGAL_REVIEW: ages and churches are self-declared"
+ },
+ "SAFE-005": {
+  "s": "partial",
+  "note": "Hide a sender on this phone, leave a group. No mute or repeat-offender removal yet"
+ },
+ "LEG-004": {
+  "s": "partial",
+  "note": "Parent or guardian link redeemed from their own adult account; parent sees groups and members and can remove the teen. Not verified identity"
+ },
+ "CON-050": {
+  "s": "partial",
+  "note": "Partners and Circles under Connect. Interest groups and DMs not built"
  }
 }

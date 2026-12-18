@@ -1,0 +1,188 @@
+// Partners (1 on 1) and Circles (up to 12): STU-100, STU-104. Teen safety: SAFE-004, LEG-004 (decision 18 Dec 2026).
+// Everything here is in Firestore, never in usePersist, so chat and birth dates never land in a personal backup.
+// firestore.rules enforce every safety rule; the app checks the same things only to explain them kindly.
+// COST_FLAG: free-plan Firestore allows 50,000 reads a day. Threads load the last 100 messages only.
+import { cloud } from './cloud';
+
+export type Profile = { by: number; bm: number; name: string };
+export type Group = { id: string; kind: 'partner' | 'circle'; name: string; church: string; owner: string; memberIds: string[]; names: Record<string, string>; teens: string[]; watchers: string[] };
+export type Message = { id: string; from: string; text: string; at: number; ref?: string };
+export type Guardian = { parent: string; teenName: string };
+export type Request = { id: string; teen: string; gid: string; parent: string; teenName: string };
+
+export const CAP = { partner: 2, circle: 12 } as const;
+
+export function ageOn(p: Pick<Profile, 'by' | 'bm'>, now = new Date()) {
+  return now.getFullYear() - p.by - (now.getMonth() + 1 < p.bm ? 1 : 0);
+}
+export const isTeen = (p: Profile) => ageOn(p) < 18;
+
+/** SAFE-003: the same pattern the rules refuse. Phone numbers and bank account numbers are long digit runs. */
+export const BLOCKED = /\d[\d .()/-]{7,}\d/;
+export const blockedReason = (text: string) => BLOCKED.test(text) ? 'Numbers that look like a phone or bank account can\'t be sent in chat. It keeps everyone safe from scams.' : '';
+
+/** A long random id. The group's id is its invite. */
+export function token(n = 20) {
+  const a = crypto.getRandomValues(new Uint8Array(n));
+  return Array.from(a, (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+}
+export const inviteLink = (gid: string, origin = location.origin) => `${origin}/connect/partners?join=${gid}`;
+export const parentLink = (t: string, origin = location.origin) => `${origin}/connect/partners?parent=${t}`;
+
+const fs = () => Promise.all([cloud(), import('firebase/firestore')]);
+const asGroup = (id: string, d: Record<string, unknown>) => ({ id, ...d }) as Group;
+
+export async function getProfile(uid: string) {
+  const [{ db }, f] = await fs();
+  const s = await f.getDoc(f.doc(db, 'profiles', uid));
+  return s.exists() ? (s.data() as Profile) : null;
+}
+export async function createProfile(uid: string, p: Profile) {
+  const [{ db }, f] = await fs();
+  await f.setDoc(f.doc(db, 'profiles', uid), p);
+}
+
+export async function getGuardian(teen: string) {
+  const [{ db }, f] = await fs();
+  const s = await f.getDoc(f.doc(db, 'guardians', teen));
+  return s.exists() ? (s.data() as Guardian) : null;
+}
+export async function makeParentLink(uid: string, name: string) {
+  const [{ db }, f] = await fs();
+  const t = token();
+  await f.setDoc(f.doc(db, 'links', t), { teen: uid, name });
+  return t;
+}
+export async function readParentLink(t: string) {
+  const [{ db }, f] = await fs();
+  const s = await f.getDoc(f.doc(db, 'links', t));
+  return s.exists() ? (s.data() as { teen: string; name: string }) : null;
+}
+export async function acceptParentLink(parent: string, t: string) {
+  const link = await readParentLink(t);
+  if (!link) throw new Error('gone');
+  const [{ db }, f] = await fs();
+  await f.setDoc(f.doc(db, 'guardians', link.teen), { parent, token: t, teenName: link.name });
+  return link;
+}
+export async function myTeens(parent: string) {
+  const [{ db }, f] = await fs();
+  const s = await f.getDocs(f.query(f.collection(db, 'guardians'), f.where('parent', '==', parent)));
+  return s.docs.map((d) => ({ teen: d.id, ...(d.data() as Guardian) }));
+}
+
+export async function createGroup(uid: string, me: Profile, kind: Group['kind'], name: string, church: string, guardian: Guardian | null) {
+  const [{ db }, f] = await fs();
+  const id = token();
+  const teen = isTeen(me);
+  await f.setDoc(f.doc(db, 'groups', id), {
+    kind, name: name.trim(), church: church.trim(), owner: uid, memberIds: [uid], names: { [uid]: me.name },
+    teens: teen ? [uid] : [], watchers: teen && guardian ? [guardian.parent] : [], at: f.serverTimestamp(),
+  });
+  return id;
+}
+export async function getGroup(gid: string) {
+  const [{ db }, f] = await fs();
+  const s = await f.getDoc(f.doc(db, 'groups', gid));
+  return s.exists() ? asGroup(s.id, s.data()) : null;
+}
+export async function watchGroups(uid: string, field: 'memberIds' | 'watchers', cb: (g: Group[]) => void, fail: () => void) {
+  const [{ db }, f] = await fs();
+  return f.onSnapshot(f.query(f.collection(db, 'groups'), f.where(field, 'array-contains', uid)),
+    (s) => cb(s.docs.map((d) => asGroup(d.id, d.data()))), fail);
+}
+
+/** Why this person can't join yet, in plain words, or '' if they can. The rules check all of it again. */
+export function joinBlock(g: Group, uid: string, me: Profile, guardian: Guardian | null, approved: boolean) {
+  if (g.memberIds.includes(uid)) return '';
+  if (g.memberIds.length >= CAP[g.kind]) return g.kind === 'partner' ? 'This partnership already has two people.' : 'This Circle is full. Twelve is the most.';
+  if (!isTeen(me)) return g.teens.length ? 'A teen is in this group, so it\'s closed to new adults. Ask whoever invited you to start a new Circle that includes you.' : '';
+  if (!g.church) return 'Teens can join church groups only, and this one has no church named.';
+  if (!guardian) return 'Link a parent or guardian first.';
+  if (!approved) return 'Waiting for your parent or guardian to say yes.';
+  return '';
+}
+
+export async function joinGroup(g: Group, uid: string, me: Profile, guardian: Guardian | null) {
+  const [{ db }, f] = await fs();
+  const ref = f.doc(db, 'groups', g.id);
+  const base = { memberIds: f.arrayUnion(uid), [`names.${uid}`]: me.name };
+  await f.updateDoc(ref, isTeen(me) && guardian ? { ...base, teens: f.arrayUnion(uid), watchers: f.arrayUnion(guardian.parent) } : base);
+}
+export async function leaveGroup(gid: string, uid: string) {
+  const [{ db }, f] = await fs();
+  await f.updateDoc(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), teens: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
+}
+export async function removeTeen(gid: string, teen: string) {
+  const [{ db }, f] = await fs();
+  await f.updateDoc(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(teen), teens: f.arrayRemove(teen), [`names.${teen}`]: f.deleteField() });
+}
+
+export async function askParent(uid: string, gid: string, me: Profile, guardian: Guardian) {
+  const [{ db }, f] = await fs();
+  await f.setDoc(f.doc(db, 'requests', `${uid}_${gid}`), { teen: uid, gid, parent: guardian.parent, teenName: me.name, at: f.serverTimestamp() });
+}
+export async function isApproved(uid: string, gid: string) {
+  const [{ db }, f] = await fs();
+  try { return (await f.getDoc(f.doc(db, 'approvals', `${uid}_${gid}`))).exists(); } catch { return false; }
+}
+export async function hasAsked(uid: string, gid: string) {
+  const [{ db }, f] = await fs();
+  try { return (await f.getDoc(f.doc(db, 'requests', `${uid}_${gid}`))).exists(); } catch { return false; }
+}
+export async function watchRequests(parent: string, cb: (r: Request[]) => void, fail: () => void) {
+  const [{ db }, f] = await fs();
+  return f.onSnapshot(f.query(f.collection(db, 'requests'), f.where('parent', '==', parent)),
+    (s) => cb(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Request, 'id'>) }))), fail);
+}
+/** The approval pins the exact members the parent saw, so nobody can slip in between yes and joining. */
+export async function approve(r: Request, members: string[]) {
+  const [{ db }, f] = await fs();
+  await f.setDoc(f.doc(db, 'approvals', r.id), { teen: r.teen, gid: r.gid, parent: r.parent, members });
+  await f.deleteDoc(f.doc(db, 'requests', r.id));
+}
+export async function decline(r: Request) {
+  const [{ db }, f] = await fs();
+  await f.deleteDoc(f.doc(db, 'requests', r.id));
+}
+
+export async function watchMessages(gid: string, cb: (m: Message[]) => void, fail: () => void) {
+  const [{ db }, f] = await fs();
+  const q = f.query(f.collection(db, 'groups', gid, 'messages'), f.orderBy('at', 'desc'), f.limit(100));
+  return f.onSnapshot(q, (s) => cb(s.docs.map((d) => {
+    const x = d.data({ serverTimestamps: 'estimate' }) as { from: string; text: string; at: { toMillis(): number }; ref?: string };
+    return { id: d.id, from: x.from, text: x.text, ref: x.ref, at: x.at?.toMillis?.() ?? Date.now() };
+  }).reverse()), fail);
+}
+export async function send(gid: string, uid: string, text: string, ref?: string) {
+  const [{ db }, f] = await fs();
+  await f.addDoc(f.collection(db, 'groups', gid, 'messages'), { from: uid, text, at: f.serverTimestamp(), ...(ref ? { ref } : {}) });
+}
+export async function unsend(gid: string, mid: string) {
+  const [{ db }, f] = await fs();
+  await f.deleteDoc(f.doc(db, 'groups', gid, 'messages', mid));
+}
+export const REPORT_REASONS = ['Harassment or bullying', 'Something sexual', 'Asking to meet or move to another app', 'Scam or money', 'Hate speech', 'Violence or threats', 'Self-harm worry', 'Something else'] as const;
+export async function report(by: string, gid: string, m: Message, reason: string) {
+  const [{ db }, f] = await fs();
+  await f.addDoc(f.collection(db, 'reports'), { by, gid, mid: m.id, about: m.from, text: m.text, reason: reason.slice(0, 40), at: f.serverTimestamp() });
+}
+
+/** LEG-005: what Verse holds about this person in chat, for the "download my data" file. */
+export async function exportChat(uid: string) {
+  const [{ db }, f] = await fs();
+  const profile = await getProfile(uid);
+  const groups = (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs.map((d) => ({ id: d.id, name: d.data().name, kind: d.data().kind }));
+  const mine = (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs.map((d) => ({ group: d.ref.parent.parent?.id, text: d.data().text, ref: d.data().ref }));
+  return { profile, groups, messages: mine };
+}
+/** LEG-005 / POPIA s.24: remove this person's chat data before the account goes. */
+export async function deleteChat(uid: string) {
+  const [{ db }, f] = await fs();
+  for (const d of (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
+  for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs) {
+    if (d.data().owner === uid && d.data().memberIds.length === 1) await f.deleteDoc(d.ref); else await leaveGroup(d.id, uid);
+  }
+  for (const t of await myTeens(uid)) await f.deleteDoc(f.doc(db, 'guardians', t.teen));
+  await f.deleteDoc(f.doc(db, 'profiles', uid)).catch(() => undefined);
+}

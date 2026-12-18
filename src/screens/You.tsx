@@ -78,6 +78,7 @@ export default function You() {
   };
 
   const setConsent = async (k: keyof Consents, v: boolean) => {
+    if (k === 'chat' && v && !user) { notify('Sign in first, then partner chat is one tap away.'); return; }
     if (k === 'sync' && v && !user) { notify('Sign in first, then backup is one tap away.'); return; }
     if (k === 'reminders' && v && 'Notification' in window && Notification.permission !== 'granted') {
       const p = await Notification.requestPermission();
@@ -85,8 +86,13 @@ export default function You() {
     }
     setConsents({ ...consents, [k]: v });
   };
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([exportData()], { type: 'application/json' }));
+  const download = async () => {
+    let text = exportData();
+    if (user && consents.chat) {
+      try { const chat = await (await import('../lib/chat')).exportChat(user.uid); const j = JSON.parse(text); j.chat = chat; text = JSON.stringify(j, null, 2); }
+      catch { notify('Your chat data could not be fetched, so this file has only what is on this phone.'); }
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: `verse-my-data-${new Date().toISOString().slice(0, 10)}.json` });
     a.click(); URL.revokeObjectURL(url); notify('Your data is downloading. All yours, as it should be.');
   };
@@ -161,7 +167,7 @@ export default function You() {
       <h2 id="h-privacy" className="kicker">Privacy</h2>
       <p className="set-hint" style={{ marginBottom: 8 }}>Everything Verse keeps is on this device: {sum.personal} saved settings and notes, and {sum.chapters} Bible chapters for offline reading (about {sum.kb} KB).{user && consents.sync ? ' A private copy of your settings and notes is backed up in Johannesburg.' : ''} You decide what else happens.</p>
       {(Object.keys(CONSENT_COPY) as (keyof Consents)[]).map((k) =>
-        <Toggle key={k} label={CONSENT_COPY[k][0]} hint={CONSENT_COPY[k][1]} on={consents[k]} set={(v) => setConsent(k, v)} disabled={k === 'sync' && !user && !consents.sync} />)}
+        <Toggle key={k} label={CONSENT_COPY[k][0]} hint={CONSENT_COPY[k][1]} on={consents[k]} set={(v) => setConsent(k, v)} disabled={(k === 'sync' || k === 'chat') && !user && !consents[k]} />)}
       <div className="set-actions">
         <button className="btn-ghost" onClick={download}>Download my data</button>
         <button className="btn-ghost danger" onClick={() => setConfirm(true)}>Delete everything</button>

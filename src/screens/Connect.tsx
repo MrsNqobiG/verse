@@ -13,7 +13,7 @@ import { notify } from '../ui/kit';
 type Req = { id: string; tag: string; body: string; at: number; prayed: number; last?: number; verse?: string; answered?: number };
 const TOPICS = ['Family', 'Health', 'Work', 'Faith', 'Friends', 'Other'];
 const SAMPLE_IDS = new Set(['r1', 'r2', 'r3']); // the old built-in samples, cleared from phones that still have them
-export const CONNECT_CHIPS = [['Prayer Wall', '/connect'], ['Play', '/connect/play']] as const;
+export const CONNECT_CHIPS = [['Prayer Wall', '/connect'], ['Partners', '/connect/partners'], ['Play', '/connect/play']] as const;
 
 const ago = (t: number) => {
   const m = Math.round((Date.now() - t) / 60000);

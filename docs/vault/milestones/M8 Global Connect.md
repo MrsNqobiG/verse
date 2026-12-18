@@ -1,6 +1,6 @@
 # M8 Global Connect
 
-3 partial, 42 not built, 2 mockup
+4 partial, 41 not built, 2 mockup
 
 Sections: [[9.1 Prayer Wall]] · [[9.2 Verse Drop]] · [[9.3 Partner Network]] · [[9.4 Needs (goes live region by region)]] · [[9.5 Volunteering]] · [[9.6 State of the Church]] · [[9.7 Community]] · [[9.8 Engagement and safety]] · [[3.11 Discreet mode (DISC)]] · [[3.12 Payments and donations (PAY)]]
 
@@ -38,7 +38,7 @@ Sections: [[9.1 Prayer Wall]] · [[9.2 Verse Drop]] · [[9.3 Partner Network]] �
 - [[CON-042]] (not built) Global and country views for everyone; churches see their own congregation's aggregate.
 - [[CON-043]] (not built) Weekly "Pulse" report ("This week the world prayed most about jobs and family. The most-read chapter was Psalm…
 - [[CON-044]] (not built) Always framed as "among app users who chose to share", never as a measure of "the church".
-- [[CON-050]] (not built) Circles, partners (STU-100), interest groups (young adults, creatives, men, women, couples, parents, students)…
+- [[CON-050]] (partial) Circles, partners (STU-100), interest groups (young adults, creatives, men, women, couples, parents, students)…
 - [[CON-051]] (not built) Church Finder: global neutral listing (name, denomination as self-described, address, service times, live-stre…
 - [[CON-052]] (not built) Community use at the user's own risk (Terms, LEG-033).
 - [[CON-053]] (not built) No in-person event organising (P-10).

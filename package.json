@@ -14,7 +14,8 @@
     "lint": "eslint src",
     "e2e": "playwright test",
     "check": "tsc --noEmit && eslint src && vitest run && playwright test",
-    "spec": "node scripts/spec-index.mjs"
+    "spec": "node scripts/spec-index.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-verse \"vitest run --config vitest.rules.config.ts\""
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
@@ -33,6 +34,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@playwright/test": "^1.66.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
@@ -40,6 +42,7 @@
     "eslint": "^9.39.5",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "firebase-tools": "^16.0.1",
     "globals": "^17.15.0",
     "sharp": "^0.35.6",
     "typescript": "^5.8.0",

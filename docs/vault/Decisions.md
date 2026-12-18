@@ -2,6 +2,18 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 18 Dec 2026: Partner chat ([[STU-100]], [[STU-104]], [[SAFE-004]], [[LEG-004]])
+- **No voice notes for now** (changes [[STU-104]]). Firebase file storage needs the pay-as-you-go plan. **Reminder for later:** bring voice notes back once the owner turns on pay-as-you-go ([[ARC-004]], COST_FLAG). Text chat beside every voice feature stays required ([[ACC-015]]).
+- **Invite links only** ([[STU-106]]). Partners (1 on 1) and Circles (3 to 12) are started by link between people who know each other. No matching with strangers yet.
+- **Teen safety built now** ([[SAFE-004]], [[LEG-004]], [[ONB-001]] age gate):
+  - Birth month and year asked once before first chat; only support can change it. Under 13: no chat.
+  - Teens (13 to 17) link a parent or guardian, who must be 18+ on their own Verse account.
+  - Every group a teen joins needs that parent's approval and must be a church group (church named by its creator).
+  - Once a teen is in a group, no new adults can join it. New adults mean a new Circle and fresh approval.
+  - Parents see their teen's groups and members and can take the teen out. Parents do not read messages.
+  - For everyone: report on every message ([[SAFE-001]]), leave and block ([[SAFE-005]]), phone numbers and bank details blocked from messages ([[SAFE-003]]).
+  - Verse cannot verify ages or churches yet: LEGAL_REVIEW before launch.
+
 ## 18 Dec 2026: Study
 - **Original languages wherever they apply** ([[STU-042]], [[STU-014]], [[BIB-002]]). The user asked for Hebrew, Greek and Aramaic in the Language lens. The spec already requires this:
   - Hebrew for the Old Testament.
@@ -12,7 +24,6 @@ Newest first. Each one names the spec IDs it changes.
 - **History lens adds "Culture and customs"** and **"Meanwhile in the world"**: who ruled and what else was happening, for every dated chapter ([[STU-041]], [[STU-044]]).
 - **No Symbols tab** (consistent with [[STU-063]]: symbols appear only where they are mentioned).
 - **Family tab**: a family tree of the people named in each chapter (supports [[STU-013]]).
-- **Group chat for Partners and Circles** was raised by the user and is already in spec as [[STU-100]] and [[STU-104]] (passage-linked threads with voice notes). Not yet built.
 
 ## 16 Dec 2026: Design and voice
 - Keep the original violet and gold mockups. The app is international, English first.

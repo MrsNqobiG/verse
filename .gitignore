@@ -6,3 +6,6 @@ test-results
 e2e-report
 playwright-report
 graphify-out/cache/
+firestore-debug.log
+firebase-debug.log
+ui-debug.log

@@ -577,3 +577,27 @@ button.row:active:not(:disabled) { background: rgba(250,248,255,.06); }
 @media (prefers-reduced-motion: reduce) { .focus-ring .fill { transition: none; } }
 .wday-head .ibtn { width: 40px; height: 40px; } .wday { gap: 4px; padding: 8px 10px 10px 14px; }
 fieldset { min-width: 0; min-inline-size: 0; }
+
+/* Partner chat (STU-100, STU-104) */
+.lede { font: 500 19px/1.4 var(--font-body); margin: 0; }
+.plain-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--text-secondary); font: 400 15px/1.45 var(--font-body); }
+.chat-scr .scr-in { display: flex; flex-direction: column; min-height: calc(100dvh - 96px); }
+.chat-log { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px 0 8px; }
+.bubble { align-self: flex-start; max-width: 82%; padding: 8px 12px 6px; border-radius: 18px 18px 18px 6px; background: rgba(250,248,255,.08); display: grid; gap: 4px; }
+.bubble.mine { align-self: flex-end; border-radius: 18px 18px 6px 18px; background: rgba(168,156,240,.22); }
+.bubble p { margin: 0; font: 400 16px/1.4 var(--font-body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble-from { font: 600 13px var(--font-body); color: #F6C9A2; }
+.bubble-meta { display: flex; align-items: center; justify-content: flex-end; gap: 2px; color: var(--text-secondary); font: 400 12px var(--font-body); }
+.bubble .chip2 { justify-self: start; display: inline-flex; gap: 4px; align-items: center; }
+.ibtn.sm { width: 32px; height: 32px; min-height: 32px; }
+.composer { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); display: grid; gap: 6px; padding: 8px; border-radius: 22px; background: rgba(20,16,44,.92); border: 1px solid rgba(250,248,255,.12); backdrop-filter: blur(12px); }
+.composer-row { display: flex; align-items: flex-end; gap: 6px; }
+.composer textarea { flex: 1; min-height: 44px; max-height: 140px; resize: none; field-sizing: content; padding: 11px 12px; border-radius: 16px; border: 1px solid rgba(250,248,255,.14); background: rgba(250,248,255,.06); color: inherit; font: 400 16px/1.35 var(--font-body); }
+.composer-ref { display: flex; align-items: center; gap: 6px; padding: 0 4px; color: #F6C9A2; }
+.composer-ref input { flex: 1; min-height: 36px; background: transparent; border: 0; border-bottom: 1px solid rgba(246,201,162,.4); color: inherit; font: 500 15px var(--font-body); }
+.ibtn.send { background: #F6C9A2; color: #1a1433; }
+.ibtn.send:disabled { opacity: .4; }
+.warn { color: #F6C9A2; }
+.btn-sunset.block, .btn-row .btn-sunset { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 20px; }
+.note-card.stack { flex-direction: column; align-items: stretch; }
+.note-card.stack b { color: var(--text-primary); font: 600 16px var(--font-body); }

@@ -15,7 +15,15 @@ export function cloud() {
   ready ??= (async () => {
     const [{ initializeApp }, { getAuth }, { getFirestore }] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
     const app = initializeApp(cfg as Record<string, string>);
-    return { auth: getAuth(app), db: getFirestore(app) };
+    const auth = getAuth(app), db = getFirestore(app);
+    if (import.meta.env.DEV && import.meta.env.VITE_FB_EMULATOR === '1') {
+      const [{ connectAuthEmulator, signInWithEmailAndPassword, createUserWithEmailAndPassword }, { connectFirestoreEmulator }] = await Promise.all([import('firebase/auth'), import('firebase/firestore')]);
+      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      connectFirestoreEmulator(db, '127.0.0.1', 8085);
+      // Test accounts on the local emulator only, for checking chat between people.
+      Object.assign(window, { __verseTestSignIn: (email: string) => signInWithEmailAndPassword(auth, email, 'emulator-only').catch(() => createUserWithEmailAndPassword(auth, email, 'emulator-only')) });
+    }
+    return { auth, db };
   })();
   return ready;
 }
@@ -90,6 +98,7 @@ export async function deleteCloudAccount() {
   const u = auth.currentUser;
   if (!u) return;
   const { ref, fs } = await backupRef(u.uid);
+  await (await import('./chat')).deleteChat(u.uid); // LEG-005: messages, memberships, profile
   await fs.deleteDoc(ref);
   await u.delete();
 }
