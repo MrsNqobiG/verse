@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, addDoc, collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
+import { Timestamp, query, where, addDoc, collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
 
 // Moderation console (ADM-001, SAFE-001, SAFE-002, SAFE-005): staff roles, audit trail, sanctions, evidence access.
 let env: RulesTestEnvironment;
@@ -20,12 +20,13 @@ beforeEach(async () => {
   await seed('admins/max', { role: 'moderator', name: 'Max' });
   await seed('groups/g1', { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, teens: [], watchers: [], at: new Date() });
   await seed('groups/g1/messages/m1', { from: 'ben', text: 'nasty', at: new Date() });
+  await seed('reports/rb', { by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'x', at: new Date(), status: 'open', priority: 'normal' });
 });
 
 const report = (over: object = {}) => ({ by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'Harassment or bullying', at: serverTimestamp(), status: 'open', priority: 'normal', ...over });
 async function staff(uid: string, path: string, data: Record<string, unknown>, opts: { audit?: boolean; update?: boolean; target?: string; action?: string; report?: string } = {}) {
   const d = db(uid); const b = writeBatch(d); const a = doc(collection(d, 'audit'));
-  if (opts.audit !== false) b.set(a, { by: uid, action: opts.action ?? (data.kind as string) ?? 'test', target: opts.target ?? path, at: serverTimestamp(), ...(opts.report ? { report: opts.report } : {}) });
+  if (opts.audit !== false) b.set(a, { by: uid, action: opts.action ?? (data.kind as string) ?? 'test', target: opts.target ?? path, at: serverTimestamp(), ...((opts.report ?? (path.startsWith('sanctions/') ? 'rb' : undefined)) ? { report: opts.report ?? 'rb' } : {}) });
   const body = { ...data, audit: a.id };
   if (opts.update) b.update(doc(d, path), body); else b.set(doc(d, path), body);
   return b.commit();
@@ -43,7 +44,7 @@ describe('reports', () => {
     await seed('reports/r1', { ...report(), at: new Date() });
     await assertFails(getDoc(doc(db('ana'), 'reports/r1')));
     await assertSucceeds(getDoc(doc(db('max'), 'reports/r1')));
-    await assertSucceeds(getDocs(collection(db('max'), 'reports')));
+    await assertSucceeds(getDocs(query(collection(db('max'), 'reports'), where('about', '!=', 'max'))));
   });
   it('staff close them only with an audit entry', async () => {
     await seed('reports/r1', { ...report(), at: new Date() });
@@ -88,7 +89,7 @@ describe('sanctions', () => {
     await assertFails(setDoc(doc(db('ben'), 'groups/g2'), { kind: 'circle', name: 'N', church: '', owner: 'ben', memberIds: ['ben'], names: { ben: 'Ben' }, teens: [], watchers: [], at: serverTimestamp() }));
   });
   it('moderators sanction members with an audit entry, not themselves or other staff', async () => {
-    const s = (by: string) => ({ kind: 'ban', reason: 'threats', by, at: serverTimestamp() });
+    const s = (by: string) => ({ kind: 'ban', reason: 'x', by, at: serverTimestamp() });
     await assertSucceeds(staff('max', 'sanctions/ben', s('max')));
     await assertFails(staff('max', 'sanctions/ana', s('max'), { audit: false }));
     await assertFails(staff('max', 'sanctions/max', s('max')));
@@ -140,6 +141,25 @@ describe('holes found in review', () => {
     await seed('groups/g1/messages/m9', { from: 'max', text: 'hi', at: new Date() });
     await seed('reports/r9', { ...report({ mid: 'm9', about: 'max', text: 'hi' }), at: new Date() });
     await assertFails(staff('max', 'reports/r9', { status: 'closed', outcome: 'No action', handledBy: 'max', handledAt: serverTimestamp() }, { update: true }));
+  });
+});
+
+describe('security review', () => {
+  it('a sanction needs a report about that person, and tells them the report category only', async () => {
+    const s = { kind: 'ban', reason: 'x', by: 'max', at: serverTimestamp() };
+    await seed('groups/g1/messages/m0', { from: 'ana', text: 'hi', at: new Date() });
+    await seed('reports/ra', { by: 'ben', gid: 'g1', mid: 'm0', about: 'ana', text: 'hi', reason: 'x', at: new Date(), status: 'open', priority: 'normal' });
+    await assertFails(staff('max', 'sanctions/ben', s, { report: 'ra' }));
+    await assertFails(staff('max', 'sanctions/ben', { ...s, reason: 'private moderator note' }));
+    await assertSucceeds(staff('max', 'sanctions/ben', s));
+  });
+  it('a moderator cannot read reports about themselves', async () => {
+    await seed('groups/g1/messages/m9', { from: 'max', text: 'hi', at: new Date() });
+    await seed('reports/r9', { ...report({ mid: 'm9', about: 'max', text: 'hi' }), at: new Date() });
+    await assertFails(getDoc(doc(db('max'), 'reports/r9')));
+    await assertFails(getDocs(collection(db('max'), 'reports')));
+    await assertSucceeds(getDocs(query(collection(db('max'), 'reports'), where('about', '!=', 'max'))));
+    await assertSucceeds(getDoc(doc(db('sue'), 'reports/r9')));
   });
 });
 

@@ -31,9 +31,10 @@ export async function roleOf(uid: string): Promise<Role | null> {
   catch { return null; }
 }
 
-export async function watchReports(cb: (r: Report[]) => void, fail: () => void) {
+export async function watchReports(uid: string, cb: (r: Report[]) => void, fail: () => void) {
   const [{ db }, f] = await fs();
-  const q = f.query(f.collection(db, 'reports'), f.orderBy('at', 'desc'), f.limit(300)); // COST_FLAG: one read per report
+  // Staff never see reports about themselves (enforced by the rules, so the query must say so too).
+  const q = f.query(f.collection(db, 'reports'), f.where('about', '!=', uid), f.orderBy('about'), f.orderBy('at', 'desc'), f.limit(300)); // COST_FLAG: one read per report
   return f.onSnapshot(q, (s) => cb(s.docs.map((d) => {
     const x = d.data({ serverTimestamps: 'estimate' });
     // Reports filed before the console existed have no status or priority: treat them as open, priority from the reason.
@@ -77,11 +78,13 @@ export async function sanctionOf(who: string): Promise<Sanction | null> {
   const d = s.data();
   return { kind: d.kind, reason: d.reason, until: d.until ? ms(d.until) : undefined };
 }
-export async function sanction(uid: string, who: string, kind: 'warn' | 'suspend' | 'ban' | 'lifted', reason: string, days = 7, report?: string) {
+/** The person is told the report's category; the moderator's note goes only to the audit log. */
+export async function sanction(uid: string, r: Report, kind: 'warn' | 'suspend' | 'ban' | 'lifted', note?: string, days = 7) {
   const [{ db }, f] = await fs();
-  const ref = f.doc(db, 'sanctions', who);
-  await audited(uid, kind, ref.path, reason, (b, audit, now) => b.set(ref, {
-    kind, reason: reason.slice(0, 500), by: uid, at: now, audit, ...(kind === 'suspend' ? { until: f.Timestamp.fromMillis(Date.now() + days * 86_400_000) } : {}),
+  const ref = f.doc(db, 'sanctions', r.about);
+  const report = r.id, reason = kind === 'lifted' ? 'Lifted after review' : r.reason;
+  await audited(uid, kind, ref.path, note || undefined, (b, audit, now) => b.set(ref, {
+    kind, reason, by: uid, at: now, audit, ...(kind === 'suspend' ? { until: f.Timestamp.fromMillis(Date.now() + days * 86_400_000) } : {}),
   }), report);
 }
 export async function setStatus(uid: string, r: Report, status: Report['status'], outcome: string, note?: string) {

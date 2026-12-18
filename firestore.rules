@@ -227,7 +227,8 @@ service cloud.firestore {
         && request.resource.data.text is string && request.resource.data.text.size() <= 1000
         && request.resource.data.status == 'open'
         && request.resource.data.priority == (urgentReason(request.resource.data.reason) ? 'urgent' : 'normal');
-      allow read: if isMod();
+      // Nobody on staff sees reports about themselves, or who filed them.
+      allow read: if isMod() && resource.data.about != me();
       allow update: if isMod() && resource.data.about != me()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'priority', 'outcome', 'note', 'handledBy', 'handledAt', 'audit'])
         && request.resource.data.status in ['open', 'escalated', 'closed']
@@ -263,9 +264,16 @@ service cloud.firestore {
         && request.resource.data.reason is string && request.resource.data.reason.size() <= 500
         && request.resource.data.by == me() && request.resource.data.at == request.time
         && audited('sanctions/' + uid) && auditOf().action == request.resource.data.kind
+        && sanctionBacked(uid)
         // A ban or a running suspension is only replaced by lifting it or by something at least as strong.
         && (resource == null || !stillActive(resource.data) || request.resource.data.kind in ['ban', 'lifted']
           || (request.resource.data.kind == 'suspend' && resource.data.kind == 'suspend'));
+    }
+    // Every sanction rests on a report about this person; what they are told is that report's category,
+    // never a moderator's private note (which stays in the audit log).
+    function sanctionBacked(uid) {
+      let rep = get(/databases/$(database)/documents/reports/$(auditOf().report)).data;
+      return rep.about == uid && (request.resource.data.kind == 'lifted' || request.resource.data.reason == rep.reason);
     }
     function stillActive(s) { return s.kind == 'ban' || (s.kind == 'suspend' && s.until > request.time); }
     match /admins/{uid} {

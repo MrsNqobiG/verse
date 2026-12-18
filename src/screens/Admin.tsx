@@ -42,7 +42,7 @@ function Console({ uid, role }: { uid: string; role: Role }) {
   const [tab, setTab] = useState<Tab>('urgent');
   const [view, setView] = useState<'queue' | 'staff' | 'audit'>('queue');
   const [, tick] = useState(0);
-  useEffect(() => { let off: (() => void) | undefined; watchReports(setReports, () => notify(FAILED)).then((f) => { off = f; }).catch(() => notify(FAILED)); return () => off?.(); }, []);
+  useEffect(() => { let off: (() => void) | undefined; watchReports(uid, setReports, () => notify(FAILED)).then((f) => { off = f; }).catch(() => notify(FAILED)); return () => off?.(); }, []);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
 
   const lists = useMemo(() => {
@@ -144,16 +144,16 @@ function Detail({ uid, role, r, all, back }: { uid: string; role: Role; r: Repor
 
       {r.about === uid && <p className="note-card"><AlertTriangle size={16} aria-hidden="true" />This report is about you, so another moderator has to handle it.</p>}
       {!done && r.about !== uid && <>
-        <label><span className="field-label">Note for the log (optional)</span><textarea className="field2 note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        <label><span className="field-label">Note for the team log (optional; the person never sees it)</span><textarea className="field2 note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <Head icon={UserCog} title="Act" />
         <div className="act-grid">
           {reported?.hidden
             ? <button className="btn" disabled={busy} onClick={() => run('Restore the message', () => setHidden(uid, r, false, note))}><RotateCcw size={16} />Restore</button>
             : <button className="btn" disabled={busy || !reported} onClick={() => run('Remove the message', () => setHidden(uid, r, true, note), 'Removed')}><Trash2 size={16} />Remove</button>}
-          {!active && <button className="btn" disabled={busy} onClick={() => run(`Warn ${name(r.about)}`, () => sanction(uid, r.about, 'warn', note || r.reason, 0, r.id), 'Warned')}><Flag size={16} />Warn</button>}
-          {current?.kind !== 'ban' && <button className="btn" disabled={busy} onClick={() => run(`Pause ${name(r.about)}'s chat for 7 days`, () => sanction(uid, r.about, 'suspend', note || r.reason, 7, r.id), 'Suspended 7 days')}><PauseCircle size={16} />Suspend 7 days</button>}
-          {current?.kind !== 'ban' && <button className="btn danger" disabled={busy} onClick={() => run(`Ban ${name(r.about)} from chat`, () => sanction(uid, r.about, 'ban', note || r.reason, 0, r.id), 'Banned')}><Ban size={16} />Ban</button>}
-          {active && <button className="btn" disabled={busy} onClick={() => run(`Lift ${name(r.about)}'s ${current?.kind === 'ban' ? 'ban' : 'suspension'}`, () => sanction(uid, r.about, 'lifted', note || 'Lifted after review', 0, r.id))}><RotateCcw size={16} />Lift</button>}
+          {!active && <button className="btn" disabled={busy} onClick={() => run(`Warn ${name(r.about)}`, () => sanction(uid, r, 'warn', note), 'Warned')}><Flag size={16} />Warn</button>}
+          {current?.kind !== 'ban' && <button className="btn" disabled={busy} onClick={() => run(`Pause ${name(r.about)}'s chat for 7 days`, () => sanction(uid, r, 'suspend', note, 7), 'Suspended 7 days')}><PauseCircle size={16} />Suspend 7 days</button>}
+          {current?.kind !== 'ban' && <button className="btn danger" disabled={busy} onClick={() => run(`Ban ${name(r.about)} from chat`, () => sanction(uid, r, 'ban', note), 'Banned')}><Ban size={16} />Ban</button>}
+          {active && <button className="btn" disabled={busy} onClick={() => run(`Lift ${name(r.about)}'s ${current?.kind === 'ban' ? 'ban' : 'suspension'}`, () => sanction(uid, r, 'lifted', note))}><RotateCcw size={16} />Lift</button>}
           {r.status !== 'escalated' && <button className="btn" disabled={busy} onClick={() => run('Escalate to a super admin', () => setStatus(uid, r, 'escalated', 'Escalated', note || undefined).then(back))}><ShieldAlert size={16} />Escalate</button>}
           <button className="btn-ghost" disabled={busy} onClick={() => run('Close with no action', async () => undefined, 'No action')}><Check size={16} />No action</button>
         </div>
