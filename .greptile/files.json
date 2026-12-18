@@ -1,0 +1,9 @@
+{
+  "files": [
+    { "path": "CLAUDE.md", "description": "How this project is built: workflow, rules and commands" },
+    { "path": "docs/spec/31-product-spec.md", "description": "The full product specification, with every requirement and its spec ID" },
+    { "path": "docs/spec/31-spec-updates-2026-12-16.md", "description": "15–16 Dec spec updates: new games, Vibe Check quizzes and the Quiz Builder", "scope": ["src/**/Play*", "src/**/Quiz*", "src/**/vibe*", "src/**/game*"] },
+    { "path": "docs/spec/decisions.md", "description": "The owner's later decisions; these override the spec where they differ" },
+    { "path": "docs/study-writing-guide.md", "description": "How Study notes must be written and sourced", "scope": ["src/lib/study/**", "src/screens/Study*"] }
+  ]
+}

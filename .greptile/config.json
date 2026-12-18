@@ -1,0 +1,18 @@
+{
+  "strictness": 2,
+  "commentTypes": ["logic", "syntax", "style"],
+  "effort": "base",
+  "autoReview": ["open", "push"],
+  "ignorePatterns": "docs/vault/**\ngraphify-out/**\ndist/**\nnode_modules/**\npackage-lock.json\ndocs/spec/spec-ids.tsv",
+  "instructions": "Verse is a Christian all-in-one app (React 19 + TypeScript + Vite PWA on Firebase) built to the product spec in docs/spec/31-product-spec.md and its 16 Dec updates. Spec IDs look like STU-090 or GAM-040. Where docs/spec/decisions.md differs from the spec, the decision wins. Check each change against the spec IDs it touches and say which requirements it misses.",
+  "rules": [
+    { "id": "no-invented-content", "severity": "high", "rule": "No scripture, Bible facts, history, language data, science, psychology or theology written from memory (spec 0.1.4). Such content must come from a loaded corpus or named source, carry a sources line, and be marked draft until reviewed (PIPE-001). Flag any new content that has neither." },
+    { "id": "spec-ids", "severity": "low", "rule": "Code that implements a spec requirement should name its spec ID in a comment (spec 0.1.3)." },
+    { "id": "privacy-spi", "severity": "high", "rule": "Faith activity, check-ins, moods, journals, support modes and quiz answers are special personal information (LEG-001). They stay on the device or in the person's own backup, need explicit consent, never mix between accounts, and are never shared without a per-item action (SHR-005)." },
+    { "id": "accessibility", "severity": "medium", "rule": "Every interactive element needs an accessible name, keyboard access and visible focus. No time limit without an off switch (ACC-007). No flashing (ACC-017). Drag interactions need a tap alternative (ACC-006). Contrast must pass WCAG 2.2 AA.", "scope": ["src/**/*.tsx", "src/**/*.css"] },
+    { "id": "copy-voice", "severity": "low", "rule": "User-facing copy is warm, plain and short, never labels or judges the person (COPY-002), never guilts (STU-120: 'Welcome back', not 'You broke your streak'), never speaks for God (P-03), and uses no emojis in UI chrome.", "scope": ["src/**/*.tsx"] },
+    { "id": "game-names", "severity": "high", "rule": "Never use trademarked game names (Monopoly, Uno, Sorry!, The Game of Life, Guess Who, Cards Against Humanity, Codenames, Wordle and so on) or look-alike designs in user-facing text (GAM-010). Use the original names in the spec." },
+    { "id": "cost-flags", "severity": "medium", "rule": "Anything that can incur a cost (paid APIs, Cloud Functions, storage egress) must be marked COST_FLAG with service, trigger and estimate (spec 0.1.5)." },
+    { "id": "no-ai-coauthor", "severity": "low", "rule": "Commits should not carry AI co-author lines (spec 0.1.8)." }
+  ]
+}
