@@ -117,7 +117,7 @@
  },
  "STU-011": {
   "s": "partial",
-  "note": "Six plans in src/lib/study/plans.ts; must be redone to STU-090"
+  "note": "Bible in a year, Proverbs a day, book ranges via build-your-own. Topical, chronological and theme-lens plans need sourced data (STU-060)"
  },
  "STU-030": {
   "s": "partial",
@@ -164,12 +164,12 @@
   "note": "No symbols tab, per Decisions 18 Dec"
  },
  "STU-090": {
-  "s": "not built",
-  "note": "Built the wrong plan set on 18 Dec; standard 1 year, 6 months, 3 months, 30 days still to do"
+  "s": "partial",
+  "note": "Year, 6 months, 3 months, 30 days, Proverbs a day; split by KJV word counts; 3 months and 30 days labelled big picture read-through. Books via build-your-own; topic plans wait for sourced theme data"
  },
  "STU-103": {
   "s": "partial",
-  "note": "Gospels in 30 days, Psalms in a month and Proverbs a day exist as plain plans; not yet Challenges"
+  "note": "Psalms in a month challenge. Mark in 30 days needs verse-range readings; Lent, Advent, shared plans, Circle goals and Year in the Word not built"
  },
  "STU-013": {
   "s": "partial",
@@ -230,5 +230,21 @@
  "NFR-012": {
   "s": "partial",
   "note": "Violet and gold design kit; light and dark"
+ },
+ "STU-091": {
+  "s": "partial",
+  "note": "Goal (Bible, OT, NT, book range), minutes a day, days off, name; reorder with up/down (tap alternative to drag); pause. No format mix (read/listen) yet"
+ },
+ "STU-092": {
+  "s": "partial",
+  "note": "Estimates from KJV words per chapter (scripts/word-counts.mjs) at a chosen pace (160/215/270 wpm). No per-version counts, Bible Brain audio durations or measured pace yet"
+ },
+ "STU-097": {
+  "s": "built",
+  "note": "Missed readings shown as one count with two choices: spread over the next 7 reading days (same end date) or move the end date"
+ },
+ "STU-098": {
+  "s": "built",
+  "note": "Busy week: a reading every other reading day for 7 days; end date moves out"
  }
 }

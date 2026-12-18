@@ -8,7 +8,8 @@ import { play } from '../lib/sound';
 import { notesFor, WRITTEN, type Perspective, type Custom } from '../lib/study/passages';
 import { meanwhileFor, pct, tickStep, yr, WORLD_SOURCES, type Meanwhile } from '../lib/study/world';
 import { familyOf, halfSibling, label, peopleIn, person, PEOPLE_SOURCES, type Person } from '../lib/study/people';
-import { planById, nextDay } from '../lib/study/plans';
+import { daysOf, firstUnread, fmtMin, isRead, markRead, minutes, newUserPlan, toDay } from '../lib/study/plans';
+import { usePlans } from '../lib/study/usePlans';
 import { Clamp, Fold, Sheet, notify, tap } from '../ui/kit';
 
 // Study session for ANY chapter (STU-010, STU-030–033, STU-040–044). Automatic lenses work everywhere:
@@ -133,9 +134,9 @@ export default function Study() {
   const { book, chapter } = r;
   const ref = `${book} ${chapter}`;
   const notes = notesFor(book, chapter);
-  const plan = planById(params.get('plan'));
+  const { byId, mine, save, wpm } = usePlans();
+  const plan = byId(params.get('plan'));
   const dayIx = Number(params.get('day') ?? -1);
-  const [progress, setProgress] = usePersist<Record<string, number[]>>('plans', {});
   const [step, setStep] = useState<(typeof STEPS)[number]>('THROUGH');
   const [lens, setLens] = useState<LensKey>('HISTORY');
   const [verses, setVerses] = useState<Verse[] | null>(null);
@@ -154,16 +155,18 @@ export default function Study() {
   const si = STEPS.indexOf(step);
   const era = eraOf(book, world);
   const open = (to: string, keep = true) => { tap(); const n = new URLSearchParams(keep ? params : undefined); n.set('ref', to); setParams(n); setPickOpen(false); setStep('THROUGH'); setLens('HISTORY'); window.scrollTo({ top: 0 }); };
-  const day = plan && dayIx >= 0 ? plan.days[dayIx] : null;
-  const done = plan ? progress[plan.id] ?? [] : [];
+  const up = plan ? mine[plan.id] : undefined;
+  const planDays = plan ? daysOf(plan, up) : [];
+  const day = plan && dayIx >= 0 ? planDays[dayIx] ?? null : null;
+  const dayRead = !!day && isRead(day, up);
   const finishDay = () => {
     if (!plan || !day) return;
-    const d = [...new Set([...done, dayIx])];
-    setProgress({ ...progress, [plan.id]: d }); play('achievement'); tap([10, 40, 20]);
-    const n = nextDay(plan, d);
-    if (n === null) { notify(`That's the whole plan. Well done, faithful reader.`); go('/study/plans'); return; }
-    notify(`Day ${dayIx + 1} done. Day ${n + 1} is ready when you are.`);
-    setParams({ ref: `${plan.days[n][0].book} ${plan.days[n][0].chapter}`, plan: plan.id, day: String(n) });
+    const next = markRead(day, up ?? newUserPlan(toDay(new Date())));
+    save(plan.id, next); play('achievement'); tap([10, 40, 20]);
+    const n = firstUnread(planDays, next);
+    if (n === null) { notify(`That's the whole plan. Well done, faithful reader.`); go(`/study/plans?plan=${plan.id}`); return; }
+    notify(`Day ${dayIx + 1}, done. Day ${n + 1} is ready when you are.`);
+    setParams({ ref: `${planDays[n][0].book} ${planDays[n][0].chapter}`, plan: plan.id, day: String(n) });
   };
   const hits = q.trim() ? parseRef(q).slice(0, 5) : [];
 
@@ -210,9 +213,9 @@ export default function Study() {
         </header>
 
         {plan && day && <div className="plan-bar">
-          <span className="plan-day">Day {dayIx + 1} of {plan.days.length}</span>
+          <span className="plan-day">Day {dayIx + 1} of {planDays.length} · {fmtMin(minutes(day, wpm))}</span>
           <div className="plan-chaps">{day.map((c) => { const id = `${c.book} ${c.chapter}`; return <button key={id} aria-current={id === ref || undefined} onClick={() => open(id)}>{day.length > 1 && c.book === day[0].book ? c.chapter : id}</button>; })}</div>
-          <button className="plan-done" onClick={finishDay}>{done.includes(dayIx) ? <><Check size={16} />Read</> : <><CalendarCheck size={16} />Mark day read</>}</button>
+          <button className="plan-done" onClick={finishDay}>{dayRead ? <><Check size={16} />Read</> : <><CalendarCheck size={16} />Mark day read</>}</button>
         </div>}
 
         <nav className="timeline" aria-label="Where am I? Bible timeline">
@@ -253,7 +256,7 @@ export default function Study() {
               <button key={v} className="chip" data-sound="none" aria-pressed={journal.share === v} onClick={() => { if (journal.share !== v) play('send'); setJournal({ ...journal, share: v }); }}>{l}</button>)}
           </fieldset>
           <p style={{ color: 'rgba(250,248,255,.6)' }}>Saved on this device only.</p>
-          {plan && day && !done.includes(dayIx) && <button className="btn-sunset" style={{ height: 56 }} onClick={finishDay}>Mark day {dayIx + 1} read</button>}
+          {plan && day && !dayRead && <button className="btn-sunset" style={{ height: 56 }} onClick={finishDay}>Mark day {dayIx + 1} read</button>}
         </section>}
       </div>
 

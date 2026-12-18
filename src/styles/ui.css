@@ -515,3 +515,30 @@ button.row:active:not(:disabled) { background: rgba(250,248,255,.06); }
 .day { min-height: 44px; border-radius: 10px; font: 600 13px var(--font-body); color: var(--text-secondary); background: rgba(250,248,255,.06); border: 1px solid rgba(250,248,255,.12); }
 .day[aria-pressed=true] { color: #1E1440; background: #F6C9A2; border-color: #F6C9A2; }
 .plan-row .row-label { display: flex; flex-direction: column; gap: 4px; }
+
+/* Reading plans and planner (STU-090 to STU-098) */
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-row .chip { min-height: 44px; min-width: 52px; padding: 0 14px; font-size: 15px; }
+.rest-days, .stack fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.book-range { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.book-range label, .stack > label { display: grid; gap: 6px; }
+.plan-sum, .catch-card { display: grid; gap: 10px; padding: 16px; margin: 4px 0 14px; text-align: left; }
+.plan-sum b, .catch-card b { font: 400 22px/1.2 var(--font-display); }
+.plan-sum span, .catch-card span { color: var(--text-secondary); font: 400 15px/1.5 var(--font-body); }
+.plan-sum small { color: #F6C9A2; font: 500 13px/1.4 var(--font-body); }
+.catch-card { border: 1px solid rgba(246,201,162,.35); }
+.note-card { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: rgba(247,178,103,.1); color: var(--text-secondary); font: 400 14px/1.5 var(--font-body); }
+.note-card svg { flex: none; margin-top: 3px; color: #F6C9A2; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-row > button { flex: 1 1 140px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.plan-actions { display: grid; gap: 10px; margin: 0 0 18px; }
+.order-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.order-list li { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 4px 6px 4px 14px; border-radius: 14px; background: rgba(250,248,255,.06); border: 1px solid rgba(250,248,255,.12); }
+.order-list li span { flex: 1; font: 400 15px/1.35 var(--font-body); }
+.order-list li b { color: #F6C9A2; font-weight: 600; margin-right: 6px; }
+.order-list .ibtn:disabled { opacity: .3; }
+.btn-ghost.danger { margin-top: 18px; color: #F4A3A3; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+.group .plan-row { height: auto; min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
+.rest-days .chip-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.rest-days .chip-row .chip { min-width: 0; padding: 0; font-size: 13px; }
+.plan-sum .btn-sunset, .scr-in > .btn-sunset.block { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; }

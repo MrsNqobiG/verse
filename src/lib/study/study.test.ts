@@ -1,23 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOOKS } from '../bible';
-import { PLANS, split, dayLabel, nextDay } from './plans';
 import { meanwhileFor, LANES } from './world';
 import { PEOPLE, peopleIn, familyOf, person } from './people';
-
-describe('plans', () => {
-  it('the year plan covers every chapter exactly once, in order', () => {
-    const all = PLANS.find((p) => p.id === 'bible-year')!.days.flat();
-    expect(all.length).toBe(BOOKS.reduce((n, [, c]) => n + c, 0));
-    expect(all[0]).toEqual({ book: 'Genesis', chapter: 1 });
-    expect(all.at(-1)).toEqual({ book: 'Revelation', chapter: 22 });
-  });
-  it('splits evenly and labels days', () => {
-    const d = split(Array.from({ length: 10 }, (_, i) => ({ book: 'X', chapter: i + 1 })), 3);
-    expect(d.map((x) => x.length)).toEqual([3, 4, 3]);
-    expect(dayLabel(d[1])).toBe('X 4–7');
-    expect(nextDay(PLANS[0], [0, 1, 3])).toBe(2);
-  });
-});
 
 describe('meanwhile in the world', () => {
   it('dates every chapter it can, and says so honestly when it cannot', () => {

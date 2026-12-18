@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { BOOKS } from '../bible';
+import { KJV_WORDS } from './wordcounts';
+import {
+  STANDARD, CHALLENGES, split, daysOf, minutes, words, chaptersOf, dayLabel, schedule, status, catchUp, busyWeek,
+  pause, resume, markRead, move, newUserPlan, buildPlan, daysFor, goalItems, endDate, addDays, migrateOld, key, type UserPlan,
+} from './plans';
+
+const T = '2027-01-04'; // a Monday
+const plan = (id: string) => [...STANDARD, ...CHALLENGES].find((p) => p.id === id)!;
+
+describe('word counts (STU-092)', () => {
+  it('line up with the chapters', () => {
+    expect(KJV_WORDS.length).toBe(BOOKS.reduce((n, [, c]) => n + c, 0));
+    expect(words({ book: 'Psalms', chapter: 117 })).toBeLessThan(40);   // the shortest chapter
+    expect(words({ book: 'Psalms', chapter: 119 })).toBeGreaterThan(2000); // the longest
+    expect(words({ book: 'Revelation', chapter: 22 })).toBeGreaterThan(300);
+    const total = KJV_WORDS.reduce((a, b) => a + b, 0);
+    expect(total).toBeGreaterThan(770_000); expect(total).toBeLessThan(800_000); // spec: KJV ≈ 780,000
+  });
+});
+
+describe('standard plans (STU-090)', () => {
+  it("match the spec's daily times at a steady pace", () => {
+    const avg = (id: string) => { const d = daysOf(plan(id)); return d.reduce((s, x) => s + minutes(x), 0) / d.length; };
+    expect(avg('bible-year')).toBeGreaterThan(9); expect(avg('bible-year')).toBeLessThan(11.5);
+    expect(avg('bible-6m')).toBeGreaterThan(18); expect(avg('bible-6m')).toBeLessThan(22);
+    expect(avg('bible-3m')).toBeGreaterThan(38); expect(avg('bible-3m')).toBeLessThan(46);
+    expect(avg('bible-30')).toBeGreaterThan(110); expect(avg('bible-30')).toBeLessThan(130);
+  });
+  it('cover every chapter once, in order, with no empty days', () => {
+    for (const p of [...STANDARD, ...CHALLENGES]) {
+      const d = daysOf(p);
+      expect(d.length).toBe(p.days);
+      expect(d.every((x) => x.length > 0)).toBe(true);
+      expect(d.flat()).toEqual(p.items);
+    }
+  });
+  it('label the speed plans as a big picture read-through', () => {
+    expect(STANDARD.filter((p) => p.bigPicture).map((p) => p.id)).toEqual(['bible-3m', 'bible-30']);
+  });
+  it('split by words, so Psalm 119 is a day on its own in Psalms in a month', () => {
+    expect(daysOf(plan('psalms-30')).find((d) => d.some((c) => c.chapter === 119))).toEqual([{ book: 'Psalms', chapter: 119 }]);
+  });
+  it('never leave a day empty when there are fewer chapters than days', () => {
+    const d = split(chaptersOf('Mark'), 30);
+    expect(d.length).toBe(16); expect(d.every((x) => x.length === 1)).toBe(true);
+    expect(dayLabel(d[0])).toBe('Mark 1');
+  });
+});
+
+describe('schedule', () => {
+  const days = daysOf(plan('proverbs-31'));
+  it('skips rest days', () => {
+    const s = schedule(days.length, newUserPlan(T, [0])); // Sundays off
+    expect(s[0]).toBe(T); expect(s[6]).toBe(addDays(T, 7)); // Sunday the 10th is skipped
+  });
+  it('shows a missed day as behind, never as a list, and catching up by moving the end date', () => {
+    const up = newUserPlan(T);
+    const later = addDays(T, 3);
+    const st = status(days, up, later);
+    expect(st.behind).toBe(3); expect(st.today).toEqual([3]);
+    const moved = catchUp(days, up, later, 'move');
+    const st2 = status(days, moved, later);
+    expect(st2.behind).toBe(0); expect(st2.today).toEqual([0]);
+    expect(st2.ends).toBe(addDays(st.ends!, 3));
+  });
+  it('spreads missed days over a week and keeps the end date', () => {
+    const up = newUserPlan(T); const later = addDays(T, 3);
+    const end = status(days, up, later).ends;
+    const spread = catchUp(days, up, later, 'spread');
+    const st = status(days, spread, later);
+    expect(st.behind).toBe(0); expect(st.ends).toBe(end);
+    const week = schedule(days.length, spread).filter((d) => d !== null && d >= later && d <= addDays(later, 6));
+    expect(week.length).toBe(7 + 3); // a week of readings plus the three missed ones
+  });
+  it('a busy week halves the pace and moves the end date', () => {
+    const up = newUserPlan(T);
+    const busy = busyWeek(up, T);
+    const s = schedule(days.length, busy);
+    expect(s[0]).toBe(T); expect(s[1]).toBe(addDays(T, 2));
+    expect(status(days, busy, T).ends! > status(days, up, T).ends!).toBe(true);
+  });
+  it('pausing hides the schedule; resuming starts again from the next unread day', () => {
+    let up: UserPlan = markRead(days[0], newUserPlan(T));
+    up = pause(up);
+    expect(status(days, up, addDays(T, 20)).behind).toBe(0);
+    up = resume(days, up, addDays(T, 20));
+    expect(status(days, up, addDays(T, 20)).today).toEqual([1]);
+  });
+});
+
+describe('build your own (STU-091)', () => {
+  it('works out the number of days from minutes a day', () => {
+    expect(daysFor(goalItems({ kind: 'bible' }), 10)).toBeGreaterThan(330);
+    expect(daysFor(goalItems({ kind: 'bible' }), 10)).toBeLessThan(400);
+    const p = buildPlan({ kind: 'books', from: 'Romans', to: 'Galatians' }, 15);
+    expect(p.items[0]).toEqual({ book: 'Romans', chapter: 1 }); expect(p.items.at(-1)).toEqual({ book: 'Galatians', chapter: 6 });
+    expect(p.title).toBe('Romans to Galatians');
+  });
+  it('a reversed range falls back to the first book', () => {
+    expect(goalItems({ kind: 'books', from: 'John', to: 'Mark' }).every((c) => c.book === 'John')).toBe(true);
+  });
+  it('reordering keeps progress, because progress is kept per chapter', () => {
+    const p = buildPlan({ kind: 'books', from: 'Romans' }, 5);
+    let up = markRead(daysOf(p)[0], newUserPlan(T));
+    up = move(p, up, 0, 2);
+    const d = daysOf(p, up);
+    expect(d[2]).toEqual(daysOf(p)[0]);
+    expect(d[2].every((c) => up.read.includes(key(c)))).toBe(true);
+  });
+  it('gives an end date that respects rest days', () => {
+    expect(endDate(5, [6, 0], T)).toBe(addDays(T, 4)); // Mon to Fri
+    expect(endDate(6, [6, 0], T)).toBe(addDays(T, 7)); // the next Monday
+  });
+});
+
+describe('moving old progress', () => {
+  it('turns old day numbers into chapters', () => {
+    const m = migrateOld({ 'proverbs-31': [0, 1], 'gospels-30': [0] }, T);
+    expect(m['proverbs-31'].read).toEqual(['Proverbs 1', 'Proverbs 2']);
+    expect(m['gospels-30']).toBeUndefined();
+  });
+});
