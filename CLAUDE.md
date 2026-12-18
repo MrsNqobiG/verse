@@ -1,0 +1,26 @@
+# Verse
+
+A Christian all-in-one app for a South African NPO. It was called "31" in the spec; the code folder is still `gab/`. React 19 + TypeScript + Vite PWA, Firebase (`verse-app-za`), Capacitor later.
+
+## Before building anything
+1. **Find every requirement that touches the feature.**
+   - `grep -i "<topic>" docs/spec/spec-ids.tsv` gives one line per spec ID with its status, milestone, section and text.
+   - Also search the full text: `docs/spec/31-product-spec.md` and `docs/spec/31-spec-updates-2026-12-16.md`.
+   - Section 13 of the spec says which IDs belong to which milestone.
+2. **Check `docs/spec/decisions.md`.** Where the user's later decisions differ from the spec, the decisions win.
+3. **For cross-cutting questions, ask the graph:** `graphify query "<question>"`. It covers the code, the spec and the decisions, and lives in `graphify-out/`. Run `/graphify . --update` after big changes.
+4. **After building, update `docs/spec/status.json`** and run `npm run spec`. That rebuilds `spec-ids.tsv` and the Obsidian vault in `docs/vault/`.
+
+## Rules (from spec section 0 and the user)
+- **No invented content.** Scripture, history and language data come from loaded corpora or named sources. Everything else stays a draft with a sources line until reviewed (PIPE-001).
+- Name spec IDs in code comments and reports.
+- Free or cheapest first: mark `COST_FLAG`. Anything a lawyer must check is marked `LEGAL_REVIEW`.
+- Accessibility is part of done (section 3.1).
+- Copy follows the user's voice examples, with no AI design tells.
+- **Git identity for this repo: MrsNqobiG <131915232+MrsNqobiG@users.noreply.github.com>** (user decision, 18 Dec 2026; matches spec rule 0.1.8). Set in the repo-local git config, with a credential helper that pushes as MrsNqobiG. No AI co-author lines (rule 0.1.8). Repo: github.com/MrsNqobiG/verse (private; nqobile-arch has write).
+
+## Commands
+- `npm run dev` starts the dev server.
+- `npm run check` runs tsc, eslint and vitest.
+- `npm run e2e` runs Playwright and axe checks.
+- `npm run spec` rebuilds the spec index and vault.

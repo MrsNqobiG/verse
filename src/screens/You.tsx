@@ -1,0 +1,180 @@
+import { useEffect, useRef, useState } from 'react';
+import { Avatar } from '../components/Avatar';
+import { useNavigate } from 'react-router-dom';
+import { SubHeader } from '../components/TopActions';
+import { usePersist } from '../lib/store';
+import { getSoundPrefs, play, setSoundPrefs } from '../lib/sound';
+import { cloudConfigured, deleteCloudAccount, googleSignIn, sendEmailLink, signOutCloud } from '../lib/cloud';
+import { useAccount } from '../lib/useAccount';
+import { lastSynced } from '../lib/sync';
+import { CONSENT_COPY, CONSENT_DEFAULTS, type Consents, eraseData, exportData, storedSummary } from '../lib/privacy';
+import { notify } from '../ui/kit';
+import { prepareNatural } from '../lib/naturalVoice';
+import { announceVoice, canHear, setVoice, voiceActive } from '../lib/a11y';
+import { NARRATORS } from '../lib/bible';
+
+type A11y = { dwell: boolean; big: boolean; theme: 'auto' | 'dark' | 'light' | 'sepia' };
+const THEMES: [A11y['theme'], string][] = [['auto', 'Automatic'], ['dark', 'Twilight'], ['light', 'Cloudlight'], ['sepia', 'Parchment']];
+
+function Toggle({ label, hint, on, set, disabled }: { label: string; hint?: string; on: boolean; set: (v: boolean) => void; disabled?: boolean }) {
+  return <div className="set-row">
+    <div><div className="set-label">{label}</div>{hint && <div className="set-hint">{hint}</div>}</div>
+    <button role="switch" className="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => set(!on)}><span /></button>
+  </div>;
+}
+
+/** You: profile, how Verse looks and sounds, and the privacy centre (POPIA access, consent, deletion). */
+export default function You() {
+  const go = useNavigate();
+  const [name, setName] = usePersist('name', '');
+  const [voiceOn, setVoiceOn] = useState(voiceActive());
+  useEffect(() => { const on = (e: Event) => setVoiceOn((e as CustomEvent<boolean>).detail); window.addEventListener('verse-voice-state', on); return () => window.removeEventListener('verse-voice-state', on); }, []);
+  const toggleVoice = (on: boolean) => { if (!setVoice(on, go, announceVoice)) notify('Voice control needs speech recognition. Try Chrome, Edge or Safari.'); };
+  const [a11y, setA11y] = usePersist<A11y>('a11y', { dwell: false, big: false, theme: 'auto' });
+  const [consents, setConsents] = usePersist<Consents>('consents', CONSENT_DEFAULTS);
+  const [sound, setSound] = useState(getSoundPrefs);
+  const [confirm, setConfirm] = useState(false);
+  const sum = storedSummary();
+  // Reading voice: the natural voice runs on the phone. It's a one-time download, then it works offline.
+  const [natural, setNatural] = usePersist('voice-natural', false);
+  const [ready] = usePersist('voice-ready', false);
+  const [dl, setDl] = useState<number | null>(null);
+  const [narrator, setNarrator] = usePersist<string>('narrator', 'souer');
+  const [human, setHuman] = usePersist('voice-human', false);
+  const sample = useRef<HTMLAudioElement | null>(null);
+  const hear = (n: string) => { setNarrator(n); sample.current?.pause(); const a = new Audio(`https://audio.bible.helloao.org/api/BSB/PSA/23/audio/${n}.mp3`); sample.current = a; a.play().catch(() => {}); setTimeout(() => a.pause(), 14000); };
+  useEffect(() => () => sample.current?.pause(), []);
+  const turnOnNatural = async (on: boolean) => {
+    if (!on) { setNatural(false); return; }
+    setNatural(true);
+    if (ready) return;
+    setDl(0);
+    const ok = await prepareNatural((p) => setDl(p));
+    setDl(null);
+    if (ok) { notify('Natural voice is ready. It works offline now.'); play('achievement'); }
+    else { setNatural(false); notify("The natural voice didn't download. Check your connection and try again."); }
+  };
+  const user = useAccount();
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [synced, setSynced] = useState(lastSynced);
+  useEffect(() => {
+    const onSync = () => setSynced(lastSynced());
+    window.addEventListener('verse-sync', onSync);
+    return () => { window.removeEventListener('verse-sync', onSync); };
+  }, []);
+  const attempt = async (fn: () => Promise<void>, fail: string) => {
+    setBusy(true);
+    try { await fn(); } catch (e) { const code = (e as { code?: string }).code ?? ''; if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') notify(fail); }
+    finally { setBusy(false); }
+  };
+  const sendLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    const addr = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) { notify('That email looks a little off. Check for a typo?'); return; }
+    attempt(async () => { await sendEmailLink(addr); setSent(addr); }, 'The link could not be sent. Check your connection and try again.');
+  };
+
+  const setConsent = async (k: keyof Consents, v: boolean) => {
+    if (k === 'sync' && v && !user) { notify('Sign in first, then backup is one tap away.'); return; }
+    if (k === 'reminders' && v && 'Notification' in window && Notification.permission !== 'granted') {
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') { notify('Notifications are blocked for Verse in your browser settings, so reminders cannot show.'); return; }
+    }
+    setConsents({ ...consents, [k]: v });
+  };
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([exportData()], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `verse-my-data-${new Date().toISOString().slice(0, 10)}.json` });
+    a.click(); URL.revokeObjectURL(url); notify('Your data is downloading. All yours, as it should be.');
+  };
+  const erase = async () => {
+    if (user) {
+      try { await deleteCloudAccount(); }
+      catch (e) {
+        setConfirm(false);
+        notify((e as { code?: string }).code === 'auth/requires-recent-login'
+          ? 'For your safety, sign out and sign in again, then delete. Nothing was deleted.'
+          : 'Your online backup could not be deleted. Check your connection and try again. Nothing was deleted.');
+        return;
+      }
+    }
+    eraseData(true); window.dispatchEvent(new CustomEvent('verse-store', { detail: '*' })); go('/welcome'); };
+  const sounds = (s: typeof sound) => { setSound(s); setSoundPrefs(s); };
+
+  return <div className="page bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner you">
+    <SubHeader title="YOU" />
+
+    <section className="glass set-card" aria-labelledby="h-profile">
+      <h2 id="h-profile" className="kicker">Profile</h2>
+      <div className="set-row">
+        <Avatar size={64} />
+        <label style={{ flex: 1 }}><span className="set-label">What do your friends call you?</span>
+          <input className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoComplete="given-name" /></label>
+      </div>
+    </section>
+
+    <section className="glass set-card" aria-labelledby="h-look">
+      <h2 id="h-look" className="kicker">Look and feel</h2>
+      <div className="set-row col"><div className="set-label">Theme</div>
+        <div className="seg" role="radiogroup" aria-label="Theme">{THEMES.map(([t, l]) =>
+          <button key={t} role="radio" aria-checked={a11y.theme === t} onClick={() => setA11y({ ...a11y, theme: t })}>{l}</button>)}</div></div>
+      <Toggle label="Larger text" hint="Makes reading text bigger across the app." on={a11y.big} set={(big) => setA11y({ ...a11y, big })} />
+      <Toggle label="Voice control" hint={canHear() ? 'Say “open Bible”, “go to Study” or “sounds off”. Listens only while this is on.' : 'Needs speech recognition, which this browser doesn’t have. Try Chrome, Edge or Safari.'} on={voiceOn} set={toggleVoice} disabled={!canHear()} />
+      <Toggle label="Dwell to click" hint="Rest the pointer on a button to press it. Helps if tapping is hard." on={a11y.dwell} set={(dwell) => setA11y({ ...a11y, dwell })} />
+      <Toggle label="Sounds" hint="Soft sounds when you tap, and a reward when you finish something." on={sound.on} set={(on) => { sounds({ ...sound, on }); if (on) play('toggleOn'); }} />
+      <Toggle label="Heart voice" hint={dl !== null ? `Downloading, ${Math.round(dl * 100)}%. Keep Verse open.` : ready ? 'One voice for everything in Verse. Runs on your phone and works offline.' : 'One voice for everything in Verse. Runs on your phone. One-time download of about 90 MB, best on Wi-Fi.'} on={(natural && ready) || dl !== null} set={turnOnNatural} disabled={dl !== null} />
+      {dl !== null && <div className="dl-bar" role="progressbar" aria-label="Natural voice download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(dl * 100)}><i style={{ transform: `scaleX(${dl})` }} /></div>}
+      <Toggle label="Human narrators for the Bible" hint="Real people reading the KJV and BSB instead of Heart. Their voices sound different from the rest of Verse." on={human} set={setHuman} />
+      {human && <div className="set-row col"><div className="set-label">Bible narrator</div>
+        <div className="seg" role="radiogroup" aria-label="Bible narrator">{NARRATORS.map(([id, nm]) =>
+          <button key={id} role="radio" aria-checked={narrator === id} onClick={() => hear(id)}>{nm.split(' ')[0]}</button>)}</div>
+        <div className="set-hint">{NARRATORS.find(([id]) => id === narrator)?.[2]}. Real people reading, for the Berean Standard Bible. Tap a name to hear Psalm 23.</div></div>}
+      <label className="set-row col"><span className="set-label">Sound volume</span>
+        <input type="range" min={0} max={100} step={5} value={Math.round(sound.volume * 100)} disabled={!sound.on}
+          onChange={(e) => sounds({ ...sound, volume: Number(e.target.value) / 100 })} onPointerUp={() => play('tap')} /></label>
+    </section>
+
+    {cloudConfigured() && <section className="glass set-card" aria-labelledby="h-account">
+      <h2 id="h-account" className="kicker">Account</h2>
+      {user === undefined ? <p className="set-hint">Checking…</p>
+        : user ? <>
+          <div className="set-row"><div><div className="set-label">Signed in</div><div className="set-hint">{user.email}</div></div>
+            <button className="btn-ghost" disabled={busy} onClick={() => attempt(signOutCloud, 'Could not sign out. Try again.')}>Sign out</button></div>
+          {consents.sync && <p className="set-hint" role="status">{synced ? `Backed up ${new Date(synced).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Backing up…'}</p>}
+        </>
+        : sent ? <p className="set-hint" role="status">We sent a sign-in link to {sent}. Open it on this device to finish. <button className="link-btn" onClick={() => setSent('')}>Use a different email</button></p>
+        : <>
+          <p className="set-hint">Totally optional. Sign in to back up your highlights, notes and plans and pick up on any device. Verse works fully without an account, no strings attached.</p>
+          <form className="set-row col" onSubmit={sendLink}>
+            <label><span className="set-label">Email</span>
+              <input className="field" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+            <div className="set-actions"><button className="btn-ghost" type="submit" disabled={busy}>Email me a sign-in link</button>
+              <button className="btn-ghost" type="button" disabled={busy} onClick={() => attempt(googleSignIn, 'Google sign-in did not work. Try again, or use the email link.')}>Continue with Google</button></div>
+          </form>
+        </>}
+    </section>}
+
+    <section className="glass set-card" aria-labelledby="h-privacy">
+      <h2 id="h-privacy" className="kicker">Privacy</h2>
+      <p className="set-hint" style={{ marginBottom: 8 }}>Everything Verse keeps is on this device: {sum.personal} saved settings and notes, and {sum.chapters} Bible chapters for offline reading (about {sum.kb} KB).{user && consents.sync ? ' A private copy of your settings and notes is backed up in Johannesburg.' : ''} You decide what else happens.</p>
+      {(Object.keys(CONSENT_COPY) as (keyof Consents)[]).map((k) =>
+        <Toggle key={k} label={CONSENT_COPY[k][0]} hint={CONSENT_COPY[k][1]} on={consents[k]} set={(v) => setConsent(k, v)} disabled={k === 'sync' && !user && !consents.sync} />)}
+      <div className="set-actions">
+        <button className="btn-ghost" onClick={download}>Download my data</button>
+        <button className="btn-ghost danger" onClick={() => setConfirm(true)}>Delete everything</button>
+      </div>
+      {confirm && <div className="confirm" role="alertdialog" aria-labelledby="del-t" aria-describedby="del-d">
+        <h3 id="del-t">Delete everything Verse keeps?</h3>
+        <p id="del-d">Your name, highlights, notes, prayers and settings will be erased from this device{user ? ', and your online backup and account will be deleted' : ''}. This can't be undone.</p>
+        <div className="set-actions"><button className="btn-ghost danger" onClick={erase}>Yes, delete it all</button><button className="btn-ghost" onClick={() => setConfirm(false)}>Keep my data</button></div>
+      </div>}
+    </section>
+
+    <section className="glass set-card" aria-labelledby="h-about">
+      <h2 id="h-about" className="kicker">About</h2>
+      <p className="set-hint">Verse is a non-profit Christian app. Bible text is public domain or openly licensed, served by the Free Use Bible API. Questions about your information: the information officer contact will be listed here before launch.</p>
+    </section>
+  </div></div>;
+}

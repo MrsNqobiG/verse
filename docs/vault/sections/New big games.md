@@ -1,0 +1,6 @@
+# New big games
+
+2 not built
+
+- [[GAM-026]] (not built) Jubilee (property-trading style, Appendix A.15) · 2–6 players, in-game shekels only (LEG-031). Board loops thr…
+- [[GAM-027]] (not built) Pilgrim's Road (life-journey style, Appendix A.16) · 2–6 players from "Setting Out" to "Home" drawing lots. Fo…

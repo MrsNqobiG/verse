@@ -1,0 +1,28 @@
+/* Finishing layer, loaded last. Rules from the vetted design checklists (impeccable, Apache-2.0; ibelick/skills, MIT),
+   adapted to Verse's brand: violet, white and gold, the kept mockups win any conflict. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-kerning: normal; overscroll-behavior-y: none; }
+/* Headings break into even lines; paragraphs avoid a lonely last word. */
+h1, h2, h3, .quiz-title, .res-name { text-wrap: balance; }
+p, .res-body, .set-hint, .hint, blockquote { text-wrap: pretty; }
+/* iOS zooms into any field under 16px; keep every input at 16px or more. */
+input, select, textarea { font-size: max(16px, 1em); }
+/* Numbers that change (counts, codes, progress, times) keep their width. */
+.meta, .tag-sm, [role=progressbar], .muted, .t1 span, .code input, time { font-variant-numeric: tabular-nums; }
+/* Real screen height on phones, below browser bars. */
+@supports (height: 100dvh) {
+  .splash, .today .sky { min-height: 100dvh; }
+  @media (min-width: 1024px) { .rail { height: 100dvh; } }
+}
+/* Brand-coloured selection. */
+::selection { background: rgba(247, 192, 138, .38); color: inherit; }
+/* A small, quick press response on things you tap. Uses the separate `scale` property so it never fights
+   buttons that are positioned with transform (the check-in words, the timeline). */
+button:not(:disabled), a, [role=button] { transition: scale .12s ease-out; }
+button:not(:disabled):active, a:active { scale: .97; }
+.v:active, .switch:active { scale: 1; }
+@media (prefers-reduced-motion: reduce) {
+  button, a, [role=button] { transition: none; }
+  button:not(:disabled):active, a:active { scale: 1; }
+  html { scroll-behavior: auto; }
+}

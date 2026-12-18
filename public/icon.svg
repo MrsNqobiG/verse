@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Verse app icon">
+  <rect width="512" height="512" rx="112" fill="#0A1028"/>
+  <g transform="translate(256 256) scale(.36) translate(-1010 -805)" fill="none" stroke="#F5A962" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M560 812C670 735 855 525 990 497C1020 492 1040 512 1055 518C1075 510 1095 490 1125 492C1165 495 1170 560 1140 610C1115 650 1080 660 1040 663C880 688 720 768 560 812C690 836 885 942 1040 947C1110 950 1140 1000 1130 1050C1120 1095 1080 1110 1030 1112C900 1108 800 1030 710 935C650 875 600 840 560 812ZM1140 730Q1226 810 1140 888M1213 665Q1347 810 1213 955M1283 600Q1467 810 1283 1020"/>
+  </g>
+</svg>

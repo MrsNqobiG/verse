@@ -1,0 +1,40 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { SubHeader } from '../components/TopActions';
+import { parseRef, refLabel } from '../lib/bible';
+
+// One search for the whole app: Bible references jump straight to the reader; everything else finds the right place.
+export const PLACES: [string, string, string][] = [
+  ['Today', '/today', 'verse of the day, check in, mood'],
+  ['Bible', '/bible', 'read, versions, compare, listen, highlights'],
+  ['Study', '/study', 'reading plans, timeline, maps, eras, notes'],
+  ['Content', '/content', 'watch, listen, music, podcasts, sermons'],
+  ['Prayer Wall', '/connect', 'pray, prayer requests, community'],
+  ['Play', '/connect/play', 'games, quiz, trivia'],
+  ['Notifications', '/notifications', 'alerts, reminders'],
+  ['You', '/you', 'profile, settings, theme, text size, sounds, privacy, delete my data, download my data'],
+];
+export function searchPlaces(q: string) {
+  const t = q.trim().toLowerCase(); if (!t) return [];
+  return PLACES.filter(([n, , k]) => n.toLowerCase().includes(t) || k.includes(t));
+}
+
+export default function Search() {
+  const go = useNavigate();
+  const [q, setQ] = useState('');
+  const refs = useMemo(() => parseRef(q), [q]);
+  const places = useMemo(() => searchPlaces(q), [q]);
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (refs[0]) go(`/bible?ref=${encodeURIComponent(refLabel(refs[0]))}`); else if (places[0]) go(places[0][1]); };
+  return <div className="page bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner">
+    <SubHeader title="SEARCH" />
+    <form role="search" onSubmit={submit} className="glass search-all">
+      <label className="sr-only" htmlFor="qa">Search Verse</label>
+      <input id="qa" className="field" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="John 3:16, prayer, settings…" autoComplete="off" />
+    </form>
+    <ul className="note-list" aria-live="polite">
+      {refs.map((r) => <li key={r.book}><button className="glass set-card note" onClick={() => go(`/bible?ref=${encodeURIComponent(refLabel(r))}`)}><span className="set-label">{refLabel(r)}</span><span className="set-hint">Open in the Bible</span></button></li>)}
+      {places.map(([n, to, k]) => <li key={to}><button className="glass set-card note" onClick={() => go(to)}><span className="set-label">{n}</span><span className="set-hint">{k}</span></button></li>)}
+      {q.trim() && !refs.length && !places.length && <li className="set-hint" style={{ padding: 12 }}>Nothing found for “{q}”. Try a Bible reference like Psalm 23.</li>}
+    </ul>
+  </div></div>;
+}

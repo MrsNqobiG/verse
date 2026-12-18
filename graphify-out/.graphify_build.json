@@ -1,0 +1,1 @@
+{"excludes": ["docs/vault/**", "docs/vault", "mockups/**", "mockups", "public/**", "public", "dist/**", "test-results/**", "docs/superpowers/**", "docs/spec/*.pdf", "docs/spec/spec-ids.tsv", "docs/spec/status.json", "graphify-out/**"]}

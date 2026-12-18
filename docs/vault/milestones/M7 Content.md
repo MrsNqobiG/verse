@@ -1,0 +1,49 @@
+# M7 Content
+
+1 mockup, 42 not built
+
+Sections: [[8.1 Watch]] · [[8.2 Shorts]] · [[8.3 Music]] · [[8.4 Podcasts]] · [[8.5 Gallery]] · [[8.6 Creators]] · [[8.7 Parties (all online)]] · [[8.8 Feed and engagement]]
+
+- [[MED-001]] (mockup) Live now and on demand (sermons, series, conferences, testimonies) via official YouTube/Facebook embeds.
+- [[MED-002]] (not built) Church channels link their existing YouTube/Facebook streams; live status detected via provider APIs where fre…
+- [[MED-003]] (not built) Search by church, preacher, theme, Bible verse, Bible book.
+- [[MED-004]] (not built) Automatic verse tagging of sermons using captions/transcripts and the Shazam detector (BIB-036).
+- [[MED-005]] (not built) Follow churches; service-time reminders; moderated live chat; reactions.
+- [[MED-006]] (not built) Big-screen / cast support.
+- [[MED-010]] (not built) Users upload vertical clips from churches and life groups: impactful moments, lessons, fun and funny moments. …
+- [[MED-011]] (not built) No self-promotion from anyone (churches, leaders, members). Upload guidance and a "self-promotion" report cate…
+- [[MED-012]] (not built) Captions required (auto-generated with on-device speech recognition, editable).
+- [[MED-013]] (not built) Length cap and client-side compression (ARC-005).
+- [[MED-014]] (not built) For You and Following feeds; video replies; reactions, comments, shares, saves.
+- [[MED-015]] (not built) Rights: churches can opt in ("our messages may be clipped"); takedown on request (LEG-015); small source credi…
+- [[MED-016]] (not built) DMs with safety rules (SAFE-004).
+- [[MED-020]] (not built) Official embedded players: YouTube Music (default, plays full tracks, syncs for parties) and Spotify (may play…
+- [[MED-021]] (not built) Christian music discovery hub: curated playlists, browse by theme, genre (gospel, worship, amapiano gospel, hi…
+- [[MED-022]] (not built) In-app play/open/share/dwell data drives recommendations (with consent).
+- [[MED-023]] (not built) Follow provider terms: no downloading, no ad removal, no audio extraction.
+- [[MED-030]] (not built) RSS-based podcast directory and player; follow, queue, share, chapters where available; discovery by theme.
+- [[MED-040]] (not built) Open to anyone. Still art, photography, fashion, sculpture, anything that uploads as an image.
+- [[MED-041]] (not built) Organised by theme (biblical scenes, worship, creation, lament, hope, grace, the cross, Christmas, Easter, lif…
+- [[MED-042]] (not built) Viewer filters: Traditional and Experimental lanes.
+- [[MED-043]] (not built) Sensitivity labels (classical nudity, graphic crucifixion imagery): blurred until tapped; hidden by default fo…
+- [[MED-044]] (not built) Originality attestation at upload; AI-generated art must be labelled (undisclosed AI art removed).
+- [[MED-045]] (not built) Strict takedown: report on everything; human review within a set time; repeat offenders removed.
+- [[MED-046]] (not built) Artist controls for share/download.
+- [[MED-047]] (not built) Curated features: artwork of the week; themed exhibitions ("Psalms in colour", Easter gallery).
+- [[MED-050]] (not built) One creator profile for musicians, artists, filmmakers, podcasters and church media teams.
+- [[MED-051]] (not built) Creator stats, follower milestones, featured-creator slots, playlist placements.
+- [[MED-060]] (not built) Watch Parties: synced playback of streams, sermons or Shorts playlists (YouTube IFrame Player API); chat; reac…
+- [[MED-061]] (not built) Listen Parties: synced shared queue; host as DJ or group votes on the next song; requests; reactions.
+- [[MED-062]] (not built) View Parties: host-guided exhibitions with everyone on the same artwork; Artist Talks (artist live Q&A); comme…
+- [[MED-063]] (not built) Anyone can host; public or invite link; scheduling, reminders, RSVP; can be part of Game Night lineups.
+- [[MED-064]] (not built) Host tools: mute, remove; minors protected (no private parties between adults and minors unless connected thro…
+- [[MED-065]] (not built) Chat + reactions at launch; voice/video rooms deferred (section 14).
+- [[MED-066]] (not built) Accessibility: captions, screen-reader-friendly chat, text alternatives to voice.
+- [[MED-070]] (not built) For You / Following across Shorts, music, art and podcasts.
+- [[MED-071]] (not built) Ranking signals: watch time, completion, replays, shares, saves, follows, comments, skips; freshness; user int…
+- [[MED-072]] (not built) Cold start from onboarding interests and first swipes.
+- [[MED-073]] (not built) Infinite scroll, autoplay, smooth cross-format swiping.
+- [[MED-074]] (not built) Habit loops: pushes (live now, new from follows, trending, your work getting plays); listening and creating st…
+- [[MED-075]] (not built) Growth loops: shares deep-link back; cross-section discovery (song → artist; clip → full stream; artwork → art…
+- [[MED-076]] (not built) Metrics: DAU/MAU, time spent, completion rate, shares per user, D1/D7/D30 retention.
+- [[MED-077]] (not built) Healthy minimum: under-18 protective defaults; no fake notifications; opt-in wellbeing tools (quiet hours, scr…
