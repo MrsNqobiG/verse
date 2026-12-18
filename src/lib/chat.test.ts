@@ -3,7 +3,7 @@ import { ageOn, blockedReason, joinBlock, type Group, type Profile } from './cha
 
 const adult: Profile = { by: 1990, bm: 1, name: 'Ana' };
 const teen: Profile = { by: new Date().getFullYear() - 15, bm: 1, name: 'Tia' };
-const g = (over: Partial<Group> = {}): Group => ({ id: 'g', kind: 'circle', name: 'C', church: 'Grace', owner: 'a', memberIds: ['a'], names: { a: 'A' }, teens: [], watchers: [], ...over });
+const g = (over: Partial<Group> = {}): Group => ({ id: 'g', kind: 'circle', name: 'C', church: 'Grace', owner: 'a', memberIds: ['a'], names: { a: 'A' }, teens: [], watchers: [], parents: {}, ...over });
 
 describe('chat rules in the app (mirror firestore.rules)', () => {
   it('works out age from month and year', () => {

@@ -45,3 +45,9 @@ Newest first. Each one names the spec IDs it changes.
 - Rules and app must ship together: reports from the new app fail against the old rules, and old cached apps can't file reports against the new rules until they update.
 - Every staff action writes an audit entry in the same step, and the rules refuse the action without it. Only super admins read the log.
 - Console lives at /admin in the same app, linked from You for staff only. LEGAL_REVIEW: evidence retention period and the path to report to SAPS / the Film and Publication Board (SAFE-006).
+
+## 18 Dec 2026: Chat account deletion clean-up (LEG-005, SAFE-004)
+- Deleting an account now removes the person's parent link, invite links, requests and approvals, whether they were the teen or the parent in them.
+- Groups record which parent each teen joined with. A parent stops watching a group once none of their teens is left in it.
+- A parent who deletes their account takes their teens out of the groups they watched, because nobody would be left to oversee them. The teens' own accounts stay.
+- Reports and sanctions are kept after an account is deleted, as safety records. LEGAL_REVIEW: how long to keep them (POPIA section 14).

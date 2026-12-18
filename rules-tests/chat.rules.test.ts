@@ -24,7 +24,7 @@ beforeEach(async () => {
 
 const group = (over: object = {}) => ({ kind: 'circle', name: 'Romans Circle', church: 'Grace Church', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, teens: [], watchers: [], at: new Date(), ...over });
 const teenJoin = (who: string, parent: string) => { const d = db(who); const b = writeBatch(d);
-    b.update(doc(d, 'groups/g1'), { memberIds: arrayUnion(who), [`names.${who}`]: who, teens: arrayUnion(who), watchers: arrayUnion(parent) });
+    b.update(doc(d, 'groups/g1'), { memberIds: arrayUnion(who), [`names.${who}`]: who, teens: arrayUnion(who), watchers: arrayUnion(parent), [`parents.${who}`]: parent });
     b.delete(doc(d, `approvals/${who}_g1`)); return b.commit(); };
 const linkTia = () => seed('guardians/tia', { parent: 'mom', token: 't', teenName: 'Tia' });
 
@@ -100,7 +100,7 @@ describe('groups', () => {
     await seed('groups/g1', group());
     await setDoc(doc(db('mom'), 'approvals/tia_g1'), { teen: 'tia', gid: 'g1', parent: 'mom', members: ['ana'] });
     await teenJoin('tia', 'mom');
-    await updateDoc(doc(db('mom'), 'groups/g1'), { memberIds: arrayRemove('tia'), teens: arrayRemove('tia'), 'names.tia': deleteField() });
+    await updateDoc(doc(db('mom'), 'groups/g1'), { memberIds: arrayRemove('tia'), teens: arrayRemove('tia'), 'names.tia': deleteField(), 'parents.tia': deleteField(), watchers: arrayRemove('mom') });
     await assertFails(teenJoin('tia', 'mom'));
   });
   it('stops a teen starting a group', async () => {
@@ -177,10 +177,62 @@ describe('own data (LEG-005)', () => {
   it('lets a second sibling join a group their parent already watches', async () => {
     await linkTia();
     await seed('guardians/tom', { parent: 'mom', token: 't2', teenName: 'Tom' });
-    await seed('groups/g1', group({ memberIds: ['ana', 'tia'], names: { ana: 'Ana', tia: 'Tia' }, teens: ['tia'], watchers: ['mom'] }));
+    await seed('groups/g1', group({ memberIds: ['ana', 'tia'], names: { ana: 'Ana', tia: 'Tia' }, teens: ['tia'], watchers: ['mom'], parents: { tia: 'mom' } }));
     await setDoc(doc(db('mom'), 'approvals/tom_g1'), { teen: 'tom', gid: 'g1', parent: 'mom', members: ['ana', 'tia'] });
     await assertSucceeds(teenJoin('tom', 'mom'));
   });
 });
 
 
+
+describe('cleanup when people leave (LEG-005, SAFE-004)', () => {
+  const withTia = (over: object = {}) => seed('groups/g1', group({ memberIds: ['ana', 'tia'], names: { ana: 'Ana', tia: 'Tia' }, teens: ['tia'], watchers: ['mom'], parents: { tia: 'mom' }, ...over }));
+  const out = (who: string, by: string, dropParent: boolean) => updateDoc(doc(db(by), 'groups/g1'), {
+    memberIds: arrayRemove(who), teens: arrayRemove(who), [`names.${who}`]: deleteField(), [`parents.${who}`]: deleteField(),
+    ...(dropParent ? { watchers: arrayRemove('mom') } : {}) });
+
+  it('records which parent a teen joined with', async () => {
+    await linkTia(); await seed('groups/g1', group());
+    await setDoc(doc(db('mom'), 'approvals/tia_g1'), { teen: 'tia', gid: 'g1', parent: 'mom', members: ['ana'] });
+    const d = db('tia'); const b = writeBatch(d);
+    b.update(doc(d, 'groups/g1'), { memberIds: arrayUnion('tia'), 'names.tia': 'Tia', teens: arrayUnion('tia'), watchers: arrayUnion('mom') });
+    b.delete(doc(d, 'approvals/tia_g1'));
+    await assertFails(b.commit()); // without parents.tia
+    await assertSucceeds(teenJoin('tia', 'mom'));
+  });
+  it('drops the parent from watchers when their last teen leaves, and only then', async () => {
+    await linkTia(); await withTia();
+    await assertFails(out('tia', 'tia', false));
+    await assertSucceeds(out('tia', 'tia', true));
+  });
+  it('keeps the parent while a sibling is still in', async () => {
+    await linkTia(); await seed('guardians/tom', { parent: 'mom', token: 't2', teenName: 'Tom' });
+    await withTia({ memberIds: ['ana', 'tia', 'tom'], names: { ana: 'Ana', tia: 'Tia', tom: 'Tom' }, teens: ['tia', 'tom'], parents: { tia: 'mom', tom: 'mom' } });
+    await assertFails(out('tia', 'tia', true));
+    await assertSucceeds(out('tia', 'tia', false));
+  });
+  it('drops the parent when they take their last teen out', async () => {
+    await linkTia(); await withTia();
+    await assertFails(out('tia', 'mom', false));
+    await assertSucceeds(out('tia', 'mom', true));
+  });
+  it('lets a teen find and delete their own links, requests and approvals', async () => {
+    await linkTia();
+    await seed('links/tk', { teen: 'tia', name: 'Tia' });
+    await seed('requests/tia_g1', { teen: 'tia', gid: 'g1', parent: 'mom', teenName: 'Tia', at: new Date() });
+    await seed('approvals/tia_g1', { teen: 'tia', gid: 'g1', parent: 'mom', members: ['ana'] });
+    for (const c of ['links', 'requests', 'approvals']) {
+      await assertSucceeds(getDocs(query(collection(db('tia'), c), where('teen', '==', 'tia'))));
+      await assertFails(getDocs(query(collection(db('tom'), c), where('teen', '==', 'tia'))));
+    }
+    await assertSucceeds(getDocs(query(collection(db('mom'), 'approvals'), where('parent', '==', 'mom'))));
+    await assertSucceeds(deleteDoc(doc(db('tia'), 'links/tk')));
+  });
+  it('lets a teen remove their parent link only as part of deleting their account', async () => {
+    await linkTia();
+    await assertFails(deleteDoc(doc(db('tia'), 'guardians/tia')));
+    const d = db('tia'); const b = writeBatch(d);
+    b.delete(doc(d, 'guardians/tia')); b.delete(doc(d, 'profiles/tia')); b.set(doc(d, 'profileGone/tia'), {});
+    await assertSucceeds(b.commit());
+  });
+});

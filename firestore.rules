@@ -71,6 +71,7 @@ service cloud.firestore {
     // ---- Parent link (LEG-004). The teen makes a one-time token; the parent redeems it from their own adult account.
     match /links/{token} {
       allow get: if signedIn();
+      allow list: if signedIn() && resource.data.teen == me();
       allow create: if signedIn() && isTeen(me())
         && request.resource.data.keys().hasOnly(['teen', 'name']) && request.resource.data.teen == me() && validName(request.resource.data.name);
       allow delete: if signedIn() && (resource.data.teen == me()
@@ -85,7 +86,9 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/links/$(request.resource.data.token)).data.teen == teen
         && !existsAfter(/databases/$(database)/documents/links/$(request.resource.data.token)) // the link works once
         && validName(request.resource.data.teenName);
-      allow delete: if signedIn() && resource.data.parent == me();
+      allow delete: if signedIn() && (resource.data.parent == me()
+        // A teen drops their parent link only as part of deleting their account (LEG-005).
+        || (me() == teen && existsAfter(/databases/$(database)/documents/profileGone/$(teen)) && !existsAfter(/databases/$(database)/documents/profiles/$(teen))));
     }
 
     // ---- Groups: a Partner (2 people) or a Circle (up to 12). The id is long and random; the link is the invite.
@@ -99,7 +102,7 @@ service cloud.firestore {
       allow list: if signedIn() && (me() in g().memberIds || me() in g().watchers);
 
       allow create: if signedIn() && hasProfile(me())
-        && n().keys().hasOnly(['kind', 'name', 'church', 'owner', 'memberIds', 'names', 'teens', 'watchers', 'at'])
+        && n().keys().hasOnly(['kind', 'name', 'church', 'owner', 'memberIds', 'names', 'teens', 'watchers', 'parents', 'at'])
         && n().kind in ['partner', 'circle']
         && n().name is string && n().name.size() >= 1 && n().name.size() <= 60
         && n().church is string && n().church.size() <= 80
@@ -107,7 +110,7 @@ service cloud.firestore {
         && n().names.keys().hasOnly([me()]) && validName(n().names[me()])
         && n().at == request.time && free(me())
         // Adults start groups; teens join them with a parent's yes (no group without that yes).
-        && isAdult(me()) && n().teens == [] && n().watchers == [];
+        && isAdult(me()) && n().teens == [] && n().watchers == [] && n().get('parents', {}) == {};
 
       allow update: if signedIn() && same(['kind', 'name', 'church', 'owner', 'at'])
         && (((adultJoins() || teenJoins()) && free(me())) || leaves() || guardianRemoves());
@@ -117,8 +120,16 @@ service cloud.firestore {
         return isAdult(me()) && !(me() in g().memberIds)
           && g().teens.size() == 0
           && joinsSelf()
-          && same(['teens', 'watchers']);
+          && same(['teens', 'watchers', 'parents']);
       }
+      // parents maps each teen to the parent they joined with, so a parent can be dropped once their last teen is out.
+      function p() { return g().get('parents', {}); }
+      function np() { return n().get('parents', {}); }
+      // After 'who' is out: their parent stops watching unless another of their teens is still in.
+      function watchersAfter(who) {
+        return n().watchers == ((who in p()) && !(p()[who] in np().values()) ? g().watchers.removeAll([p()[who]]) : g().watchers);
+      }
+      function outOfParents(who) { return np().diff(p()).affectedKeys().hasOnly([who]) && !(who in np()); }
       // A teen joins: church group, parent linked, and the parent approved exactly the members now in it.
       function teenJoins() {
         let ap = get(/databases/$(database)/documents/approvals/$(me() + '_' + gid)).data;
@@ -129,7 +140,8 @@ service cloud.firestore {
           && !existsAfter(/databases/$(database)/documents/approvals/$(me() + '_' + gid)) // a yes is used up by joining
           && joinsSelf()
           && n().teens == g().teens.concat([me()])
-          && n().watchers == (guardianOf(me()) in g().watchers ? g().watchers : g().watchers.concat([guardianOf(me())]));
+          && n().watchers == (guardianOf(me()) in g().watchers ? g().watchers : g().watchers.concat([guardianOf(me())]))
+          && np().diff(p()).affectedKeys().hasOnly([me()]) && np()[me()] == guardianOf(me());
       }
       function joinsSelf() {
         return n().memberIds == g().memberIds.concat([me()])
@@ -142,7 +154,7 @@ service cloud.firestore {
           && n().memberIds == g().memberIds.removeAll([me()])
           && n().names.diff(g().names).affectedKeys().hasOnly([me()]) && !(me() in n().names)
           && n().teens == g().teens.removeAll([me()])
-          && same(['watchers']);
+          && outOfParents(me()) && watchersAfter(me());
       }
       // A parent takes their teen out of a group. Parents never read messages.
       function guardianRemoves() {
@@ -152,7 +164,7 @@ service cloud.firestore {
           && n().memberIds == g().memberIds.removeAll(teen)
           && n().teens == g().teens.removeAll(teen)
           && n().names.diff(g().names).affectedKeys().hasOnly(teen) && !(teen[0] in n().names)
-          && same(['watchers']);
+          && outOfParents(teen[0]) && watchersAfter(teen[0]);
       }
 
       allow delete: if signedIn() && g().owner == me() && g().memberIds == [me()];
@@ -192,7 +204,7 @@ service cloud.firestore {
     // ---- Parent approvals. A teen asks; only their linked parent can approve, pinned to the members they saw.
     match /requests/{id} {
       allow get: if signedIn() && (resource.data.teen == me() || resource.data.parent == me());
-      allow list: if signedIn() && resource.data.parent == me();
+      allow list: if signedIn() && (resource.data.parent == me() || resource.data.teen == me());
       allow create: if signedIn() && id == me() + '_' + request.resource.data.gid
         && request.resource.data.keys().hasOnly(['teen', 'gid', 'parent', 'teenName', 'at'])
         && request.resource.data.teen == me() && hasGuardian(me())
@@ -201,7 +213,7 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.teen == me() || resource.data.parent == me());
     }
     match /approvals/{id} {
-      allow get: if signedIn() && (resource.data.teen == me() || resource.data.parent == me());
+      allow read: if signedIn() && (resource.data.teen == me() || resource.data.parent == me());
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['teen', 'gid', 'parent', 'members'])
         && id == request.resource.data.teen + '_' + request.resource.data.gid

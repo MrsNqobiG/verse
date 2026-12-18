@@ -5,7 +5,7 @@
 import { cloud } from './cloud';
 
 export type Profile = { by: number; bm: number; name: string };
-export type Group = { id: string; kind: 'partner' | 'circle'; name: string; church: string; owner: string; memberIds: string[]; names: Record<string, string>; teens: string[]; watchers: string[] };
+export type Group = { id: string; kind: 'partner' | 'circle'; name: string; church: string; owner: string; memberIds: string[]; names: Record<string, string>; teens: string[]; watchers: string[]; parents: Record<string, string> };
 export type Message = { id: string; from: string; text: string; at: number; ref?: string; hidden?: boolean };
 export type Sanction = { kind: 'warn' | 'suspend' | 'ban' | 'lifted'; until?: number; reason: string };
 export type Guardian = { parent: string; teenName: string };
@@ -31,7 +31,7 @@ export const inviteLink = (gid: string, origin = location.origin) => `${origin}/
 export const parentLink = (t: string, origin = location.origin) => `${origin}/connect/partners?parent=${t}`;
 
 const fs = () => Promise.all([cloud(), import('firebase/firestore')]);
-const asGroup = (id: string, d: Record<string, unknown>) => ({ id, ...d }) as Group;
+const asGroup = (id: string, d: Record<string, unknown>) => ({ parents: {}, ...d, id }) as Group;
 
 export async function getProfile(uid: string) {
   const [{ db }, f] = await fs();
@@ -81,7 +81,7 @@ export async function createGroup(uid: string, me: Profile, kind: Group['kind'],
   const id = token();
   await f.setDoc(f.doc(db, 'groups', id), {
     kind, name: name.trim(), church: church.trim(), owner: uid, memberIds: [uid], names: { [uid]: me.name },
-    teens: [], watchers: [], at: f.serverTimestamp(),
+    teens: [], watchers: [], parents: {}, at: f.serverTimestamp(),
   });
   return id;
 }
@@ -113,18 +113,24 @@ export async function joinGroup(g: Group, uid: string, me: Profile, guardian: Gu
   const base = { memberIds: f.arrayUnion(uid), [`names.${uid}`]: me.name };
   if (!isTeen(me) || !guardian) { await f.updateDoc(ref, base); return; }
   const b = f.writeBatch(db); // joining uses up the parent's yes, so a removed teen can't walk back in
-  b.update(ref, { ...base, teens: f.arrayUnion(uid), watchers: f.arrayUnion(guardian.parent) });
+  b.update(ref, { ...base, teens: f.arrayUnion(uid), watchers: f.arrayUnion(guardian.parent), [`parents.${uid}`]: guardian.parent });
   b.delete(f.doc(db, 'approvals', `${uid}_${g.id}`));
   await b.commit();
 }
-export async function leaveGroup(gid: string, uid: string) {
+/** Takes one person out. A teen's parent stops watching once none of their teens is left (SAFE-004). */
+async function takeOut(gid: string, who: string) {
   const [{ db }, f] = await fs();
-  await f.updateDoc(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), teens: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
+  const g = await getGroup(gid);
+  if (!g) return;
+  const parent = g.parents[who];
+  const stillWatching = !!parent && Object.entries(g.parents).some(([t, pp]) => t !== who && pp === parent);
+  await f.updateDoc(f.doc(db, 'groups', gid), {
+    memberIds: f.arrayRemove(who), teens: f.arrayRemove(who), [`names.${who}`]: f.deleteField(), [`parents.${who}`]: f.deleteField(),
+    ...(parent && !stillWatching ? { watchers: f.arrayRemove(parent) } : {}),
+  });
 }
-export async function removeTeen(gid: string, teen: string) {
-  const [{ db }, f] = await fs();
-  await f.updateDoc(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(teen), teens: f.arrayRemove(teen), [`names.${teen}`]: f.deleteField() });
-}
+export const leaveGroup = (gid: string, uid: string) => takeOut(gid, uid);
+export const removeTeen = (gid: string, teen: string) => takeOut(gid, teen);
 
 export async function askParent(uid: string, gid: string, me: Profile, guardian: Guardian) {
   const [{ db }, f] = await fs();
@@ -209,8 +215,18 @@ export async function deleteChat(uid: string) {
   for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs) {
     if (d.data().owner === uid && d.data().memberIds.length === 1) await f.deleteDoc(d.ref); else await leaveGroup(d.id, uid);
   }
-  for (const t of await myTeens(uid)) await f.deleteDoc(f.doc(db, 'guardians', t.teen));
+  // A parent leaving Verse takes their teens out of the groups they watch: nobody would be left to oversee them.
+  const teens = await myTeens(uid);
+  for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('watchers', 'array-contains', uid)))).docs) {
+    for (const t of teens) if ((d.data().teens as string[]).includes(t.teen)) await removeTeen(d.id, t.teen);
+  }
+  for (const t of teens) await f.deleteDoc(f.doc(db, 'guardians', t.teen));
+  // Links, requests and approvals, whether this person is the teen or the parent in them.
+  for (const [c, field] of [['links', 'teen'], ['requests', 'teen'], ['approvals', 'teen'], ['requests', 'parent'], ['approvals', 'parent']] as const) {
+    for (const d of (await f.getDocs(f.query(f.collection(db, c), f.where(field, '==', uid)))).docs) await f.deleteDoc(d.ref);
+  }
   const b = f.writeBatch(db); // an empty marker stops the profile being re-made with a new birth date
+  if ((await getGuardian(uid).catch(() => null))) b.delete(f.doc(db, 'guardians', uid)); // a teen's own parent link
   b.delete(f.doc(db, 'profiles', uid));
   b.set(f.doc(db, 'profileGone', uid), {});
   await b.commit();
