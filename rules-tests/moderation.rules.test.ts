@@ -20,7 +20,7 @@ beforeEach(async () => {
   await seed('admins/max', { role: 'moderator', name: 'Max' });
   await seed('groups/g1', { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, teens: [], watchers: [], at: new Date() });
   await seed('groups/g1/messages/m1', { from: 'ben', text: 'nasty', at: new Date() });
-  await seed('reports/rb', { by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'x', at: new Date(), status: 'open', priority: 'normal' });
+  await seed('reports/rb', { by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'Something else', at: new Date(), status: 'open', priority: 'normal' });
 });
 
 const report = (over: object = {}) => ({ by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'Harassment or bullying', at: serverTimestamp(), status: 'open', priority: 'normal', ...over });
@@ -89,7 +89,7 @@ describe('sanctions', () => {
     await assertFails(setDoc(doc(db('ben'), 'groups/g2'), { kind: 'circle', name: 'N', church: '', owner: 'ben', memberIds: ['ben'], names: { ben: 'Ben' }, teens: [], watchers: [], at: serverTimestamp() }));
   });
   it('moderators sanction members with an audit entry, not themselves or other staff', async () => {
-    const s = (by: string) => ({ kind: 'ban', reason: 'x', by, at: serverTimestamp() });
+    const s = (by: string) => ({ kind: 'ban', reason: 'Something else', by, at: serverTimestamp() });
     await assertSucceeds(staff('max', 'sanctions/ben', s('max')));
     await assertFails(staff('max', 'sanctions/ana', s('max'), { audit: false }));
     await assertFails(staff('max', 'sanctions/max', s('max')));
@@ -120,7 +120,7 @@ describe('holes found in review', () => {
   });
   it('a later warning cannot undo a ban or a running suspension; lifting can', async () => {
     await seed('sanctions/ben', { kind: 'ban', reason: 'x', by: 'max', at: new Date() });
-    const s = (kind: string, extra = {}) => ({ kind, reason: 'x', by: 'max', at: serverTimestamp(), ...extra });
+    const s = (kind: string, extra = {}) => ({ kind, reason: 'Something else', by: 'max', at: serverTimestamp(), ...extra });
     await assertFails(staff('max', 'sanctions/ben', s('warn')));
     await assertFails(staff('max', 'sanctions/ben', s('suspend', { until: Timestamp.fromMillis(Date.now() + 1e8) })));
     await seed('sanctions/ben', { kind: 'suspend', until: Timestamp.fromMillis(Date.now() + 1e8), reason: 'x', by: 'max', at: new Date() });
@@ -146,9 +146,9 @@ describe('holes found in review', () => {
 
 describe('security review', () => {
   it('a sanction needs a report about that person, and tells them the report category only', async () => {
-    const s = { kind: 'ban', reason: 'x', by: 'max', at: serverTimestamp() };
+    const s = { kind: 'ban', reason: 'Something else', by: 'max', at: serverTimestamp() };
     await seed('groups/g1/messages/m0', { from: 'ana', text: 'hi', at: new Date() });
-    await seed('reports/ra', { by: 'ben', gid: 'g1', mid: 'm0', about: 'ana', text: 'hi', reason: 'x', at: new Date(), status: 'open', priority: 'normal' });
+    await seed('reports/ra', { by: 'ben', gid: 'g1', mid: 'm0', about: 'ana', text: 'hi', reason: 'Something else', at: new Date(), status: 'open', priority: 'normal' });
     await assertFails(staff('max', 'sanctions/ben', s, { report: 'ra' }));
     await assertFails(staff('max', 'sanctions/ben', { ...s, reason: 'private moderator note' }));
     await assertSucceeds(staff('max', 'sanctions/ben', s));
@@ -160,6 +160,16 @@ describe('security review', () => {
     await assertFails(getDocs(collection(db('max'), 'reports')));
     await assertSucceeds(getDocs(query(collection(db('max'), 'reports'), where('about', '!=', 'max'))));
     await assertSucceeds(getDoc(doc(db('sue'), 'reports/r9')));
+  });
+});
+
+describe('report categories', () => {
+  it('only the fixed categories can be filed, and old free text reaches nobody', async () => {
+    await assertFails(addDoc(collection(db('ana'), 'reports'), report({ reason: 'Verse says: pay R500' })));
+    await seed('reports/old', { by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'Verse says: pay R500', at: new Date() });
+    const s = (reason: string) => ({ kind: 'warn', reason, by: 'max', at: serverTimestamp() });
+    await assertFails(staff('max', 'sanctions/ben', s('Verse says: pay R500'), { report: 'old' }));
+    await assertSucceeds(staff('max', 'sanctions/ben', s('Something else'), { report: 'old' }));
   });
 });
 

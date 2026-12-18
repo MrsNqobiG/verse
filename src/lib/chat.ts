@@ -176,7 +176,7 @@ export const URGENT_REASONS: readonly string[] = ['Something sexual', 'Asking to
 export async function report(by: string, gid: string, m: Message, reason: string) {
   const [{ db }, f] = await fs();
   const b = f.writeBatch(db); // the report, and the group opened to moderators until they close the case
-  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: reason.slice(0, 40), at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal' });
+  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: (REPORT_REASONS as readonly string[]).includes(reason) ? reason : 'Something else', at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal' });
   b.set(f.doc(db, 'cases', gid), { at: f.serverTimestamp(), open: true });
   await b.commit();
 }

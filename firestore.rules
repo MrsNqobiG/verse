@@ -213,6 +213,8 @@ service cloud.firestore {
     }
 
     // ---- Reports (SAFE-001, SAFE-002, ADM-001). Members report; only staff read. Priority follows the reason.
+    // The fixed report categories (REPORT_REASONS in src/lib/chat.ts). Only these ever reach a sanctioned person.
+    function reasons() { return ['Harassment or bullying', 'Something sexual', 'Asking to meet or move to another app', 'Scam or money', 'Hate speech', 'Violence or threats', 'Self-harm worry', 'Something else']; }
     function urgentReason(r) { return r in ['Something sexual', 'Asking to meet or move to another app', 'Violence or threats', 'Self-harm worry']; }
     match /reports/{id} {
       allow create: if signedIn()
@@ -223,7 +225,7 @@ service cloud.firestore {
         // The quote must be the real message from the real sender, so nobody can be framed.
         && get(/databases/$(database)/documents/groups/$(request.resource.data.gid)/messages/$(request.resource.data.mid)).data.from == request.resource.data.about
         && get(/databases/$(database)/documents/groups/$(request.resource.data.gid)/messages/$(request.resource.data.mid)).data.text == request.resource.data.text
-        && request.resource.data.reason is string && request.resource.data.reason.size() <= 40
+        && request.resource.data.reason in reasons()
         && request.resource.data.text is string && request.resource.data.text.size() <= 1000
         && request.resource.data.status == 'open'
         && request.resource.data.priority == (urgentReason(request.resource.data.reason) ? 'urgent' : 'normal');
@@ -273,7 +275,9 @@ service cloud.firestore {
     // never a moderator's private note (which stays in the audit log).
     function sanctionBacked(uid) {
       let rep = get(/databases/$(database)/documents/reports/$(auditOf().report)).data;
-      return rep.about == uid && (request.resource.data.kind == 'lifted' || request.resource.data.reason == rep.reason);
+      // Older reports may carry free text; those are shown as 'Something else'.
+      return rep.about == uid && (request.resource.data.kind == 'lifted'
+        || request.resource.data.reason == (rep.reason in reasons() ? rep.reason : 'Something else'));
     }
     function stillActive(s) { return s.kind == 'ban' || (s.kind == 'suspend' && s.until > request.time); }
     match /admins/{uid} {

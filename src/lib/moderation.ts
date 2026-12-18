@@ -1,7 +1,7 @@
 // Moderation console (ADM-001, SAFE-001, SAFE-002, SAFE-005). firestore.rules decide who can do what; every action
 // here writes its audit entry in the same batch, and the rules refuse the action without it.
 import { cloud } from './cloud';
-import { URGENT_REASONS, type Message, type Sanction } from './chat';
+import { REPORT_REASONS, URGENT_REASONS, type Message, type Sanction } from './chat';
 
 export type Role = 'super' | 'moderator';
 export type Report = { id: string; by: string; gid: string; mid: string; about: string; text: string; reason: string; at: number; status: 'open' | 'escalated' | 'closed'; priority: 'urgent' | 'normal'; outcome?: string; note?: string; handledBy?: string; handledAt?: number };
@@ -82,7 +82,7 @@ export async function sanctionOf(who: string): Promise<Sanction | null> {
 export async function sanction(uid: string, r: Report, kind: 'warn' | 'suspend' | 'ban' | 'lifted', note?: string, days = 7) {
   const [{ db }, f] = await fs();
   const ref = f.doc(db, 'sanctions', r.about);
-  const report = r.id, reason = kind === 'lifted' ? 'Lifted after review' : r.reason;
+  const report = r.id, reason = kind === 'lifted' ? 'Lifted after review' : (REPORT_REASONS as readonly string[]).includes(r.reason) ? r.reason : 'Something else';
   await audited(uid, kind, ref.path, note || undefined, (b, audit, now) => b.set(ref, {
     kind, reason, by: uid, at: now, audit, ...(kind === 'suspend' ? { until: f.Timestamp.fromMillis(Date.now() + days * 86_400_000) } : {}),
   }), report);
