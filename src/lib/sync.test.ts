@@ -67,3 +67,38 @@ describe('claiming a shared device', () => {
     expect(JSON.parse(m.get('verse:sync-meta')!).uid).toBe('b');
   });
 });
+
+describe('startSync never wipes a backup', () => {
+  const env = (init: Record<string, string>) => {
+    const m = new Map(Object.entries(init));
+    vi.stubGlobal('localStorage', new Proxy({ getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) },
+      { ownKeys: (o) => [...Reflect.ownKeys(o), ...m.keys()], getOwnPropertyDescriptor: (o, k) => (m.has(k as string) ? { enumerable: true, configurable: true, value: m.get(k as string) } : Reflect.getOwnPropertyDescriptor(o, k)) }));
+    vi.stubGlobal('window', { dispatchEvent: () => true, addEventListener: () => {}, removeEventListener: () => {}, setTimeout, });
+    vi.stubGlobal('CustomEvent', class { constructor(public type: string, public init?: unknown) {} });
+    return m;
+  };
+  it('pulls and merges before the first push, even with signed-out changes', async () => {
+    const cloud = await import('./cloud'); const { startSync } = await import('./sync');
+    env({ 'verse:plans': '"new phone"', 'verse:sync-meta': '{"uid":"a","dirty":true}' });
+    vi.mocked(cloud.pullBackup).mockResolvedValueOnce({ data: { journal: '"years of notes"' }, updatedAt: 1 });
+    vi.mocked(cloud.pushBackup).mockClear();
+    await startSync('a');
+    expect(vi.mocked(cloud.pushBackup).mock.calls[0][1]).toEqual({ plans: '"new phone"', journal: '"years of notes"' });
+  });
+  it('does not push when the pull fails', async () => {
+    const cloud = await import('./cloud'); const { startSync } = await import('./sync');
+    env({ 'verse:sync-meta': '{"uid":"a"}' });
+    vi.mocked(cloud.pullBackup).mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(cloud.pushBackup).mockClear();
+    await startSync('a');
+    expect(cloud.pushBackup).not.toHaveBeenCalled();
+  });
+  it('pushes local changes without pulling once this device has backed up as this person', async () => {
+    const cloud = await import('./cloud'); const { startSync } = await import('./sync');
+    env({ 'verse:plans': '"edited offline"', 'verse:sync-meta': '{"uid":"a","dirty":true,"at":5}' });
+    vi.mocked(cloud.pullBackup).mockClear(); vi.mocked(cloud.pushBackup).mockClear();
+    await startSync('a');
+    expect(cloud.pullBackup).not.toHaveBeenCalled();
+    expect(vi.mocked(cloud.pushBackup).mock.calls[0][1]).toEqual({ plans: '"edited offline"' });
+  });
+});

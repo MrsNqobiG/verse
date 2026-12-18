@@ -83,13 +83,18 @@ export function afterSignOut() {
 
 let stop: (() => void) | null = null;
 
-/** Start syncing for this person, after claimDevice. Unsaved changes win; otherwise the backup is pulled first. */
+/** Start syncing for this person, after claimDevice. The backup is only ever written once this device holds
+ *  everything in it: either this device has backed up as this person before (so its unsaved changes are newer),
+ *  or the backup has just been pulled and merged in. A failed pull never leads to a push, so an empty or new
+ *  phone can't overwrite someone's backup. */
 export async function startSync(uid: string) {
   stopSync();
-  if (readMeta().uid !== uid) return;
+  const meta = readMeta();
+  if (meta.uid !== uid) return;
+  let ready = !!meta.at && !!meta.dirty;
   let timer: number | undefined;
   const push = async () => {
-    try { if (readMeta().uid !== uid) return; await pushBackup(uid, snapshot()); writeMeta({ uid, dirty: false, at: Date.now() }); }
+    try { if (!ready || readMeta().uid !== uid) return; await pushBackup(uid, snapshot()); writeMeta({ uid, dirty: false, at: Date.now() }); }
     catch { /* offline: stays dirty and is pushed next time */ }
   };
   const onStore = (e: Event) => {
@@ -99,11 +104,12 @@ export async function startSync(uid: string) {
   };
   window.addEventListener('verse-store', onStore);
   stop = () => { clearTimeout(timer); window.removeEventListener('verse-store', onStore); };
-  if (!readMeta().dirty) {
+  if (!ready) {
     try {
       const remote = await pullBackup(uid);
-      if (remote) for (const k of apply(remote.data)) window.dispatchEvent(new CustomEvent('verse-store', { detail: k }));
-    } catch { /* offline: carry on with local data */ }
+      if (remote) announce(apply(remote.data));
+      ready = true;
+    } catch { return; /* offline: try again next time sync starts; nothing is written meanwhile */ }
   }
   await push();
 }
