@@ -56,6 +56,8 @@ export default function You() {
     else { setNatural(false); notify("The natural voice didn't download. Check your connection and try again."); }
   };
   const user = useAccount();
+  const [staff, setStaff] = useState(false);
+  useEffect(() => { if (user) import('../lib/moderation').then((m) => m.roleOf(user.uid)).then((r) => setStaff(!!r)); else setStaff(false); }, [user]);
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState('');
   const [busy, setBusy] = useState(false);
@@ -113,6 +115,7 @@ export default function You() {
   return <div className="page bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner you">
     <SubHeader title="YOU" />
 
+    {staff && <button className="btn block staff-link" onClick={() => go('/admin')}>Open the moderation console</button>}
     <section className="glass set-card" aria-labelledby="h-profile">
       <h2 id="h-profile" className="kicker">Profile</h2>
       <div className="set-row">

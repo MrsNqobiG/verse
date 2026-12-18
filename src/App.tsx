@@ -8,6 +8,7 @@ import Plans from './screens/Plans';
 import Planner from './screens/Planner';
 import Focus from './screens/Focus';
 import Partners from './screens/Partners';
+import Admin from './screens/Admin';
 import Content from './screens/Content';
 import Connect from './screens/Connect';
 import Play from './screens/Play';
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="/connect" element={<Connect />} />
         <Route path="/connect/play" element={<Play />} />
         <Route path="/connect/partners" element={<Partners />} />
+        <Route path="/admin" element={<Admin />} />
         <Route path="/connect/needs" element={<Navigate to="/connect" replace />} />
         <Route path="/connect/pulse" element={<Navigate to="/connect" replace />} />
         <Route path="/you" element={<You />} />

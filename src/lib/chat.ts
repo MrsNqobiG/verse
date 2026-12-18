@@ -6,7 +6,8 @@ import { cloud } from './cloud';
 
 export type Profile = { by: number; bm: number; name: string };
 export type Group = { id: string; kind: 'partner' | 'circle'; name: string; church: string; owner: string; memberIds: string[]; names: Record<string, string>; teens: string[]; watchers: string[] };
-export type Message = { id: string; from: string; text: string; at: number; ref?: string };
+export type Message = { id: string; from: string; text: string; at: number; ref?: string; hidden?: boolean };
+export type Sanction = { kind: 'warn' | 'suspend' | 'ban' | 'lifted'; until?: number; reason: string };
 export type Guardian = { parent: string; teenName: string };
 export type Request = { id: string; teen: string; gid: string; parent: string; teenName: string };
 
@@ -157,8 +158,8 @@ export async function watchMessages(gid: string, cb: (m: Message[]) => void, fai
   const [{ db }, f] = await fs();
   const q = f.query(f.collection(db, 'groups', gid, 'messages'), f.orderBy('at', 'desc'), f.limit(100));
   return f.onSnapshot(q, (s) => cb(s.docs.map((d) => {
-    const x = d.data({ serverTimestamps: 'estimate' }) as { from: string; text: string; at: { toMillis(): number }; ref?: string };
-    return { id: d.id, from: x.from, text: x.text, ref: x.ref, at: x.at?.toMillis?.() ?? Date.now() };
+    const x = d.data({ serverTimestamps: 'estimate' }) as { from: string; text: string; at: { toMillis(): number }; ref?: string; hidden?: boolean };
+    return { id: d.id, from: x.from, text: x.text, ref: x.ref, hidden: x.hidden, at: x.at?.toMillis?.() ?? Date.now() };
   }).reverse()), fail);
 }
 export async function send(gid: string, uid: string, text: string, ref?: string) {
@@ -170,10 +171,26 @@ export async function unsend(gid: string, mid: string) {
   await f.deleteDoc(f.doc(db, 'groups', gid, 'messages', mid));
 }
 export const REPORT_REASONS = ['Harassment or bullying', 'Something sexual', 'Asking to meet or move to another app', 'Scam or money', 'Hate speech', 'Violence or threats', 'Self-harm worry', 'Something else'] as const;
+/** SAFE-002: the urgent queue covers child safety, violence and self-harm. Must match urgentReason() in firestore.rules. */
+export const URGENT_REASONS: readonly string[] = ['Something sexual', 'Asking to meet or move to another app', 'Violence or threats', 'Self-harm worry'];
 export async function report(by: string, gid: string, m: Message, reason: string) {
   const [{ db }, f] = await fs();
-  await f.addDoc(f.collection(db, 'reports'), { by, gid, mid: m.id, about: m.from, text: m.text, reason: reason.slice(0, 40), at: f.serverTimestamp() });
+  const b = f.writeBatch(db); // the report, and the group opened to moderators until they close the case
+  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: reason.slice(0, 40), at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal' });
+  b.set(f.doc(db, 'cases', gid), { at: f.serverTimestamp(), open: true });
+  await b.commit();
 }
+/** This person's own warning, suspension or ban, if any (SAFE-005). */
+export async function mySanction(uid: string): Promise<Sanction | null> {
+  const [{ db }, f] = await fs();
+  try {
+    const s = await f.getDoc(f.doc(db, 'sanctions', uid));
+    if (!s.exists()) return null;
+    const d = s.data() as { kind: Sanction['kind']; until?: { toMillis(): number }; reason: string };
+    return { kind: d.kind, reason: d.reason, until: d.until?.toMillis() };
+  } catch { return null; }
+}
+export const blocks = (s: Sanction | null, now = Date.now()) => !!s && (s.kind === 'ban' || (s.kind === 'suspend' && (s.until ?? 0) > now));
 
 /** LEG-005: what Verse holds about this person in chat, for the "download my data" file. */
 export async function exportChat(uid: string) {

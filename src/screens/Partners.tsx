@@ -7,8 +7,8 @@ import { cloudConfigured } from '../lib/cloud';
 import { CONSENT_DEFAULTS, type Consents } from '../lib/privacy';
 import {
   CAP, REPORT_REASONS, acceptParentLink, ageOn, approve, askParent, blockedReason, createGroup, createProfile, decline, getGroup, getGuardian, getProfile,
-  hasAsked, inviteLink, isApproved, isTeen, joinBlock, joinGroup, leaveGroup, makeParentLink, myTeens, parentLink, readParentLink, removeTeen, report,
-  send, unsend, watchGroups, watchMessages, watchRequests, type Group, type Guardian, type Message, type Profile, type Request,
+  blocks as stopsChat, hasAsked, inviteLink, mySanction, isApproved, isTeen, joinBlock, joinGroup, leaveGroup, makeParentLink, myTeens, parentLink, readParentLink, removeTeen, report,
+  send, unsend, watchGroups, watchMessages, watchRequests, type Group, type Guardian, type Message, type Profile, type Request, type Sanction,
 } from '../lib/chat';
 import { Head, Row, Seg, Sheet, notify, tap, TitleBar } from '../ui/kit';
 
@@ -105,13 +105,30 @@ function Setup({ uid, onDone }: { uid: string; onDone: (p: Profile) => void }) {
   </form>;
 }
 
+/** SAFE-005: tell people plainly when a moderator has acted on their account. */
+function useSanction(uid: string) {
+  const [s, setS] = useState<Sanction | null>(null);
+  useEffect(() => { mySanction(uid).then(setS); }, [uid]);
+  return s;
+}
+function SanctionNote({ s }: { s: Sanction | null }) {
+  if (!s || s.kind === 'lifted' || (s.kind === 'suspend' && (s.until ?? 0) < Date.now())) return null;
+  const why = s.reason ? ` Reason: ${s.reason}` : '';
+  return <p className="note-card" role="status"><Flag size={16} aria-hidden="true" />{s.kind === 'warn'
+    ? `A moderator sent you a warning about something in chat.${why}`
+    : s.kind === 'suspend' ? `Your chat is paused until ${new Date(s.until!).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.${why}`
+    : `Your chat has been closed by the Verse team.${why}`}</p>;
+}
+
 function Home({ uid, me, guardian }: P) {
   const go = useNavigate();
   const [groups, setGroups] = useState<Group[] | null>(null);
+  const sanction = useSanction(uid);
   const teen = isTeen(me);
   useEffect(() => { let off: (() => void) | undefined; watchGroups(uid, 'memberIds', setGroups, fail(OFFLINE)).then((f) => { off = f; }).catch(fail(OFFLINE)); return () => off?.(); }, [uid]);
   return <div className="scr"><div className="scr-in">
     <TitleBar title="Partners" lead={back(go, '/connect')} />
+    <SanctionNote s={sanction} />
     {teen && <TeenLink uid={uid} me={me} guardian={guardian} />}
     <div className="stack">
       <Head icon={Users} title="Your groups" />
@@ -302,6 +319,8 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const [reporting, setReporting] = useState<Message | null>(null);
   const [blocks, setBlocks] = usePersist<string[]>('chat-blocks', []);
   const end = useRef<HTMLDivElement>(null);
+  const sanction = useSanction(uid);
+  const muted = stopsChat(sanction);
   useEffect(() => { getGroup(gid).then(setG).catch(() => setG(null)); }, [gid]);
   useEffect(() => {
     if (!g || !g.memberIds.includes(uid)) return;
@@ -337,14 +356,17 @@ function Thread({ uid, gid }: P & { gid: string }) {
       {shown.length === 0 && <p className="empty">Nothing yet. Start with what you're reading, or ask how they're really doing.</p>}
       {shown.map((m) => <div key={m.id} className={`bubble ${m.from === uid ? 'mine' : ''}`}>
         {m.from !== uid && <b className="bubble-from">{g.names[m.from] ?? 'Former member'}</b>}
-        {m.ref && <span className="chip2 gold"><BookOpen size={12} aria-hidden="true" />{m.ref}</span>}
-        <p>{m.text}</p>
+        {m.hidden ? <p className="removed">Removed by a moderator.</p> : <>
+          {m.ref && <span className="chip2 gold"><BookOpen size={12} aria-hidden="true" />{m.ref}</span>}
+          <p>{m.text}</p>
+        </>}
         <span className="bubble-meta"><time dateTime={new Date(m.at).toISOString()}>{new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
-          <button className="ibtn sm" aria-label="Message options" onClick={() => setMenu(m)}><MoreHorizontal size={16} /></button></span>
+          {!m.hidden && <button className="ibtn sm" aria-label="Message options" onClick={() => setMenu(m)}><MoreHorizontal size={16} /></button>}</span>
       </div>)}
       <div ref={end} />
     </div>
-    <form className="composer" onSubmit={post}>
+    <SanctionNote s={sanction} />
+    {!muted && <form className="composer" onSubmit={post}>
       {addRef && <div className="composer-ref"><BookOpen size={14} aria-hidden="true" /><input aria-label="Passage" placeholder="Romans 8" maxLength={40} value={ref} onChange={(e) => setRef(e.target.value)} />
         <button type="button" className="ibtn sm" aria-label="Remove passage" onClick={() => { setAddRef(false); setRef(''); }}><X size={14} /></button></div>}
       {problem && <p className="row-sub warn" role="alert">{problem}</p>}
@@ -354,7 +376,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
         <button className="ibtn send" aria-label="Send" disabled={!text.trim() || !!problem}><Send size={20} /></button>
       </div>
-    </form>
+    </form>}
 
     <Sheet open={!!menu} onClose={() => setMenu(null)} title="Message" icon={MoreHorizontal}>
       {menu && <div className="group">

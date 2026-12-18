@@ -1,0 +1,164 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { Timestamp, addDoc, collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
+
+// Moderation console (ADM-001, SAFE-001, SAFE-002, SAFE-005): staff roles, audit trail, sanctions, evidence access.
+let env: RulesTestEnvironment;
+const Y = new Date().getFullYear();
+const db = (uid: string) => env.authenticatedContext(uid).firestore();
+const seed = (path: string, data: object) => env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), path), data); });
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-verse', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8085 } });
+});
+afterAll(async () => { await env?.cleanup(); });
+beforeEach(async () => {
+  await env.clearFirestore();
+  for (const [u, by] of [['ana', Y - 30], ['ben', Y - 40], ['sue', Y - 50], ['max', Y - 35]] as const) await seed(`profiles/${u}`, { by, bm: 1, name: u });
+  await seed('admins/sue', { role: 'super', name: 'Sue' });
+  await seed('admins/max', { role: 'moderator', name: 'Max' });
+  await seed('groups/g1', { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, teens: [], watchers: [], at: new Date() });
+  await seed('groups/g1/messages/m1', { from: 'ben', text: 'nasty', at: new Date() });
+});
+
+const report = (over: object = {}) => ({ by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'Harassment or bullying', at: serverTimestamp(), status: 'open', priority: 'normal', ...over });
+async function staff(uid: string, path: string, data: Record<string, unknown>, opts: { audit?: boolean; update?: boolean; target?: string; action?: string; report?: string } = {}) {
+  const d = db(uid); const b = writeBatch(d); const a = doc(collection(d, 'audit'));
+  if (opts.audit !== false) b.set(a, { by: uid, action: opts.action ?? (data.kind as string) ?? 'test', target: opts.target ?? path, at: serverTimestamp(), ...(opts.report ? { report: opts.report } : {}) });
+  const body = { ...data, audit: a.id };
+  if (opts.update) b.update(doc(d, path), body); else b.set(doc(d, path), body);
+  return b.commit();
+}
+
+describe('reports', () => {
+  it('members file them with the right priority; others cannot', async () => {
+    await assertSucceeds(addDoc(collection(db('ana'), 'reports'), report()));
+    await assertFails(addDoc(collection(db('ana'), 'reports'), report({ reason: 'Something sexual', priority: 'normal' })));
+    await assertSucceeds(addDoc(collection(db('ana'), 'reports'), report({ reason: 'Something sexual', priority: 'urgent' })));
+    await assertFails(addDoc(collection(db('sue'), 'reports'), report({ by: 'sue' })));
+    await assertFails(addDoc(collection(db('ana'), 'reports'), report({ status: 'closed' })));
+  });
+  it('only staff can read them', async () => {
+    await seed('reports/r1', { ...report(), at: new Date() });
+    await assertFails(getDoc(doc(db('ana'), 'reports/r1')));
+    await assertSucceeds(getDoc(doc(db('max'), 'reports/r1')));
+    await assertSucceeds(getDocs(collection(db('max'), 'reports')));
+  });
+  it('staff close them only with an audit entry', async () => {
+    await seed('reports/r1', { ...report(), at: new Date() });
+    const body = { status: 'closed', outcome: 'removed', handledBy: 'max', handledAt: serverTimestamp() };
+    await assertFails(staff('max', 'reports/r1', body, { audit: false, update: true }));
+    await assertSucceeds(staff('max', 'reports/r1', body, { update: true }));
+    await assertFails(staff('ana', 'reports/r1', { ...body, handledBy: 'ana' }, { update: true }));
+  });
+});
+
+describe('evidence', () => {
+  it('opens a group\'s messages to moderators only while a case is open', async () => {
+    await assertFails(getDocs(collection(db('max'), 'groups/g1/messages')));
+    await assertSucceeds(setDoc(doc(db('ana'), 'cases/g1'), { at: serverTimestamp(), open: true }));
+    await assertSucceeds(getDocs(collection(db('max'), 'groups/g1/messages')));
+    await assertFails(setDoc(doc(db('sue'), 'cases/g1'), { at: serverTimestamp(), open: true }));
+    await assertSucceeds(staff('max', 'cases/g1', { at: serverTimestamp(), open: false }));
+    await assertFails(getDocs(collection(db('max'), 'groups/g1/messages')));
+  });
+  it('lets a moderator remove and restore a message, never edit it', async () => {
+    await seed('cases/g1', { at: new Date(), open: true });
+    await seed('reports/r1', { ...report(), at: new Date() });
+    await assertSucceeds(staff('max', 'groups/g1/messages/m1', { hidden: true, text: '' }, { update: true, report: 'r1' }));
+    await assertSucceeds(staff('max', 'groups/g1/messages/m1', { hidden: false, text: 'nasty' }, { update: true, report: 'r1' }));
+    await assertFails(staff('max', 'groups/g1/messages/m1', { text: 'edited' }, { update: true }));
+    await assertFails(updateDoc(doc(db('ana'), 'groups/g1/messages/m1'), { hidden: true }));
+  });
+});
+
+describe('sanctions', () => {
+  it('a suspension stops posting until it ends; a warning does not', async () => {
+    await seed('sanctions/ben', { kind: 'warn', reason: 'x', by: 'max', at: new Date() });
+    await assertSucceeds(addDoc(collection(db('ben'), 'groups/g1/messages'), { from: 'ben', text: 'hi', at: serverTimestamp() }));
+    await seed('sanctions/ben', { kind: 'suspend', until: Timestamp.fromMillis(Date.now() + 86400000), reason: 'x', by: 'max', at: new Date() });
+    await assertFails(addDoc(collection(db('ben'), 'groups/g1/messages'), { from: 'ben', text: 'hi', at: serverTimestamp() }));
+    await seed('sanctions/ben', { kind: 'suspend', until: Timestamp.fromMillis(Date.now() - 1000), reason: 'x', by: 'max', at: new Date() });
+    await assertSucceeds(addDoc(collection(db('ben'), 'groups/g1/messages'), { from: 'ben', text: 'hi', at: serverTimestamp() }));
+  });
+  it('a ban stops posting, joining and starting groups', async () => {
+    await seed('sanctions/ben', { kind: 'ban', reason: 'x', by: 'max', at: new Date() });
+    await assertFails(addDoc(collection(db('ben'), 'groups/g1/messages'), { from: 'ben', text: 'hi', at: serverTimestamp() }));
+    await assertFails(setDoc(doc(db('ben'), 'groups/g2'), { kind: 'circle', name: 'N', church: '', owner: 'ben', memberIds: ['ben'], names: { ben: 'Ben' }, teens: [], watchers: [], at: serverTimestamp() }));
+  });
+  it('moderators sanction members with an audit entry, not themselves or other staff', async () => {
+    const s = (by: string) => ({ kind: 'ban', reason: 'threats', by, at: serverTimestamp() });
+    await assertSucceeds(staff('max', 'sanctions/ben', s('max')));
+    await assertFails(staff('max', 'sanctions/ana', s('max'), { audit: false }));
+    await assertFails(staff('max', 'sanctions/max', s('max')));
+    await assertFails(staff('max', 'sanctions/sue', s('max')));
+    await assertFails(staff('ana', 'sanctions/ben', s('ana')));
+    await assertSucceeds(getDoc(doc(db('ben'), 'sanctions/ben')));
+  });
+});
+
+describe('holes found in review', () => {
+  it('a report must quote the real message and its real sender', async () => {
+    await assertFails(addDoc(collection(db('ana'), 'reports'), report({ text: 'made up' })));
+    await assertFails(addDoc(collection(db('ana'), 'reports'), report({ about: 'ana' })));
+    await assertFails(addDoc(collection(db('ana'), 'reports'), report({ mid: 'nope' })));
+  });
+  it('a moderator can open a case only for a group with a live report', async () => {
+    await seed('groups/g2', { kind: 'circle', name: 'D', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, teens: [], watchers: [], at: new Date() });
+    await assertFails(staff('max', 'cases/g2', { at: serverTimestamp(), open: true }));
+    await seed('reports/r1', { ...report(), at: new Date() });
+    await assertFails(staff('max', 'cases/g2', { at: serverTimestamp(), open: true, report: 'r1' }));
+    await assertSucceeds(staff('max', 'cases/g1', { at: serverTimestamp(), open: true, report: 'r1' }));
+    await seed('reports/r1', { ...report(), status: 'closed', at: new Date() });
+    await assertFails(staff('max', 'cases/g1', { at: serverTimestamp(), open: true, report: 'r1' }));
+  });
+  it('the audit entry must name the thing changed and, for sanctions, the kind', async () => {
+    await assertFails(staff('max', 'sanctions/ben', { kind: 'ban', reason: 'x', by: 'max', at: serverTimestamp() }, { target: 'reports/r9' }));
+    await assertFails(staff('max', 'sanctions/ben', { kind: 'ban', reason: 'x', by: 'max', at: serverTimestamp() }, { action: 'warn' }));
+  });
+  it('a later warning cannot undo a ban or a running suspension; lifting can', async () => {
+    await seed('sanctions/ben', { kind: 'ban', reason: 'x', by: 'max', at: new Date() });
+    const s = (kind: string, extra = {}) => ({ kind, reason: 'x', by: 'max', at: serverTimestamp(), ...extra });
+    await assertFails(staff('max', 'sanctions/ben', s('warn')));
+    await assertFails(staff('max', 'sanctions/ben', s('suspend', { until: Timestamp.fromMillis(Date.now() + 1e8) })));
+    await seed('sanctions/ben', { kind: 'suspend', until: Timestamp.fromMillis(Date.now() + 1e8), reason: 'x', by: 'max', at: new Date() });
+    await assertFails(staff('max', 'sanctions/ben', s('warn')));
+    await assertSucceeds(staff('max', 'sanctions/ben', s('lifted')));
+    await assertSucceeds(staff('max', 'sanctions/ben', s('warn')));
+  });
+  it('removing blanks the text for members; restoring puts back the reported copy only', async () => {
+    await seed('cases/g1', { at: new Date(), open: true });
+    await seed('reports/r1', { ...report(), at: new Date() });
+    const m = 'groups/g1/messages/m1';
+    await assertFails(staff('max', m, { hidden: true }, { update: true, report: 'r1' }));
+    await assertSucceeds(staff('max', m, { hidden: true, text: '' }, { update: true, report: 'r1' }));
+    await assertFails(staff('max', m, { hidden: false, text: 'something else' }, { update: true, report: 'r1' }));
+    await assertSucceeds(staff('max', m, { hidden: false, text: 'nasty' }, { update: true, report: 'r1' }));
+  });
+  it('a moderator cannot handle a report about themselves', async () => {
+    await seed('groups/g1/messages/m9', { from: 'max', text: 'hi', at: new Date() });
+    await seed('reports/r9', { ...report({ mid: 'm9', about: 'max', text: 'hi' }), at: new Date() });
+    await assertFails(staff('max', 'reports/r9', { status: 'closed', outcome: 'No action', handledBy: 'max', handledAt: serverTimestamp() }, { update: true }));
+  });
+});
+
+describe('staff and audit', () => {
+  it('only a super admin makes moderators, and never changes their own role', async () => {
+    const r = (by: string) => ({ role: 'moderator', name: 'Ana', by, at: serverTimestamp() });
+    await assertFails(staff('max', 'admins/ana', r('max')));
+    await assertSucceeds(staff('sue', 'admins/ana', r('sue')));
+    await assertFails(staff('sue', 'admins/sue', { ...r('sue'), role: 'moderator' }));
+    await assertFails(setDoc(doc(db('ben'), 'admins/ben'), { role: 'super', name: 'B', by: 'ben', at: serverTimestamp() }));
+  });
+  it('audit entries can\'t be forged, read by moderators, or reused', async () => {
+    await assertFails(addDoc(collection(db('ana'), 'audit'), { by: 'ana', action: 'x', target: 'y', at: serverTimestamp() }));
+    await assertFails(addDoc(collection(db('max'), 'audit'), { by: 'sue', action: 'x', target: 'y', at: serverTimestamp() }));
+    const old = await addDoc(collection(db('max'), 'audit'), { by: 'max', action: 'x', target: 'y', at: serverTimestamp() });
+    await seed('reports/r1', { ...report(), at: new Date() });
+    await assertFails(updateDoc(doc(db('max'), 'reports/r1'), { status: 'closed', handledBy: 'max', handledAt: serverTimestamp(), audit: old.id }));
+    await assertFails(getDocs(collection(db('max'), 'audit')));
+    await assertSucceeds(getDocs(collection(db('sue'), 'audit')));
+    await assertFails(updateDoc(doc(db('sue'), `audit/${old.id}`), { note: 'changed' }));
+  });
+});

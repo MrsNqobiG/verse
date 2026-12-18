@@ -1,6 +1,6 @@
 # M1 Foundations
 
-70 not built, 14 partial, 1 mockup
+68 not built, 16 partial, 1 mockup
 
 Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM)]] · [[3.0 Architecture (ARC)]] · [[3.13 Legal compliance (LEG) — South Africa first]] · [[3.5 Notifications (NOT)]] · [[3.2 Identity and onboarding (ONB)]]
 
@@ -24,7 +24,7 @@ Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM
 - [[ACC-018]] (partial) Simple mode, large text, high contrast, data-light mode for older users and low-end phones.
 - [[ACC-019]] (not built) Accessibility profile set at onboarding ("How do you like to use your phone?"); a carer can complete setup on …
 - [[ACC-020]] (partial) Automated accessibility tests in CI; manual testing with disabled users before release.
-- [[ADM-001]] (not built) Reports queue with priorities, SLAs, evidence view, actions (remove, restore, warn, suspend, ban, escalate).
+- [[ADM-001]] (partial) Reports queue with priorities, SLAs, evidence view, actions (remove, restore, warn, suspend, ban, escalate).
 - [[ADM-002]] (not built) Take-down workflow (LEG-015) and copyright claims.
 - [[ADM-003]] (not built) Content review queues by domain (PIPE-003); verse-checker results; publish to live.
 - [[ADM-004]] (not built) Copy library manager (COPY-): edit, review status, gentle-mode flag.
@@ -52,7 +52,7 @@ Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM
 - [[ARC-013]] (not built) Real-time multiplayer layer (rooms, presence, turn state, synced media position) shared by games and parties.
 - [[LEG-001]] (not built) Religious beliefs and health information (check-in, moods, support modes, early-warning plan) are special pers…
 - [[LEG-002]] (partial) Granular consent: separate toggles for faith activity, check-in/mood data, support modes, State of the Church …
-- [[LEG-003]] (not built) Special personal information encrypted at rest; strict access control; admin access audited; never used for ad…
+- [[LEG-003]] (partial) Special personal information encrypted at rest; strict access control; admin access audited; never used for ad…
 - [[LEG-004]] (partial) Children (under 18): parent/guardian ("competent person") consent required; linked parent account; parent cont…
 - [[LEG-005]] (not built) Data subject rights in-app: access/export, correction, deletion, objection; request log in admin.
 - [[LEG-006]] (not built) Security safeguards: encryption in transit and at rest, least privilege, secrets management, audit logs, regul…

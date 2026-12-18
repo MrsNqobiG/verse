@@ -36,3 +36,10 @@ Newest first. Each one names the spec IDs it changes.
 ## Standing
 - Git identity (18 Dec 2026): commits for this repo come from **MrsNqobiG**, as spec rule 0.1.8 says. The user chose this over the global nqobile-arch default.
 - Game names ([[GAM-010]], Open decision 4): all are LEGAL_REVIEW. Never use Hasbro or Mattel names or look-alike designs.
+
+## 18 Dec 2026: Moderation console ([[ADM-001]], [[SAFE-002]])
+- Response targets: urgent within 1 hour, everything else within 24 hours. Urgent = sexual content, asking to meet or move apps, violence or threats, self-harm.
+- First super admin: the Verse account signed in as $VERSE_FOUNDER_EMAIL (in .env.local). Super admins add moderators by their account ID; nobody changes their own role.
+- Moderators see a group's messages only while a report about it is open; closing the last report ends access. Removing hides a message but keeps its text as evidence.
+- Every staff action writes an audit entry in the same step, and the rules refuse the action without it. Only super admins read the log.
+- Console lives at /admin in the same app, linked from You for staff only. LEGAL_REVIEW: evidence retention period and the path to report to SAPS / the Film and Publication Board ([[SAFE-006]]).

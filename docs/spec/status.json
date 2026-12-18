@@ -1,310 +1,322 @@
 {
- "ARC-001": {
-  "s": "partial",
-  "note": "React + TS + Vite PWA in gab/"
- },
- "ARC-004": {
-  "s": "partial",
-  "note": "Firebase project verse-app-za: Auth (email link, Google) and Firestore backup only"
- },
- "ARC-010": {
-  "s": "partial",
-  "note": "Offline Bible chapters cached; plans and journals stored on device"
- },
- "ONB-001": {
-  "s": "partial",
-  "note": "Birth month and year asked once before first chat, never editable in the app. Not yet at sign-up"
- },
- "ONB-002": {
-  "s": "partial",
-  "note": "Persona choice on onboarding"
- },
- "ACC-003": {
-  "s": "partial",
-  "note": "Voice control setting in You; command set incomplete"
- },
- "ACC-004": {
-  "s": "partial",
-  "note": "Dwell-to-click setting"
- },
- "ACC-009": {
-  "s": "partial",
-  "note": "Read aloud in Bible and Today"
- },
- "ACC-018": {
-  "s": "partial",
-  "note": "Larger text and theme options"
- },
- "ACC-008": {
-  "s": "partial",
-  "note": "axe checks pass on 10 routes; live regions in places"
- },
- "ACC-020": {
-  "s": "partial",
-  "note": "Playwright + axe e2e on 10 routes"
- },
- "LEG-002": {
-  "s": "partial",
-  "note": "Optional processing off by default in You; consent records not yet stored"
- },
- "NOT-001": {
-  "s": "mockup",
-  "note": "Notifications screen with sample items; no push"
- },
- "BIB-001": {
-  "s": "partial",
-  "note": "KJV and other public-domain versions loaded"
- },
- "BIB-010": {
-  "s": "partial",
-  "note": "Reader with chapter navigation and jump by reference"
- },
- "BIB-011": {
-  "s": "partial",
-  "note": "Some reading options (theme, size)"
- },
- "BIB-012": {
-  "s": "partial",
-  "note": "Highlights, notes, bookmarks on device"
- },
- "BIB-013": {
-  "s": "partial",
-  "note": "Listen with device voice and optional natural voice"
- },
- "BIB-014": {
-  "s": "partial",
-  "note": "Verse actions: copy, share, highlight, compare, listen"
- },
- "BIB-020": {
-  "s": "partial",
-  "note": "Compare versions side by side"
- },
- "BIB-031": {
-  "s": "partial",
-  "note": "parseRef handles common reference formats"
- },
- "BIB-032": {
-  "s": "partial",
-  "note": "Keyword search"
- },
- "BIB-035": {
-  "s": "partial",
-  "note": "Book and chapter browse"
- },
- "TOD-001": {
-  "s": "partial",
-  "note": "Today cards: check-in, verse for today, continue"
- },
- "TOD-002": {
-  "s": "partial",
-  "note": "Quick Play button"
- },
- "TOD-003": {
-  "s": "partial",
-  "note": "Verse for today"
- },
- "CHK-001": {
-  "s": "partial",
-  "note": "Check-in on Today"
- },
- "CHK-002": {
-  "s": "partial",
-  "note": "Feeling choice"
- },
- "STU-010": {
-  "s": "partial",
-  "note": "Study session with Before / Through / After steps"
- },
- "STU-011": {
-  "s": "partial",
-  "note": "Bible in a year, Proverbs a day, book ranges via build-your-own. Topical, chronological and theme-lens plans need sourced data (STU-060)"
- },
- "STU-030": {
-  "s": "partial",
-  "note": "Before step shows the timeline note"
- },
- "STU-031": {
-  "s": "partial",
-  "note": "Focus verse, tap word to Language lens; no sections or digest pauses yet"
- },
- "STU-032": {
-  "s": "partial",
-  "note": "Journal with share choices: private, partner, Circle, anonymous"
- },
- "STU-033": {
-  "s": "partial",
-  "note": "Progress dots; steps skippable"
- },
- "STU-040": {
-  "s": "partial",
-  "note": "Text first"
- },
- "STU-041": {
-  "s": "partial",
-  "note": "History lens: points, culture and customs, Meanwhile in the world for every dated chapter (draft)"
- },
- "STU-042": {
-  "s": "partial",
-  "note": "Language lens: one word note per written chapter"
- },
- "STU-043": {
-  "s": "overridden",
-  "note": "Replaced by imagined perspectives (Decisions, 18 Dec): \"Inside the story\" tab"
- },
- "STU-044": {
-  "s": "partial",
-  "note": "Timeline bar with 6 eras; spec lists 9 (Patriarchs to Early Church)"
- },
- "STU-070": {
-  "s": "overridden",
-  "note": "Step In journal not built; Human lens uses imagined perspectives (Decisions, 18 Dec)"
- },
- "STU-063": {
-  "s": "partial",
-  "note": "No symbols tab, per Decisions 18 Dec"
- },
- "STU-090": {
-  "s": "partial",
-  "note": "Year, 6 months, 3 months, 30 days, Proverbs a day; split by KJV word counts; 3 months and 30 days labelled big picture read-through. Books via build-your-own; topic plans wait for sourced theme data"
- },
- "STU-103": {
-  "s": "partial",
-  "note": "Psalms in a month challenge. Mark in 30 days needs verse-range readings; Lent, Advent, shared plans, Circle goals and Year in the Word not built"
- },
- "STU-013": {
-  "s": "partial",
-  "note": "Family tab (family tree for people named in a chapter); full Character Study not built"
- },
- "GAM-100": {
-  "s": "partial",
-  "note": "Vibe Check engine and quizzes in src/lib/vibe.ts"
- },
- "GAM-101": {
-  "s": "partial",
-  "note": "Solo result card"
- },
- "GAM-104": {
-  "s": "partial",
-  "note": "Who Said That? round"
- },
- "GAM-109": {
-  "s": "partial",
-  "note": "Weighted scoring and balance tests"
- },
- "GAM-110": {
-  "s": "partial",
-  "note": "Guardrails applied to launch content"
- },
- "GAM-111": {
-  "s": "partial",
-  "note": "Answers private by default"
- },
- "GAM-001": {
-  "s": "mockup",
-  "note": "Play screen; no rooms or room codes yet"
- },
- "MED-001": {
-  "s": "mockup",
-  "note": "Content screen with sample cards only"
- },
- "CON-001": {
-  "s": "partial",
-  "note": "Prayer wall post with topic and verse"
- },
- "CON-004": {
-  "s": "partial",
-  "note": "Random prayer"
- },
- "CON-005": {
-  "s": "partial",
-  "note": "\"I prayed\" button"
- },
- "CON-030": {
-  "s": "mockup",
-  "note": "Needs screen, coming-soon state"
- },
- "CON-040": {
-  "s": "mockup",
-  "note": "Pulse screen with sample data"
- },
- "NFR-012": {
-  "s": "partial",
-  "note": "Violet and gold design kit; light and dark"
- },
- "STU-091": {
-  "s": "partial",
-  "note": "Goal (Bible, OT, NT, book range), minutes a day, days off, name; reorder with up/down (tap alternative to drag); pause. No format mix (read/listen) yet"
- },
- "STU-092": {
-  "s": "partial",
-  "note": "Estimates from KJV words per chapter (scripts/word-counts.mjs) at a chosen pace (160/215/270 wpm). No per-version counts, Bible Brain audio durations or measured pace yet"
- },
- "STU-097": {
-  "s": "built",
-  "note": "Missed readings shown as one count with two choices: spread over the next 7 reading days (same end date) or move the end date"
- },
- "STU-098": {
-  "s": "built",
-  "note": "Busy week: a reading every other reading day for 7 days; end date moves out"
- },
- "STU-093": {
-  "s": "built",
-  "note": "Your week: plan readings placed on their dates automatically; add focus rounds, Deep Study Days or study time; move with a tap (ACC-006); export the week to a calendar"
- },
- "STU-094": {
-  "s": "partial",
-  "note": "Reminders by time or tied to a habit, optional second nudge 30 min later, delivered through the person's own calendar (.ics). Real push waits for NOT-001"
- },
- "STU-095": {
-  "s": "built",
-  "note": "25/5 default, adjustable; clock can be hidden; Just 2 minutes; waits for a tap between phases (ACC-007); focus mode holds Verse's own messages until the break"
- },
- "STU-096": {
-  "s": "built",
-  "note": "Chained rounds, long break after every fourth (15/20/30 min), break ideas, one five-minute extension per round"
- },
- "STU-099": {
-  "s": "partial",
-  "note": "One-way calendar files for reminders and the week (Google, Apple). No two-way sync; widgets wait for Capacitor (TOD-007); plans already work offline"
- },
- "NOT-003": {
-  "s": "partial",
-  "note": "Quiet hours 21:00 to 07:00 on by default for study reminders; habit-tied reminders; second nudge. No push yet"
- },
- "STU-100": {
-  "s": "partial",
-  "note": "Partners (2) and Circles (up to 12) by invite link, live text chat. No study feed or group goals yet"
- },
- "STU-104": {
-  "s": "partial",
-  "note": "Passage-linked messages (a passage tag on any message). Voice notes wait for pay-as-you-go (decision 18 Dec 2026). No nudge or weekly check-in yet"
- },
- "STU-106": {
-  "s": "partial",
-  "note": "Invite links only, no matching. Teens join only church groups with parent approval"
- },
- "SAFE-001": {
-  "s": "partial",
-  "note": "Report on every chat message with legal categories. Not yet on other content. Nobody reads reports until ADM-001 exists"
- },
- "SAFE-003": {
-  "s": "partial",
-  "note": "Phone and bank numbers refused in chat by the app and by firestore.rules. Not yet in prayer requests or needs"
- },
- "SAFE-004": {
-  "s": "partial",
-  "note": "Chat: under-13s blocked, teens need a linked parent, parent approves each group pinned to its members, no new adults once a teen joins, all enforced in firestore.rules (25 emulator tests). LEGAL_REVIEW: ages and churches are self-declared"
- },
- "SAFE-005": {
-  "s": "partial",
-  "note": "Hide a sender on this phone, leave a group. No mute or repeat-offender removal yet"
- },
- "LEG-004": {
-  "s": "partial",
-  "note": "Parent or guardian link redeemed from their own adult account; parent sees groups and members and can remove the teen. Not verified identity"
- },
- "CON-050": {
-  "s": "partial",
-  "note": "Partners and Circles under Connect. Interest groups and DMs not built"
- }
+  "ARC-001": {
+    "s": "partial",
+    "note": "React + TS + Vite PWA in gab/"
+  },
+  "ARC-004": {
+    "s": "partial",
+    "note": "Firebase project verse-app-za: Auth (email link, Google) and Firestore backup only"
+  },
+  "ARC-010": {
+    "s": "partial",
+    "note": "Offline Bible chapters cached; plans and journals stored on device"
+  },
+  "ONB-001": {
+    "s": "partial",
+    "note": "Birth month and year asked once before first chat, never editable in the app. Not yet at sign-up"
+  },
+  "ONB-002": {
+    "s": "partial",
+    "note": "Persona choice on onboarding"
+  },
+  "ACC-003": {
+    "s": "partial",
+    "note": "Voice control setting in You; command set incomplete"
+  },
+  "ACC-004": {
+    "s": "partial",
+    "note": "Dwell-to-click setting"
+  },
+  "ACC-009": {
+    "s": "partial",
+    "note": "Read aloud in Bible and Today"
+  },
+  "ACC-018": {
+    "s": "partial",
+    "note": "Larger text and theme options"
+  },
+  "ACC-008": {
+    "s": "partial",
+    "note": "axe checks pass on 10 routes; live regions in places"
+  },
+  "ACC-020": {
+    "s": "partial",
+    "note": "Playwright + axe e2e on 10 routes"
+  },
+  "LEG-002": {
+    "s": "partial",
+    "note": "Optional processing off by default in You; consent records not yet stored"
+  },
+  "NOT-001": {
+    "s": "mockup",
+    "note": "Notifications screen with sample items; no push"
+  },
+  "BIB-001": {
+    "s": "partial",
+    "note": "KJV and other public-domain versions loaded"
+  },
+  "BIB-010": {
+    "s": "partial",
+    "note": "Reader with chapter navigation and jump by reference"
+  },
+  "BIB-011": {
+    "s": "partial",
+    "note": "Some reading options (theme, size)"
+  },
+  "BIB-012": {
+    "s": "partial",
+    "note": "Highlights, notes, bookmarks on device"
+  },
+  "BIB-013": {
+    "s": "partial",
+    "note": "Listen with device voice and optional natural voice"
+  },
+  "BIB-014": {
+    "s": "partial",
+    "note": "Verse actions: copy, share, highlight, compare, listen"
+  },
+  "BIB-020": {
+    "s": "partial",
+    "note": "Compare versions side by side"
+  },
+  "BIB-031": {
+    "s": "partial",
+    "note": "parseRef handles common reference formats"
+  },
+  "BIB-032": {
+    "s": "partial",
+    "note": "Keyword search"
+  },
+  "BIB-035": {
+    "s": "partial",
+    "note": "Book and chapter browse"
+  },
+  "TOD-001": {
+    "s": "partial",
+    "note": "Today cards: check-in, verse for today, continue"
+  },
+  "TOD-002": {
+    "s": "partial",
+    "note": "Quick Play button"
+  },
+  "TOD-003": {
+    "s": "partial",
+    "note": "Verse for today"
+  },
+  "CHK-001": {
+    "s": "partial",
+    "note": "Check-in on Today"
+  },
+  "CHK-002": {
+    "s": "partial",
+    "note": "Feeling choice"
+  },
+  "STU-010": {
+    "s": "partial",
+    "note": "Study session with Before / Through / After steps"
+  },
+  "STU-011": {
+    "s": "partial",
+    "note": "Bible in a year, Proverbs a day, book ranges via build-your-own. Topical, chronological and theme-lens plans need sourced data (STU-060)"
+  },
+  "STU-030": {
+    "s": "partial",
+    "note": "Before step shows the timeline note"
+  },
+  "STU-031": {
+    "s": "partial",
+    "note": "Focus verse, tap word to Language lens; no sections or digest pauses yet"
+  },
+  "STU-032": {
+    "s": "partial",
+    "note": "Journal with share choices: private, partner, Circle, anonymous"
+  },
+  "STU-033": {
+    "s": "partial",
+    "note": "Progress dots; steps skippable"
+  },
+  "STU-040": {
+    "s": "partial",
+    "note": "Text first"
+  },
+  "STU-041": {
+    "s": "partial",
+    "note": "History lens: points, culture and customs, Meanwhile in the world for every dated chapter (draft)"
+  },
+  "STU-042": {
+    "s": "partial",
+    "note": "Language lens: one word note per written chapter"
+  },
+  "STU-043": {
+    "s": "overridden",
+    "note": "Replaced by imagined perspectives (Decisions, 18 Dec): \"Inside the story\" tab"
+  },
+  "STU-044": {
+    "s": "partial",
+    "note": "Timeline bar with 6 eras; spec lists 9 (Patriarchs to Early Church)"
+  },
+  "STU-070": {
+    "s": "overridden",
+    "note": "Step In journal not built; Human lens uses imagined perspectives (Decisions, 18 Dec)"
+  },
+  "STU-063": {
+    "s": "partial",
+    "note": "No symbols tab, per Decisions 18 Dec"
+  },
+  "STU-090": {
+    "s": "partial",
+    "note": "Year, 6 months, 3 months, 30 days, Proverbs a day; split by KJV word counts; 3 months and 30 days labelled big picture read-through. Books via build-your-own; topic plans wait for sourced theme data"
+  },
+  "STU-103": {
+    "s": "partial",
+    "note": "Psalms in a month challenge. Mark in 30 days needs verse-range readings; Lent, Advent, shared plans, Circle goals and Year in the Word not built"
+  },
+  "STU-013": {
+    "s": "partial",
+    "note": "Family tab (family tree for people named in a chapter); full Character Study not built"
+  },
+  "GAM-100": {
+    "s": "partial",
+    "note": "Vibe Check engine and quizzes in src/lib/vibe.ts"
+  },
+  "GAM-101": {
+    "s": "partial",
+    "note": "Solo result card"
+  },
+  "GAM-104": {
+    "s": "partial",
+    "note": "Who Said That? round"
+  },
+  "GAM-109": {
+    "s": "partial",
+    "note": "Weighted scoring and balance tests"
+  },
+  "GAM-110": {
+    "s": "partial",
+    "note": "Guardrails applied to launch content"
+  },
+  "GAM-111": {
+    "s": "partial",
+    "note": "Answers private by default"
+  },
+  "GAM-001": {
+    "s": "mockup",
+    "note": "Play screen; no rooms or room codes yet"
+  },
+  "MED-001": {
+    "s": "mockup",
+    "note": "Content screen with sample cards only"
+  },
+  "CON-001": {
+    "s": "partial",
+    "note": "Prayer wall post with topic and verse"
+  },
+  "CON-004": {
+    "s": "partial",
+    "note": "Random prayer"
+  },
+  "CON-005": {
+    "s": "partial",
+    "note": "\"I prayed\" button"
+  },
+  "CON-030": {
+    "s": "mockup",
+    "note": "Needs screen, coming-soon state"
+  },
+  "CON-040": {
+    "s": "mockup",
+    "note": "Pulse screen with sample data"
+  },
+  "NFR-012": {
+    "s": "partial",
+    "note": "Violet and gold design kit; light and dark"
+  },
+  "STU-091": {
+    "s": "partial",
+    "note": "Goal (Bible, OT, NT, book range), minutes a day, days off, name; reorder with up/down (tap alternative to drag); pause. No format mix (read/listen) yet"
+  },
+  "STU-092": {
+    "s": "partial",
+    "note": "Estimates from KJV words per chapter (scripts/word-counts.mjs) at a chosen pace (160/215/270 wpm). No per-version counts, Bible Brain audio durations or measured pace yet"
+  },
+  "STU-097": {
+    "s": "built",
+    "note": "Missed readings shown as one count with two choices: spread over the next 7 reading days (same end date) or move the end date"
+  },
+  "STU-098": {
+    "s": "built",
+    "note": "Busy week: a reading every other reading day for 7 days; end date moves out"
+  },
+  "STU-093": {
+    "s": "built",
+    "note": "Your week: plan readings placed on their dates automatically; add focus rounds, Deep Study Days or study time; move with a tap (ACC-006); export the week to a calendar"
+  },
+  "STU-094": {
+    "s": "partial",
+    "note": "Reminders by time or tied to a habit, optional second nudge 30 min later, delivered through the person's own calendar (.ics). Real push waits for NOT-001"
+  },
+  "STU-095": {
+    "s": "built",
+    "note": "25/5 default, adjustable; clock can be hidden; Just 2 minutes; waits for a tap between phases (ACC-007); focus mode holds Verse's own messages until the break"
+  },
+  "STU-096": {
+    "s": "built",
+    "note": "Chained rounds, long break after every fourth (15/20/30 min), break ideas, one five-minute extension per round"
+  },
+  "STU-099": {
+    "s": "partial",
+    "note": "One-way calendar files for reminders and the week (Google, Apple). No two-way sync; widgets wait for Capacitor (TOD-007); plans already work offline"
+  },
+  "NOT-003": {
+    "s": "partial",
+    "note": "Quiet hours 21:00 to 07:00 on by default for study reminders; habit-tied reminders; second nudge. No push yet"
+  },
+  "STU-100": {
+    "s": "partial",
+    "note": "Partners (2) and Circles (up to 12) by invite link, live text chat. No study feed or group goals yet"
+  },
+  "STU-104": {
+    "s": "partial",
+    "note": "Passage-linked messages (a passage tag on any message). Voice notes wait for pay-as-you-go (decision 18 Dec 2026). No nudge or weekly check-in yet"
+  },
+  "STU-106": {
+    "s": "partial",
+    "note": "Invite links only, no matching. Teens join only church groups with parent approval"
+  },
+  "SAFE-001": {
+    "s": "partial",
+    "note": "Report on every chat message with legal categories. Not yet on other content. Nobody reads reports until ADM-001 exists"
+  },
+  "SAFE-003": {
+    "s": "partial",
+    "note": "Phone and bank numbers refused in chat by the app and by firestore.rules. Not yet in prayer requests or needs"
+  },
+  "SAFE-004": {
+    "s": "partial",
+    "note": "Chat: under-13s blocked, teens need a linked parent, parent approves each group pinned to its members, no new adults once a teen joins, all enforced in firestore.rules (25 emulator tests). LEGAL_REVIEW: ages and churches are self-declared"
+  },
+  "SAFE-005": {
+    "s": "partial",
+    "note": "Warn, 7-day suspend and ban enforced in firestore.rules for chat; user sees a plain notice."
+  },
+  "LEG-004": {
+    "s": "partial",
+    "note": "Parent or guardian link redeemed from their own adult account; parent sees groups and members and can remove the teen. Not verified identity"
+  },
+  "CON-050": {
+    "s": "partial",
+    "note": "Partners and Circles under Connect. Interest groups and DMs not built"
+  },
+  "ADM-001": {
+    "s": "partial",
+    "note": "Chat reports queue with urgent/normal targets (1h/24h), evidence view scoped to open cases, remove/restore/warn/suspend/ban/escalate, audit log, team roles. Covers chat only; other content types later."
+  },
+  "SAFE-002": {
+    "s": "partial",
+    "note": "Urgent and normal queues with response targets for chat reports. No alerting to staff yet."
+  },
+  "LEG-003": {
+    "s": "partial",
+    "note": "Staff access to chat messages is case-scoped and every staff action is audited."
+  }
 }

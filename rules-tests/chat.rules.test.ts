@@ -183,9 +183,4 @@ describe('own data (LEG-005)', () => {
   });
 });
 
-describe('reports', () => {
-  it('can be filed but not read back', async () => {
-    await assertSucceeds(setDoc(doc(db('tia'), 'reports/r1'), { by: 'tia', gid: 'g1', mid: 'm1', about: 'ana', text: 'x', reason: 'harassment', at: serverTimestamp() }));
-    await assertFails(getDoc(doc(db('tia'), 'reports/r1')));
-  });
-});
+

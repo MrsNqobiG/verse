@@ -10,6 +10,6 @@ tags: [spec, safe, partial]
 
 Block, mute and restrict for users; repeat-offender removal.
 
-**Status:** partial · Hide a sender on this phone, leave a group. No mute or repeat-offender removal yet
+**Status:** partial · Warn, 7-day suspend and ban enforced in firestore.rules for chat; user sees a plain notice.
 
 Section: [[3.9 Moderation and safety (SAFE)]] · Milestone: [[Cross-cutting]]

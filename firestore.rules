@@ -20,6 +20,27 @@ service cloud.firestore {
     function guardianOf(teen) { return get(/databases/$(database)/documents/guardians/$(teen)).data.parent; }
     function hasGuardian(teen) { return exists(/databases/$(database)/documents/guardians/$(teen)); }
 
+    // ---- Staff (ADM-001). Roles live in admins/{uid}; only a super admin changes them. Every staff action writes an
+    // audit entry in the same batch, stamped with the same request time, so an old entry can't be reused.
+    function roleOf(uid) { return exists(/databases/$(database)/documents/admins/$(uid)) ? get(/databases/$(database)/documents/admins/$(uid)).data.role : ''; }
+    function isMod() { return signedIn() && roleOf(me()) in ['super', 'moderator']; }
+    function isSuper() { return signedIn() && roleOf(me()) == 'super'; }
+    // The entry must be by this person, written in this same request, and name the document being changed.
+    function audited(target) {
+      let a = getAfter(/databases/$(database)/documents/audit/$(request.resource.data.audit));
+      return request.resource.data.audit is string && a != null && a.data.by == me() && a.data.at == request.time && a.data.target == target;
+    }
+    function auditOf() { return getAfter(/databases/$(database)/documents/audit/$(request.resource.data.audit)).data; }
+    // Sanctions (SAFE-005): a warning changes nothing; a suspension blocks until it ends; a ban blocks for good.
+    function free(uid) {
+      let s = get(/databases/$(database)/documents/sanctions/$(uid));
+      return s == null || s.data.kind in ['warn', 'lifted'] || (s.data.kind == 'suspend' && s.data.until < request.time);
+    }
+    function caseOpen(gid) {
+      let c = get(/databases/$(database)/documents/cases/$(gid));
+      return c != null && c.data.open == true;
+    }
+
     match /users/{uid}/{doc=**} {
       allow read, write: if signedIn() && me() == uid;
     }
@@ -84,12 +105,12 @@ service cloud.firestore {
         && n().church is string && n().church.size() <= 80
         && n().owner == me() && n().memberIds == [me()]
         && n().names.keys().hasOnly([me()]) && validName(n().names[me()])
-        && n().at == request.time
+        && n().at == request.time && free(me())
         // Adults start groups; teens join them with a parent's yes (no group without that yes).
         && isAdult(me()) && n().teens == [] && n().watchers == [];
 
       allow update: if signedIn() && same(['kind', 'name', 'church', 'owner', 'at'])
-        && (adultJoins() || teenJoins() || leaves() || guardianRemoves());
+        && (((adultJoins() || teenJoins()) && free(me())) || leaves() || guardianRemoves());
 
       // An adult joins: only while no teen is in the group (decision 18 Dec 2026).
       function adultJoins() {
@@ -139,8 +160,9 @@ service cloud.firestore {
       // Messages: members only. Phone numbers and bank details are blocked here as well as in the app (SAFE-003).
       match /messages/{mid} {
         function group() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
-        allow read: if signedIn() && me() in group().memberIds;
-        allow create: if signedIn() && me() in group().memberIds
+        // Moderators see a group's messages only while a report about it is open (SAFE-002).
+        allow read: if signedIn() && (me() in group().memberIds || (isMod() && caseOpen(gid)));
+        allow create: if signedIn() && me() in group().memberIds && free(me())
           && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'ref'])
           && request.resource.data.from == me()
           && request.resource.data.at == request.time
@@ -149,6 +171,17 @@ service cloud.firestore {
           && !request.resource.data.text.matches('(?s).*\\d[\\d .()/-]{7,}\\d.*')
           && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 40));
         allow delete: if signedIn() && resource.data.from == me();
+        // Remove blanks the text for everyone; the report keeps the verified copy as evidence (ADM-001).
+        // Restore puts back exactly that copy, from a report about this message.
+        function reportedCopy() {
+          let r = get(/databases/$(database)/documents/reports/$(auditOf().report)).data;
+          return r.gid == gid && r.mid == mid && request.resource.data.text == r.text;
+        }
+        allow update: if isMod() && caseOpen(gid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'audit', 'text'])
+          && request.resource.data.hidden is bool
+          && audited('groups/' + gid + '/messages/' + mid)
+          && (request.resource.data.hidden ? request.resource.data.text == '' : reportedCopy());
       }
     }
     // Lets a person find and delete their own messages when they delete their account (LEG-005).
@@ -179,13 +212,79 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.teen == me() || resource.data.parent == me());
     }
 
-    // ---- Reports (SAFE-001): anyone signed in can file one; only the moderation console (ADM-001) reads them.
+    // ---- Reports (SAFE-001, SAFE-002, ADM-001). Members report; only staff read. Priority follows the reason.
+    function urgentReason(r) { return r in ['Something sexual', 'Asking to meet or move to another app', 'Violence or threats', 'Self-harm worry']; }
     match /reports/{id} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['by', 'gid', 'mid', 'about', 'text', 'reason', 'at'])
+        && request.resource.data.keys().hasOnly(['by', 'gid', 'mid', 'about', 'text', 'reason', 'at', 'status', 'priority'])
         && request.resource.data.by == me() && request.resource.data.at == request.time
+        && me() in get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.memberIds
+        && request.resource.data.about != me()
+        // The quote must be the real message from the real sender, so nobody can be framed.
+        && get(/databases/$(database)/documents/groups/$(request.resource.data.gid)/messages/$(request.resource.data.mid)).data.from == request.resource.data.about
+        && get(/databases/$(database)/documents/groups/$(request.resource.data.gid)/messages/$(request.resource.data.mid)).data.text == request.resource.data.text
         && request.resource.data.reason is string && request.resource.data.reason.size() <= 40
-        && request.resource.data.text is string && request.resource.data.text.size() <= 1000;
+        && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+        && request.resource.data.status == 'open'
+        && request.resource.data.priority == (urgentReason(request.resource.data.reason) ? 'urgent' : 'normal');
+      allow read: if isMod();
+      allow update: if isMod() && resource.data.about != me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'priority', 'outcome', 'note', 'handledBy', 'handledAt', 'audit'])
+        && request.resource.data.status in ['open', 'escalated', 'closed']
+        && request.resource.data.priority == (urgentReason(resource.data.reason) ? 'urgent' : 'normal')
+        && request.resource.data.handledBy == me() && request.resource.data.handledAt == request.time
+        && audited('reports/' + id);
+    }
+    // A report opens its group to moderators until they close the case.
+    function liveReport(rid, gid) {
+      let r = get(/databases/$(database)/documents/reports/$(rid));
+      return rid is string && r != null && r.data.gid == gid && r.data.get('status', 'open') != 'closed';
+    }
+    match /cases/{gid} {
+      allow read: if isMod();
+      allow create, update: if (signedIn()
+          && me() in get(/databases/$(database)/documents/groups/$(gid)).data.memberIds
+          && request.resource.data.keys().hasOnly(['at', 'open'])
+          && request.resource.data.at == request.time && request.resource.data.open == true)
+        // Moderators close a case, or open one only on the strength of a live report about this group.
+        || (isMod()
+          && request.resource.data.keys().hasOnly(['at', 'open', 'audit', 'report'])
+          && request.resource.data.at == request.time && request.resource.data.open is bool
+          && audited('cases/' + gid)
+          && (request.resource.data.open == false || liveReport(request.resource.data.report, gid)));
+    }
+    match /sanctions/{uid} {
+      allow get: if signedIn() && (me() == uid || isMod());
+      allow list: if isMod();
+      allow create, update: if isMod() && uid != me() && (roleOf(uid) == '' || roleOf(uid) == 'removed' || isSuper())
+        && request.resource.data.keys().hasOnly(['kind', 'until', 'reason', 'by', 'at', 'audit'])
+        && request.resource.data.kind in ['warn', 'suspend', 'ban', 'lifted']
+        && (request.resource.data.kind != 'suspend' || request.resource.data.until is timestamp)
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 500
+        && request.resource.data.by == me() && request.resource.data.at == request.time
+        && audited('sanctions/' + uid) && auditOf().action == request.resource.data.kind
+        // A ban or a running suspension is only replaced by lifting it or by something at least as strong.
+        && (resource == null || !stillActive(resource.data) || request.resource.data.kind in ['ban', 'lifted']
+          || (request.resource.data.kind == 'suspend' && resource.data.kind == 'suspend'));
+    }
+    function stillActive(s) { return s.kind == 'ban' || (s.kind == 'suspend' && s.until > request.time); }
+    match /admins/{uid} {
+      allow get: if signedIn() && (me() == uid || isMod());
+      allow list: if isMod();
+      allow create, update: if isSuper() && uid != me()
+        && request.resource.data.keys().hasOnly(['role', 'name', 'by', 'at', 'audit'])
+        && request.resource.data.role in ['super', 'moderator', 'removed']
+        && request.resource.data.by == me() && request.resource.data.at == request.time
+        && audited('admins/' + uid);
+    }
+    match /audit/{id} {
+      allow read: if isSuper();
+      allow create: if isMod()
+        && request.resource.data.keys().hasOnly(['by', 'action', 'target', 'report', 'note', 'at'])
+        && request.resource.data.by == me() && request.resource.data.at == request.time
+        && request.resource.data.action is string && request.resource.data.action.size() <= 30
+        && request.resource.data.target is string && request.resource.data.target.size() <= 100
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 500));
     }
 
     match /{document=**} { allow read, write: if false; }
