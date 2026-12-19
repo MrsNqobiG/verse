@@ -6,7 +6,7 @@ import { cloud } from './cloud';
 
 export type Profile = { by: number; bm: number; name: string };
 export type Group = { id: string; kind: 'partner' | 'circle'; name: string; church: string; owner: string; memberIds: string[]; names: Record<string, string> };
-export type Message = { id: string; from: string; text: string; at: number; ref?: string; hidden?: boolean };
+export type Message = { id: string; from: string; text: string; at: number; ref?: string; hidden?: boolean; kind?: 'nudge' | 'checkin' };
 export type Sanction = { kind: 'warn' | 'suspend' | 'ban' | 'lifted'; until?: number; reason: string };
 
 export const CAP = { partner: 2, circle: 12 } as const;
@@ -83,14 +83,45 @@ export async function watchMessages(gid: string, cb: (m: Message[]) => void, fai
   const [{ db }, f] = await fs();
   const q = f.query(f.collection(db, 'groups', gid, 'messages'), f.orderBy('at', 'desc'), f.limit(100));
   return f.onSnapshot(q, (s) => cb(s.docs.map((d) => {
-    const x = d.data({ serverTimestamps: 'estimate' }) as { from: string; text: string; at: { toMillis(): number }; ref?: string; hidden?: boolean };
-    return { id: d.id, from: x.from, text: x.text, ref: x.ref, hidden: x.hidden, at: x.at?.toMillis?.() ?? Date.now() };
+    const x = d.data({ serverTimestamps: 'estimate' }) as { from: string; text: string; at: { toMillis(): number }; ref?: string; hidden?: boolean; kind?: Message['kind'] };
+    return { id: d.id, from: x.from, text: x.text, ref: x.ref, hidden: x.hidden, kind: x.kind, at: x.at?.toMillis?.() ?? Date.now() };
   }).reverse()), fail);
 }
-export async function send(gid: string, uid: string, text: string, ref?: string) {
+export async function send(gid: string, uid: string, text: string, ref?: string, kind?: Message['kind']) {
   const [{ db }, f] = await fs();
-  await f.addDoc(f.collection(db, 'groups', gid, 'messages'), { from: uid, text, at: f.serverTimestamp(), ...(ref ? { ref } : {}) });
+  await f.addDoc(f.collection(db, 'groups', gid, 'messages'), { from: uid, text, at: f.serverTimestamp(), ...(ref ? { ref } : {}), ...(kind ? { kind } : {}) });
 }
+
+/* STU-104: nudges and the weekly check-in question.
+   PIPE-001: the lines below are app copy written in-house, status draft, not yet reviewed. Sources: Verse copy voice notes. */
+export const NUDGES = [
+  'How\'s the reading going? No judgement, just checking.',
+  'Thinking of you today. What can I pray for?',
+  'Still on for this week\'s chapter?',
+] as const;
+export const CHECKIN_QUESTIONS = [
+  'What did you read this week, and what stuck with you?',
+  'Where did reading get squeezed out this week? What got in the way?',
+  'What\'s one thing you\'d like prayer for this week?',
+  'Did anything you read surprise you, or annoy you a little?',
+  'What\'s a question you\'re still chewing on?',
+  'How are you really doing? The long answer, not "fine".',
+  'Where did you see God at work this week, even in something small?',
+  'What\'s one thing you want to do differently next week?',
+  'Who\'s been on your mind lately, and how can we pray for them?',
+  'What verse would you like to remember from this week?',
+  'Was there a moment this week you wanted to give up? What happened?',
+  'What are you thankful for right now?',
+] as const;
+const WEEK = 7 * 864e5, MONDAY = Date.UTC(1970, 0, 5);
+/** Same question for the whole group all week, changing on Monday (UTC). */
+export const weekOf = (now = Date.now()) => Math.floor((now - MONDAY) / WEEK);
+export const checkinQuestion = (now = Date.now()) => CHECKIN_QUESTIONS[weekOf(now) % CHECKIN_QUESTIONS.length];
+export const weekStart = (now = Date.now()) => MONDAY + weekOf(now) * WEEK;
+/** One nudge per person per group every 12 hours, so it stays friendly. */
+export const NUDGE_GAP = 12 * 36e5;
+export const canNudge = (msgs: Pick<Message, 'from' | 'kind' | 'at'>[], uid: string, now = Date.now()) =>
+  !msgs.some((m) => m.from === uid && m.kind === 'nudge' && now - m.at < NUDGE_GAP);
 export async function unsend(gid: string, mid: string) {
   const [{ db }, f] = await fs();
   await f.deleteDoc(f.doc(db, 'groups', gid, 'messages', mid));

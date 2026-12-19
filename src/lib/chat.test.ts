@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageOn, blockedReason, isAdult, joinBlock, type Group } from './chat';
+import { CHECKIN_QUESTIONS, NUDGE_GAP, ageOn, blockedReason, canNudge, checkinQuestion, isAdult, joinBlock, weekStart, type Group } from './chat';
 
 const g = (over: Partial<Group> = {}): Group => ({ id: 'g', kind: 'circle', name: 'C', church: 'Grace', owner: 'a', memberIds: ['a'], names: { a: 'A' }, ...over });
 
@@ -22,5 +22,19 @@ describe('chat rules in the app (mirror firestore.rules)', () => {
   it('explains why someone cannot join', () => {
     expect(joinBlock(g(), 'b')).toBe('');
     expect(joinBlock(g({ kind: 'partner', memberIds: ['a', 'c'] }), 'b')).toMatch(/two people/);
+  });
+  it('keeps the same check-in question all week and moves on each Monday (STU-104)', () => {
+    const mon = Date.UTC(2026, 11, 14), sun = Date.UTC(2026, 11, 20, 23), next = Date.UTC(2026, 11, 21);
+    expect(checkinQuestion(mon)).toBe(checkinQuestion(sun));
+    expect(checkinQuestion(next)).not.toBe(checkinQuestion(sun));
+    expect(weekStart(sun)).toBe(mon);
+    expect(CHECKIN_QUESTIONS).toContain(checkinQuestion(next));
+  });
+  it('allows one nudge every 12 hours', () => {
+    const now = Date.UTC(2026, 11, 19, 12);
+    expect(canNudge([], 'a', now)).toBe(true);
+    expect(canNudge([{ from: 'a', kind: 'nudge', at: now - 3600e3 }], 'a', now)).toBe(false);
+    expect(canNudge([{ from: 'a', kind: 'nudge', at: now - NUDGE_GAP - 1 }], 'a', now)).toBe(true);
+    expect(canNudge([{ from: 'b', kind: 'nudge', at: now }, { from: 'a', at: now }], 'a', now)).toBe(true);
   });
 });

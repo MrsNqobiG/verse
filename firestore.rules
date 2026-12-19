@@ -109,13 +109,14 @@ service cloud.firestore {
         // A live profile is required too, so someone half-way through deleting their account can't stay in the chat.
         allow read: if signedIn() && ((me() in group().memberIds && isAdult(me())) || (isMod() && caseOpen(gid)));
         allow create: if signedIn() && me() in group().memberIds && isAdult(me()) && free(me())
-          && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'ref'])
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'ref', 'kind'])
           && request.resource.data.from == me()
           && request.resource.data.at == request.time
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
           && !request.resource.data.text.matches('(?s).*\\d[\\d .()/-]{7,}\\d.*')
-          && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 40));
+          && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 40))
+          && (!('kind' in request.resource.data) || request.resource.data.kind in ['nudge', 'checkin']); // STU-104
         allow delete: if signedIn() && resource.data.from == me();
         // Remove blanks the text for everyone; the report keeps the verified copy as evidence (ADM-001).
         // Restore puts back exactly that copy, from a report about this message.

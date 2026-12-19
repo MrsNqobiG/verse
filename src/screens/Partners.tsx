@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Church, EyeOff, Flag, HeartHandshake, Link2, LogOut, MoreHorizontal, Send, Users, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarCheck, Church, Hand, EyeOff, Flag, HeartHandshake, Link2, LogOut, MoreHorizontal, Send, Users, X } from 'lucide-react';
 import { usePersist } from '../lib/store';
 import { useAccount } from '../lib/useAccount';
 import { cloudConfigured } from '../lib/cloud';
 import { CONSENT_DEFAULTS, type Consents } from '../lib/privacy';
 import {
-  CAP, REPORT_REASONS, ADULT, ageOn, blockedReason, createGroup, createProfile, getGroup, getProfile,
+  CAP, NUDGES, REPORT_REASONS, ADULT, canNudge, checkinQuestion, weekStart, ageOn, blockedReason, createGroup, createProfile, getGroup, getProfile,
   blocks as stopsChat, inviteLink, mySanction, isAdult, joinBlock, joinGroup, leaveGroup, report,
   send, unsend, watchGroups, watchMessages, type Group, type Message, type Profile, type Sanction,
 } from '../lib/chat';
@@ -204,6 +204,9 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const [reporting, setReporting] = useState<Message | null>(null);
   const [blocks, setBlocks] = usePersist<string[]>('chat-blocks', []);
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [checkin, setCheckin] = useState(false);
+  const [nudging, setNudging] = useState(false);
   const sanction = useSanction(uid);
   const muted = stopsChat(sanction);
   useEffect(() => { getGroup(gid).then(setG).catch(() => setG(null)); }, [gid]);
@@ -216,6 +219,8 @@ function Thread({ uid, gid }: P & { gid: string }) {
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs.length]);
   const shown = useMemo(() => msgs.filter((m) => !blocks.includes(m.from)), [msgs, blocks]);
   const problem = blockedReason(text);
+  const question = checkinQuestion();
+  const answered = [...new Set(msgs.filter((m) => m.kind === 'checkin' && m.at >= weekStart()).map((m) => m.from))];
 
   if (g === undefined) return <div className="scr"><div className="scr-in"><p className="hint" role="status">Loading…</p></div></div>;
   if (!g || !g.memberIds.includes(uid)) return <div className="scr"><div className="scr-in"><TitleBar title="Partners" lead={back(go)} /><p className="hint">You're not in this group any more.</p></div></div>;
@@ -224,24 +229,40 @@ function Thread({ uid, gid }: P & { gid: string }) {
     e.preventDefault();
     const t = text.trim(); if (!t || problem) return;
     tap(); setText('');
-    try { await send(gid, uid, t, addRef && ref.trim() ? ref.trim() : undefined); setRef(''); setAddRef(false); }
+    try { await send(gid, uid, t, addRef && ref.trim() ? ref.trim() : undefined, checkin ? 'checkin' : undefined); setRef(''); setAddRef(false); setCheckin(false); }
     catch { setText(t); notify(OFFLINE); }
   };
+  const nudge = async (line: string) => {
+    setNudging(false); tap();
+    try { await send(gid, uid, line, undefined, 'nudge'); } catch { notify(OFFLINE); }
+  };
+  const nudgeOk = canNudge(msgs, uid);
   const leave = async () => {
     if (!window.confirm(`Leave ${g.name}? Your messages stay unless you delete them first.`)) return;
     try { await leaveGroup(gid, uid); go('/connect/partners', { replace: true }); } catch { notify(OFFLINE); }
   };
   return <div className="scr chat-scr"><div className="scr-in">
     <TitleBar title={g.name} lead={back(go)} trail={<>
+      {others.length > 0 && !muted && <button className="ibtn" aria-label={nudgeOk ? `Nudge ${others.map((m) => g.names[m]).join(', ')}` : 'You nudged them already today'} disabled={!nudgeOk} onClick={() => setNudging(true)}><Hand size={20} /></button>}
       {g.memberIds.length < CAP[g.kind] && <button className="ibtn" aria-label="Invite someone" onClick={() => share(`Join ${g.name} on Verse`, inviteLink(gid))}><Link2 size={20} /></button>}
       <button className="ibtn" aria-label={`Leave ${g.name}`} onClick={leave}><LogOut size={20} /></button>
     </>} />
     <p className="row-sub">{others.length ? `With ${others.map((m) => g.names[m]).join(', ')}` : 'Just you so far. Tap the link icon to invite someone.'}</p>
+    <div className="note-card checkin-card">
+      <span className="row-sub"><CalendarCheck size={14} aria-hidden="true" /> This week's check-in</span>
+      <p>{question}</p>
+      <span className="row-sub">{answered.length ? `Answered: ${answered.map((m) => m === uid ? 'you' : g.names[m] ?? 'someone').join(', ')}` : 'Nobody has answered yet.'}</span>
+      {!muted && !answered.includes(uid) && <button className="btn" onClick={() => { setCheckin(true); box.current?.focus(); }}>Answer</button>}
+    </div>
     <div className="chat-log" role="log" aria-live="polite" aria-label="Messages">
       {shown.length === 0 && <p className="empty">Nothing yet. Start with what you're reading, or ask how they're really doing.</p>}
-      {shown.map((m) => <div key={m.id} className={`bubble ${m.from === uid ? 'mine' : ''}`}>
+      {shown.map((m) => m.kind === 'nudge' && !m.hidden ? <div key={m.id} className="nudge-line">
+        <Hand size={14} aria-hidden="true" /><span><b>{m.from === uid ? 'You' : g.names[m.from] ?? 'Former member'}</b> nudged: {m.text}</span>
+        {m.from !== uid && <button className="ibtn sm" aria-label="Message options" onClick={() => setMenu(m)}><MoreHorizontal size={16} /></button>}
+      </div> : <div key={m.id} className={`bubble ${m.from === uid ? 'mine' : ''}`}>
         {m.from !== uid && <b className="bubble-from">{g.names[m.from] ?? 'Former member'}</b>}
         {m.hidden ? <p className="removed">Removed by a moderator.</p> : <>
+          {m.kind === 'checkin' && <span className="chip2 gold"><CalendarCheck size={12} aria-hidden="true" />Check-in</span>}
           {m.ref && <span className="chip2 gold"><BookOpen size={12} aria-hidden="true" />{m.ref}</span>}
           <p>{m.text}</p>
         </>}
@@ -254,10 +275,12 @@ function Thread({ uid, gid }: P & { gid: string }) {
     {!muted && <form className="composer" onSubmit={post}>
       {addRef && <div className="composer-ref"><BookOpen size={14} aria-hidden="true" /><input aria-label="Passage" placeholder="Romans 8" maxLength={40} value={ref} onChange={(e) => setRef(e.target.value)} />
         <button type="button" className="ibtn sm" aria-label="Remove passage" onClick={() => { setAddRef(false); setRef(''); }}><X size={14} /></button></div>}
+      {checkin && <div className="composer-ref"><CalendarCheck size={14} aria-hidden="true" /><span>Answering: {question}</span>
+        <button type="button" className="ibtn sm" aria-label="Stop answering the check-in" onClick={() => setCheckin(false)}><X size={14} /></button></div>}
       {problem && <p className="row-sub warn" role="alert">{problem}</p>}
       <div className="composer-row">
         {!addRef && <button type="button" className="ibtn" aria-label="Add a passage" onClick={() => setAddRef(true)}><BookOpen size={20} /></button>}
-        <textarea aria-label="Message" rows={1} maxLength={1000} placeholder="Message" value={text} onChange={(e) => setText(e.target.value)}
+        <textarea ref={box} aria-label="Message" rows={1} maxLength={1000} placeholder="Message" value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
         <button className="ibtn send" aria-label="Send" disabled={!text.trim() || !!problem}><Send size={20} /></button>
       </div>
@@ -275,6 +298,12 @@ function Thread({ uid, gid }: P & { gid: string }) {
             }} />
           </>}
       </div>}
+    </Sheet>
+    <Sheet open={nudging} onClose={() => setNudging(false)} title="Send a nudge" icon={Hand}>
+      <div className="stack">
+        <p className="row-sub">One tap, and it shows in the chat. You can nudge once every 12 hours.</p>
+        <div className="group">{NUDGES.map((n) => <Row key={n} icon={Hand} label={n} onClick={() => nudge(n)} />)}</div>
+      </div>
     </Sheet>
     <Sheet open={!!reporting} onClose={() => setReporting(null)} title="What's wrong?" icon={Flag}>
       {reporting && <div className="stack">

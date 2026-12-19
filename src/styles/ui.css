@@ -620,3 +620,13 @@ fieldset { min-width: 0; min-inline-size: 0; }
 textarea.field2.note { min-height: 80px; padding: 10px 14px; resize: vertical; }
 code.uid { display: block; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.25); font: 500 14px monospace; overflow-wrap: anywhere; user-select: all; }
 .staff-link { margin: 0 0 12px; min-height: 48px; }
+
+/* STU-104: weekly check-in and nudges */
+.checkin-card { display: grid; gap: 6px; margin-bottom: 10px; }
+.checkin-card > p { margin: 0; font: 600 16px/1.4 var(--font-body); color: var(--text-primary); }
+.checkin-card .row-sub { display: inline-flex; align-items: center; gap: 6px; }
+.checkin-card .btn { justify-self: start; }
+.nudge-line { align-self: center; display: flex; align-items: center; gap: 8px; max-width: 90%; padding: 6px 12px; border-radius: 99px;
+  background: rgba(247,178,103,.12); color: #FFD8AE; font: 400 13px/1.4 var(--font-body); }
+.nudge-line b { font-weight: 600; }
+.composer-ref span { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

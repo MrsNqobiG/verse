@@ -81,6 +81,11 @@ describe('messages', () => {
     await assertSucceeds(addDoc(collection(db('ana'), 'groups/g1/messages'), { ...msg('ana', 'Romans 8:28-30 got me today'), ref: 'Romans 8' }));
     await assertSucceeds(getDocs(collection(db('ben'), 'groups/g1/messages')));
   });
+  it('takes nudges and check-in answers, nothing else (STU-104)', async () => {
+    await assertSucceeds(addDoc(collection(db('ana'), 'groups/g1/messages'), { ...msg('ana', 'Still on for this week\'s chapter?'), kind: 'nudge' }));
+    await assertSucceeds(addDoc(collection(db('ana'), 'groups/g1/messages'), { ...msg('ana', 'Romans 8 stuck with me'), kind: 'checkin' }));
+    await assertFails(addDoc(collection(db('ana'), 'groups/g1/messages'), { ...msg('ana', 'hi'), kind: 'announcement' }));
+  });
   it('keeps outsiders out', async () => {
     await assertFails(getDocs(collection(db('cal'), 'groups/g1/messages')));
     await assertFails(addDoc(collection(db('cal'), 'groups/g1/messages'), msg('cal', 'hi')));
