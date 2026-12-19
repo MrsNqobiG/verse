@@ -18,7 +18,7 @@ beforeEach(async () => {
   for (const [u, by] of [['ana', Y - 30], ['ben', Y - 40], ['sue', Y - 50], ['max', Y - 35]] as const) await seed(`profiles/${u}`, { by, bm: 1, name: u });
   await seed('admins/sue', { role: 'super', name: 'Sue' });
   await seed('admins/max', { role: 'moderator', name: 'Max' });
-  await seed('groups/g1', { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, teens: [], watchers: [], at: new Date() });
+  await seed('groups/g1', { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, at: new Date() });
   await seed('groups/g1/messages/m1', { from: 'ben', text: 'nasty', at: new Date() });
   await seed('reports/rb', { by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'Something else', at: new Date(), status: 'open', priority: 'normal' });
 });
@@ -86,7 +86,7 @@ describe('sanctions', () => {
   it('a ban stops posting, joining and starting groups', async () => {
     await seed('sanctions/ben', { kind: 'ban', reason: 'x', by: 'max', at: new Date() });
     await assertFails(addDoc(collection(db('ben'), 'groups/g1/messages'), { from: 'ben', text: 'hi', at: serverTimestamp() }));
-    await assertFails(setDoc(doc(db('ben'), 'groups/g2'), { kind: 'circle', name: 'N', church: '', owner: 'ben', memberIds: ['ben'], names: { ben: 'Ben' }, teens: [], watchers: [], at: serverTimestamp() }));
+    await assertFails(setDoc(doc(db('ben'), 'groups/g2'), { kind: 'circle', name: 'N', church: '', owner: 'ben', memberIds: ['ben'], names: { ben: 'Ben' }, at: serverTimestamp() }));
   });
   it('moderators sanction members with an audit entry, not themselves or other staff', async () => {
     const s = (by: string) => ({ kind: 'ban', reason: 'Something else', by, at: serverTimestamp() });
@@ -106,7 +106,7 @@ describe('holes found in review', () => {
     await assertFails(addDoc(collection(db('ana'), 'reports'), report({ mid: 'nope' })));
   });
   it('a moderator can open a case only for a group with a live report', async () => {
-    await seed('groups/g2', { kind: 'circle', name: 'D', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, teens: [], watchers: [], at: new Date() });
+    await seed('groups/g2', { kind: 'circle', name: 'D', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date() });
     await assertFails(staff('max', 'cases/g2', { at: serverTimestamp(), open: true }));
     await seed('reports/r1', { ...report(), at: new Date() });
     await assertFails(staff('max', 'cases/g2', { at: serverTimestamp(), open: true, report: 'r1' }));

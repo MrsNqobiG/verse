@@ -51,3 +51,9 @@ Newest first. Each one names the spec IDs it changes.
 - Groups record which parent each teen joined with. A parent stops watching a group once none of their teens is left in it.
 - A parent who deletes their account takes their teens out of the groups they watched, because nobody would be left to oversee them. The teens' own accounts stay.
 - Reports and sanctions are kept after an account is deleted, as safety records. LEGAL_REVIEW: how long to keep them (POPIA section 14).
+
+## 18 Dec 2026: Partner chat is adults only (overrides the teen safety design above)
+- The user: "we don't need all the parental stuff, it's a bible app." Chat is now for adults, 18 and up. Under-18s use everything else in Verse.
+- Removed: parent links, per-group parent approval, watchers, the church-only rule for teens, and the "closed to new adults" rule.
+- Kept: the birth month and year check (now 18+), invite links only, phone and bank number blocking, report, hide, delete, and the moderation console.
+- Why 18+ rather than teens without parents: POPIA section 35 needs a parent's consent to process a child's personal information. LEGAL_REVIEW: age is self-declared.

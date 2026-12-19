@@ -46,7 +46,7 @@ export async function watchReports(uid: string, cb: (r: Report[]) => void, fail:
 export async function groupFor(gid: string) {
   const [{ db }, f] = await fs();
   const s = await f.getDoc(f.doc(db, 'groups', gid));
-  return s.exists() ? (s.data() as { name: string; kind: string; church: string; names: Record<string, string>; teens: string[]; memberIds: string[] }) : null;
+  return s.exists() ? (s.data() as { name: string; kind: string; church: string; names: Record<string, string>; memberIds: string[] }) : null;
 }
 /** Evidence: the group's recent messages, readable only while its case is open. */
 export async function context(gid: string): Promise<Message[]> {

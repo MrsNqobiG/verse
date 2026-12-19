@@ -13,7 +13,7 @@
   },
   "ONB-001": {
     "s": "partial",
-    "note": "Birth month and year asked once before first chat, never editable in the app. Not yet at sign-up"
+    "note": "Birth month and year asked once before first chat to check 18+, never editable in the app. Not yet at sign-up"
   },
   "ONB-002": {
     "s": "partial",
@@ -281,7 +281,7 @@
   },
   "STU-106": {
     "s": "partial",
-    "note": "Invite links only, no matching. Teens join only church groups with parent approval"
+    "note": "Invite links only, no matching. Adults only (18+)"
   },
   "SAFE-001": {
     "s": "partial",
@@ -292,16 +292,16 @@
     "note": "Phone and bank numbers refused in chat by the app and by firestore.rules. Not yet in prayer requests or needs"
   },
   "SAFE-004": {
-    "s": "partial",
-    "note": "Chat: under-13s blocked, teens need a linked parent, parent approves each group pinned to its members, no new adults once a teen joins, all enforced in firestore.rules (25 emulator tests). LEGAL_REVIEW: ages and churches are self-declared"
+    "s": "overridden",
+    "note": "Decision 18 Dec 2026: partner chat is adults only (18+), so the teen rules and parent links were removed. Under-18s use the rest of the app"
   },
   "SAFE-005": {
     "s": "partial",
     "note": "Warn, 7-day suspend and ban enforced in firestore.rules for chat; user sees a plain notice."
   },
   "LEG-004": {
-    "s": "partial",
-    "note": "Parent or guardian link redeemed from their own adult account; parent sees groups and members and can remove the teen. Not verified identity"
+    "s": "overridden",
+    "note": "Decision 18 Dec 2026: no children in chat, so no parental consent flow is needed for it (POPIA s.35). LEGAL_REVIEW: age is self-declared"
   },
   "CON-050": {
     "s": "partial",

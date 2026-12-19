@@ -3,9 +3,9 @@ rules_version = '2';
 // Test with: npm run test:rules (runs against the local emulator, never the live project).
 //
 // Backups: each person reaches only users/{their uid}.
-// Partner chat (STU-100, STU-104) and teen safety (SAFE-004, LEG-004): there are no Cloud Functions on the free plan,
-// so these rules are the only enforcement. Birth date, guardian links and approvals live OUTSIDE users/{uid}, so
-// nobody can write their own approval. LEGAL_REVIEW: ages and churches are self-declared and not verified.
+// Partner chat (STU-100, STU-104) is for adults only (decision 18 Dec 2026). There are no Cloud Functions on the free
+// plan, so these rules are the only enforcement. Birth date lives OUTSIDE users/{uid}, so nobody can rewrite it.
+// LEGAL_REVIEW: ages are self-declared and not verified.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -16,9 +16,6 @@ service cloud.firestore {
     function hasProfile(uid) { return exists(/databases/$(database)/documents/profiles/$(uid)); }
     function ageOf(p) { return request.time.year() - p.by - (request.time.month() < p.bm ? 1 : 0); }
     function isAdult(uid) { return hasProfile(uid) && ageOf(profile(uid)) >= 18; }
-    function isTeen(uid) { return hasProfile(uid) && ageOf(profile(uid)) < 18; }
-    function guardianOf(teen) { return get(/databases/$(database)/documents/guardians/$(teen)).data.parent; }
-    function hasGuardian(teen) { return exists(/databases/$(database)/documents/guardians/$(teen)); }
 
     // ---- Staff (ADM-001). Roles live in admins/{uid}; only a super admin changes them. Every staff action writes an
     // audit entry in the same batch, stamped with the same request time, so an old entry can't be reused.
@@ -47,14 +44,14 @@ service cloud.firestore {
 
     match /profiles/{uid} {
       allow get: if signedIn() && me() == uid;
-      // Under-13s get no profile, so they can never chat (the Kid setting, STU-115, comes later).
+      // Under-18s get no profile, so they can never chat. The rest of the app is theirs.
       allow create: if signedIn() && me() == uid
         && !exists(/databases/$(database)/documents/profileGone/$(uid))
         && request.resource.data.keys().hasOnly(['by', 'bm', 'name'])
         && request.resource.data.by is int && request.resource.data.bm is int
         && request.resource.data.bm >= 1 && request.resource.data.bm <= 12
         && request.resource.data.by >= 1900 && request.resource.data.by <= request.time.year()
-        && ageOf(request.resource.data) >= 13
+        && ageOf(request.resource.data) >= 18
         && validName(request.resource.data.name);
       // Only the display name can change. Birth date changes go through support.
       allow update: if signedIn() && me() == uid
@@ -68,29 +65,6 @@ service cloud.firestore {
     }
     function validName(n) { return n is string && n.size() >= 1 && n.size() <= 40; }
 
-    // ---- Parent link (LEG-004). The teen makes a one-time token; the parent redeems it from their own adult account.
-    match /links/{token} {
-      allow get: if signedIn();
-      allow list: if signedIn() && resource.data.teen == me();
-      allow create: if signedIn() && isTeen(me())
-        && request.resource.data.keys().hasOnly(['teen', 'name']) && request.resource.data.teen == me() && validName(request.resource.data.name);
-      allow delete: if signedIn() && (resource.data.teen == me()
-        || getAfter(/databases/$(database)/documents/guardians/$(resource.data.teen)).data.parent == me());
-    }
-    match /guardians/{teen} {
-      allow get: if signedIn() && (me() == teen || resource.data.parent == me());
-      allow list: if signedIn() && resource.data.parent == me();
-      allow create: if signedIn() && isAdult(me()) && me() != teen
-        && request.resource.data.keys().hasOnly(['parent', 'token', 'teenName'])
-        && request.resource.data.parent == me()
-        && get(/databases/$(database)/documents/links/$(request.resource.data.token)).data.teen == teen
-        && !existsAfter(/databases/$(database)/documents/links/$(request.resource.data.token)) // the link works once
-        && validName(request.resource.data.teenName);
-      allow delete: if signedIn() && (resource.data.parent == me()
-        // A teen drops their parent link only as part of deleting their account (LEG-005).
-        || (me() == teen && existsAfter(/databases/$(database)/documents/profileGone/$(teen)) && !existsAfter(/databases/$(database)/documents/profiles/$(teen))));
-    }
-
     // ---- Groups: a Partner (2 people) or a Circle (up to 12). The id is long and random; the link is the invite.
     match /groups/{gid} {
       function g() { return resource.data; }
@@ -99,55 +73,23 @@ service cloud.firestore {
       function same(keys) { return !n().diff(g()).affectedKeys().hasAny(keys); }
 
       allow get: if signedIn();
-      allow list: if signedIn() && (me() in g().memberIds || me() in g().watchers);
+      allow list: if signedIn() && me() in g().memberIds;
 
-      allow create: if signedIn() && hasProfile(me())
-        && n().keys().hasOnly(['kind', 'name', 'church', 'owner', 'memberIds', 'names', 'teens', 'watchers', 'parents', 'at'])
+      allow create: if signedIn() && isAdult(me())
+        && n().keys().hasOnly(['kind', 'name', 'church', 'owner', 'memberIds', 'names', 'at'])
         && n().kind in ['partner', 'circle']
         && n().name is string && n().name.size() >= 1 && n().name.size() <= 60
         && n().church is string && n().church.size() <= 80
         && n().owner == me() && n().memberIds == [me()]
         && n().names.keys().hasOnly([me()]) && validName(n().names[me()])
-        && n().at == request.time && free(me())
-        // Adults start groups; teens join them with a parent's yes (no group without that yes).
-        && isAdult(me()) && n().teens == [] && n().watchers == [] && n().get('parents', {}) == {};
+        && n().at == request.time && free(me());
 
       allow update: if signedIn() && same(['kind', 'name', 'church', 'owner', 'at'])
-        && (((adultJoins() || teenJoins()) && free(me())) || leaves() || guardianRemoves());
+        && ((joins() && free(me())) || leaves());
 
-      // An adult joins: only while no teen is in the group (decision 18 Dec 2026).
-      function adultJoins() {
+      function joins() {
         return isAdult(me()) && !(me() in g().memberIds)
-          && g().teens.size() == 0
-          && joinsSelf()
-          && same(['teens', 'watchers', 'parents']);
-      }
-      // parents maps each teen to the parent they joined with, so a parent can be dropped once their last teen is out.
-      function p() { return g().get('parents', {}); }
-      function np() { return n().get('parents', {}); }
-      // After 'who' is out: their parent stops watching unless another of their teens is still in.
-      function watchersAfter(who) {
-        // Only when every remaining teen has a recorded parent, so a teen from older data never loses their watcher.
-        return n().watchers == ((who in p()) && !(p()[who] in np().values())
-          && g().teens.removeAll([who]).toSet().difference(np().keys().toSet()).size() == 0
-          ? g().watchers.removeAll([p()[who]]) : g().watchers);
-      }
-      function outOfParents(who) { return np().diff(p()).affectedKeys().hasOnly([who]) && !(who in np()); }
-      // A teen joins: church group, parent linked, and the parent approved exactly the members now in it.
-      function teenJoins() {
-        let ap = get(/databases/$(database)/documents/approvals/$(me() + '_' + gid)).data;
-        return isTeen(me()) && !(me() in g().memberIds)
-          && g().church.size() > 0
-          && hasGuardian(me())
-          && ap.parent == guardianOf(me()) && ap.members == g().memberIds
-          && !existsAfter(/databases/$(database)/documents/approvals/$(me() + '_' + gid)) // a yes is used up by joining
-          && joinsSelf()
-          && n().teens == g().teens.concat([me()])
-          && n().watchers == (guardianOf(me()) in g().watchers ? g().watchers : g().watchers.concat([guardianOf(me())]))
-          && np().diff(p()).affectedKeys().hasOnly([me()]) && np()[me()] == guardianOf(me());
-      }
-      function joinsSelf() {
-        return n().memberIds == g().memberIds.concat([me()])
+          && n().memberIds == g().memberIds.concat([me()])
           && n().memberIds.size() <= cap(g().kind)
           && n().names.diff(g().names).affectedKeys().hasOnly([me()])
           && validName(n().names[me()]);
@@ -155,19 +97,7 @@ service cloud.firestore {
       function leaves() {
         return me() in g().memberIds
           && n().memberIds == g().memberIds.removeAll([me()])
-          && n().names.diff(g().names).affectedKeys().hasOnly([me()]) && !(me() in n().names)
-          && n().teens == g().teens.removeAll([me()])
-          && outOfParents(me()) && watchersAfter(me());
-      }
-      // A parent takes their teen out of a group. Parents never read messages.
-      function guardianRemoves() {
-        let teen = g().memberIds.removeAll(n().memberIds);
-        return me() in g().watchers && teen.size() == 1
-          && teen[0] in g().teens && guardianOf(teen[0]) == me()
-          && n().memberIds == g().memberIds.removeAll(teen)
-          && n().teens == g().teens.removeAll(teen)
-          && n().names.diff(g().names).affectedKeys().hasOnly(teen) && !(teen[0] in n().names)
-          && outOfParents(teen[0]) && watchersAfter(teen[0]);
+          && n().names.diff(g().names).affectedKeys().hasOnly([me()]) && !(me() in n().names);
       }
 
       allow delete: if signedIn() && g().owner == me() && g().memberIds == [me()];
@@ -203,29 +133,6 @@ service cloud.firestore {
     // Lets a person find and delete their own messages when they delete their account (LEG-005).
     match /{path=**}/messages/{mid} {
       allow list: if signedIn() && resource.data.from == me();
-    }
-
-    // ---- Parent approvals. A teen asks; only their linked parent can approve, pinned to the members they saw.
-    match /requests/{id} {
-      allow get: if signedIn() && (resource.data.teen == me() || resource.data.parent == me());
-      allow list: if signedIn() && (resource.data.parent == me() || resource.data.teen == me());
-      allow create: if signedIn() && id == me() + '_' + request.resource.data.gid
-        && request.resource.data.keys().hasOnly(['teen', 'gid', 'parent', 'teenName', 'at'])
-        && request.resource.data.teen == me() && hasGuardian(me())
-        && request.resource.data.parent == guardianOf(me())
-        && request.resource.data.at == request.time;
-      allow delete: if signedIn() && (resource.data.teen == me() || resource.data.parent == me());
-    }
-    match /approvals/{id} {
-      allow read: if signedIn() && (resource.data.teen == me() || resource.data.parent == me());
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['teen', 'gid', 'parent', 'members'])
-        && id == request.resource.data.teen + '_' + request.resource.data.gid
-        && request.resource.data.parent == me()
-        && guardianOf(request.resource.data.teen) == me()
-        && get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.church.size() > 0
-        && request.resource.data.members == get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.memberIds;
-      allow delete: if signedIn() && (resource.data.teen == me() || resource.data.parent == me());
     }
 
     // ---- Reports (SAFE-001, SAFE-002, ADM-001). Members report; only staff read. Priority follows the reason.

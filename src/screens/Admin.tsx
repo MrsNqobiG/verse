@@ -125,12 +125,12 @@ function Detail({ uid, role, r, all, back }: { uid: string; role: Role; r: Repor
     <div className="stack">
       <Head icon={Flag} title="Reported message" />
       <div className="evidence">
-        <b>{name(r.about)}</b>{group?.teens.includes(r.about) && <span className="chip2 gold">Teen</span>}
+        <b>{name(r.about)}</b>
         {show ? <p>{r.text}</p> : <button className="btn-ghost" onClick={() => setShow(true)}><Eye size={16} />Show the message</button>}
         {reported?.hidden && <p className="row-sub">Removed from the group. This copy is kept with the report.</p>}
         {!reported && msgs && msgs.length > 0 && <p className="row-sub">The sender has since deleted it. This copy was checked when the report was filed.</p>}
       </div>
-      <p className="row-sub">In {group ? `${group.name} (${group.kind}${group.church ? `, ${group.church}` : ''}, ${group.memberIds.length} people${group.teens.length ? `, ${group.teens.length} teen${group.teens.length > 1 ? 's' : ''}` : ''})` : 'a group that no longer exists'}.
+      <p className="row-sub">In {group ? `${group.name} (${group.kind}${group.church ? `, ${group.church}` : ''}, ${group.memberIds.length} people)` : 'a group that no longer exists'}.
         {others.length ? ` ${others.length} other report${others.length > 1 ? 's' : ''} about this person.` : ''}</p>
       {current && current.kind !== 'lifted' && <p className="note-card"><Ban size={16} aria-hidden="true" />{current.kind === 'ban' ? 'Already banned.'
         : current.kind === 'suspend' ? ((current.until ?? 0) > Date.now() ? `Suspended until ${when(current.until ?? 0)}.` : 'An earlier suspension has ended.') : 'Warned before.'} {current.reason}</p>}
