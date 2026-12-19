@@ -107,8 +107,8 @@ service cloud.firestore {
         function group() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
         // Moderators see a group's messages only while a report about it is open (SAFE-002).
         // A live profile is required too, so someone half-way through deleting their account can't stay in the chat.
-        allow read: if signedIn() && ((me() in group().memberIds && hasProfile(me())) || (isMod() && caseOpen(gid)));
-        allow create: if signedIn() && me() in group().memberIds && hasProfile(me()) && free(me())
+        allow read: if signedIn() && ((me() in group().memberIds && isAdult(me())) || (isMod() && caseOpen(gid)));
+        allow create: if signedIn() && me() in group().memberIds && isAdult(me()) && free(me())
           && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'ref'])
           && request.resource.data.from == me()
           && request.resource.data.at == request.time

@@ -93,6 +93,12 @@ describe('messages', () => {
     await assertFails(addDoc(collection(db('ana'), 'groups/g1/messages'), msg('ana', 'acc 6201234567')));
     await assertFails(addDoc(collection(db('ana'), 'groups/g1/messages'), msg('ana', 'call +27 (82) 555-1234 ok')));
   });
+  it('cuts off an under-18 left in a group from before chat went adults-only', async () => {
+    await seed('groups/g1', group({ memberIds: ['ana', 'ben', 'tia'], names: { ana: 'Ana', ben: 'Ben', tia: 'Tia' } }));
+    await assertFails(getDocs(collection(db('tia'), 'groups/g1/messages')));
+    await assertFails(addDoc(collection(db('tia'), 'groups/g1/messages'), msg('tia', 'hi')));
+    await assertSucceeds(updateDoc(doc(db('tia'), 'groups/g1'), { memberIds: arrayRemove('tia'), 'names.tia': deleteField() }));
+  });
   it('cuts off a member whose profile is gone', async () => {
     const d = db('ben'); const b = writeBatch(d);
     b.delete(doc(d, 'profiles/ben')); b.set(doc(d, 'profileGone/ben'), {});
