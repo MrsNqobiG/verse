@@ -209,7 +209,7 @@
   },
   "CON-001": {
     "s": "built",
-    "note": "Shared Prayer Wall in Firestore: anonymous or named (profile name), topic tag, verse checked against the KJV corpus; adults only (18+ decision), consent \"community\" off by default; rules tests in rules-tests/connect.rules.test.ts"
+    "note": "Shared Prayer Wall in Firestore: anonymous or named (profile name), topic tag, verse checked against the KJV corpus; 13 and up (decision 20 Dec 2026, LEGAL_REVIEW POPIA s.35), consent \"community\" off by default; rules tests in rules-tests/connect.rules.test.ts"
   },
   "CON-004": {
     "s": "built",
@@ -221,7 +221,7 @@
   },
   "CON-030": {
     "s": "built",
-    "note": "Region unlock counts active verified partners per city against a threshold staff set in Admin (default 3, open decision 10); shows the coming-to-your-city state until then"
+    "note": "Region unlock counts active verified partners per city against a threshold staff set in Admin (3, confirmed by the user 20 Dec 2026); shows the coming-to-your-city state until then"
   },
   "CON-040": {
     "s": "not built",
@@ -357,7 +357,7 @@
   },
   "CON-015": {
     "s": "built",
-    "note": "Verse Drop: replies need a reference that exists in the KJV corpus plus up to 280 characters; one reply each; \"This helped\" count; rules tests"
+    "note": "Verse Drop: replies need a reference that exists in the KJV corpus plus up to 280 characters; one reply each; \"This helped\" count; rules tests; 13 and up"
   },
   "CON-020": {
     "s": "partial",
@@ -365,7 +365,7 @@
   },
   "CON-021": {
     "s": "partial",
-    "note": "Click-to-accept draft agreement (version draft-2026-12-20) stored with the application. Text is a draft: LEGAL_REVIEW"
+    "note": "Click-to-accept agreement (version draft-2026-12-20) stored with the application; text accepted by the user 20 Dec 2026, still LEGAL_REVIEW"
   },
   "CON-022": {
     "s": "built",

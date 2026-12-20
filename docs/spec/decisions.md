@@ -57,3 +57,12 @@ Newest first. Each one names the spec IDs it changes.
 - Removed: parent links, per-group parent approval, watchers, the church-only rule for teens, and the "closed to new adults" rule.
 - Kept: the birth month and year check (now 18+), invite links only, phone and bank number blocking, report, hide, delete, and the moderation console.
 - Why 18+ rather than teens without parents: POPIA section 35 needs a parent's consent to process a child's personal information. LEGAL_REVIEW: age is self-declared.
+
+## 20 Dec 2026: Connect choices (CON-001, CON-015, CON-021, CON-030)
+- The Prayer Wall, Verse Drop and replies are for 13 and up. The user's answer to "posting is adults only?" was "13+". Chat stays 18+.
+- Adults post with their chat profile. 13 to 17 year olds get a Connect-only record with the same birth month and year check. It never opens chat.
+- Partner applications and church listings stay 18+, because the person speaks for an organisation.
+- LEGAL_REVIEW: under POPIA section 35, processing a child's personal information needs a parent's consent. Prayer requests can reveal religious belief, which is special personal information (section 26). Ages are self-declared.
+- The draft partner agreement (version draft-2026-12-20) is accepted as the working text. LEGAL_REVIEW stays on it.
+- Needs opens in a city at 3 verified partners (open decision 10). A super admin can change the number.
+- Deleting an account now also removes the person's Connect posts, replies, church listings and member record. An approved partner application stays, as the organisation's record.
