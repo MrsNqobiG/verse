@@ -78,3 +78,20 @@ describe('Holy Moly', () => {
     expect(G.fillPrompt('The sound guy just muted ___.', 'The aunties.')).toBe('The sound guy just muted The aunties.');
   });
 });
+
+describe('fairness', () => {
+  it('the right answer lands in every position about equally', () => {
+    const at = [0, 0, 0, 0];
+    for (let seed = 1; seed <= 40; seed++) for (const t of Object.keys(G.TOPIC_NAME) as G.Topic[]) for (const q of G.bank(seed, t)) at[q.options.indexOf(q.a)]++;
+    const total = at.reduce((a, b) => a + b, 0);
+    for (const n of at) expect(n / total).toBeGreaterThan(0.18);
+  });
+  it('every place question has a gap', () => { for (const q of G.bank(3, 'places')) expect(q.q).toContain('_____'); });
+  it('Holy Moly deals full hands of distinct cards to ten players from one small deck, and keeps drawing', () => {
+    const d = G.holyDeck(1, ['bible']);
+    const { hands, pile } = G.holyDeal(d.answers, 10);
+    for (const h of hands) { expect(h.length).toBe(G.HAND); expect(new Set(h.map((c) => c.text)).size).toBe(G.HAND); }
+    const h = hands[0].slice(1); const [c] = G.holyDraw(d.answers, pile, h);
+    expect(h.some((x) => x.text === c.text)).toBe(false);
+  });
+});

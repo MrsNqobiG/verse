@@ -317,7 +317,8 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .wager { display: grid; grid-template-columns: 1fr 2fr auto; gap: 10px; align-items: center; margin: 8px 0; font: 500 14px var(--font-body); }
 .wager input { width: 100%; accent-color: #B79BE6; }
 .bingo-call { padding: 14px 16px; margin: 6px 0 12px; text-align: center; }
-.bingo { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.bingo { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.bingo li { display: block; min-width: 0; margin: 0; padding: 0; }
 .bingo-sq { width: 100%; aspect-ratio: 1; display: grid; place-items: center; padding: 3px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(14,18,48,.7); color: inherit; font: 600 10.5px/1.15 var(--font-body); overflow: hidden; hyphens: auto; }
 .bingo-sq[aria-pressed=true] { background: rgba(247,178,103,.85); color: #14102E; border-color: #F7B267; }
 .bingo-sq.free { background: rgba(91,63,176,.6); color: #fff; }
@@ -337,3 +338,5 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .hm-card { width: 100%; text-align: left; padding: 14px; border-radius: 16px; background: #FBF3E6; color: #14102E; border: 0; font: 600 15px/1.35 var(--font-body); }
 .hm-card small { font-weight: 400; opacity: .7; }
 .wolf-roles li.won b { color: #F7B267; }
+.bingo-sq { overflow-wrap: anywhere; font-size: 10px; }
+.bingo-call .btn-ghost { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid rgba(250,248,255,.2); margin-top: 8px; }

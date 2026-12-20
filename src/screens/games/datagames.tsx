@@ -105,7 +105,7 @@ export function WhereInBible({ onExit }: Props) {
   const restart = () => { setSeed(newSeed()); setI(0); setPin(null); setTotal(0); setLast(null); };
   const answer = (x: number, y: number) => {
     const d = D.km(D.fromXY(x, y), q.place), pts = D.placePoints(d);
-    setPin({ x, y }); setLast({ d, pts }); setTotal(total + pts); tap(8); play(pts > 600 ? 'achievement' : pts > 150 ? 'success' : 'tap');
+    setPin({ x, y }); setZoom(false); setLast({ d, pts }); setTotal(total + pts); tap(8); play(pts > 600 ? 'achievement' : pts > 150 ? 'success' : 'tap');
     say(`${Math.round(d)} km from ${q.place.name}. ${pts} points.`);
   };
   const help = <><p>Read the verse, then drop a pin where it happened. The closer you are, the more you score: 1,000 for a direct hit.</p>
@@ -210,7 +210,7 @@ export function SwordDrill({ onExit }: Props) {
   const pickChapter = (c: number) => {
     if (c !== target.chapter) { setSlips(slips + 1); play('error'); say(`Not chapter ${c}.`); return; }
     const secs = (performance.now() - started.current) / 1000, pts = D.drillPoints(secs, slips);
-    setFound({ secs, pts }); setScores({ ...scores, [who]: (scores[who] ?? 0) + pts }); play('success'); tap([10, 30, 10]);
+    setFound({ secs, pts }); setScores({ ...scores, [players[pi]]: (scores[players[pi]] ?? 0) + pts }); play('success'); tap([10, 30, 10]);
     say(`Found in ${secs.toFixed(1)} seconds. ${pts} points.`);
   };
   const next = () => { setReady(false); if (!solo && pi + 1 < players.length) setPi(pi + 1); else { setPi(0); setRi(ri + 1); } };

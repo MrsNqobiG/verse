@@ -227,7 +227,7 @@ export function WolvesGame({ onExit }: Props) {
   const order = stage === 'roles' ? players.map((_, k) => k) : living;
   const who = order[i];
   const nextPerson = (after: () => void) => { setOpen(false); setSeen(''); if (i + 1 < order.length) setI(i + 1); else { setI(0); after(); } };
-  const finishNight = () => {
+  const finishNight = (picks: Record<number, number>) => {
     const wolfPicks = living.filter((k) => g.roles[k] === 'wolf').map((k) => picks[k]).filter((x) => x !== undefined);
     const tally = new Map<number, number>(); for (const p of wolfPicks) tally.set(p, (tally.get(p) ?? 0) + 1);
     const target = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? -1;
@@ -237,7 +237,7 @@ export function WolvesGame({ onExit }: Props) {
     setG(r.g); setNews(line); say(line); setPicks({}); play(r.lost === null ? 'success' : 'error');
     setStage(G.wolvesWinner(r.g) ? 'over' : 'morning');
   };
-  const finishVote = () => {
+  const finishVote = (picks: Record<number, number>) => {
     const r = G.dayVote(g, living.map((k) => picks[k] ?? -1));
     const line = r.out === null ? 'A tie. Nobody leaves today.' : `${players[r.out]} is voted out. They were the ${G.ROLE_NAME[g.roles[r.out]]}.`;
     setG(r.g); setNews(line); say(line); setPicks({}); setStage(G.wolvesWinner(r.g) ? 'over' : 'verdict');
@@ -260,9 +260,9 @@ export function WolvesGame({ onExit }: Props) {
   const role = g.roles[who];
   const others = living.filter((k) => k !== who);
   const choose = (k: number) => {
-    tap(6); setPicks({ ...picks, [who]: k });
+    tap(6); const np = { ...picks, [who]: k }; setPicks(np);
     if (stage === 'night' && role === 'watchman') { setSeen(`${players[k]} is ${g.roles[k] === 'wolf' ? 'a wolf' : 'not a wolf'}.`); return; }
-    nextPerson(stage === 'night' ? finishNight : finishVote);
+    nextPerson(stage === 'night' ? () => finishNight(np) : () => finishVote(np));
   };
   return <GameFrame title="Wolves in Sheep's Clothing" gam="GAM-023" onExit={onExit} help={help}>
     {region}
@@ -271,7 +271,7 @@ export function WolvesGame({ onExit }: Props) {
       <button className="btn-sunset lobby-btn" onClick={() => nextPerson(() => setStage('night'))}>Hide it and pass on</button></section>}
     {stage === 'night' && <section className="glass pass"><Kicker>Night {g.night} · {G.ROLE_NAME[role]}</Kicker>
       <h2 className="quiz-title">{role === 'wolf' ? 'Who will you lead astray?' : role === 'shepherd' ? 'Who will you keep safe?' : role === 'watchman' ? 'Who will you watch?' : 'Tap anyone. It keeps things fair.'}</h2>
-      {seen ? <><p className="lobby-h" aria-live="polite">{seen}</p><button className="btn-sunset lobby-btn" onClick={() => nextPerson(finishNight)}>Got it. Pass on</button></>
+      {seen ? <><p className="lobby-h" aria-live="polite">{seen}</p><button className="btn-sunset lobby-btn" onClick={() => nextPerson(() => finishNight(picks))}>Got it. Pass on</button></>
         : <div className="moves">{(role === 'shepherd' ? living : others).filter((k) => role !== 'wolf' || g.roles[k] !== 'wolf').map((k) => <button key={k} className="chip" onClick={() => choose(k)}>{players[k]}</button>)}</div>}</section>}
     {stage === 'vote' && <section className="glass pass"><Kicker>The vote</Kicker><h2 className="quiz-title">Who is the wolf?</h2>
       <div className="moves">{others.map((k) => <button key={k} className="chip" onClick={() => choose(k)}>{players[k]}</button>)}<button className="chip" onClick={() => choose(-1)}>Not sure yet</button></div></section>}
@@ -296,26 +296,26 @@ export function HolyMoly({ onExit }: Props) {
   const [say, region] = useAnnounce();
   const players = names ?? [];
   const TARGET = 5;
-  const start = (n: string[]) => {
-    const d = G.holyDeck(seed, decks); const hs = n.map((_, k) => d.answers.slice(k * G.HAND, k * G.HAND + G.HAND));
-    setNames(n); setHands(hs); setPile(n.length * G.HAND); setRound(0); setI(0); setOpen(false); setPlays([]); setWinner(null); setScore(n.map(() => 0));
+  const start = (n: string[], sd = seed) => {
+    const d = G.holyDeal(G.holyDeck(sd, decks).answers, n.length);
+    setNames(n); setHands(d.hands); setPile(d.pile); setRound(0); setI(0); setOpen(false); setPlays([]); setWinner(null); setScore(n.map(() => 0));
   };
   const help = <><p>Each round, one person is the judge and reads a prompt. Everyone else secretly picks the answer card that fits best (or worst, or funniest), or writes their own. The judge picks a favourite. First to {TARGET} wins.</p>
     <p>Bible cards are real, and show their verse when they win. Keep it kind: laugh with church, not at people.</p></>;
   if (!names) return <GameFrame title="Holy Moly" gam="GAM-020" onExit={onExit} help={help}>
     <Players min={3} max={10} onStart={start} intro={<><Kicker>Fill in the blank</Kicker><p className="res-note">Church Culture and Bible decks. Add a season if you like.</p>
-      <div className="moves">{['church', 'bible', ...Object.keys(EXPANSIONS)].map((d) => <button key={d} className="chip" aria-pressed={decks.includes(d)} onClick={() => setDecks(decks.includes(d) ? decks.filter((x) => x !== d) : [...decks, d])}>{d === 'church' ? 'Church Culture' : d === 'bible' ? 'Bible' : d}</button>)}</div></>} />
+      <div className="moves">{['church', 'bible', ...Object.keys(EXPANSIONS)].map((d) => <button key={d} className="chip" aria-pressed={decks.includes(d)} onClick={() => { const next = decks.includes(d) ? decks.filter((x) => x !== d) : [...decks, d]; if (next.includes('church') || next.includes('bible')) setDecks(next); }}>{d === 'church' ? 'Church Culture' : d === 'bible' ? 'Bible' : d}</button>)}</div></>} />
   </GameFrame>;
   const judge = round % players.length;
   const prompt = deck.prompts[round % deck.prompts.length];
   const order = players.map((_, k) => k).filter((k) => k !== judge);
   const top = Math.max(...score);
   if (top >= TARGET) return <GameFrame title="Holy Moly" gam="GAM-020" onExit={onExit} help={help}>
-    <Podium game="holymoly" title="Holy Moly" scores={players.map((p, k) => [p, score[k]])} onRematch={() => { setSeed(newSeed()); start(names); }} /></GameFrame>;
+    <Podium game="holymoly" title="Holy Moly" scores={players.map((p, k) => [p, score[k]])} onRematch={() => { const sd = newSeed(); setSeed(sd); start(names, sd); }} /></GameFrame>;
   const who = order[i];
   const submit = (card: G.HCard, idx: number) => {
     const hs = hands.map((h) => [...h]);
-    if (idx >= 0) { hs[who].splice(idx, 1); if (pile < deck.answers.length) { hs[who].push(deck.answers[pile]); setPile(pile + 1); } }
+    if (idx >= 0 && deck.answers.length) { hs[who].splice(idx, 1); const [c, p] = G.holyDraw(deck.answers, pile, hs[who]); hs[who].push(c); setPile(p); }
     setHands(hs); setPlays([...plays, { who, card }]); setOpen(false); setWrite(''); tap(6); play('tap');
     if (i + 1 < order.length) setI(i + 1); else setI(order.length);
   };

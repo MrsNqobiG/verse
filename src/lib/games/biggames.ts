@@ -148,4 +148,15 @@ export function holyDeck(seed: number, decks: Deck[]): { prompts: string[]; answ
 }
 /** Hands of five, plus one write-in blank each round (Quiplash-style). */
 export const HAND = 5;
+/** Next card for a hand: the deck recycles once it runs out, skipping anything already in that hand. */
+export function holyDraw(answers: HCard[], pile: number, hand: HCard[]): [HCard, number] {
+  for (let k = 0; k < answers.length; k++) { const c = answers[(pile + k) % answers.length]; if (!hand.some((h) => h.text === c.text)) return [c, pile + k + 1]; }
+  return [answers[pile % answers.length], pile + 1];
+}
+/** Deal round-robin so every hand is full, however many players and however small the deck. */
+export function holyDeal(answers: HCard[], players: number): { hands: HCard[][]; pile: number } {
+  const hands: HCard[][] = Array.from({ length: players }, () => []); let pile = 0;
+  for (let r = 0; r < HAND; r++) for (const h of hands) { const [c, p] = holyDraw(answers, pile, h); h.push(c); pile = p; }
+  return { hands, pile };
+}
 export const fillPrompt = (prompt: string, answer: string) => (prompt.includes('___') ? prompt.replace('___', answer.replace(/\.$/, '')) : `${prompt} ${answer}`);
