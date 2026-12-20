@@ -42,7 +42,7 @@ Appendix C. Source and data register
 5. **Free or cheapest first.** Use free tiers, open-source, on-device processing and official embeds. Mark anything that can incur cost with `COST_FLAG: <service, trigger, estimate>`.
 6. **Legal flags.** Anything that needs a lawyer's confirmation gets `LEGAL_REVIEW: <question>`.
 7. **Accessibility is part of "done"** for every screen (section 3.1).
-8. **Git identity:** commit as **MrsNqobiG <131915232+MrsNqobiG@users.noreply.github.com>**. No AI co-author lines.
+8. **Git identity:** commit as **MrsNqobiG <131915232+MrsNqobiG@users.noreply.github.com>** (decision 20 Dec 2026: never a personal email). No AI co-author lines.
 9. Keep a `CLAUDE.md` at the repo root summarising these rules, the stack and the commands, and a `docs/` folder with this spec and decision records.
 
 ### 0.2 Definition of done (every feature)

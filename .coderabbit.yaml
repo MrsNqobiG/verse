@@ -1,0 +1,122 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit reviews every pull request against the mastery standard (docs/MASTERY.md) and CLAUDE.md.
+# Free for public repositories.
+language: en-GB
+tone_instructions: Direct and specific. Name the file, the line, the MASTERY.md discipline number and the fix. Praise nothing that is merely expected.
+
+reviews:
+  profile: assertive
+  request_changes_workflow: true
+  high_level_summary: true
+  review_status: true
+  collapse_walkthrough: true
+  poem: false
+  in_progress_fortune: false
+  enable_prompt_for_ai_agents: true
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches: [main]
+  path_filters:
+    - "!docs/vault/**"
+    - "!docs/spec/spec-ids.tsv"
+    - "!graphify-out/**"
+    - "!package-lock.json"
+    - "!public/**/*.json"
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        Review against docs/MASTERY.md: name the discipline number for each finding. Hard failures:
+        a personal email address or phone number (other than obvious fake test numbers) in a file or commit;
+        a secret or private key; an AI co-author line or anything that reveals an AI tool built the app;
+        Scripture, Bible facts, history, language data or theology written from memory instead of a named, licensed source (P-02, PIPE-001).
+    - path: "src/**/*.tsx"
+      instructions: |
+        UI. Check: every interactive element is reachable by keyboard and has an accessible name; icon-only buttons have aria-label;
+        touch targets are at least 44px; text sizes follow --type-scale; motion respects prefers-reduced-motion;
+        colour is never the only signal; contrast meets WCAG 2.2 AA in every theme; Hebrew and Aramaic text has dir="rtl" and a lang tag.
+        Copy: warm, cheeky, witty, grace-filled; plain for settings, privacy and errors; no "Unlock", "Elevate", "Seamless", sparkle emoji or filler triplets;
+        buttons say exactly what they do and match the toast that follows; errors say what happened and how to fix it.
+        Every network-backed view has loading, offline and error states. No business logic in screens: it belongs in src/lib.
+        Bible and Study screens: no guilt, shame or fake urgency (P-05); never "God's message to you" (P-03); no doctrinal side (P-01).
+    - path: "src/styles/**/*.css"
+      instructions: |
+        Check contrast against the actual background of the screen it styles (the Bible reader is light; Study lenses are dark).
+        Font sizes in Study and the reader use calc(Npx * var(--type-scale, 1)). No decorative motion without a reduced-motion override.
+    - path: "src/lib/**/*.ts"
+      instructions: |
+        Logic. Check: each exported function has a unit test that would fail without it; no quadratic work over Bible-sized data;
+        network calls are cached for offline use and handle 429 and offline; writes are idempotent; Firestore reads are bounded and indexed;
+        external data names its source and licence in a constant shown on screen; anything that could cost money is marked COST_FLAG;
+        personal data use names its LEG- spec ID.
+    - path: "firestore.rules"
+      instructions: |
+        This file is the only enforcement. Every allow must be least-privilege, validate field names and types with hasOnly and type checks,
+        never trust client-supplied ids, timestamps or roles, and have a matching test in rules-tests/ that tries to break it.
+        Partner chat is adults only (decision 18 Dec 2026).
+    - path: "rules-tests/**/*.ts"
+      instructions: Each test should try to break a rule (assertFails) as well as prove the allowed path (assertSucceeds).
+    - path: "e2e/**/*.ts"
+      instructions: Phone-width checks with axe; contrast must not be disabled in new tests. Tests must not depend on timing that is flaky on a cold dev server.
+    - path: "docs/spec/status.json"
+      instructions: Status must be honest. "built" only when every part of the spec text is done; otherwise "partial" with a note saying what is missing.
+  pre_merge_checks:
+    title:
+      mode: warning
+    description:
+      mode: warning
+    custom_checks:
+      - name: No personal data or secrets
+        mode: error
+        instructions: >-
+          Fail if any changed file or commit in this pull request adds a real personal email address (anything other than
+          GitHub noreply, example.com or test addresses), a real phone number, an API secret, a private key, a service-account
+          JSON or a VAPID private key. Firebase web config values belong only in .env.local and must not appear in committed files.
+      - name: Spec IDs named
+        mode: warning
+        instructions: >-
+          Pass if the pull request description or its commit messages name at least one spec ID (such as BIB-021, STU-045, ACC-010)
+          or say the change is tooling, tests or docs only.
+      - name: No AI tells in copy
+        mode: error
+        instructions: >-
+          Fail if added user-facing text uses "Unlock", "Elevate", "Seamless", "Embark", "Delve", sparkle emoji, or an AI co-author line
+          (Co-Authored-By naming an AI) appears in any commit message of the pull request.
+      - name: Sources for content
+        mode: error
+        instructions: >-
+          Fail if the pull request adds Scripture text, Bible facts, historical claims, original-language data or theological statements
+          without a named source and licence in the same change, unless it is clearly marked NEEDS_SOURCE or as a draft with a sources line.
+  finishing_touches:
+    unit_tests:
+      enabled: true
+  tools:
+    eslint:
+      enabled: true
+    gitleaks:
+      enabled: true
+    trufflehog:
+      enabled: true
+    presidio:
+      enabled: true
+    actionlint:
+      enabled: true
+    yamllint:
+      enabled: true
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "docs/MASTERY.md"
+      - "CLAUDE.md"
+      - "docs/spec/decisions.md"
+  learnings:
+    scope: local

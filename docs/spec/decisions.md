@@ -39,7 +39,7 @@ Newest first. Each one names the spec IDs it changes.
 
 ## 18 Dec 2026: Moderation console (ADM-001, SAFE-002)
 - Response targets: urgent within 1 hour, everything else within 24 hours. Urgent = sexual content, asking to meet or move apps, violence or threats, self-harm.
-- First super admin: the Verse account signed in as $VERSE_FOUNDER_EMAIL (in .env.local). Super admins add moderators by their account ID; nobody changes their own role.
+- First super admin: the founder's Verse account (its email is kept out of the repo). Super admins add moderators by their account ID; nobody changes their own role.
 - Moderators see a group's messages only while a report about it is open; closing the last report ends access. A report must quote the real message from its real sender (checked by the rules), so that copy is the evidence. Removing blanks the text for every member; restoring puts back the reported copy.
 - One sanction per person: a ban or running suspension can only be lifted or made stronger. Every sanction rests on a report about that person, and they are told the report's category, never a moderator's note. Staff can't see or handle reports about themselves.
 - Rules and app must ship together: reports from the new app fail against the old rules, and old cached apps can't file reports against the new rules until they update.

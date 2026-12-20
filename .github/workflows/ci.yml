@@ -1,0 +1,69 @@
+# The mastery standard, enforced on every pull request (docs/MASTERY.md, disciplines 5, 9, 10, 27, 28).
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Types, lint and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx eslint src
+      - run: npx vitest run
+
+  rules:
+    name: Firestore rules tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' } # firebase-tools needs Java 25 or later
+      - run: npm ci
+      - run: npm run test:rules
+
+  phone:
+    name: Phone screens and accessibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps msedge
+      - run: npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: playwright-results, path: test-results, retention-days: 7 }
+
+  secrets:
+    name: No secrets or personal data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: No personal email addresses
+        run: |
+          if git grep -nIE '[A-Za-z0-9._%+-]+@(gmail|yahoo|outlook|hotmail|icloud)\.com' -- . ':!package-lock.json'; then
+            echo "::error::A personal email address is in the repo. Use the GitHub noreply address (docs/MASTERY.md, Never in the repo)."; exit 1; fi
+      - name: Commit authors use noreply addresses
+        if: github.event_name == 'pull_request'
+        run: |
+          bad=$(git log --format='%ae %ce' origin/${{ github.base_ref }}..HEAD | tr ' ' '\n' | grep -vE 'noreply\.github\.com$|^$' || true)
+          if [ -n "$bad" ]; then echo "::error::Commits in this pull request use a non-noreply email."; exit 1; fi
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
