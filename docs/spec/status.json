@@ -208,24 +208,24 @@
     "note": "Content screen with sample cards only"
   },
   "CON-001": {
-    "s": "partial",
-    "note": "Prayer wall post with topic and verse"
+    "s": "built",
+    "note": "Shared Prayer Wall in Firestore: anonymous or named (profile name), topic tag, verse checked against the KJV corpus; 13 and up (decision 20 Dec 2026, LEGAL_REVIEW POPIA s.35), consent \"community\" off by default; rules tests in rules-tests/connect.rules.test.ts"
   },
   "CON-004": {
-    "s": "partial",
-    "note": "Random prayer"
+    "s": "built",
+    "note": "Cast Lots on the shared wall and the private list, weighted to the fewest prayers, skips own and already-prayed requests; Proverbs 16:33 on first use"
   },
   "CON-005": {
-    "s": "partial",
-    "note": "\"I prayed\" button"
+    "s": "built",
+    "note": "\"I prayed\" counts once per person (private marker doc, rules-enforced +1) with a per-country tally; requester sees \"N people in M countries prayed for you\", never who"
   },
   "CON-030": {
-    "s": "mockup",
-    "note": "Needs screen, coming-soon state"
+    "s": "built",
+    "note": "Region unlock counts active verified partners in the person's region (province or state) against a threshold a super admin sets in Admin (3, confirmed by the user 20 Dec 2026); shows how many of the needed partners are active until then. Needs, once built, are browsed worldwide or by nation only (decision 21 Dec 2026)"
   },
   "CON-040": {
-    "s": "mockup",
-    "note": "Pulse screen with sample data"
+    "s": "not built",
+    "note": "Pulse removed from navigation: k-anonymous aggregates need a server job (no Cloud Functions on Spark) and sample data would be invented content"
   },
   "NFR-012": {
     "s": "partial",
@@ -305,7 +305,7 @@
   },
   "CON-050": {
     "s": "partial",
-    "note": "Partners and Circles under Connect. Interest groups and DMs not built"
+    "note": "Partners and Circles under Connect (existing chat, 18+). Interest groups and DMs not built: chat is invite-only and adults-only, and MED-064 rules out under-18s talking to adults privately"
   },
   "ADM-001": {
     "s": "partial",
@@ -338,5 +338,149 @@
   "BIB-023": {
     "s": "built",
     "note": "Chapter arrows move every version together. Side by side is one row per verse in a single scroll area, so columns stay on the same verse while scrolling either way; the version names stay pinned at the top"
+  },
+  "CON-002": {
+    "s": "built",
+    "note": "World (newest first) and My nation tabs, plus Cast Lots for random. No church, city or region views: the user decided on 21 Dec 2026 that the wall is searched worldwide or by nation only (decisions.md). Circles chat stays private, so it is not in the feed"
+  },
+  "CON-003": {
+    "s": "built",
+    "note": "Open feed by default; combinable date, country and theme filters (wall.ts applyFilters, unit tested). The region filter was dropped on 21 Dec 2026: nation is the finest search"
+  },
+  "CON-006": {
+    "s": "not built",
+    "note": "Live map needs city geodata and a live feed (COST_FLAG on Spark reads). The Nations card shows country counts instead. Discreet mode already sends no place"
+  },
+  "CON-007": {
+    "s": "built",
+    "note": "Answered view; the requester marks a request answered and adds an update"
+  },
+  "CON-008": {
+    "s": "partial",
+    "note": "24 hourly UTC slots shown in local time, sign-up counts in Firestore, in-app reminder when a taken hour starts. No push until the Cloudflare Worker exists"
+  },
+  "CON-009": {
+    "s": "built",
+    "note": "Country of the day picked only from countries with open requests, tap to see them"
+  },
+  "CON-010": {
+    "s": "partial",
+    "note": "Private badges on device: First to Pray, Answered Prayer Witness, seven-day streak, five nations. Only the user sees them; choosing who else can see them is not built"
+  },
+  "CON-011": {
+    "s": "not built",
+    "note": "Prayer Passport waits on open decision 3"
+  },
+  "CON-012": {
+    "s": "built",
+    "note": "Share to the wall from the private prayer list in one tap"
+  },
+  "CON-015": {
+    "s": "built",
+    "note": "Verse Drop: replies need a reference that exists in the KJV corpus plus up to 280 characters; one reply each; \"This helped\" count; rules tests; 13 and up"
+  },
+  "CON-020": {
+    "s": "partial",
+    "note": "Application form (registration, PBO, website, email, two references) stored in Firestore for staff review. Document upload not built: needs Storage (COST_FLAG)"
+  },
+  "CON-021": {
+    "s": "partial",
+    "note": "Click-to-accept agreement (version draft-2026-12-20) stored with the application; text accepted by the user 20 Dec 2026, still LEGAL_REVIEW"
+  },
+  "CON-022": {
+    "s": "built",
+    "note": "Staff approve or decline in Admin > Connect; approval writes the verified partner listing with its badge; audited"
+  },
+  "CON-023": {
+    "s": "not built",
+    "note": "Partner dashboard waits on the Needs flow (CON-032) and volunteering (CON-039)"
+  },
+  "CON-024": {
+    "s": "partial",
+    "note": "Random spot-check picker, check log and suspension in Admin > Connect, all audited. No automated fraud monitoring"
+  },
+  "CON-025": {
+    "s": "built",
+    "note": "Founding partner flag on applications and \"Invite an organisation you trust\" sharing on Network and Needs"
+  },
+  "CON-031": {
+    "s": "not built",
+    "note": "Categories listed in \"How it will work\" only; posting needs waits on payments (open decision 6)"
+  },
+  "CON-032": {
+    "s": "not built",
+    "note": "Needs flow waits on verified partners being live and secure partner messaging"
+  },
+  "CON-033": {
+    "s": "not built",
+    "note": "Needs a payment provider (open decision 6, COST_FLAG)"
+  },
+  "CON-034": {
+    "s": "not built",
+    "note": "Depends on CON-033 giving"
+  },
+  "CON-035": {
+    "s": "not built",
+    "note": "Offers described in \"How it will work\" only"
+  },
+  "CON-036": {
+    "s": "not built",
+    "note": "Pooled funds need a payment provider (open decision 6)"
+  },
+  "CON-037": {
+    "s": "not built",
+    "note": "No funds flow yet to report on"
+  },
+  "CON-038": {
+    "s": "not built",
+    "note": "Admin fee waits on open decision 2"
+  },
+  "CON-039": {
+    "s": "not built",
+    "note": "Volunteering not built; needs the partner dashboard"
+  },
+  "CON-041": {
+    "s": "not built",
+    "note": "See CON-040"
+  },
+  "CON-042": {
+    "s": "not built",
+    "note": "See CON-040"
+  },
+  "CON-043": {
+    "s": "not built",
+    "note": "See CON-040"
+  },
+  "CON-044": {
+    "s": "not built",
+    "note": "See CON-040"
+  },
+  "CON-051": {
+    "s": "built",
+    "note": "Church Finder: self-listed churches, staff check before showing, sort by distance or A-Z, no ratings or paid placement, \"Listed, not endorsed\""
+  },
+  "CON-052": {
+    "s": "partial",
+    "note": "Own-risk notice on the community consent and More page; Terms text needs LEGAL_REVIEW (LEG-033)"
+  },
+  "CON-053": {
+    "s": "built",
+    "note": "No event features; More states Verse never organises meetups (P-10)"
+  },
+  "CON-054": {
+    "s": "built",
+    "note": "Play sits in the Connect chips"
+  },
+  "CON-060": {
+    "s": "partial",
+    "note": "In-app notices for \"Someone just prayed for you\" and Verse Drop helped counts. No push yet (Cloudflare Worker planned). Needs funding notices wait on CON-033"
+  },
+  "CON-061": {
+    "s": "partial",
+    "note": "Answered-prayer share card drawn on device and shared only when the user taps share. Met-need cards wait on Needs"
+  },
+  "CON-062": {
+    "s": "partial",
+    "note": "Verified badges on partners and checked churches, report sheet on posts and replies, number blocking (SAFE-003), discreet mode in Connect. Translation on demand not built"
   }
 }
