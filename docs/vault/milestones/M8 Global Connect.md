@@ -1,11 +1,11 @@
 # M8 Global Connect
 
-16 built, 22 not built, 9 partial
+14 built, 11 partial, 22 not built
 
 Sections: [[9.1 Prayer Wall]] · [[9.2 Verse Drop]] · [[9.3 Partner Network]] · [[9.4 Needs (goes live region by region)]] · [[9.5 Volunteering]] · [[9.6 State of the Church]] · [[9.7 Community]] · [[9.8 Engagement and safety]] · [[3.11 Discreet mode (DISC)]] · [[3.12 Payments and donations (PAY)]]
 
 - [[CON-001]] (built) Post anonymously or with your name; optional theme tag; optional link to a verse.
-- [[CON-002]] (built) Feed opens on a blended For You (Circles and church → city → world); tabs Near Me · My Church · World.
+- [[CON-002]] (partial) Feed opens on a blended For You (Circles and church → city → world); tabs Near Me · My Church · World.
 - [[CON-003]] (built) Open, uncategorised scrolling by default; combinable filters: date, country, region, theme.
 - [[CON-004]] (built) Random prayer button ("Cast Lots"): one tap pops up a random request; weighted toward requests with the fewest…
 - [[CON-005]] (built) "I prayed" button. The requester sees how many people prayed and from which countries/regions, never who ("31 …
@@ -13,7 +13,7 @@ Sections: [[9.1 Prayer Wall]] · [[9.2 Verse Drop]] · [[9.3 Partner Network]] �
 - [[CON-007]] (built) Answered Prayers wall; requester can post an update.
 - [[CON-008]] (partial) 24/7 Prayer Room: hourly sign-up slots across time zones; reminders.
 - [[CON-009]] (built) Pray for the Nations: country of the day with real requests from there.
-- [[CON-010]] (built) Private badges (visible only to the user and whoever they choose): First to Pray, Answered Prayer Witness, pra…
+- [[CON-010]] (partial) Private badges (visible only to the user and whoever they choose): First to Pray, Answered Prayer Witness, pra…
 - [[CON-011]] (not built) Prayer Passport (tentative, open decision): each country's stamp levels up (bronze → silver → gold → …) the mo…
 - [[CON-012]] (built) One-tap share from the personal prayer journal (TOD-005).
 - [[CON-015]] (built) Someone shares what they're facing; replies must include a valid Bible reference (validated against the corpus…

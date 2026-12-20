@@ -320,8 +320,8 @@
     "note": "Staff access to chat messages is case-scoped and every staff action is audited."
   },
   "CON-002": {
-    "s": "built",
-    "note": "For You blend (church, city, region, country, then world, newest first) plus Near Me, My Church and World tabs; place is set by the user, never by GPS"
+    "s": "partial",
+    "note": "For You blends church, city, region, country, then world, newest first; Near Me, My Church and World tabs. Circles posts are not in the blend: Circles chat is private"
   },
   "CON-003": {
     "s": "built",
@@ -344,8 +344,8 @@
     "note": "Country of the day picked only from countries with open requests, tap to see them"
   },
   "CON-010": {
-    "s": "built",
-    "note": "Private badges on device: First to Pray, Answered Prayer Witness, seven-day streak, five nations. Shown only to the user; sharing them is not built"
+    "s": "partial",
+    "note": "Private badges on device: First to Pray, Answered Prayer Witness, seven-day streak, five nations. Only the user sees them; choosing who else can see them is not built"
   },
   "CON-011": {
     "s": "not built",
