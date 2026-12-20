@@ -213,3 +213,69 @@ describe('Prayer Room (CON-008)', () => {
     await assertSucceeds(getDoc(doc(db('ben'), 'room/2026122014')));
   });
 });
+
+describe('Partner Network (CON-020 to CON-024)', () => {
+  const app = (over: object = {}) => ({ name: 'Hope Kitchen', kind: 'npo', cc: 'ZA', region: 'Gauteng', city: 'Soweto', regNo: '123-456 NPO', pbo: '', website: 'https://example.org', email: 'hello@example.org', refs: 'Pastor at our local church and the ward councillor office', founding: true, agreed: 'draft-2026-12-20', agreedAt: serverTimestamp(), status: 'pending', at: serverTimestamp(), ...over });
+  it('lets an adult apply after accepting the current agreement', async () => {
+    await assertFails(setDoc(doc(db('ana'), 'orgApps/ana'), app({ agreed: 'old' })));
+    await assertFails(setDoc(doc(db('tia'), 'orgApps/tia'), app()));
+    await assertFails(setDoc(doc(db('ana'), 'orgApps/ben'), app()));
+    await assertSucceeds(setDoc(doc(db('ana'), 'orgApps/ana'), app()));
+  });
+  it('keeps applications private and stops self-approval', async () => {
+    await setDoc(doc(db('ana'), 'orgApps/ana'), app());
+    await assertFails(getDoc(doc(db('ben'), 'orgApps/ana')));
+    await assertFails(updateDoc(doc(db('ana'), 'orgApps/ana'), { status: 'approved' }));
+  });
+  it('lets staff approve into the public list, audited', async () => {
+    await setDoc(doc(db('ana'), 'orgApps/ana'), app());
+    const d = db('mo'); const org = { name: 'Hope Kitchen', kind: 'npo', cc: 'ZA', region: 'Gauteng', city: 'Soweto', website: '', status: 'active', since: serverTimestamp() };
+    await assertFails(setDoc(doc(d, 'orgs/ana'), org));
+    const b = writeBatch(d);
+    b.set(doc(d, 'audit/a1'), { by: 'mo', action: 'approve partner', target: 'orgs/ana', at: serverTimestamp() });
+    b.set(doc(d, 'orgs/ana'), { ...org, audit: 'a1' });
+    b.set(doc(d, 'audit/a2'), { by: 'mo', action: 'approve partner', target: 'orgApps/ana', at: serverTimestamp() });
+    b.update(doc(d, 'orgApps/ana'), { status: 'approved', reason: '', audit: 'a2' });
+    await assertSucceeds(b.commit());
+    await assertSucceeds(getDoc(doc(db('ben'), 'orgs/ana')));
+    await assertFails(updateDoc(doc(db('ana'), 'orgs/ana'), { status: 'active' }));
+  });
+  it('refuses a listing with no application behind it', async () => {
+    const d = db('mo'); const b = writeBatch(d);
+    b.set(doc(d, 'audit/a1'), { by: 'mo', action: 'approve partner', target: 'orgs/ben', at: serverTimestamp() });
+    b.set(doc(d, 'orgs/ben'), { name: 'X', kind: 'npo', cc: 'ZA', region: '', city: '', website: '', status: 'active', since: serverTimestamp(), audit: 'a1' });
+    await assertFails(b.commit());
+  });
+  it('lets only a super admin change the Needs threshold', async () => {
+    await seed('admins/sup', { role: 'super', name: 'Sup' });
+    const set = (uid: string) => { const d = db(uid); const b = writeBatch(d); b.set(doc(d, 'audit/c1'), { by: uid, action: 'needs threshold', target: 'config/needs', at: serverTimestamp() }); b.set(doc(d, 'config/needs'), { min: 3, audit: 'c1' }); return b.commit(); };
+    await assertFails(set('mo'));
+    await assertSucceeds(set('sup'));
+    await assertSucceeds(getDoc(doc(db('ben'), 'config/needs')));
+  });
+});
+
+describe('Church Finder (CON-051)', () => {
+  const church = (over: object = {}) => ({ name: 'Grace Church', denom: 'Baptist', address: '12 Main Road', cc: 'ZA', city: 'Soweto', times: 'Sundays 9:00', stream: '', admin: 'ana', verified: false, at: serverTimestamp(), ...over });
+  it('lets an adult list their church, unverified', async () => {
+    await assertFails(setDoc(doc(db('ana'), 'churches/c1'), church({ verified: true })));
+    await assertFails(setDoc(doc(db('ana'), 'churches/c1'), church({ admin: 'ben' })));
+    await assertSucceeds(setDoc(doc(db('ana'), 'churches/c1'), church()));
+  });
+  it('shows only checked listings to others', async () => {
+    await setDoc(doc(db('ana'), 'churches/c1'), church());
+    await assertFails(getDoc(doc(db('ben'), 'churches/c1')));
+    await assertSucceeds(getDocs(query(collection(db('ben'), 'churches'), where('verified', '==', true))));
+    await assertSucceeds(getDoc(doc(db('ana'), 'churches/c1')));
+  });
+  it('lets staff verify, and any admin edit sends it back for checking', async () => {
+    await setDoc(doc(db('ana'), 'churches/c1'), church());
+    const d = db('mo'); const b = writeBatch(d);
+    b.set(doc(d, 'audit/a1'), { by: 'mo', action: 'verify church', target: 'churches/c1', at: serverTimestamp() });
+    b.update(doc(d, 'churches/c1'), { verified: true, audit: 'a1' });
+    await assertSucceeds(b.commit());
+    await assertFails(updateDoc(doc(db('ana'), 'churches/c1'), { times: 'Sundays 10:00' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), 'churches/c1'), { times: 'Sundays 10:00', verified: false }));
+    await assertFails(updateDoc(doc(db('ben'), 'churches/c1'), { times: 'x', verified: false }));
+  });
+});

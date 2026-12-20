@@ -395,6 +395,77 @@ service cloud.firestore {
       }
     }
 
+    // ---- Partner Network (CON-020 to CON-025). An organisation applies; staff approve it into the public list of
+    // Verified Partners and can suspend it. Registration documents wait for file storage (paid plan, COST_FLAG).
+    // AGREEMENT is the partner agreement version (LEG-017, LEGAL_REVIEW: draft wording until counsel signs it off).
+    function agreement() { return 'draft-2026-12-20'; }
+    match /orgApps/{uid} {
+      function a() { return request.resource.data; }
+      function valid() {
+        return a().keys().hasOnly(['name', 'kind', 'cc', 'region', 'city', 'regNo', 'pbo', 'website', 'email', 'refs', 'founding', 'agreed', 'agreedAt', 'status', 'at'])
+          && a().name is string && a().name.size() >= 2 && a().name.size() <= 100
+          && a().kind in ['church', 'npo', 'ngo'] && a().cc.matches('^[A-Z]{2}$')
+          && short(a().region, 60) && short(a().city, 60)
+          && a().regNo is string && a().regNo.size() <= 40 && a().pbo is string && a().pbo.size() <= 40
+          && a().website is string && a().website.size() <= 200
+          && a().email is string && a().email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$') && a().email.size() <= 120
+          && a().refs is string && a().refs.size() >= 10 && a().refs.size() <= 800
+          && a().founding is bool
+          && a().agreed == agreement() && a().agreedAt == request.time
+          && a().status == 'pending' && a().at == request.time;
+      }
+      allow get: if signedIn() && (me() == uid || isMod());
+      allow list: if isMod();
+      allow create: if signedIn() && me() == uid && free(me()) && isAdult(me()) && valid();
+      allow update: if (signedIn() && me() == uid && resource.data.status in ['pending', 'more'] && valid())
+        || (isMod() && uid != me() && a().diff(resource.data).affectedKeys().hasOnly(['status', 'reason', 'audit'])
+          && a().status in ['approved', 'declined', 'more'] && a().reason is string && a().reason.size() <= 500
+          && audited('orgApps/' + uid));
+      allow delete: if signedIn() && me() == uid;
+    }
+    match /orgs/{uid} {
+      allow read: if signedIn();
+      // Only staff write the public listing, each change audited; an approval needs the application to exist.
+      allow create, update: if isMod() && uid != me()
+        && request.resource.data.keys().hasOnly(['name', 'kind', 'cc', 'region', 'city', 'website', 'status', 'since', 'checked', 'audit'])
+        && request.resource.data.status in ['active', 'suspended']
+        && request.resource.data.kind in ['church', 'npo', 'ngo'] && request.resource.data.cc.matches('^[A-Z]{2}$')
+        && exists(/databases/$(database)/documents/orgApps/$(uid))
+        && audited('orgs/' + uid);
+    }
+    // Feature flags and thresholds (ADM-010): the partner count that unlocks Needs in a region (open decision 10).
+    match /config/{key} {
+      allow read: if signedIn();
+      allow write: if isSuper() && key in ['needs'] && request.resource.data.keys().hasOnly(['min', 'audit'])
+        && request.resource.data.min is int && request.resource.data.min >= 1 && request.resource.data.min <= 50
+        && audited('config/' + key);
+    }
+
+    // ---- Church Finder (CON-051). Churches describe themselves: the person listing a church is its admin (the
+    // claim), staff check it before it shows, and listings are never ranked, featured or paid for.
+    match /churches/{cid} {
+      function c() { return request.resource.data; }
+      function fields() {
+        return c().name is string && c().name.size() >= 2 && c().name.size() <= 100
+          && short(c().denom, 60) && short(c().address, 200) && c().cc.matches('^[A-Z]{2}$') && short(c().city, 60)
+          && short(c().times, 300) && c().stream is string && c().stream.size() <= 200
+          && (!('lat' in c()) || (c().lat is number && c().lat >= -90 && c().lat <= 90))
+          && (!('lng' in c()) || (c().lng is number && c().lng >= -180 && c().lng <= 180));
+      }
+      allow get: if signedIn() && (resource.data.verified == true || resource.data.admin == me() || isMod());
+      allow list: if signedIn() && (resource.data.verified == true || resource.data.admin == me() || isMod());
+      allow create: if poster()
+        && c().keys().hasOnly(['name', 'denom', 'address', 'cc', 'city', 'times', 'stream', 'lat', 'lng', 'admin', 'verified', 'at'])
+        && fields() && c().admin == me() && c().verified == false && c().at == request.time;
+      // The admin edits the description; any edit goes back to staff for a fresh check.
+      allow update: if (signedIn() && resource.data.admin == me() && free(me())
+          && c().diff(resource.data).affectedKeys().hasOnly(['name', 'denom', 'address', 'cc', 'city', 'times', 'stream', 'lat', 'lng', 'verified'])
+          && fields() && c().verified == false)
+        || (isMod() && resource.data.admin != me() && c().diff(resource.data).affectedKeys().hasOnly(['verified', 'audit'])
+          && c().verified is bool && audited('churches/' + cid));
+      allow delete: if signedIn() && (resource.data.admin == me());
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }
