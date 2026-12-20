@@ -113,7 +113,9 @@ export default function Connect() {
     if (v && !ref) return notify('That verse doesn\'t look right. Try something like Psalm 46:1.');
     setBusy('post');
     try {
-      await postPrayer(ready.uid, { name: f.get('named') ? ready.profile.name : '', tag: writing.tag, body, verse: ref?.label, ...shared });
+      // Under 18: always anonymous, and only country and region (decision 20 Dec 2026; the rules check it too).
+      const teen = !ready.profile.adult;
+      await postPrayer(ready.uid, { name: !teen && f.get('named') ? ready.profile.name : '', tag: writing.tag, body, verse: ref?.label, ...shared, ...(teen ? { city: '', church: '' } : {}) });
       if (writing.from) saveList(list.map((r) => r.id === writing.from ? { ...r, shared: true } : r));
       play('success'); setWriting(null); setView('mine'); notify('On the wall. People will start praying.');
       load(); loadMine(ready.uid);
@@ -140,7 +142,7 @@ export default function Connect() {
         </div>
         {!ready.profile && <AgeSetup uid={ready.uid} onDone={ready.setProfile} />}
         {ready.paused && <p className="note-card" role="status"><Flag size={16} aria-hidden="true" />A moderator has paused your posting for now. You can still read.</p>}
-        {writing && <Compose writing={writing} setWriting={setWriting} busy={busy === 'post'} onSubmit={submit} name={ready.profile?.name ?? ''} where={place.discreet ? 'Discreet mode: no place is shown.' : [shared.city, countryName(shared.cc)].filter(Boolean).join(', ') || 'No place set'} />}
+        {writing && <Compose writing={writing} setWriting={setWriting} busy={busy === 'post'} onSubmit={submit} name={ready.profile?.name ?? ''} teen={!ready.profile?.adult} where={place.discreet ? 'Discreet mode: no place is shown.' : [ready.profile?.adult ? shared.city : shared.region, countryName(shared.cc)].filter(Boolean).join(', ') || 'No place set'} />}
       </>}
       {shown.length === 0 && <p className="set-hint" style={{ margin: '16px 4px' }}>{view === 'answered' ? 'Answered prayers show up here when people come back to say so.'
         : tab === 'near' && !shared.cc ? 'Tell Verse roughly where you are to see requests near you.' : tab === 'church' && !shared.church ? 'Add your church under "Where you are" to see its requests.'
@@ -221,7 +223,7 @@ function PostCard({ p, mine, prayed, busy, onPray, onReport }: { p: Post; mine: 
   </article>;
 }
 
-function Compose({ writing, setWriting, busy, onSubmit, name, where }: { writing: { body: string; tag: Topic; from?: string }; setWriting: (w: { body: string; tag: Topic; from?: string } | null) => void; busy: boolean; onSubmit: (e: React.FormEvent, f: FormData) => void; name: string; where: string }) {
+function Compose({ writing, setWriting, busy, onSubmit, name, teen, where }: { teen: boolean; writing: { body: string; tag: Topic; from?: string }; setWriting: (w: { body: string; tag: Topic; from?: string } | null) => void; busy: boolean; onSubmit: (e: React.FormEvent, f: FormData) => void; name: string; where: string }) {
   const problem = writing.body.trim() ? postProblem(writing.body) : '';
   return <form className="glass req compose" onSubmit={(e) => onSubmit(e, new FormData(e.currentTarget))}>
     <label className="set-label" htmlFor="wall-body">What can people pray for?</label>
@@ -230,7 +232,8 @@ function Compose({ writing, setWriting, busy, onSubmit, name, where }: { writing
     <div className="chips" role="radiogroup" aria-label="Theme" style={{ marginTop: 6 }}>{TOPICS.map((t) => <button key={t} type="button" role="radio" className="chip" aria-checked={writing.tag === t} onClick={() => setWriting({ ...writing, tag: t })}>{t}</button>)}</div>
     <label className="set-label" htmlFor="wall-verse" style={{ marginTop: 10 }}>A verse you're holding on to (optional)</label>
     <input id="wall-verse" name="verse" className="field" placeholder="Psalm 46:1" autoComplete="off" />
-    <label className="toggle-row" style={{ marginTop: 12 }}><input type="checkbox" name="named" /><span>Show my first name ({name || 'from your profile'}). Otherwise it says Anonymous.</span></label>
+    {teen ? <p className="set-hint" style={{ marginTop: 12 }}>Under 18, your requests always say Anonymous and show only your country and region.</p>
+      : <label className="toggle-row" style={{ marginTop: 12 }}><input type="checkbox" name="named" /><span>Show my first name ({name || 'from your profile'}). Otherwise it says Anonymous.</span></label>}
     <p className="set-hint" style={{ marginTop: 8 }}>Place shown: {where}</p>
     <div className="acts"><button className="prayed" type="submit" disabled={busy || !writing.body.trim() || !!problem}>Post to the wall</button><button type="button" className="reply" onClick={() => setWriting(null)}>Cancel</button></div>
   </form>;

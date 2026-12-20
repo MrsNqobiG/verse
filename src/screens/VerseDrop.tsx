@@ -68,7 +68,7 @@ export default function VerseDrop() {
           </form>}
           {drops === null ? <p className="set-hint" role="status">Loading…</p> : drops.length === 0 ? <p className="empty-card">No drops yet. If something's heavy, you can be the first.</p>
             : drops.map((d) => <DropCard key={d.id} d={d} mine={mineIds.includes(d.id)} open={open === d.id} toggle={() => setOpen(open === d.id ? '' : d.id)}
-              uid={ready.uid} name={ready.profile?.name ?? ''} canPost={ready.canPost} report={setReporting} />)}
+              uid={ready.uid} name={ready.profile?.adult ? ready.profile.name : ''} canPost={ready.canPost} report={setReporting} />)}
         </>}
       </div>
     </div>
@@ -114,7 +114,7 @@ function DropCard({ d, mine, open, toggle, uid, name, canPost, report }: { d: Dr
     </div>
     {open && <div>
       {replies === null ? <p className="set-hint" role="status">Loading…</p> : replies.map((r) => <div key={r.id} className="reply-card">
-        <p className="meta-line">{r.name} · {ago(r.at)}{r.helped ? ` · helped ${r.helped}` : ''}</p>
+        <p className="meta-line">{r.name || 'Anonymous'} · {ago(r.at)}{r.helped ? ` · helped ${r.helped}` : ''}</p>
         <button className="ref" onClick={() => go(`/bible?ref=${encodeURIComponent(r.ref)}`)}>{r.ref}</button>
         <p>{r.text}</p>
         <div style={{ display: 'flex', gap: 8 }}>

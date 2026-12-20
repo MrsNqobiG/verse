@@ -45,8 +45,11 @@ describe('prayer wall posts (CON-001)', () => {
   it('lets 13 to 17 year olds post with a Connect member record (decision 20 Dec 2026)', async () => {
     await assertFails(writePost(db('kai'), 'kai', 'p1')); // no record yet
     await assertSucceeds(setDoc(doc(db('kai'), 'members/kai'), { by: Y - 14, bm: 1, name: 'Kai' }));
-    await assertSucceeds(writePost(db('kai'), 'kai', 'p1', { name: 'Kai' }));
-    await assertFails(writePost(db('kai'), 'kai', 'p2', { name: 'Ana' }));
+    await assertSucceeds(writePost(db('kai'), 'kai', 'p1', { city: '' }));
+    // Under 18: never named, and no town or church
+    await assertFails(writePost(db('kai'), 'kai', 'p2', { name: 'Kai', city: '' }));
+    await assertFails(writePost(db('kai'), 'kai', 'p3'));
+    await assertFails(writePost(db('kai'), 'kai', 'p4', { city: '', church: 'Grace Church' }));
   });
   it('keeps under-13s, and people with no age on record, from posting', async () => {
     await assertFails(setDoc(doc(db('lu'), 'members/lu'), { by: Y - 11, bm: 1, name: 'Lu' }));
@@ -176,10 +179,11 @@ describe('Verse Drop (CON-015)', () => {
     b.update(doc(d, 'drops/d1'), { replies: replies + 1, last: rid });
     return b.commit();
   };
-  it('lets a 13 to 17 year old drop and reply under their own name', async () => {
+  it('lets a 13 to 17 year old drop, and reply anonymously', async () => {
     await seed('members/kai', { by: Y - 15, bm: 1, name: 'Kai' });
     await seedDrop();
-    await assertSucceeds(reply(db('kai'), 'kai', 'Kai', 'r1', 'Joshua 1:9'));
+    await assertFails(reply(db('kai'), 'kai', 'Kai', 'r1', 'Joshua 1:9'));
+    await assertSucceeds(reply(db('kai'), 'kai', '', 'r1', 'Joshua 1:9'));
     const d = db('kai'); const b = writeBatch(d); b.set(doc(d, 'drops/d2'), drop()); b.set(doc(d, 'dropOwners/d2'), { uid: 'kai' });
     await assertSucceeds(b.commit());
   });
