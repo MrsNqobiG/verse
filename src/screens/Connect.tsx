@@ -129,7 +129,7 @@ export default function Connect() {
     const shown = view === 'answered' ? answered : feed;
     return <>
       {view === 'wall' && <>
-        <div className="con-tabs" role="group" aria-label="Whose requests">
+        <div className="con-tabs sub" role="group" aria-label="Whose requests">
           {([['foryou', 'For You'], ['near', 'Near Me'], ['church', 'My Church'], ['world', 'World']] as const).map(([id, l]) =>
             <button key={id} className="chip" aria-pressed={tab === id} onClick={() => setTab(id)}>{l}</button>)}
         </div>
@@ -164,17 +164,19 @@ export default function Connect() {
             </div></div>
             <div className="map-img" aria-hidden="true" />
             <button className="cast" data-sound="none" onClick={() => (ready && view !== 'list' ? cast() : setView('list'))}><Icon n="lots" size={28} />{ready && view !== 'list' ? 'Cast Lots · Pray for someone' : 'Open my prayer list'}</button>
+          </section>
+          <div className="con-under">
             {ready && nation && view === 'wall' && <button className="con-nation" onClick={() => { setTab('world'); setFilters({ ...NO_FILTERS, cc: nation }); }}>
               <Globe size={24} aria-hidden="true" /><span><b>Pray for the Nations: {countryName(nation)}</b>{open.filter((p) => p.cc === nation).length} open request{open.filter((p) => p.cc === nation).length === 1 ? '' : 's'} from there today. Tap to see them.</span></button>}
             <div className="con-links">
               <button onClick={() => go('/connect/room')}><Clock size={20} aria-hidden="true" />Prayer Room</button>
               <button onClick={() => setSheet('badges')}><Award size={20} aria-hidden="true" />My badges</button>
             </div>
-          </section>
+          </div>
           <div>
-            <div className="chips" style={{ marginTop: 4 }} role="group" aria-label="Show">
+            <div className="con-tabs" role="group" aria-label="Show">
               {([['wall', 'Wall'], ['answered', 'Answered'], ['mine', 'Mine'], ['list', 'My list']] as const).map(([id, l]) =>
-                <button key={id} className="chip" style={{ fontSize: 20, minHeight: 52 }} aria-pressed={view === id} onClick={() => setView(id)}>{l}</button>)}
+                <button key={id} className="chip" aria-pressed={view === id} onClick={() => setView(id)}>{l}</button>)}
             </div>
             {wallBody()}
           </div>
@@ -254,6 +256,7 @@ function Mine({ posts, log, onBadges, reload }: { posts: Post[] | null; log: Pra
     {posts.map((p) => <article key={p.id} className="glass req">
       <div className="meta"><span>{p.name || 'Anonymous'} · {p.tag} · {p.answered ? `answered ${ago(p.answered)}` : ago(p.at)}</span></div>
       <p className="body">{p.body}</p>
+      {p.verse && <p className="set-hint">Holding on to {p.verse}</p>}
       {p.update && <p className="upd"><b>Update: </b>{p.update}</p>}
       <p className="prayed-line">{prayedLine(p, true)}</p>
       {topLands(p.lands).length > 0 && <ul className="lands" aria-label="Countries that prayed">{topLands(p.lands).map(([cc, n]) => <li key={cc}>{countryName(cc)} · {n}</li>)}</ul>}

@@ -79,6 +79,7 @@ export default function VerseDrop() {
 function DropCard({ d, mine, open, toggle, uid, name, canPost, report }: { d: Drop; mine: boolean; open: boolean; toggle: () => void; uid: string; name: string; canPost: boolean; report: (t: { path: string; text: string }) => void }) {
   const go = useNavigate();
   const [replies, setReplies] = useState<Reply[] | null>(null);
+  const count = Math.max(d.replies, replies?.length ?? 0);
   const [ref, setRef] = useState(''); const [text, setText] = useState(''); const [busy, setBusy] = useState(false);
   const [check, setCheck] = useState<{ label: string; text: string } | null | undefined>(null);
   const [helped, setHelped] = usePersist<string[]>('drop-helped', []);
@@ -107,7 +108,7 @@ function DropCard({ d, mine, open, toggle, uid, name, canPost, report }: { d: Dr
     <p className="meta-line">{mine ? 'Your drop' : 'Anonymous'} · {d.tag} · {ago(d.at)}</p>
     <p className="body">{d.body}</p>
     <div className="acts" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-      <button className="btn-ghost" style={{ minHeight: 44, padding: '0 14px' }} aria-expanded={open} onClick={toggle}>{d.replies ? `${d.replies} verse${d.replies === 1 ? '' : 's'}` : 'Send a verse'}</button>
+      <button className="btn-ghost" style={{ minHeight: 44, padding: '0 14px' }} aria-expanded={open} onClick={toggle}>{count ? `${count} verse${count === 1 ? '' : 's'}` : 'Send a verse'}</button>
       <span style={{ flex: 1 }} />
       {!mine && <button className="icon-btn" aria-label="Report this drop" onClick={() => report({ path: `drops/${d.id}`, text: d.body })}><Flag size={20} aria-hidden="true" /></button>}
     </div>

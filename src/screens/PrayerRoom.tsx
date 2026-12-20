@@ -30,7 +30,7 @@ export default function PrayerRoom() {
     const on = mine.includes(id);
     try {
       if (on) { await leaveSlot(ready.uid, id); setMine(mine.filter((x) => x !== id)); setCounts((c) => c && { ...c, [id]: Math.max(0, (c[id] ?? 1) - 1) }); }
-      else { await joinSlot(ready.uid, id); play('success'); setMine([...mine.filter((x) => slotStart(x) + 36e5 > Date.now()), id]); setCounts((c) => c && { ...c, [id]: (c[id] ?? 0) + 1 }); notify(`You're in for ${slotLabel(id)}. Verse will remind you here when it starts.`); }
+      else { const added = await joinSlot(ready.uid, id); play('success'); setMine([...mine.filter((x) => slotStart(x) + 36e5 > Date.now()), id]); if (added) setCounts((c) => c && { ...c, [id]: (c[id] ?? 0) + 1 }); notify(`You're in for ${slotLabel(id)}. Verse will remind you here when it starts.`); }
     } catch { notify(OFFLINE); } finally { setBusy(''); }
   };
   return <div className="scr"><div className="scr-in">

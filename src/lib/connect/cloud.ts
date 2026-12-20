@@ -135,13 +135,15 @@ export async function roomCounts(ids: string[]) {
   const got = await Promise.all(ids.map((id) => f.getDoc(f.doc(db, 'room', id)).catch(() => null)));
   return Object.fromEntries(ids.map((id, i) => [id, (got[i]?.data()?.n as number) ?? 0]));
 }
+/** Returns false when this person was already signed up for the hour (on another device, say). */
 export async function joinSlot(uid: string, slot: string) {
   const [{ db }, f] = await fs();
-  await f.runTransaction(db, async (t) => {
+  return f.runTransaction(db, async (t) => {
     const mine = f.doc(db, 'room', slot, 'in', uid), s = await t.get(f.doc(db, 'room', slot));
-    if ((await t.get(mine)).exists()) return;
+    if ((await t.get(mine)).exists()) return false;
     t.set(mine, { at: f.serverTimestamp() });
     if (s.exists()) t.update(s.ref, { n: (s.data().n ?? 0) + 1 }); else t.set(s.ref, { n: 1 });
+    return true;
   });
 }
 export async function leaveSlot(uid: string, slot: string) {

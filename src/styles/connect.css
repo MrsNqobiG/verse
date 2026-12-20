@@ -34,4 +34,13 @@ fieldset.stack:disabled { opacity: .45; }
 .verified { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font-body); color: #9FE0B8; padding: 2px 8px; border-radius: 999px; background: rgba(120,210,160,.12); }
 .meta-line { font: 400 13px var(--font-body); color: var(--text-secondary); }
 .empty-card { padding: 18px; border-radius: 18px; border: 1px dashed rgba(250,248,255,.2); text-align: center; color: var(--text-secondary); font: 400 15px/1.5 var(--font-body); }
-.link-btn { background: none; border: 0; padding: 0 2px; min-height: 44px; color: #F6C9A2; font: 600 14px var(--font-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wall .link-btn { background: none; border: 0; padding: 0 2px; min-height: 44px; color: #F6C9A2; font: 600 14px var(--font-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wall .chips.con-nav { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+.wall .chips.con-nav .chip { flex: none; }
+.con-under { margin-top: 12px; }
+.con-under .con-nation { margin-top: 0; }
+.con-tabs.sub .chip { min-height: 40px; font-size: 14px; padding: 0 14px; }
+.wall .con-tabs .chip[aria-pressed=true] { color: #F7C99B; border-color: rgba(240,190,140,.6); background: rgba(74,70,71,.75); }
+
+/* Sunset buttons in a set-actions row need the same tap size as the ghost ones. */
+.set-actions .btn-sunset { min-height: 48px; padding: 0 20px; display: inline-flex; align-items: center; gap: 8px; }

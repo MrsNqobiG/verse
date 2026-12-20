@@ -56,7 +56,7 @@ export default function PrivateList({ onShare, lot }: { onShare?: (r: Req) => vo
   };
 
   return <>
-    <div className="chips" style={{ marginTop: 4 }} role="group" aria-label="My list">
+    <div className="con-tabs" role="group" aria-label="My list">
       <button className="chip" aria-pressed={view === 'open'} onClick={() => setView('open')}>Praying · {open.length}</button>
       <button className="chip" aria-pressed={view === 'answered'} onClick={() => setView('answered')}>Answered · {answered.length}</button>
       <button className="chip" aria-expanded={writing} onClick={() => setWriting(!writing)}>+ New</button>
