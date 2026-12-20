@@ -2,6 +2,7 @@
 // Names are working titles: every game name is LEGAL_REVIEW (GAM-010) and none uses a trademarked title or look.
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { Club, Fish, Home, Layers3, Copy, HandHeart } from 'lucide-react';
 import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser, Waves } from 'lucide-react';
 import '../../styles/games.css';
 
@@ -15,6 +16,7 @@ const solo = () => import('./solo');
 const party = () => import('./party');
 const party2 = () => import('./party2');
 const spell = () => import('./spell');
+const cards = () => import('./cards');
 
 export const GAMES: GameDef[] = [
   { id: 'versle', gam: 'GAM-060', title: 'Versle', blurb: "Today's five-letter Bible word", kind: 'daily', icon: CalendarDays, C: from(solo, 'Versle') },
@@ -41,6 +43,12 @@ export const GAMES: GameDef[] = [
   { id: 'pictionary', gam: 'GAM-057', title: 'Bible Pictionary', blurb: 'Draw it, or describe it', kind: 'party', icon: Brush, C: from(party2, 'Pictionary') },
   { id: 'hot-seat', gam: 'GAM-058', title: 'Hot Seat Blessing', blurb: 'Anonymous encouragement', kind: 'party', icon: Flame, C: from(party, 'HotSeat') },
   { id: 'connection', gam: 'GAM-059', title: 'Connection Cards', blurb: 'Light, real, deep', kind: 'party', icon: Heart, C: from(party, 'Connection') },
+  { id: 'patience', gam: 'GAM-079', title: 'Patience of Job', blurb: 'Solitaire, with a daily deal', kind: 'board', icon: Club, C: from(cards, 'PatienceOfJob') },
+  { id: 'snap', gam: 'GAM-077', title: 'Bible Snap', blurb: 'Two the same? Snap first', kind: 'board', icon: Copy, C: from(cards, 'BibleSnap') },
+  { id: 'pairs', gam: 'GAM-078', title: 'Pairs', blurb: 'Who goes with whom', kind: 'board', icon: Layers3, C: from(cards, 'Pairs') },
+  { id: 'fishers', gam: 'GAM-075', title: 'Fishers of Men', blurb: 'Collect the sets. Go fishing', kind: 'board', icon: Fish, C: from(cards, 'FishersOfMen') },
+  { id: 'families', gam: 'GAM-076', title: 'Bible Families', blurb: 'Collect whole households', kind: 'board', icon: Home, C: from(cards, 'BibleFamilies') },
+  { id: 'amen', gam: 'GAM-074', title: 'Amen!', blurb: 'Match colours. Say Amen at one', kind: 'board', icon: HandHeart, C: from(cards, 'AmenGame') },
 ];
 export const BookIcon = BookOpenCheck;
 

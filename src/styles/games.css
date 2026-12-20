@@ -156,3 +156,82 @@ input[type=range] { width: 100%; min-height: 44px; accent-color: var(--verse-gol
 .turn-line { margin: 0; text-align: center; color: var(--verse-lavender-grey); }
 .vkey:disabled { opacity: .55; }
 @media (prefers-reduced-motion: reduce) { .sea .wave { animation: none; } .sea .peter { transition: none; } }
+
+/* ---------- Card games (GAM-074 to GAM-079) ---------- */
+/* Patience of Job: seven columns that fit a 360px phone. */
+.pt-top { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+.pt-top .seg { flex: 1; }
+.pt-moves { font: 600 13px var(--font-body); color: var(--text-secondary, rgba(250,248,255,.7)); white-space: nowrap; }
+.pt { --cw: min(12.4vw, 62px); --ch: calc(var(--cw) * 1.4); }
+.pt-row { display: grid; grid-template-columns: repeat(7, var(--cw)); justify-content: space-between; margin-bottom: 14px; }
+.pt-gap { display: block; }
+.pt-tab { display: grid; grid-template-columns: repeat(7, var(--cw)); justify-content: space-between; min-height: 52vh; }
+.pt-col { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pt-col li + li { margin-top: calc(var(--ch) * -0.72); }
+.pt-col li { display: block; }
+.pt-col li:has(.pc-back) + li { margin-top: calc(var(--ch) * -0.84); }
+.pc { width: var(--cw); height: var(--ch); border-radius: 8px; border: 1px solid rgba(20,16,46,.25); background: #FBF8F2; color: #14102E;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 3px 4px; font: 700 clamp(12px, 3.6vw, 17px)/1 var(--font-body);
+  box-shadow: 0 2px 6px rgba(0,0,0,.35); position: relative; }
+.pc .pc-s { font-size: clamp(12px, 3.4vw, 16px); }
+.pc-red { color: #B3261E; }
+.pc[aria-pressed=true] { outline: 3px solid var(--st-gold, #F7B267); outline-offset: 1px; transform: translateY(-3px); }
+.pc.pc-back { display: block; flex: none; min-height: var(--ch); background: var(--st-pill, linear-gradient(140deg,#7A4D9F,#2E6BEB)); border: 1px solid rgba(255,255,255,.25); }
+.pc-empty { background: rgba(255,255,255,.04); border: 1.5px dashed rgba(255,255,255,.28); box-shadow: none; }
+.pc-stock { background: var(--st-pill, #5B3FB0); color: #fff; align-items: center; justify-content: center; font-size: 15px; }
+.pc:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* Bible Snap */
+.snap-pile { position: relative; height: 34vh; max-height: 280px; display: grid; place-items: center; margin: 10px 0; }
+.snap-card { position: absolute; width: min(64vw, 260px); aspect-ratio: 3 / 4; max-height: 100%; display: grid; place-items: center; border-radius: 22px;
+  background: linear-gradient(160deg, rgba(40,30,90,.92), rgba(12,16,44,.96)); border: 1px solid rgba(247,178,103,.45); box-shadow: 0 18px 40px rgba(0,0,0,.45);
+  font: 600 clamp(26px, 8vw, 40px)/1.1 var(--font-display, serif); color: #FBF3E6; text-align: center; padding: 16px; animation: q-in .25s ease; }
+.snap-card.under { transform: rotate(-6deg) translate(-10px, 6px); opacity: .55; animation: none; }
+.snap-card.empty { color: rgba(250,248,255,.6); }
+.snap-btns { display: grid; gap: 10px; margin-top: 12px; }
+.snap-btns.n2, .snap-btns.n4 { grid-template-columns: 1fr 1fr; }
+.snap-btns.n3 { grid-template-columns: 1fr 1fr 1fr; }
+.snap-btn { min-height: 72px; font-size: 19px; }
+.snap-last { margin-top: 8px; }
+
+/* Pairs */
+.pairs-grid { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pair-tile { width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; border: 1px solid rgba(255,255,255,.18); background: var(--st-pill, #5B3FB0);
+  color: #FBF3E6; font: 600 clamp(13px, 3.8vw, 17px)/1.2 var(--font-body); padding: 6px; transition: transform .2s ease, background .2s ease; }
+.pair-tile.up { background: rgba(14,18,48,.9); border-color: rgba(247,178,103,.55); }
+.pair-tile.got { border-color: rgba(140,220,170,.7); background: rgba(30,70,60,.55); }
+.pair-tile:not(.up):hover { transform: translateY(-2px); }
+
+/* Fishers of Men, Bible Families */
+.ask-log { margin: 6px 0 10px; padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.06); font: 500 15px/1.4 var(--font-body); }
+.hand-sets { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 10px; }
+.hand-set { padding: 12px 14px; }
+.hand-set .chips-row { flex-wrap: wrap; gap: 6px; }
+.ask-row { margin-top: 10px; }
+.ask-who { padding: 12px 14px; margin: 10px 0; }
+.ask-who .seg { flex-wrap: wrap; }
+
+/* Amen! The four tabernacle colours, each with its own shape. */
+.amen-seats { list-style: none; padding: 0; margin: 4px 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.amen-seats li { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.06); font: 500 14px var(--font-body); }
+.amen-seats li[aria-current=true] { background: var(--st-pill, #5B3FB0); }
+.amen-seats em { font-style: normal; color: var(--st-gold, #F7B267); font-weight: 700; }
+.amen-table { display: grid; justify-items: center; gap: 8px; margin: 6px 0 12px; }
+.amen-top { display: grid; justify-items: center; gap: 6px; }
+.amen-hand { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.amen-colours { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ac { width: 64px; height: 92px; border-radius: 12px; display: grid; place-items: center; align-content: center; gap: 4px; padding: 4px;
+  color: #fff; border: 2px solid rgba(255,255,255,.5); font: 700 13px/1.1 var(--font-body); text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+.ac .ac-shape { font-size: 20px; line-height: 1; }
+.ac .ac-v { font-size: 20px; text-transform: capitalize; }
+.ac.ac-act .ac-v { font-size: 11px; }
+.ac-gold { background: #B8862B; color: #1A1206; }
+.ac-blue { background: #1F5FBF; }
+.ac-purple { background: #6A3FA0; }
+.ac-scarlet { background: #B3261E; }
+.ac-wild { background: conic-gradient(#B8862B 0 25%, #1F5FBF 0 50%, #6A3FA0 0 75%, #B3261E 0); }
+.ac-wild .ac-v, .ac-wild .ac-shape { background: rgba(0,0,0,.55); border-radius: 6px; padding: 1px 4px; }
+button.ac:disabled { opacity: .42; box-shadow: none; }
+.amen-top .ac { width: 84px; height: 120px; }
+.amen-say { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .snap-card, .pair-tile { animation: none; transition: none; } }
