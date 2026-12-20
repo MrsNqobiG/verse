@@ -18,7 +18,7 @@ A Christian all-in-one app for a South African NPO. It was called "31" in the sp
 - Work on a branch, open a pull request. Never push to `main` directly.
 - CI (`.github/workflows/ci.yml`) runs types, lint, unit, rules and phone tests. It must be green.
 - CodeRabbit reviews every pull request against `docs/MASTERY.md` and `CLAUDE.md` (`.coderabbit.yaml`). Fix or answer every comment; ask `@coderabbitai` for edits or tests where useful.
-- The repo is meant to be public: no personal emails, phone numbers or secrets in files or commits.
+- The repo is public: no personal emails, phone numbers or secrets in files or commits.
 
 ## Rules (from spec section 0 and the user)
 - **No invented content.** Scripture, history and language data come from loaded corpora or named sources. Everything else stays a draft with a sources line until reviewed (PIPE-001).
@@ -26,7 +26,7 @@ A Christian all-in-one app for a South African NPO. It was called "31" in the sp
 - Free or cheapest first: mark `COST_FLAG`. Anything a lawyer must check is marked `LEGAL_REVIEW`.
 - Accessibility is part of done (section 3.1).
 - Copy follows the user's voice examples, with no AI design tells.
-- **Git identity for this repo: MrsNqobiG <131915232+MrsNqobiG@users.noreply.github.com>** (user decisions 18 and 20 Dec 2026: never a personal email in a commit). Set in the repo-local git config, with a credential helper that pushes as MrsNqobiG. No AI co-author lines (rule 0.1.8). Repo: github.com/MrsNqobiG/verse (private; nqobile-arch has write).
+- **Git identity for this repo: MrsNqobiG <131915232+MrsNqobiG@users.noreply.github.com>** (user decisions 18 and 20 Dec 2026: never a personal email in a commit). Set in the repo-local git config, with a credential helper that pushes as MrsNqobiG. No AI co-author lines (rule 0.1.8). Repo: github.com/MrsNqobiG/verse (public since 21 Dec 2026, with history cleaned of personal addresses; nqobile-arch has write). The pre-clean-up history and its PR reviews are in the private MrsNqobiG/verse-archive: never push it anywhere public.
 
 ## Commands
 - `npm run dev` starts the dev server.
