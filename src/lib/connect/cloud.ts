@@ -18,10 +18,15 @@ const toPost = (id: string, x: Record<string, unknown>): Post => ({
 });
 
 // ---- Prayer Wall
-export async function loadWall(after?: Cursor): Promise<{ posts: Post[]; next: Cursor | null }> {
+/** Newest first, worldwide or for one nation. Asking Firestore for the nation means a small country isn't lost behind a page of the world's posts. */
+export async function loadWall(after?: Cursor, cc = ''): Promise<{ posts: Post[]; next: Cursor | null }> {
   const [{ db }, f] = await fs();
-  const parts = [f.where('hidden', '==', false), f.orderBy('at', 'desc'), ...(after ? [f.startAfter(after)] : []), f.limit(PAGE)];
-  const s = await f.getDocs(f.query(f.collection(db, 'wall'), ...parts));
+  const parts = [f.where('hidden', '==', false), ...(cc ? [f.where('cc', '==', cc)] : []), f.orderBy('at', 'desc'), ...(after ? [f.startAfter(after)] : []), f.limit(PAGE)];
+  // Until the hidden + cc + at index is deployed, Firestore refuses the nation query: fall back to the world page, filtered on screen.
+  const s = await f.getDocs(f.query(f.collection(db, 'wall'), ...parts)).catch((e) => {
+    if (cc && (e as { code?: string }).code === 'failed-precondition') return f.getDocs(f.query(f.collection(db, 'wall'), ...parts.slice(0, 1), ...parts.slice(2)));
+    throw e;
+  });
   return { posts: s.docs.map((d) => toPost(d.id, d.data({ serverTimestamps: 'estimate' }))), next: s.docs.length === PAGE ? s.docs[s.docs.length - 1] : null };
 }
 

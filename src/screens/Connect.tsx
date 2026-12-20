@@ -59,10 +59,12 @@ export default function Connect() {
   const [reporting, setReporting] = useState<{ path: string; text: string } | null>(null);
   const [busy, setBusy] = useState('');
 
+  // One nation (the My nation tab or the country filter) is asked of Firestore directly; World pages through everything.
+  const scope = tab === 'nation' ? shared.cc : filters.cc;
   const load = useCallback(async (more = false) => {
-    try { const r = await loadWall(more ? next ?? undefined : undefined); setPosts((p) => more && p ? [...p, ...r.posts] : r.posts); setNext(r.next); }
+    try { const r = await loadWall(more ? next ?? undefined : undefined, scope); setPosts((p) => more && p ? [...p, ...r.posts] : r.posts); setNext(r.next); }
     catch { setPosts((p) => p ?? []); notify(OFFLINE); }
-  }, [next]);
+  }, [next, scope]);
   const loadMine = useCallback(async (uid: string) => {
     try {
       const m = await myPosts(uid); setMine(m);
@@ -73,7 +75,8 @@ export default function Connect() {
     } catch { setMine([]); }
   }, [seen]);
   const uid = ready?.uid;
-  useEffect(() => { if (uid) { load(); loadMine(uid); } }, [uid]);
+  useEffect(() => { if (uid) loadMine(uid); }, [uid]);
+  useEffect(() => { if (uid) { setPosts(null); setNext(null); load(); } }, [uid, scope]);
 
   const prayedIds = useMemo(() => new Set(log.map((l) => l.pid)), [log]);
   const mineIds = useMemo(() => new Set((mine ?? []).map((p) => p.id)), [mine]);

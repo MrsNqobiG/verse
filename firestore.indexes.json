@@ -29,6 +29,24 @@
       ]
     },
     {
+      "collectionGroup": "wall",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "hidden",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "at",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "drops",
       "queryScope": "COLLECTION",
       "fields": [

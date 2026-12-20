@@ -100,6 +100,8 @@ describe('prayer wall posts (CON-001)', () => {
     await assertFails(getDoc(doc(db('ben'), 'wall/p1')));
     await assertSucceeds(getDoc(doc(db('ana'), 'wall/p1')));
     await assertSucceeds(getDocs(query(collection(db('ben'), 'wall'), where('hidden', '==', false))));
+    // My nation asks Firestore for one country (decision 21 Dec 2026)
+    await assertSucceeds(getDocs(query(collection(db('ben'), 'wall'), where('hidden', '==', false), where('cc', '==', 'ZA'))));
     await assertFails(getDocs(collection(db('ben'), 'wall')));
   });
 });
