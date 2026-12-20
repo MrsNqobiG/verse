@@ -75,11 +75,15 @@ jobs:
           BASE: origin/${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # Commits whose own changes add an address or phone number, even if a later commit removed it.
+          # Lines each commit adds (not removes: removing an address is the fix), even if a later commit removed them.
           # Tests and SVG path data are left out of the phone check: they hold fake numbers and long digit runs.
-          hits=$( { git log --format=%h -G"$PERSONAL" "$BASE..$HEAD_SHA" -- . ':!package-lock.json'
-                    git log --format=%h -G"$PHONE" "$BASE..$HEAD_SHA" -- . ':!package-lock.json' ':!e2e' ':!rules-tests' ':!**/*.test.ts' ':!**/*.svg'; } | sort -u)
-          if [ -n "$hits" ]; then echo "::error::These commits add a personal email address or phone number: $(echo $hits | tr '\n' ' '). Rewrite them out of the branch."; exit 1; fi
+          hits=""
+          for c in $(git rev-list "$BASE..$HEAD_SHA"); do
+            if git show --format= -U0 "$c" -- . ':!package-lock.json' | grep -E '^\+[^+]' | grep -qE "$PERSONAL" \
+              || git show --format= -U0 "$c" -- . ':!package-lock.json' ':!e2e' ':!rules-tests' ':!**/*.test.ts' ':!**/*.svg' | grep -E '^\+[^+]' | grep -qE "$PHONE"; then
+              hits="$hits $(git rev-parse --short "$c")"; fi
+          done
+          if [ -n "$hits" ]; then echo "::error::These commits add a personal email address or phone number:$hits. Rewrite them out of the branch."; exit 1; fi
       - name: Commit authors use noreply addresses
         if: github.event_name == 'pull_request'
         env:
