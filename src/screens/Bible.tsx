@@ -6,7 +6,7 @@ import { canHear, hearOnce, speakVerses, stopSpeaking } from '../lib/a11y';
 import { naturalOn, naturalReady, preferHuman, prepareNatural } from '../lib/naturalVoice';
 import { usePersist } from '../lib/store';
 import { play } from '../lib/sound';
-import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Copy, Download, Eraser, Focus, Gauge, Headphones, Highlighter, Languages, Library, NotebookPen, Share2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GripVertical, Download, Eraser, Focus, Gauge, Headphones, Highlighter, Languages, Library, NotebookPen, Share2 } from 'lucide-react';
 import { downloadTranslation, isDownloaded, loadTranslation, searchIn, type Hit } from '../lib/offlineBible';
 import { notify, Row, Seg, Sheet, tap } from '../ui/kit';
 
@@ -27,6 +27,10 @@ export default function Bible() {
   const [panel, setPanel] = useState<'menu' | 'note' | 'compare'>('menu');
   const [draft, setDraft] = useState('');
   const [cmp, setCmp] = useState<[string, string][] | null>(null);
+  // Verse Compare order and choice (BIB-020): short codes, first is shown first. Versions never placed go at the end.
+  const [cmpOrder, setCmpOrder] = usePersist<string[]>('verse-compare-order', []);
+  const [cmpHidden, setCmpHidden] = usePersist<string[]>('verse-compare-hidden', []);
+  const [cmpEdit, setCmpEdit] = useState(false);
   const [picker, setPicker] = useState<string | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
   const [savedTab, setSavedTab] = useState<'marks' | 'notes' | 'bookmarks'>('marks');
@@ -172,6 +176,7 @@ export default function Bible() {
       try { const vs = await getChapter(pos.book, pos.chapter, id); return [short, vs.find((x) => x.verse === v.verse)?.text ?? ''] as [string, string]; } catch { return [short, ''] as [string, string]; }
     })).then((r) => setCmp(r.filter(([, t]) => t)));
   };
+  const sortCmp = (r: [string, string][]) => { const at = (v: string) => { const i = cmpOrder.indexOf(v); return i < 0 ? 999 + VERSIONS.findIndex(([, s]) => s === v) : i; }; return [...r].sort((a, b) => at(a[0]) - at(b[0])); };
   const cmpStep = (d: number) => {
     if (!sel || !Array.isArray(main)) return;
     const next = main[main.findIndex((x) => x.verse === sel.verse) + d];
@@ -198,6 +203,32 @@ export default function Bible() {
         onClick={() => { tap(); setSel({ verse, text } as Verse); }} aria-label={`Verse ${verse}${marks[id] ? ', highlighted' : ''}${bookmarks.includes(id) ? ', bookmarked' : ''}${notes[id] ? ', has a note' : ''}. ${text}`}>
         <sup aria-hidden="true">{verse}</sup><span aria-hidden="true">{poetic(text.replace(/\s*\n\s*/g, ' '))}</span></button>;
     })}</div>;
+  };
+
+  const baseVerse = (verse: number, text: string) => { const id = `${pos.book} ${pos.chapter}:${verse}`; return <button id={`v${verse}`} data-verse={verse} className={`v${reading === verse ? ' reading' : ''}`} aria-current={reading === verse ? 'true' : undefined} data-sound="none" data-hue={marks[id]} data-note={notes[id] ? '' : undefined} data-bm={bookmarks.includes(id) ? '' : undefined} aria-haspopup="dialog"
+    onClick={() => { tap(); setSel({ verse, text }); }} aria-label={`Verse ${verse}, ${label}${marks[id] ? ', highlighted' : ''}${bookmarks.includes(id) ? ', bookmarked' : ''}${notes[id] ? ', has a note' : ''}. ${text}`}>
+    <sup aria-hidden="true">{verse}</sup><span aria-hidden="true">{text}</span></button>; };
+
+  /** Side by side, one row per verse (BIB-022, BIB-023): every column stays on the same verse as you scroll, and on a phone
+   * one sideways swipe moves all the rows together. Verses one version lacks leave a gap rather than shifting the rest. */
+  const renderColumns = () => {
+    const base = verses[`${version}:${pos.book}:${pos.chapter}`];
+    if (base === 'err') return <p className="status-msg" role="alert">This chapter didn't load. Check your connection. Chapters you've opened before still work offline.</p>;
+    if (!base) return <p className="status-msg" aria-busy="true">Turning the pages…</p>;
+    const extra = shown.slice(1).map((v) => [v, verses[`${v}:${pos.book}:${pos.chapter}`]] as const);
+    const name = (v: VersionId) => VERSIONS.find(([id]) => id === v)!;
+    // A scroll area keyboard users must be able to reach to scroll sideways (WCAG 2.1.1; axe scrollable-region-focusable).
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    return <div className="cmp-scroll" role="region" tabIndex={0} aria-label={`${shown.length} versions side by side. Swipe sideways to see them all.`}>
+      <div className="cmp-grid" style={{ ['--cols' as string]: shown.length }}>
+        <div className="cmp-row cmp-head" aria-hidden="true">{shown.map((v) => <h3 key={v} title={name(v)[2]}>{name(v)[1]}</h3>)}</div>
+        <ol className="verses">{base.map(({ verse, text }) => <li key={verse} className="cmp-row">
+          {baseVerse(verse, text)}
+          {extra.map(([v, vs]) => { const t = Array.isArray(vs) ? vs.find((x) => x.verse === verse)?.text : undefined;
+            return <p key={v} className="v-alt" lang="en"><span className="sr-only">{name(v)[1]}: </span>{vs === undefined ? 'Loading…' : t ?? <em>{vs === 'err' ? 'Didn\'t load.' : 'Not in this version.'}</em>}</p>; })}
+        </li>)}</ol>
+      </div>
+    </div>;
   };
 
   /** Each verse in every chosen version before the next verse: on a phone this keeps them in step (BIB-022, BIB-023). */
@@ -260,11 +291,7 @@ export default function Bible() {
           <Seg label="Layout" value={layout} onChange={(l) => { tap(); setLayout(l); }} options={[{ id: 'stack', label: 'Verse by verse' }, { id: 'cols', label: 'Side by side' }]} />
         </div>}
         {compare && layout === 'stack' ? renderStacked()
-          : compare ? (
-          <div className="compare" style={{ ['--cols' as string]: shown.length }}>
-            {shown.map((v) => <section key={v}><h3>{VERSIONS.find(([id]) => id === v)![2]}</h3>{renderVerses(v)}</section>)}
-          </div>
-        ) : renderVerses(version)}
+          : compare ? renderColumns() : renderVerses(version)}
         <div className="reader-foot">
           <button onClick={() => step(-1)}>‹ Previous chapter</button>
           <button onClick={() => step(1)}>Next chapter ›</button>
@@ -305,7 +332,11 @@ export default function Bible() {
             <button className="icon-btn" aria-label="Next verse in every version" disabled={!Array.isArray(main) || main[main.length - 1]?.verse === sel?.verse} onClick={() => cmpStep(1)}><ChevronRight size={20} /></button>
           </div>
           {cmp === null ? <p className="status-msg" aria-busy="true">Opening every translation…</p>
-            : <ul>{cmp.map(([v, t]) => <li key={v}><b>{v}</b><span>{t}</span></li>)}</ul>}
+            : cmpEdit ? <CompareOrder versions={sortCmp(cmp).map(([v]) => v)} hidden={cmpHidden} onOrder={setCmpOrder} onHidden={setCmpHidden} onDone={() => setCmpEdit(false)} />
+            : <>
+              <ul>{sortCmp(cmp).filter(([v]) => !cmpHidden.includes(v)).map(([v, t]) => <li key={v}><b>{v}</b><span>{t}</span></li>)}</ul>
+              <button className="pace cmp-edit" onClick={() => { tap(); setCmpEdit(true); }}><ArrowUpDown size={16} aria-hidden="true" /> Choose and order versions</button>
+            </>}
         </div>}
       </Sheet>
       <Sheet open={picker !== null} onClose={() => setPicker(null)} title={picker ? picker : 'Choose a book'} icon={Library} tall>
@@ -336,4 +367,34 @@ export default function Bible() {
       </div>}
     </div>
   );
+}
+
+/** Choose and reorder Verse Compare (BIB-020). Three ways in: drag the grip, tap the arrows, or (with a screen reader or
+ * voice control) say the button names, which are all spoken ("Move NIV earlier"). */
+function CompareOrder({ versions, hidden, onOrder, onHidden, onDone }: { versions: string[]; hidden: string[]; onOrder: (o: string[]) => void; onHidden: (h: string[]) => void; onDone: () => void }) {
+  const [list, setList] = useState(versions);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [said, setSaid] = useState('');
+  const ref = useRef<HTMLOListElement>(null);
+  const commit = (next: string[]) => { setList(next); onOrder(next); };
+  const move = (v: string, d: number) => { const i = list.indexOf(v), j = i + d; if (j < 0 || j >= list.length) return; tap(); const n = [...list]; [n[i], n[j]] = [n[j], n[i]]; commit(n); setSaid(`${v} moved to ${j + 1} of ${n.length}.`); };
+  const onDrag = (e: React.PointerEvent) => {
+    if (!dragging || !ref.current) return;
+    const rows = [...ref.current.children] as HTMLElement[];
+    const to = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+    const j = to < 0 ? rows.length - 1 : to, i = list.indexOf(dragging);
+    if (j !== i) { const n = list.filter((x) => x !== dragging); n.splice(j, 0, dragging); setList(n); }
+  };
+  const drop = () => { if (dragging) { commit(list); setSaid(`${dragging} moved to ${list.indexOf(dragging) + 1} of ${list.length}.`); } setDragging(null); };
+  return <div className="cmp-order">
+    <p className="set-hint">Untick a version to hide it. Drag the grip, or use the arrows, to change the order.</p>
+    <ol ref={ref} onPointerMove={onDrag} onPointerUp={drop} onPointerCancel={drop}>{list.map((v, i) => <li key={v} className={dragging === v ? 'dragging' : undefined}>
+      <span className="grip" aria-hidden="true" onPointerDown={(e) => { e.preventDefault(); (e.currentTarget.parentElement?.parentElement as HTMLElement | null)?.setPointerCapture?.(e.pointerId); tap(); setDragging(v); }}><GripVertical size={20} /></span>
+      <label><input type="checkbox" checked={!hidden.includes(v)} onChange={(e) => { tap(); onHidden(e.target.checked ? hidden.filter((x) => x !== v) : [...hidden, v]); }} />{v}</label>
+      <button className="icon-btn" aria-label={`Move ${v} earlier`} disabled={i === 0} onClick={() => move(v, -1)}><ChevronUp size={18} /></button>
+      <button className="icon-btn" aria-label={`Move ${v} later`} disabled={i === list.length - 1} onClick={() => move(v, 1)}><ChevronDown size={18} /></button>
+    </li>)}</ol>
+    <p className="sr-only" role="status">{said}</p>
+    <button className="btn-sunset" onClick={() => { tap(); onDone(); }}>Done</button>
+  </div>;
 }

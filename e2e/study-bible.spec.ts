@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('chapter compare keeps markers and fits two columns', async ({ page }) => {
+test('chapter compare keeps markers and lines the columns up by verse', async ({ page }) => {
   await page.goto('/bible?ref=John%201');
   await page.getByRole('button', { name: 'Compare versions side by side' }).click();
   await expect(page.locator('.v-alt').first()).toContainText('In the beginning');
@@ -21,12 +21,15 @@ test('chapter compare keeps markers and fits two columns', async ({ page }) => {
   expect(await serious(page, '.cmp-tools')).toEqual([]);
   expect(await serious(page, '.stacked')).toEqual([]);
   await page.getByText('Side by side', { exact: true }).click();
-  const cols = page.locator('.compare > section');
-  await expect(cols).toHaveCount(3);
-  const [a, b] = [await cols.nth(0).boundingBox(), await cols.nth(1).boundingBox()];
+  // BIB-023: one row per verse, so every column starts each verse at the same height; two fit on a phone.
+  const row = page.locator('.cmp-grid li.cmp-row').nth(2).locator('> *');
+  await expect(row).toHaveCount(3);
+  const [a, b] = [await row.nth(0).boundingBox(), await row.nth(1).boundingBox()];
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(2);
   expect(b!.x).toBeGreaterThan(a!.x + a!.width - 1);
   expect(b!.x + b!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
-  expect(await serious(page, '.compare')).toEqual([]);
+  await expect(page.locator('#v2')).toHaveAttribute('data-hue', 'rose');
+  expect(await serious(page, '.cmp-scroll')).toEqual([]);
 });
 
 test('verse compare moves every version together', async ({ page }) => {
@@ -37,6 +40,46 @@ test('verse compare moves every version together', async ({ page }) => {
   await expect(list.first()).toContainText('All things were made by him');
   await page.getByRole('button', { name: 'Next verse in every version' }).click();
   await expect(list.first()).toContainText('In him was life');
+  // BIB-020: choose and order, by button (drag is the pointer alternative to the same order).
+  await page.getByRole('button', { name: 'Choose and order versions' }).click();
+  await page.getByRole('button', { name: 'Move KJV later' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'KJV moved to 2' })).toBeAttached();
+  await page.getByRole('checkbox', { name: 'WEB' }).uncheck();
+  expect(await serious(page, '.cmp-order')).toEqual([]);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(list.nth(1).locator('b')).toHaveText('KJV');
+  await expect(page.locator('.cmp-list li b', { hasText: /^WEB$/ })).toHaveCount(0);
+});
+
+test('a word shows every place it is used, and notes sort the footnotes', async ({ page }) => {
+  await page.goto('/study?ref=John%201');
+  await page.getByRole('tab', { name: 'LANGUAGE' }).click();
+  await page.locator('.iwords button').nth(4).click();
+  // STU-014: λόγος (G3056) from the shipped index, with its renderings and verse list.
+  await expect(page.locator('.occ')).toContainText(/times in \d+ verses/);
+  await expect(page.locator('.occ')).toContainText('Translated as');
+  await expect(page.locator('.occ-list .link-row')).toHaveCount(10);
+  await page.getByRole('button', { name: 'Show 10 more' }).click();
+  await expect(page.locator('.occ-list .link-row')).toHaveCount(20);
+  expect(await serious(page, '.occ')).toEqual([]);
+});
+
+test('Matthew 1:23 sorts its notes and labels the Isaiah link', async ({ page }) => {
+  await page.goto('/study?ref=Matthew%201');
+  const next = page.getByRole('button', { name: 'Next verse', exact: true });
+  for (let i = 0; i < 22; i++) await next.click();
+  await expect(page.getByText('Verse 23 of 25')).toBeVisible();
+  await page.getByRole('tab', { name: 'LANGUAGE' }).click();
+  // STU-042: the BSB translators' own footnotes, split and sorted.
+  await expect(page.locator('.vnote-list li').first()).toContainText('Translation choice');
+  await expect(page.locator('.vnote-list')).toContainText('Quotation');
+  expect(await serious(page, '.vnotes')).toEqual([]);
+  // STU-045: Matthew 1:22 says "to fulfill", so the Isaiah 7:14 quotation is labelled a fulfilment.
+  await page.getByRole('tab', { name: 'CONNECTIONS' }).click();
+  await expect(page.getByRole('button', { name: /^Isaiah 7:14, Fulfilment/ })).toBeVisible();
+  expect(await serious(page, '.link-web')).toEqual([]);
+  await page.getByRole('tab', { name: 'List' }).click();
+  await expect(page.locator('.link-row').first()).toContainText('Fulfilment');
 });
 
 test('study lenses show words and connections for the chosen verse', async ({ page }) => {
@@ -48,6 +91,9 @@ test('study lenses show words and connections for the chosen verse', async ({ pa
   await expect(page.locator('.definition')).toContainText('λόγος');
   await page.keyboard.press('Escape');
   await page.getByRole('tab', { name: 'CONNECTIONS' }).click();
+  await expect(page.getByRole('button', { name: /^Genesis 1:1/ })).toBeVisible();
+  expect(await serious(page, '.link-web')).toEqual([]);
+  await page.getByRole('tab', { name: 'List' }).click();
   await expect(page.locator('.link-row').first()).toContainText('Genesis 1:1');
   expect(await serious(page, '.links-list')).toEqual([]);
   // John 1:2 has no cross references in the dataset: the lens says so, then 1:3 has its own.

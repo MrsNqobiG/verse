@@ -20,11 +20,13 @@ import You from './screens/You';
 import Notifications from './screens/Notifications';
 import Search from './screens/Search';
 import CloudBoot from './components/CloudBoot';
+import Sky from './ui/sky/Sky';
 
 export default function App() {
   const onboarded = localStorage.getItem('verse:onboarded') === 'true';
   return (
     <>
+    <Sky />
     <CloudBoot />
     <RoomReminders />
     <Routes>
