@@ -279,3 +279,23 @@ describe('Church Finder (CON-051)', () => {
     await assertFails(updateDoc(doc(db('ben'), 'churches/c1'), { times: 'x', verified: false }));
   });
 });
+
+describe('security review fixes', () => {
+  it('hides hidden replies from everyone but staff and the writer', async () => {
+    await seed('drops/d1', { body: 'x', tag: 'Work', at: new Date(), replies: 1, hidden: false });
+    await seed('drops/d1/replies/r1', { by: 'ben', name: 'Ben', ref: 'Joshua 1:9', text: 'Hi', at: new Date(), helped: 0, hidden: true });
+    await assertFails(getDoc(doc(db('ana'), 'drops/d1/replies/r1')));
+    await assertSucceeds(getDoc(doc(db('ben'), 'drops/d1/replies/r1')));
+    await assertSucceeds(getDoc(doc(db('mo'), 'drops/d1/replies/r1')));
+    await assertSucceeds(getDocs(query(collection(db('ana'), 'drops/d1/replies'), where('hidden', '==', false))));
+  });
+  it('keeps an approved application, and lets staff suspend its listing', async () => {
+    await seed('orgApps/ana', { name: 'Hope', status: 'approved' });
+    await seed('orgs/ana', { name: 'Hope', kind: 'npo', cc: 'ZA', region: '', city: '', website: '', status: 'active', since: new Date() });
+    await assertFails(deleteDoc(doc(db('ana'), 'orgApps/ana')));
+    const d = db('mo'); const b = writeBatch(d);
+    b.set(doc(d, 'audit/s1'), { by: 'mo', action: 'suspend partner', target: 'orgs/ana', at: serverTimestamp() });
+    b.update(doc(d, 'orgs/ana'), { status: 'suspended', audit: 's1' });
+    await assertSucceeds(b.commit());
+  });
+});

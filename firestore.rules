@@ -321,7 +321,8 @@ service cloud.firestore {
 
       match /replies/{rid} {
         function r() { return request.resource.data; }
-        allow read: if signedIn();
+        // Hidden replies are seen only by moderators and the person who wrote them.
+        allow get, list: if signedIn() && (resource.data.hidden == false || isMod() || resource.data.by == me());
         // The reference must look like "Book chapter:verse"; the app also checks the verse exists in the corpus.
         allow create: if poster()
           && r().keys().hasOnly(['by', 'name', 'ref', 'text', 'at', 'helped', 'hidden'])
@@ -421,7 +422,8 @@ service cloud.firestore {
         || (isMod() && uid != me() && a().diff(resource.data).affectedKeys().hasOnly(['status', 'reason', 'audit'])
           && a().status in ['approved', 'declined', 'more'] && a().reason is string && a().reason.size() <= 500
           && audited('orgApps/' + uid));
-      allow delete: if signedIn() && me() == uid;
+      // An approved application stays as the record behind the listing; withdrawing works until then.
+      allow delete: if signedIn() && me() == uid && resource.data.status != 'approved';
     }
     match /orgs/{uid} {
       allow read: if signedIn();
@@ -430,7 +432,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'kind', 'cc', 'region', 'city', 'website', 'status', 'since', 'checked', 'audit'])
         && request.resource.data.status in ['active', 'suspended']
         && request.resource.data.kind in ['church', 'npo', 'ngo'] && request.resource.data.cc.matches('^[A-Z]{2}$')
-        && exists(/databases/$(database)/documents/orgApps/$(uid))
+        && (resource != null || exists(/databases/$(database)/documents/orgApps/$(uid)))
         && audited('orgs/' + uid);
     }
     // Feature flags and thresholds (ADM-010): the partner count that unlocks Needs in a region (open decision 10).
