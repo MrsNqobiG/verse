@@ -2,7 +2,7 @@
 // Names are working titles: every game name is LEGAL_REVIEW (GAM-010) and none uses a trademarked title or look.
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Club, Fish, Home, Layers3, Copy, HandHeart } from 'lucide-react';
+import { Club, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug } from 'lucide-react';
 import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser, Waves } from 'lucide-react';
 import '../../styles/games.css';
 
@@ -17,6 +17,7 @@ const party = () => import('./party');
 const party2 = () => import('./party2');
 const spell = () => import('./spell');
 const cards = () => import('./cards');
+const boards = () => import('./boards');
 
 export const GAMES: GameDef[] = [
   { id: 'versle', gam: 'GAM-060', title: 'Versle', blurb: "Today's five-letter Bible word", kind: 'daily', icon: CalendarDays, C: from(solo, 'Versle') },
@@ -49,6 +50,10 @@ export const GAMES: GameDef[] = [
   { id: 'fishers', gam: 'GAM-075', title: 'Fishers of Men', blurb: 'Collect the sets. Go fishing', kind: 'board', icon: Fish, C: from(cards, 'FishersOfMen') },
   { id: 'families', gam: 'GAM-076', title: 'Bible Families', blurb: 'Collect whole households', kind: 'board', icon: Home, C: from(cards, 'BibleFamilies') },
   { id: 'amen', gam: 'GAM-074', title: 'Amen!', blurb: 'Match colours. Say Amen at one', kind: 'board', icon: HandHeart, C: from(cards, 'AmenGame') },
+  { id: 'serpents', gam: 'GAM-041', title: 'Serpents & Ladders', blurb: 'Climb high, mind the serpents', kind: 'board', icon: TrendingUp, C: from(boards, 'SerpentsLadders') },
+  { id: 'refuge', gam: 'GAM-040', title: 'City of Refuge', blurb: 'Camp to Tabernacle, bump and forgive', kind: 'board', icon: Castle, C: from(boards, 'CityOfRefuge') },
+  { id: 'manna', gam: 'GAM-073', title: 'Manna', blurb: 'Gather, or push your luck', kind: 'board', icon: Wheat, C: from(boards, 'Manna') },
+  { id: 'frogs', gam: 'GAM-048', title: 'Frogs & Locusts', blurb: 'Dodge the plagues. Keep your staff', kind: 'board', icon: Bug, C: from(boards, 'FrogsLocusts') },
 ];
 export const BookIcon = BookOpenCheck;
 

@@ -53,7 +53,8 @@ export function refugeDeck(): RCard[] {
 }
 export type Refuge = { pieces: number[][]; deck: RCard[]; turn: number; grace: boolean[]; winner?: number; seed: number };
 export function refugeStart(players: number, seed: number): Refuge {
-  return { pieces: Array.from({ length: players }, () => [-1, -1, -1, -1]), deck: new Lots(seed).shuffle(refugeDeck()), turn: 0, grace: Array(players).fill(true), seed };
+  // House rule to keep the opening moving: each player starts with one piece already out of Camp.
+  return { pieces: Array.from({ length: players }, () => [0, -1, -1, -1]), deck: new Lots(seed).shuffle(refugeDeck()), turn: 0, grace: Array(players).fill(true), seed };
 }
 export function refugeDraw(g0: Refuge): { g: Refuge; card: RCard } {
   const g = { ...g0, deck: [...g0.deck] };

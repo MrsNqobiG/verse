@@ -27,9 +27,11 @@ describe('Serpents & Ladders', () => {
 describe('City of Refuge', () => {
   const g0 = B.refugeStart(2, 3);
   it('the deck has 47 cards', () => { expect(B.refugeDeck().length).toBe(47); });
-  it('only a 1 or a 2 leaves Camp', () => {
-    expect(B.refugeMoves(g0, 1).map((m) => m.kind)).toContain('out');
-    expect(B.refugeMoves(g0, 5)).toEqual([]);
+  it('starts with one piece out, and only a 1 or a 2 leaves Camp', () => {
+    expect(g0.pieces[0]).toEqual([0, -1, -1, -1]);
+    const camp: B.Refuge = { ...g0, pieces: [[-1, -1, -1, -1], [-1, -1, -1, -1]] };
+    expect(B.refugeMoves(camp, 1).map((m) => m.kind)).toContain('out');
+    expect(B.refugeMoves(camp, 5)).toEqual([]);
   });
   it('a 2 draws again; other cards pass the turn', () => {
     const m = B.refugeMoves(g0, 2)[0];
@@ -65,7 +67,8 @@ describe('City of Refuge', () => {
     expect(r.g.pieces[1][0]).toBe(-1); expect(B.abs(0, r.g.pieces[0][0])).toBe(B.abs(1, 10));
   });
   it('Seventy Times Seven works once', () => {
-    const g = B.useGrace(g0)!; expect(g.pieces[0]).toContain(0); expect(B.useGrace(g)).toBeNull();
+    const camp: B.Refuge = { ...g0, pieces: [[-1, -1, -1, -1], [-1, -1, -1, -1]] };
+    const g = B.useGrace(camp)!; expect(g.pieces[0]).toContain(0); expect(B.useGrace(g)).toBeNull();
   });
   it('Overboard has no moves', () => { expect(B.refugeMoves(g0, 'overboard')).toEqual([]); });
 });

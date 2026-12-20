@@ -235,3 +235,39 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .amen-top .ac { width: 84px; height: 120px; }
 .amen-say { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { .snap-card, .pair-tile { animation: none; transition: none; } }
+
+/* ---------- Board games (GAM-040, 041, 048, 073) ---------- */
+.tok { font-size: 18px; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.tok.sm { font-size: 12px; }
+/* Serpents & Ladders: a 10 x 10 board that fits a phone. */
+.snl { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(10, 1fr);
+  aspect-ratio: 1; gap: 2px; border-radius: 14px; overflow: hidden; }
+.snl-sq { position: relative; background: rgba(255,255,255,.05); border-radius: 4px; display: grid; place-items: center; min-width: 0; }
+.snl-sq:nth-child(odd) { background: rgba(255,255,255,.08); }
+.snl-sq.up { background: rgba(120,200,160,.28); }
+.snl-sq.down { background: rgba(255,120,110,.25); }
+.snl-sq.viper { background: rgba(247,178,103,.35); }
+.snl-n { position: absolute; top: 1px; left: 2px; font: 600 8px/1 var(--font-body); color: rgba(250,248,255,.55); }
+.snl-j { font: 700 9px/1 var(--font-body); color: #fff; }
+.snl-toks { position: absolute; inset: auto 0 1px 0; display: flex; justify-content: center; gap: 1px; }
+/* City of Refuge */
+.refuge { width: 100%; max-width: 380px; display: block; margin: 4px auto 10px; }
+.refuge .sq { fill: rgba(255,255,255,.08); stroke: rgba(255,255,255,.22); stroke-width: 1; }
+.refuge .city { fill: rgba(247,178,103,.55); stroke: #F7B267; stroke-width: 1.5; }
+.refuge .jordan { fill: rgba(127,178,255,.22); stroke-width: 1.6; }
+.refuge .lane { fill: rgba(255,255,255,.04); stroke-width: 1.4; }
+.refuge .tab { fill: rgba(122,77,159,.35); stroke: rgba(247,178,103,.6); }
+.refuge .tab-t { fill: #FBF3E6; font: 600 9px var(--font-body); }
+.refuge .pc-tok { font-size: 13px; paint-order: stroke; stroke: rgba(5,10,26,.9); stroke-width: 2.5px; }
+.moves { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* Manna */
+.manna-lots { list-style: none; padding: 0; margin: 10px 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; min-height: 58px; }
+.manna-lot { width: 100%; aspect-ratio: 1; border-radius: 14px; border: 1px solid rgba(255,255,255,.25); background: rgba(251,243,230,.92); color: #14102E;
+  font: 700 clamp(20px, 6vw, 28px)/1 var(--font-display, serif); }
+.manna-lot[aria-pressed=true] { background: #F7B267; outline: 3px solid #fff; outline-offset: 1px; }
+.murmur { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+/* Frogs & Locusts */
+.frog-pile { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; }
+.frog-deck { width: 56px; height: 78px; border-radius: 12px; display: grid; place-items: center; background: var(--st-pill, #5B3FB0); color: #fff;
+  font: 700 20px var(--font-body); box-shadow: 4px 4px 0 rgba(255,255,255,.12), 8px 8px 0 rgba(255,255,255,.06); flex: none; }
+.peek { margin: 6px 0 0 18px; }
