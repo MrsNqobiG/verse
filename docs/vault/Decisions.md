@@ -31,7 +31,8 @@ Newest first. Each one names the spec IDs it changes.
 - The user's copy examples set the voice for all copy. No AI design tells.
 
 ## 15 Dec 2026: Name
-- The app is **Verse**, tagline "To Shameless Workmen" (2 Timothy 2:15). This settles Open decision 1.
+- The app is **Verse**. This settles Open decision 1.
+- Tagline (21 Dec 2026, replaces "To Shameless Workmen"): **Approved. Unashamed. Entertained.** The first two words echo 2 Timothy 2:15 ("approved... a workman who does not need to be ashamed"); the third is for the games and content. On the splash it is set in capitals, as the mockup sets the old one.
 
 ## Standing
 - Git identity (18 Dec 2026): commits for this repo come from **MrsNqobiG**, as spec rule 0.1.8 says. The user chose this over the global nqobile-arch default.
@@ -39,7 +40,7 @@ Newest first. Each one names the spec IDs it changes.
 
 ## 18 Dec 2026: Moderation console ([[ADM-001]], [[SAFE-002]])
 - Response targets: urgent within 1 hour, everything else within 24 hours. Urgent = sexual content, asking to meet or move apps, violence or threats, self-harm.
-- First super admin: the Verse account signed in as $VERSE_FOUNDER_EMAIL (in .env.local). Super admins add moderators by their account ID; nobody changes their own role.
+- First super admin: the founder's Verse account, whose address is `VERSE_FOUNDER_EMAIL` in `.env.local` (kept out of the repo). Super admins add moderators by their account ID; nobody changes their own role.
 - Moderators see a group's messages only while a report about it is open; closing the last report ends access. A report must quote the real message from its real sender (checked by the rules), so that copy is the evidence. Removing blanks the text for every member; restoring puts back the reported copy.
 - One sanction per person: a ban or running suspension can only be lifted or made stronger. Every sanction rests on a report about that person, and they are told the report's category, never a moderator's note. Staff can't see or handle reports about themselves.
 - Rules and app must ship together: reports from the new app fail against the old rules, and old cached apps can't file reports against the new rules until they update.
