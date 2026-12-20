@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, CalendarCheck, Check, Globe2, ListChecks, Network, Search, Users } from 'lucide-react';
+import { BookOpen, CalendarCheck, Check, ChevronLeft, ChevronRight, Globe2, ListChecks, Network, Search, Users } from 'lucide-react';
 import { Icon } from '../components/Icons';
 import { getChapter, parseRef, type Verse } from '../lib/bible';
 import { usePersist } from '../lib/store';
@@ -11,13 +11,14 @@ import { familyOf, halfSibling, label, peopleIn, person, PEOPLE_SOURCES, type Pe
 import { daysOf, firstUnread, fmtMin, isRead, markRead, minutes, newUserPlan, toDay } from '../lib/study/plans';
 import { usePlans } from '../lib/study/usePlans';
 import { Clamp, Fold, Sheet, notify, tap } from '../ui/kit';
+import { ConnectionsLens, WordsLens } from './StudyLenses';
 
 // Study session for ANY chapter (STU-010, STU-030–033, STU-040–044). Automatic lenses work everywhere:
 // Meanwhile in the world (History) and Family. Hand-written notes (history points, culture and customs, language,
 // imagined perspectives, places) appear where they've been written; elsewhere the lens says so honestly.
 // Review states (PIPE-001): draft → auto_checked → expert_reviewed → live. Drafts carry a visible badge.
 
-const LENS_KEYS = ['HISTORY', 'LANGUAGE', 'HUMAN', 'FAMILY', 'PLACES'] as const;
+const LENS_KEYS = ['HISTORY', 'LANGUAGE', 'CONNECTIONS', 'HUMAN', 'FAMILY', 'PLACES'] as const;
 type LensKey = (typeof LENS_KEYS)[number];
 const ERAS = [['Patriarchs', 'Genesis 12'], ['Exodus', 'Exodus 3'], ['Kings', '1 Samuel 16'], ['Exile', 'Daniel 1'], ['Jesus', 'Luke 2'], ['Early Church', 'Acts 2']] as const;
 const ERA_X = [8, 24.5, 41, 57.5, 74, 90];
@@ -149,8 +150,12 @@ export default function Study() {
 
   useEffect(() => { setLast(ref); setVerses(null); getChapter(book, chapter).then(setVerses).catch(() => setVerses([])); }, [ref]);
   const focusNo = notes?.focus?.verse ?? 1;
-  const focus = verses?.find((v) => v.verse === focusNo)?.text ?? null;
-  const word = notes?.focus?.word;
+  // Any verse can be studied (STU-014, STU-045): the lenses follow the verse on screen.
+  const [vno, setVno] = useState(focusNo);
+  useEffect(() => setVno(focusNo), [ref, focusNo]);
+  const lastVerse = verses?.length ? verses[verses.length - 1].verse : 1;
+  const focus = verses?.find((v) => v.verse === vno)?.text ?? null;
+  const word = vno === focusNo ? notes?.focus?.word : undefined;
   const parts = focus ? (word ? focus.split(new RegExp(`(${word})`, 'i')) : [focus]) : [];
   const si = STEPS.indexOf(step);
   const era = eraOf(book, world);
@@ -180,10 +185,18 @@ export default function Study() {
       {'none' in world ? <p className="lens-empty">{world.none}</p> : <MeanwhileView m={world} />}
       <p className="srcs">{notes?.history ? `${notes.history.sources} · ` : ''}{WORLD_SOURCES}</p>
     </>;
-    if (lens === 'LANGUAGE') return notes?.language ? <>
-      <div className="head"><h2>{notes.language.title}</h2>{status(notes.language)}</div>
-      <ul>{notes.language.points.map(([b, t]) => <li key={b}><b>{b}:</b> {t}</li>)}</ul><p className="srcs">{notes.language.sources}</p>
-    </> : <><div className="head"><h2>Language</h2></div>{empty('word notes')}</>;
+    if (lens === 'LANGUAGE') return <>
+      {notes?.language && vno === focusNo && <>
+        <div className="head"><h2>{notes.language.title}</h2>{status(notes.language)}</div>
+        <ul>{notes.language.points.map(([b, t]) => <li key={b}><b>{b}:</b> {t}</li>)}</ul><p className="srcs">{notes.language.sources}</p>
+      </>}
+      <div className="head"><h2>Word by word</h2><span className="badge-src">Sourced</span></div>
+      <WordsLens book={book} chapter={chapter} verse={vno} />
+    </>;
+    if (lens === 'CONNECTIONS') return <>
+      <div className="head"><h2>Connections</h2><span className="badge-src">Sourced</span></div>
+      <ConnectionsLens book={book} chapter={chapter} verse={vno} />
+    </>;
     if (lens === 'HUMAN') return notes?.human ? <>
       <div className="head"><h2>Inside the story</h2>{status(notes.human)}</div><People list={notes.human.people} /><p className="srcs">{notes.human.sources}</p>
     </> : <><div className="head"><h2>Inside the story</h2></div>{empty('imagined perspectives')}</>;
@@ -238,7 +251,12 @@ export default function Study() {
               {verses === null ? `Loading ${ref}…` : !focus ? `${ref} didn't load. Check your connection; chapters you've opened before work offline.` : parts.map((p, i) => word && p.toLowerCase() === word
                 ? <button key={i} className="word" onClick={() => setLens('LANGUAGE')} style={{ font: 'inherit' }}>{p}</button> : <span key={i}>{p}</span>)}
             </p>
-            <div className="focus-meta"><span>{ref}:{focusNo}</span><button className="link" onClick={() => go(`/bible?ref=${encodeURIComponent(ref)}`)}>Read the whole chapter</button></div>
+            <div className="verse-step" role="group" aria-label="Which verse to study">
+              <button className="icon-btn" aria-label="Previous verse" disabled={vno <= 1} onClick={() => { tap(); setVno(vno - 1); }}><ChevronLeft size={20} /></button>
+              <span aria-live="polite">Verse {vno}{verses?.length ? ` of ${lastVerse}` : ''}</span>
+              <button className="icon-btn" aria-label="Next verse" disabled={vno >= lastVerse} onClick={() => { tap(); setVno(vno + 1); }}><ChevronRight size={20} /></button>
+            </div>
+            <div className="focus-meta"><span>{ref}:{vno}</span><button className="link" onClick={() => go(`/bible?ref=${encodeURIComponent(ref)}`)}>Read the whole chapter</button></div>
           </div>
           <section className="lens" aria-label="Study lenses">
             <div role="tablist">{LENS_KEYS.map((k) => <button key={k} role="tab" id={`t-${k}`} aria-selected={lens === k} aria-controls="lens-panel" onClick={() => setLens(k)}>{k}</button>)}</div>

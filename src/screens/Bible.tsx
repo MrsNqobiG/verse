@@ -6,7 +6,7 @@ import { canHear, hearOnce, speakVerses, stopSpeaking } from '../lib/a11y';
 import { naturalOn, naturalReady, preferHuman, prepareNatural } from '../lib/naturalVoice';
 import { usePersist } from '../lib/store';
 import { play } from '../lib/sound';
-import { Bookmark, BookmarkCheck, ChevronLeft, Copy, Download, Eraser, Focus, Gauge, Headphones, Highlighter, Languages, Library, NotebookPen, Share2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Copy, Download, Eraser, Focus, Gauge, Headphones, Highlighter, Languages, Library, NotebookPen, Share2 } from 'lucide-react';
 import { downloadTranslation, isDownloaded, loadTranslation, searchIn, type Hit } from '../lib/offlineBible';
 import { notify, Row, Seg, Sheet, tap } from '../ui/kit';
 
@@ -42,14 +42,20 @@ export default function Bible() {
   const [hits, setHits] = useState<ReturnType<typeof parseRef>>([]);
   const [verses, setVerses] = useState<Record<string, Verse[] | 'err' | undefined>>({});
   const [listening, setListening] = useState(false);
-  const shown: VersionId[] = compare ? [version, ...(['web', 'ylt'] as VersionId[]).filter((v) => v !== version)] : [version];
+  // Chapter Compare (BIB-022, BIB-023): your own choice of up to three other versions, side by side or verse by verse.
+  const [others, setOthers] = usePersist<VersionId[]>('compare-versions', ['web', 'ylt']);
+  const [layout, setLayout] = usePersist<'stack' | 'cols'>('compare-layout', 'stack');
+  const nt = BOOKS.findIndex(([b]) => b === pos.book) >= 39;
+  const usable = (v: VersionId) => v !== 'tsn' || nt; // the Setswana text is New Testament only
+  const shown: VersionId[] = compare ? [version, ...others.filter((v) => v !== version && usable(v)).slice(0, 3)] : [version];
+  const toggleOther = (v: VersionId) => { tap(); setOthers((o) => (o.includes(v) ? o.filter((x) => x !== v) : [...o.filter((x) => x !== version), v].slice(-3))); };
 
   useEffect(() => { const r = parseRef(params.get('ref') ?? '')[0]; if (r) { jump.current = r.verse ?? null; setPos({ book: r.book, chapter: r.chapter }); } }, [params]);
   useEffect(() => {
     shown.forEach((v) => getChapter(pos.book, pos.chapter, v)
       .then((vs) => setVerses((s) => ({ ...s, [`${v}:${pos.book}:${pos.chapter}`]: vs })))
       .catch(() => setVerses((s) => ({ ...s, [`${v}:${pos.book}:${pos.chapter}`]: 'err' }))));
-  }, [pos.book, pos.chapter, version, compare]);
+  }, [pos.book, pos.chapter, version, compare, shown.join()]);
   useEffect(() => () => stopSpeaking(), []);
   useEffect(() => {
     const h = (e: Event) => { const s = (e as CustomEvent<string>).detail; if (/next chapter/.test(s)) step(1); else if (/previous chapter|last chapter/.test(s)) step(-1); else { const r = parseRef(s)[0]; if (r) setPos({ book: r.book, chapter: r.chapter }); } };
@@ -159,12 +165,18 @@ export default function Bible() {
   const marked = bookmarks.includes(selId);
   const toggleBookmark = () => { tap(10); play(marked ? 'toggleOff' : 'success'); setBookmarks((b) => (marked ? b.filter((x) => x !== selId) : [...b, selId])); notify(marked ? 'Bookmark removed.' : 'Bookmarked. Find it in Saved.'); };
   const saveNote = () => { const t = draft.trim(); setNotes((n) => { const o = { ...n }; if (t) o[selId] = t; else delete o[selId]; return o; }); play('success'); setSel(null); notify(t ? 'Note saved on this phone.' : 'Note deleted.'); };
-  const openCompare = () => {
-    if (!sel) return; setPanel('compare'); setCmp(null);
-    const nt = bookIdx >= 39;
-    Promise.all(VERSIONS.filter(([id]) => id !== 'tsn' || nt).map(async ([id, short]) => {
-      try { const vs = await getChapter(pos.book, pos.chapter, id); return [short, vs.find((x) => x.verse === sel.verse)?.text ?? ''] as [string, string]; } catch { return [short, ''] as [string, string]; }
+  // Verse Compare (BIB-020, BIB-021): every version stacked; one arrow moves them all to the next verse.
+  const openCompare = (v: Verse | null = sel) => {
+    if (!v) return; setPanel('compare'); setCmp(null);
+    Promise.all(VERSIONS.filter(([id]) => usable(id)).map(async ([id, short]) => {
+      try { const vs = await getChapter(pos.book, pos.chapter, id); return [short, vs.find((x) => x.verse === v.verse)?.text ?? ''] as [string, string]; } catch { return [short, ''] as [string, string]; }
     })).then((r) => setCmp(r.filter(([, t]) => t)));
+  };
+  const cmpStep = (d: number) => {
+    if (!sel || !Array.isArray(main)) return;
+    const next = main[main.findIndex((x) => x.verse === sel.verse) + d];
+    if (!next) return;
+    tap(); setSelRaw(next); openCompare(next);
   };
   const mark = (hue: string | null) => {
     tap(10); play(hue ? 'success' : 'toggleOff');
@@ -186,6 +198,21 @@ export default function Bible() {
         onClick={() => { tap(); setSel({ verse, text } as Verse); }} aria-label={`Verse ${verse}${marks[id] ? ', highlighted' : ''}${bookmarks.includes(id) ? ', bookmarked' : ''}${notes[id] ? ', has a note' : ''}. ${text}`}>
         <sup aria-hidden="true">{verse}</sup><span aria-hidden="true">{poetic(text.replace(/\s*\n\s*/g, ' '))}</span></button>;
     })}</div>;
+  };
+
+  /** Each verse in every chosen version before the next verse: on a phone this keeps them in step (BIB-022, BIB-023). */
+  const renderStacked = () => {
+    const base = verses[`${version}:${pos.book}:${pos.chapter}`];
+    if (base === 'err') return <p className="status-msg" role="alert">This chapter didn't load. Check your connection. Chapters you've opened before still work offline.</p>;
+    if (!base) return <p className="status-msg" aria-busy="true">Turning the pages…</p>;
+    const extra = shown.slice(1).map((v) => [v, verses[`${v}:${pos.book}:${pos.chapter}`]] as const);
+    return <ol className="stacked verses">{base.map(({ verse, text }) => { const id = `${pos.book} ${pos.chapter}:${verse}`; return <li key={verse} className="v-stack">
+      <button id={`v${verse}`} data-verse={verse} className={`v${reading === verse ? ' reading' : ''}`} aria-current={reading === verse ? 'true' : undefined} data-sound="none" data-hue={marks[id]} data-note={notes[id] ? '' : undefined} data-bm={bookmarks.includes(id) ? '' : undefined} aria-haspopup="dialog"
+        onClick={() => { tap(); setSel({ verse, text }); }} aria-label={`Verse ${verse}, ${label}${marks[id] ? ', highlighted' : ''}${bookmarks.includes(id) ? ', bookmarked' : ''}${notes[id] ? ', has a note' : ''}. ${text}`}>
+        <sup aria-hidden="true">{verse}</sup><span className="vlab" aria-hidden="true">{label}</span><span aria-hidden="true">{text}</span></button>
+      {extra.map(([v, vs]) => { const short = VERSIONS.find(([id]) => id === v)![1]; const t = Array.isArray(vs) ? vs.find((x) => x.verse === verse)?.text : undefined;
+        return <p key={v} className="v-alt" lang="en"><span className="vlab">{short}</span>{vs === undefined ? 'Loading…' : t ?? <em>{vs === 'err' ? 'Didn\'t load.' : `Not in ${short}: some versions number this verse differently or leave it out.`}</em>}</p>; })}
+    </li>; })}</ol>;
   };
 
   return (
@@ -226,7 +253,14 @@ export default function Bible() {
           {hits.map((h) => <button key={h.book} className="reader-foot-btn round" style={{ width: 'auto', padding: '0 18px', height: 48, borderRadius: 999 }} onClick={() => { setPos({ book: h.book, chapter: h.chapter }); setHits([]); }}>{refLabel(h)}</button>)}
         </div>}
         
-        {compare ? (
+        {compare && <div className="cmp-tools">
+          <div className="cmp-chips" role="group" aria-label="Versions to compare with, up to three">
+            {VERSIONS.filter(([id]) => id !== version && usable(id)).map(([id, short, name]) => <button key={id} className="chip2" aria-pressed={others.includes(id)} aria-label={`${short}, ${name}`} onClick={() => toggleOther(id)}>{short}</button>)}
+          </div>
+          <Seg label="Layout" value={layout} onChange={(l) => { tap(); setLayout(l); }} options={[{ id: 'stack', label: 'Verse by verse' }, { id: 'cols', label: 'Side by side' }]} />
+        </div>}
+        {compare && layout === 'stack' ? renderStacked()
+          : compare ? (
           <div className="compare" style={{ ['--cols' as string]: shown.length }}>
             {shown.map((v) => <section key={v}><h3>{VERSIONS.find(([id]) => id === v)![2]}</h3>{renderVerses(v)}</section>)}
           </div>
@@ -248,7 +282,7 @@ export default function Bible() {
             <Row icon={Headphones} tint="violet" label="Listen from here" onClick={() => { const i = Array.isArray(main) ? main.findIndex((v) => v.verse === sel?.verse) : 0; setSel(null); stopAll(); listenFrom(Math.max(0, i)); }} />
             <Row icon={marked ? BookmarkCheck : Bookmark} tint="gold" label={marked ? 'Bookmarked' : 'Bookmark'} onClick={toggleBookmark} />
             <Row icon={NotebookPen} tint="rose" label={notes[selId] ? 'Edit your note' : 'Add a note'} value={notes[selId] ? <span className="note-peek">{notes[selId]}</span> : undefined} onClick={() => { setDraft(notes[selId] ?? ''); setPanel('note'); }} />
-            <Row icon={Languages} tint="ocean" label="Compare translations" onClick={openCompare} />
+            <Row icon={Languages} tint="ocean" label="Compare translations" onClick={() => openCompare()} />
             <Row icon={Copy} tint="violet" label="Copy" onClick={copy} />
             <Row icon={Share2} tint="ocean" label="Share" onClick={share} />
           </div>
@@ -264,7 +298,12 @@ export default function Bible() {
           <p className="set-hint">Notes stay on this phone.</p>
         </div>}
         {panel === 'compare' && <div className="cmp-list">
-          <button className="pace" onClick={() => setPanel('menu')}><ChevronLeft size={16} aria-hidden="true" /> Back</button>
+          <div className="cmp-nav">
+            <button className="pace" onClick={() => setPanel('menu')}><ChevronLeft size={16} aria-hidden="true" /> Back</button>
+            <span style={{ flex: 1 }} />
+            <button className="icon-btn" aria-label="Previous verse in every version" disabled={!Array.isArray(main) || main[0]?.verse === sel?.verse} onClick={() => cmpStep(-1)}><ChevronLeft size={20} /></button>
+            <button className="icon-btn" aria-label="Next verse in every version" disabled={!Array.isArray(main) || main[main.length - 1]?.verse === sel?.verse} onClick={() => cmpStep(1)}><ChevronRight size={20} /></button>
+          </div>
           {cmp === null ? <p className="status-msg" aria-busy="true">Opening every translation…</p>
             : <ul>{cmp.map(([v, t]) => <li key={v}><b>{v}</b><span>{t}</span></li>)}</ul>}
         </div>}

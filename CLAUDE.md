@@ -17,7 +17,7 @@ A Christian all-in-one app for a South African NPO. It was called "31" in the sp
 - Free or cheapest first: mark `COST_FLAG`. Anything a lawyer must check is marked `LEGAL_REVIEW`.
 - Accessibility is part of done (section 3.1).
 - Copy follows the user's voice examples, with no AI design tells.
-- **Git identity for this repo: MrsNqobiG <131915232+MrsNqobiG@users.noreply.github.com>** (user decision, 18 Dec 2026; matches spec rule 0.1.8). Set in the repo-local git config, with a credential helper that pushes as MrsNqobiG. No AI co-author lines (rule 0.1.8). Repo: github.com/MrsNqobiG/verse (private; nqobile-arch has write).
+- **Git identity for this repo: MrsNqobiG <131915232+MrsNqobiG@users.noreply.github.com>** (user decisions 18 and 20 Dec 2026: never a personal email in a commit). Set in the repo-local git config, with a credential helper that pushes as MrsNqobiG. No AI co-author lines (rule 0.1.8). Repo: github.com/MrsNqobiG/verse (private; nqobile-arch has write).
 
 ## Commands
 - `npm run dev` starts the dev server.
