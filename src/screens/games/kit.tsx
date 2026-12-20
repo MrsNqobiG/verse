@@ -13,6 +13,7 @@ import { REACTIONS, STORY_TIME, APPRECIATE } from '../../lib/games/content/lines
 import { LEVELS, type Level } from '../../lib/games/content/facts';
 import { BADGES, COSMETICS, addPoints, readRecords, recordGame, rivalry, setBack, unlocked } from '../../lib/games/records';
 import { readHref } from '../../lib/games/cite';
+import { APP_NAME } from '../../lib/brand';
 
 export type GameSettings = { timer: 0 | 1 | 1.5 | 2; voice: boolean; level: Level; adults: boolean; story: boolean };
 const DEFAULTS: GameSettings = { timer: 1, voice: false, level: 2, adults: false, story: true };
@@ -198,7 +199,7 @@ export function Podium({ game, title, scores, onRematch, note, unit = 'pts', low
   const [a, b] = ranked;
   const riv = a && b && a[0] && b[0] ? rivalry(game, title, a[0], b[0]) : null;
   const solo = ranked.length === 1;
-  const recap = solo ? `${title} on Verse: ${ranked[0][1]} ${unit}.` : `${title} on Verse. ${ranked.map(([n, p], i) => `${i + 1}. ${n} (${p})`).join(', ')}.${riv ? ` ${riv}` : ''}`;
+  const recap = solo ? `${title} on ${APP_NAME}: ${ranked[0][1]} ${unit}.` : `${title} on ${APP_NAME}. ${ranked.map(([n, p], i) => `${i + 1}. ${n} (${p})`).join(', ')}.${riv ? ` ${riv}` : ''}`;
   return <section className="podium" aria-live="polite">
     <p className="kicker"><Trophy size={14} aria-hidden="true" /> {solo ? 'Done' : 'Final scores'}</p>
     {!solo && <h2 className="res-name sm">{ranked[0][0]} wins</h2>}

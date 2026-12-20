@@ -13,6 +13,7 @@ import { LEVELS } from '../../lib/games/content/facts';
 import { textOf } from '../../lib/games/cite';
 import { getChapter, refLabel, type VersionId } from '../../lib/bible';
 import { markDaily } from '../../lib/games/records';
+import { APP_NAME } from '../../lib/brand';
 
 type P = { onExit: () => void };
 const label = (ref: string) => ref.replace(/^Psalms (\d+)/, 'Psalm $1');
@@ -55,7 +56,7 @@ export function Versle({ onExit }: P) {
     {over && <section className="podium">
       <h2 className="res-name sm">{won ? (rows.length <= 2 ? 'Prophet behaviour.' : rows.length <= 4 ? 'Got it.' : 'Phew. Grace upon grace.') : `It was ${target.word}.`}</h2>
       <Reveal refText={label(target.ref)} quote={target.quote} />
-      <button className="btn-sunset lobby-btn" onClick={() => share(`Versle ${today} ${won ? rows.length : 'X'}/6\n${shareGrid(marks)}\nVerse`)}><Share2 size={18} aria-hidden="true" />Share (no spoilers)</button>
+      <button className="btn-sunset lobby-btn" onClick={() => share(`Versle ${today} ${won ? rows.length : 'X'}/6\n${shareGrid(marks)}\n${APP_NAME}`)}><Share2 size={18} aria-hidden="true" />Share (no spoilers)</button>
       <p className="res-note">New word tomorrow.</p>
     </section>}
   </GameFrame>;
@@ -90,7 +91,7 @@ export function Tribes({ onExit }: P) {
       <div className="row2"><button className="btn-ghost" disabled={!sel.length} onClick={() => setSel([])}>Clear</button><button className="btn-sunset" disabled={sel.length !== 4} onClick={submit}>Check</button></div>
     </>}
     {done && <><p className="res-note">{s.found.length === 4 ? `Solved with ${s.misses} mistake${s.misses === 1 ? '' : 's'}.` : 'Tomorrow is a new day. Lamentations 3:23 energy.'}</p>
-      <button className="btn-sunset lobby-btn" onClick={() => share(`Tribes ${today}: ${s.found.length}/4 groups, ${s.misses} mistakes. Verse`)}><Share2 size={18} aria-hidden="true" />Share</button></>}
+      <button className="btn-sunset lobby-btn" onClick={() => share(`Tribes ${today}: ${s.found.length}/4 groups, ${s.misses} mistakes. ${APP_NAME}`)}><Share2 size={18} aria-hidden="true" />Share</button></>}
   </GameFrame>;
 }
 

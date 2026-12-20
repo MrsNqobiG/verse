@@ -2,6 +2,9 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 20 Dec 2026: Name
+- The app is now **Gabr** (the user: "app name is Gabr"), replacing Verse. Game copy reads the name from `src/lib/brand.ts`. The app-wide rename (UI, wordmark, storage keys, events, CSS names) is still to do; LEGAL_REVIEW for the trademark search.
+
 ## 18 Dec 2026: Partner chat (STU-100, STU-104, SAFE-004, LEG-004)
 - **No voice notes for now** (changes STU-104). Firebase file storage needs the pay-as-you-go plan. **Reminder for later:** bring voice notes back once the owner turns on pay-as-you-go (ARC-004, COST_FLAG). Text chat beside every voice feature stays required (ACC-015).
 - **Invite links only** (STU-106). Partners (1 on 1) and Circles (3 to 12) are started by link between people who know each other. No matching with strangers yet.
