@@ -79,8 +79,10 @@ jobs:
           # Tests and SVG path data are left out of the phone check: they hold fake numbers and long digit runs.
           hits=""
           for c in $(git rev-list "$BASE..$HEAD_SHA"); do
-            if git show --format= -U0 "$c" -- . ':!package-lock.json' | grep -E '^\+[^+]' | grep -qE "$PERSONAL" \
-              || git show --format= -U0 "$c" -- . ':!package-lock.json' ':!e2e' ':!rules-tests' ':!**/*.test.ts' ':!**/*.svg' | grep -E '^\+[^+]' | grep -qE "$PHONE"; then
+            # Diff against the first parent, so merge commits are checked too; drop only the +++ file headers.
+            added() { git diff -U0 "$c^1" "$c" -- "$@" | grep -E '^\+' | grep -vE '^\+\+\+ (b/|/dev/null)'; }
+            if added . ':!package-lock.json' | grep -qE "$PERSONAL" \
+              || added . ':!package-lock.json' ':!e2e' ':!rules-tests' ':!**/*.test.ts' ':!**/*.svg' | grep -qE "$PHONE"; then
               hits="$hits $(git rev-parse --short "$c")"; fi
           done
           if [ -n "$hits" ]; then echo "::error::These commits add a personal email address or phone number:$hits. Rewrite them out of the branch."; exit 1; fi
