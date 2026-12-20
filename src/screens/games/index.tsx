@@ -2,7 +2,7 @@
 // Names are working titles: every game name is LEGAL_REVIEW (GAM-010) and none uses a trademarked title or look.
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Club, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword } from 'lucide-react';
+import { Club, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword, Mic2, Shield, Moon, LayoutGrid, Quote } from 'lucide-react';
 import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser, Waves } from 'lucide-react';
 import '../../styles/games.css';
 
@@ -19,6 +19,7 @@ const spell = () => import('./spell');
 const cards = () => import('./cards');
 const boards = () => import('./boards');
 const datag = () => import('./datagames');
+const big = () => import('./biggames');
 
 export const GAMES: GameDef[] = [
   { id: 'versle', gam: 'GAM-060', title: 'Versle', blurb: "Today's five-letter Bible word", kind: 'daily', icon: CalendarDays, C: from(solo, 'Versle') },
@@ -59,6 +60,11 @@ export const GAMES: GameDef[] = [
   { id: 'where', gam: 'GAM-055', title: 'Where in the Bible?', blurb: 'Drop a pin on the Bible lands', kind: 'solo', icon: MapPin, C: from(datag, 'WhereInBible') },
   { id: 'word-detective', gam: 'GAM-066', title: 'Word Detective', blurb: 'Follow one Hebrew or Greek word', kind: 'solo', icon: ScanSearch, C: from(datag, 'WordDetective') },
   { id: 'sword', gam: 'GAM-049', title: 'Sword Drill', blurb: 'Find the verse first', kind: 'solo', icon: Sword, C: from(datag, 'SwordDrill') },
+  { id: 'quiz-night', gam: 'GAM-024', title: 'Bible Quiz Night', blurb: 'Pub quiz rounds, jokers and a final wager', kind: 'board', icon: Mic2, C: from(big, 'QuizNight') },
+  { id: 'bingo', gam: 'GAM-025', title: 'Bible Bingo', blurb: 'Clues, not numbers. Shout Amen', kind: 'board', icon: LayoutGrid, C: from(big, 'BibleBingo') },
+  { id: 'armour', gam: 'GAM-022', title: 'Armour of God', blurb: 'Six categories, six pieces', kind: 'board', icon: Shield, C: from(big, 'ArmourOfGod') },
+  { id: 'wolves', gam: 'GAM-023', title: "Wolves in Sheep's Clothing", blurb: 'Find the wolves. Five or more', kind: 'board', icon: Moon, C: from(big, 'WolvesGame') },
+  { id: 'holy-moly', gam: 'GAM-020', title: 'Holy Moly', blurb: 'Fill the blank, win the judge', kind: 'board', icon: Quote, C: from(big, 'HolyMoly') },
 ];
 export const BookIcon = BookOpenCheck;
 

@@ -306,3 +306,34 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .sd-grid.ch { grid-template-columns: repeat(6, 1fr); }
 .sd-b { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(14,18,48,.7); color: inherit; font: 600 13px/1.1 var(--font-body); padding: 4px; }
 .sd-b:active { background: rgba(91,63,176,.6); }
+
+/* ---------- Big games (GAM-020, 022 to 025) ---------- */
+.bq-q { margin: 6px 0 12px; }
+.bq-opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.bq-opt { width: 100%; min-height: 48px; text-align: left; padding: 12px 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,.16); background: rgba(14,18,48,.7); color: inherit; font: 500 15px/1.35 var(--font-body); }
+.bq-opt.yes { border-color: rgba(140,220,170,.8); background: rgba(30,90,70,.5); }
+.bq-opt.no { border-color: rgba(255,138,128,.8); background: rgba(110,30,30,.45); }
+.chip.off { opacity: .5; }
+.wager { display: grid; grid-template-columns: 1fr 2fr auto; gap: 10px; align-items: center; margin: 8px 0; font: 500 14px var(--font-body); }
+.wager input { width: 100%; accent-color: #B79BE6; }
+.bingo-call { padding: 14px 16px; margin: 6px 0 12px; text-align: center; }
+.bingo { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.bingo-sq { width: 100%; aspect-ratio: 1; display: grid; place-items: center; padding: 3px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(14,18,48,.7); color: inherit; font: 600 10.5px/1.15 var(--font-body); overflow: hidden; hyphens: auto; }
+.bingo-sq[aria-pressed=true] { background: rgba(247,178,103,.85); color: #14102E; border-color: #F7B267; }
+.bingo-sq.free { background: rgba(91,63,176,.6); color: #fff; }
+.bingo-sq.bad { outline: 2px solid #FF8A80; }
+.bingo-log { margin: 12px 0; font: 400 14px/1.5 var(--font-body); }
+.armour { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap: 6px; }
+.armour li { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 14px; background: rgba(14,18,48,.6); border: 1px solid rgba(255,255,255,.1); }
+.armour li[aria-current=true] { border-color: #F7B267; }
+.armour-n { font: 600 14px var(--font-body); }
+.armour-ps { display: flex; gap: 5px; }
+.armour-ps i { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid rgba(255,255,255,.35); }
+.armour-ps i.on { background: #F7B267; border-color: #F7B267; }
+.wolf-roles { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; font: 400 14px var(--font-body); }
+.wolf-roles b { margin-right: 6px; }
+.hm-prompt { padding: 14px 16px; margin: 6px 0 12px; }
+.hm-plays { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; gap: 8px; }
+.hm-card { width: 100%; text-align: left; padding: 14px; border-radius: 16px; background: #FBF3E6; color: #14102E; border: 0; font: 600 15px/1.35 var(--font-body); }
+.hm-card small { font-weight: 400; opacity: .7; }
+.wolf-roles li.won b { color: #F7B267; }
