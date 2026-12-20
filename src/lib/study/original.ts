@@ -120,3 +120,22 @@ export const linkLabel = (l: Pick<Link, 'book' | 'chapter' | 'verse' | 'endVerse
   `${l.book === 'Psalms' ? 'Psalm' : l.book} ${l.chapter}:${l.verse}${l.endVerse && l.endVerse !== l.verse ? `–${l.endVerse}` : ''}`;
 /** OpenBible counts reader votes; turn them into words people understand. */
 export const strength = (votes: number) => (votes >= 100 ? 'Strong link' : votes >= 25 ? 'Clear link' : 'Worth a look');
+
+// Every occurrence (STU-014): an index built from the same interlinear by scripts/build-concordance.mjs and shipped with
+// the app in public/data/concordance, so it works offline. One small file per hundred Strong's numbers.
+export const CONCORDANCE_SOURCE = 'Every occurrence: counted from the Berean Standard Bible interlinear (public domain).';
+export type Occurrences = { count: number; verses: { book: string; chapter: number; verse: number }[]; renderings: [string, number][] };
+const shards = new Map<string, Promise<Record<string, { n: number; r: number[]; g: [string, number][] }>>>();
+export const decodeRef = (r: number) => ({ book: BOOKS[Math.floor(r / 1e6)][0], chapter: Math.floor(r / 1e3) % 1000, verse: r % 1000 });
+export async function occurrences(strongs: string): Promise<Occurrences | null> {
+  const id = strongsKey(strongs);
+  if (!id) return null;
+  const shard = id.slice(0, 3);
+  if (!shards.has(shard)) {
+    const p = fetch(`${import.meta.env.BASE_URL}data/concordance/${shard}.json`).then((r) => { if (!r.ok) throw new Error('missing'); return r.json(); });
+    p.catch(() => shards.delete(shard));
+    shards.set(shard, p);
+  }
+  const e = (await shards.get(shard)!)[id];
+  return e ? { count: e.n, verses: e.r.map(decodeRef), renderings: e.g } : null;
+}

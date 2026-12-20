@@ -33,3 +33,12 @@ describe('connections (STU-045)', () => {
     expect([strength(935), strength(40), strength(3)]).toEqual(['Strong link', 'Clear link', 'Worth a look']);
   });
 });
+
+describe('every occurrence (STU-014)', () => {
+  it('decodes index refs to book, chapter and verse', async () => {
+    const { decodeRef } = await import('./original');
+    expect(decodeRef(42001001)).toEqual({ book: 'John', chapter: 1, verse: 1 });
+    expect(decodeRef(0 * 1e6 + 50 * 1e3 + 26)).toEqual({ book: 'Genesis', chapter: 50, verse: 26 });
+    expect(decodeRef(65022021)).toEqual({ book: 'Revelation', chapter: 22, verse: 21 });
+  });
+});
