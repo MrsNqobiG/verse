@@ -113,3 +113,28 @@
 .tribe-found summary { display: flex; flex-direction: column; gap: 2px; cursor: pointer; min-height: 44px; justify-content: center; }
 .tribe-found summary span { font: 400 14px var(--font-body); color: var(--text-secondary); }
 .tribe-found .verse-reveal { margin-top: 10px; }
+
+/* Party games */
+.tale-line { display: flex; flex-direction: column; gap: 6px; }
+.tale-line .chip { align-self: flex-start; min-height: 40px; font-size: 14px; }
+.spectrum { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font: 600 12.5px var(--font-body); color: var(--text-secondary); }
+.spectrum span { max-width: 80px; }
+.sp-bar { position: relative; height: 28px; border-radius: 14px; background: linear-gradient(90deg, rgba(122,77,159,.6), rgba(247,178,103,.6)); }
+.sp-bar i { position: absolute; top: -6px; width: 6px; height: 40px; margin-left: -3px; border-radius: 3px; }
+.sp-needle { background: #FAF8FF; box-shadow: 0 0 0 2px #211B50; }
+.sp-target { background: #6EE7B7; outline: 2px dashed #6EE7B7; outline-offset: 2px; }
+input[type=range] { width: 100%; min-height: 44px; accent-color: var(--verse-gold); }
+.sketch { display: flex; flex-direction: column; gap: 10px; }
+.sketch canvas { width: 100%; aspect-ratio: 1; border-radius: 18px; touch-action: none; background: #FAF8FF; }
+.sketch-img { width: 100%; aspect-ratio: 1; border-radius: 18px; background: #FAF8FF; }
+.chain { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.charade { min-height: 42vh; display: grid; place-items: center; border-radius: 26px; background: var(--gradient-sunset); padding: 20px; }
+.charade-word { margin: 0; font: 400 44px/1.1 var(--font-display); color: #1b1240; text-align: center; text-wrap: balance; }
+.spy-head { display: flex; justify-content: space-between; align-items: center; font: 500 14px var(--font-body); }
+.spy-team { padding: 6px 12px; border-radius: 999px; font-weight: 700; }
+.spy-team.gold { background: rgba(247,178,103,.25); color: #FFD8AE; } .spy-team.violet { background: rgba(155,137,200,.3); color: #E6DCFF; }
+.spy-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.spy-card { min-height: 58px; padding: 4px 2px; border-radius: 10px; font: 600 11.5px/1.15 var(--font-body); color: var(--text-primary); background: rgba(250,248,255,.1); border: 1.5px solid rgba(250,248,255,.16); overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.spy-card small { font: 500 10px var(--font-body); opacity: .85; }
+.spy-card.gold { border-color: #F7B267; } .spy-card.violet { border-color: #b99be0; } .spy-card.jericho { border-color: #FF8C8C; border-style: dashed; } .spy-card.camp { border-color: rgba(250,248,255,.3); border-style: dotted; }
+.spy-card.open.gold { background: rgba(247,178,103,.35); } .spy-card.open.violet { background: rgba(122,77,159,.55); } .spy-card.open.camp { background: rgba(8,10,30,.6); } .spy-card.open.jericho { background: rgba(160,40,40,.6); }

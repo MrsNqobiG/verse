@@ -2,7 +2,7 @@
 // Names are working titles: every game name is LEGAL_REVIEW (GAM-010) and none uses a trademarked title or look.
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers } from 'lucide-react';
+import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser } from 'lucide-react';
 import '../../styles/games.css';
 
 type Props = { onExit: () => void };
@@ -12,6 +12,8 @@ export type GameDef = { id: string; gam: string; title: string; blurb: string; k
 
 const from = <K extends string>(load: () => Promise<Record<K, ComponentType<Props>>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
 const solo = () => import('./solo');
+const party = () => import('./party');
+const party2 = () => import('./party2');
 
 export const GAMES: GameDef[] = [
   { id: 'versle', gam: 'GAM-060', title: 'Versle', blurb: "Today's five-letter Bible word", kind: 'daily', icon: CalendarDays, C: from(solo, 'Versle') },
@@ -23,6 +25,20 @@ export const GAMES: GameDef[] = [
   { id: 'book-order', gam: 'GAM-063', title: 'Book Order', blurb: 'Genesis to Revelation, in order', kind: 'solo', icon: ListOrdered, C: from(solo, 'BookOrder') },
   { id: 'timeline', gam: 'GAM-069', title: 'Timeline Sort', blurb: 'What happened first?', kind: 'solo', icon: Shuffle, C: from(solo, 'TimelineSort') },
   { id: 'spot-diff', gam: 'GAM-067', title: 'Spot the Difference', blurb: 'One verse, three translations', kind: 'solo', icon: Search, C: from(solo, 'SpotDifference') },
+  { id: 'nhie', gam: 'GAM-042', title: 'Never Have I Ever', blurb: 'Lamps of oil, stories not confessions', kind: 'party', icon: Lamp, C: from(party, 'NeverHaveI') },
+  { id: 'two-truths', gam: 'GAM-043', title: 'Two Truths and a Lie', blurb: 'Obscure Bible facts, plus Bluff Mode', kind: 'party', icon: Scale, C: from(party, 'TwoTruths') },
+  { id: 'most-likely', gam: 'GAM-044', title: 'Most Likely To', blurb: 'Church edition, affectionate only', kind: 'party', icon: Users, C: from(party, 'MostLikely') },
+  { id: 'tall-tale', gam: 'GAM-045', title: 'Testimony or Tall Tale', blurb: 'Spot the made-up story', kind: 'party', icon: BookUser, C: from(party, 'TallTale') },
+  { id: 'telephone', gam: 'GAM-046', title: 'Broken Telephone', blurb: 'Parables: draw, describe, draw', kind: 'party', icon: Phone, C: from(party2, 'Telephone') },
+  { id: 'announce', gam: 'GAM-047', title: 'Announcements Improv', blurb: 'Write the church notice', kind: 'party', icon: Megaphone, C: from(party, 'Announcements') },
+  { id: 'spies', gam: 'GAM-050', title: 'Spies of Canaan', blurb: 'Two teams, one-word clues', kind: 'party', icon: Map, C: from(party2, 'Spies') },
+  { id: 'flock', gam: 'GAM-052', title: 'Flock Mentality', blurb: 'Answer like the group', kind: 'party', icon: Sheet, C: from(party, 'Flock') },
+  { id: 'martha-mary', gam: 'GAM-053', title: 'Martha or Mary', blurb: 'Guess the spot on the spectrum', kind: 'party', icon: Scale, C: from(party, 'MarthaMary') },
+  { id: 'stranger', gam: 'GAM-054', title: 'Stranger in the Camp', blurb: 'One of you is bluffing', kind: 'party', icon: Tent, C: from(party, 'Stranger') },
+  { id: 'charades', gam: 'GAM-056', title: 'Bible Charades', blurb: 'Phone on your forehead', kind: 'party', icon: Drama, C: from(party2, 'Charades') },
+  { id: 'pictionary', gam: 'GAM-057', title: 'Bible Pictionary', blurb: 'Draw it, or describe it', kind: 'party', icon: Brush, C: from(party2, 'Pictionary') },
+  { id: 'hot-seat', gam: 'GAM-058', title: 'Hot Seat Blessing', blurb: 'Anonymous encouragement', kind: 'party', icon: Flame, C: from(party, 'HotSeat') },
+  { id: 'connection', gam: 'GAM-059', title: 'Connection Cards', blurb: 'Light, real, deep', kind: 'party', icon: Heart, C: from(party, 'Connection') },
 ];
 export const BookIcon = BookOpenCheck;
 
