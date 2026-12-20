@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BadgeCheck, Building2, Dices, EyeOff, Flag, Handshake } from 'lucide-react';
+import { BadgeCheck, Building2, EyeOff, Flag, Handshake, SlidersHorizontal } from 'lucide-react';
 import { Head, Seg, notify } from '../../ui/kit';
 import { countryName } from '../../lib/connect/countries';
 import { KIND_LABEL, listOrgs, needsMin, spotCheck, type Church, type Org } from '../../lib/connect/network';
@@ -83,7 +83,7 @@ function Partners({ uid, role }: { uid: string; role: 'super' | 'moderator' }) {
       <b>{o.name}</b> <span className="meta-line">{o.status === 'active' ? 'Active' : 'Suspended'}{o.checked ? ` · last checked ${when(o.checked)}` : ' · never spot-checked'}</span>
       <div className="set-actions"><button className={o.status === 'active' ? 'btn-ghost danger' : 'btn-ghost'} style={{ marginTop: 0 }} onClick={() => toggle(o)}>{o.status === 'active' ? 'Suspend' : 'Reinstate'}</button></div>
     </div>)}
-    {role === 'super' && <button className="btn-ghost block" style={{ minHeight: 48 }} onClick={threshold}><Dices size={16} aria-hidden="true" />Needs unlock threshold: {min ?? '…'} partners per region</button>}
+    {role === 'super' && <button className="btn-ghost block" style={{ minHeight: 48 }} onClick={threshold}><SlidersHorizontal size={16} aria-hidden="true" />Needs opens at {min ?? '…'} verified partners per region. Change it</button>}
   </>;
 }
 

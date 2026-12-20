@@ -39,7 +39,7 @@ fieldset.stack:disabled { opacity: .45; }
 .wall .chips.con-nav .chip { flex: none; }
 .con-under { margin-top: 12px; }
 .con-under .con-nation { margin-top: 0; }
-.con-tabs.sub .chip { min-height: 40px; font-size: 14px; padding: 0 14px; }
+.con-tabs.sub .chip { min-height: 44px; font-size: 14px; padding: 0 14px; }
 .wall .con-tabs .chip[aria-pressed=true] { color: #F7C99B; border-color: rgba(240,190,140,.6); background: rgba(74,70,71,.75); }
 
 /* Sunset buttons in a set-actions row need the same tap size as the ghost ones. */

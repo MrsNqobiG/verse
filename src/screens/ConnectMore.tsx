@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, Building2, Church as ChurchIcon, Clock, HandHeart, Handshake, MapPin, Share2, Sparkles } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Building2, Church as ChurchIcon, Clock, HandHeart, Handshake, MapPin, Share2 } from 'lucide-react';
 import { Head, Row, Seg, notify, TitleBar } from '../ui/kit';
 import { countryName, countriesByName } from '../lib/connect/countries';
 import { AGREEMENT, KIND_LABEL, appProblem, deleteChurch, km, listChurches, listOrgs, myApp, needsMin, regionUnlock, safeLink, saveChurch, sortChurches, withdrawApp, apply,
@@ -227,7 +227,7 @@ export function Needs() {
     <p className="lede">Real needs, checked by a local church or non-profit, met by paying the school, clinic or shop directly. Never cash to anyone.</p>
     {!ready ? <CommunityGate c={c} what="Needs" /> : !u ? <p className="hint" role="status">Loading…</p> : <>
       <section className="glass set-card stack" aria-live="polite">
-        <b><Sparkles size={16} aria-hidden="true" /> {!place.cc || place.discreet ? 'Where are you?' : u.open ? `Needs can open in ${where}` : `Needs is coming to ${where || 'your area'}`}</b>
+        <b><MapPin size={16} aria-hidden="true" /> {!place.cc || place.discreet ? 'Where are you?' : u.open ? `Needs can open in ${where}` : `Needs is coming to ${where || 'your area'}`}</b>
         <p className="set-hint">{!place.cc || place.discreet ? 'Needs opens region by region. Tell Verse roughly where you are to see how close yours is.'
           : u.open ? `${u.active} verified partners are active here. Posting needs opens once Verse can pay suppliers directly.`
           : `${u.active} of ${u.min} verified partners so far. Needs is coming to your city. Invite an organisation you trust.`}</p>
