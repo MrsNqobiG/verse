@@ -5,6 +5,7 @@ import { QUIZZES, QUIZ_OF_THE_WEEK } from '../lib/vibe';
 import { Icon } from '../components/Icons';
 import { ConnectHeader } from './Connect';
 import { haptic, play } from '../lib/sound';
+import { GameHost, GameShelf } from './games';
 
 // Mockup set-2/04. Only finished games show here. Hosted rooms and the featured games (Wolves, Tribes,
 // Holy Moly) join this page the day each one is fully playable (finishing plan, pass 7).
@@ -14,6 +15,8 @@ export default function Play() {
   const [params, setParams] = useSearchParams();
   const quizId = params.get('quiz');
   if (quizId) return <Quiz id={quizId} onClose={() => setParams({})} />;
+  const gameId = params.get('game');
+  if (gameId) return <GameHost id={gameId} onExit={() => setParams({})} />;
   const week = QUIZZES[QUIZ_OF_THE_WEEK];
   return (
     <div className="page px frame bg-twilight playpg" style={{ minHeight: '100dvh' }}>
@@ -39,6 +42,7 @@ export default function Play() {
             </div>
           </div>
         </div>
+        <GameShelf onOpen={(id) => { haptic(8); setParams({ game: id }); }} />
       </div>
     </div>
   );
