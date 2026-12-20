@@ -39,7 +39,8 @@ Newest first. Each one names the spec IDs it changes.
 - The user's copy examples set the voice for all copy. No AI design tells.
 
 ## 15 Dec 2026: Name
-- The app is **Verse**, tagline "To Shameless Workmen" (2 Timothy 2:15). This settles Open decision 1.
+- The app is **Verse**. This settles Open decision 1.
+- Tagline (21 Dec 2026, replaces "To Shameless Workmen"): **Approved. Unashamed. Entertained.** The first two words echo 2 Timothy 2:15 ("approved... a workman who does not need to be ashamed"); the third is for the games and content. On the splash it is set in capitals, as the mockup sets the old one.
 
 ## Standing
 - Git identity (18 Dec 2026): commits for this repo come from **MrsNqobiG**, as spec rule 0.1.8 says. The user chose this over the global nqobile-arch default.
@@ -65,3 +66,20 @@ Newest first. Each one names the spec IDs it changes.
 - Removed: parent links, per-group parent approval, watchers, the church-only rule for teens, and the "closed to new adults" rule.
 - Kept: the birth month and year check (now 18+), invite links only, phone and bank number blocking, report, hide, delete, and the moderation console.
 - Why 18+ rather than teens without parents: POPIA section 35 needs a parent's consent to process a child's personal information. LEGAL_REVIEW: age is self-declared.
+
+## 20 Dec 2026: Connect choices ([[CON-001]], [[CON-015]], [[CON-021]], [[CON-030]])
+- The Prayer Wall, Verse Drop and replies are for 13 and up. The user's answer to "posting is adults only?" was "13+". Chat stays 18+.
+- Adults post with their chat profile. 13 to 17 year olds get a Connect-only record with the same birth month and year check. It never opens chat.
+- Under-18 posts and replies are always anonymous. The rules enforce this. (Added after a security review, to keep children from being located.)
+- Partner applications and church listings stay 18+, because the person speaks for an organisation.
+- LEGAL_REVIEW: under POPIA section 35, processing a child's personal information needs a parent's consent. Prayer requests can reveal religious belief, which is special personal information (section 26). Ages are self-declared.
+- The draft partner agreement (version draft-2026-12-20) is accepted as the working text. LEGAL_REVIEW stays on it.
+- Needs opens in a city at 3 verified partners (open decision 10). A super admin can change the number.
+- Deleting an account now also removes the person's Connect posts, replies, church listings and member record. An approved partner application stays, as the organisation's record.
+
+## 21 Dec 2026: the wall and Needs are searched worldwide or by nation only ([[CON-002]], [[CON-003]], [[CON-030]])
+- The user: prayer requests and need requests are "not searchable by church. It should just be either like completely global, public, random, or by nation."
+- The wall has two views, World and My nation, plus Cast Lots for a random request. For You, Near Me and My Church are gone, and so is the region filter. Filters are date, country and theme.
+- A post carries a country and nothing finer, for adults too. The app no longer asks for a town or church in "Where you are", and the rules refuse a post with a church, town or region on it.
+- When Needs posting is built, givers browse needs worldwide or by nation, the same way. Needs still opens region by region: your region only shows how close it is to opening, and is never attached to a need people can search.
+- Overrides [[CON-002]]'s "church → city → world" blend and the Near Me and My Church tabs, and [[CON-003]]'s region filter. Church Finder stays: it finds churches, not prayer requests.
