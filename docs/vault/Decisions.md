@@ -31,7 +31,8 @@ Newest first. Each one names the spec IDs it changes.
 - The user's copy examples set the voice for all copy. No AI design tells.
 
 ## 15 Dec 2026: Name
-- The app is **Verse**, tagline "To Shameless Workmen" (2 Timothy 2:15). This settles Open decision 1.
+- The app is **Verse**. This settles Open decision 1.
+- Tagline (21 Dec 2026, replaces "To Shameless Workmen"): **Approved. Unashamed. Entertained.** The first two words echo 2 Timothy 2:15 ("approved... a workman who does not need to be ashamed"); the third is for the games and content. On the splash it is set in capitals, as the mockup sets the old one.
 
 ## Standing
 - Git identity (18 Dec 2026): commits for this repo come from **MrsNqobiG**, as spec rule 0.1.8 says. The user chose this over the global nqobile-arch default.
