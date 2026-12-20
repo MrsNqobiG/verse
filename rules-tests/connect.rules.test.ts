@@ -1,0 +1,215 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { collection, deleteDoc, doc, getDoc, getDocs, increment, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type Firestore } from 'firebase/firestore';
+
+// Global Connect (CON-001 to CON-015, CON-008, SAFE-001, SAFE-003) against the real rules engine.
+let env: RulesTestEnvironment;
+const Y = new Date().getFullYear();
+const db = (uid: string) => env.authenticatedContext(uid).firestore();
+const seed = (path: string, data: object) => env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), path), data); });
+const read = (path: string) => { let out: Record<string, unknown> = {}; return env.withSecurityRulesDisabled(async (c) => { out = (await getDoc(doc(c.firestore(), path))).data() ?? {}; }).then(() => out); };
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-verse', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8085 } });
+});
+afterAll(async () => { await env?.cleanup(); });
+beforeEach(async () => {
+  await env.clearFirestore();
+  await seed('profiles/ana', { by: Y - 30, bm: 1, name: 'Ana' });
+  await seed('profiles/ben', { by: Y - 40, bm: 1, name: 'Ben' });
+  await seed('profiles/tia', { by: Y - 15, bm: 1, name: 'Tia' });
+  await seed('admins/mo', { role: 'moderator', name: 'Mo' });
+});
+
+const post = (over: object = {}) => ({ name: '', tag: 'Family', body: 'Please pray for my mom’s surgery', cc: 'ZA', region: 'Gauteng', city: 'Soweto', church: '', at: serverTimestamp(), prayed: 0, lands: {}, hidden: false, ...over });
+const writePost = (d: Firestore, uid: string, id: string, over: object = {}) => {
+  const b = writeBatch(d); b.set(doc(d, 'wall', id), post(over)); b.set(doc(d, 'wallOwners', id), { uid }); return b.commit();
+};
+const seedPost = async (id = 'p1', owner = 'ana', over: object = {}) => { await seed(`wall/${id}`, { ...post(over), at: new Date() }); await seed(`wallOwners/${id}`, { uid: owner }); };
+const pray = (d: Firestore, uid: string, id: string, cc: string, prayed: number) => {
+  const b = writeBatch(d);
+  b.set(doc(d, `wall/${id}/prayed/${uid}`), { at: serverTimestamp(), cc });
+  b.update(doc(d, 'wall', id), cc ? { prayed: prayed + 1, [`lands.${cc}`]: increment(1) } : { prayed: prayed + 1 });
+  return b.commit();
+};
+
+describe('prayer wall posts (CON-001)', () => {
+  it('lets an adult post anonymously or under their own name', async () => {
+    await assertSucceeds(writePost(db('ana'), 'ana', 'p1'));
+    await assertSucceeds(writePost(db('ana'), 'ana', 'p2', { name: 'Ana', verse: 'Psalm 46:1' }));
+  });
+  it('refuses a name that is not your own', async () => {
+    await assertFails(writePost(db('ana'), 'ana', 'p1', { name: 'Ben' }));
+  });
+  it('keeps under-18s and people without a profile from posting', async () => {
+    await assertFails(writePost(db('tia'), 'tia', 'p1'));
+    await assertFails(writePost(db('nobody'), 'nobody', 'p1'));
+  });
+  it('blocks phone and bank numbers (SAFE-003)', async () => {
+    await assertFails(writePost(db('ana'), 'ana', 'p1', { body: 'Call me on 082 555 1234' }));
+  });
+  it('refuses a post with no owner doc, or an owner doc naming someone else', async () => {
+    await assertFails(setDoc(doc(db('ana'), 'wall/p1'), post()));
+    const d = db('ana'); const b = writeBatch(d); b.set(doc(d, 'wall', 'p1'), post()); b.set(doc(d, 'wallOwners', 'p1'), { uid: 'ben' });
+    await assertFails(b.commit());
+  });
+  it('refuses a post that starts with prayers already counted', async () => {
+    await assertFails(writePost(db('ana'), 'ana', 'p1', { prayed: 40, lands: { ZA: 40 } }));
+  });
+  it('never lets someone claim an existing post', async () => {
+    await seedPost('p1', 'ana');
+    await env.withSecurityRulesDisabled(async (c) => { await deleteDoc(doc(c.firestore(), 'wallOwners/p1')); });
+    await assertFails(setDoc(doc(db('ben'), 'wallOwners/p1'), { uid: 'ben' }));
+  });
+  it('keeps who wrote it private', async () => {
+    await seedPost('p1', 'ana');
+    await assertFails(getDoc(doc(db('ben'), 'wallOwners/p1')));
+    await assertSucceeds(getDoc(doc(db('ana'), 'wallOwners/p1')));
+    await assertSucceeds(getDocs(query(collection(db('ana'), 'wallOwners'), where('uid', '==', 'ana'))));
+    await assertSucceeds(getDoc(doc(db('mo'), 'wallOwners/p1')));
+  });
+  it('shows hidden posts only to moderators and the author', async () => {
+    await seedPost('p1', 'ana', { hidden: true });
+    await assertFails(getDoc(doc(db('ben'), 'wall/p1')));
+    await assertSucceeds(getDoc(doc(db('ana'), 'wall/p1')));
+    await assertSucceeds(getDocs(query(collection(db('ben'), 'wall'), where('hidden', '==', false))));
+    await assertFails(getDocs(collection(db('ben'), 'wall')));
+  });
+});
+
+describe('I prayed (CON-005)', () => {
+  it('counts one prayer and one country per person', async () => {
+    await seedPost();
+    await assertSucceeds(pray(db('ben'), 'ben', 'p1', 'KE', 0));
+    const p = await read('wall/p1');
+    if (p.prayed !== 1 || (p.lands as Record<string, number>).KE !== 1) throw new Error('count not stored');
+    await assertFails(pray(db('ben'), 'ben', 'p1', 'KE', 1));
+  });
+  it('counts a prayer with no country for people in discreet mode', async () => {
+    await seedPost();
+    await assertSucceeds(pray(db('tia'), 'tia', 'p1', '', 0));
+  });
+  it('refuses a jump of more than one, or a country other than the marker', async () => {
+    await seedPost();
+    const d = db('ben');
+    const b = writeBatch(d); b.set(doc(d, 'wall/p1/prayed/ben'), { at: serverTimestamp(), cc: 'KE' }); b.update(doc(d, 'wall/p1'), { prayed: 5, 'lands.KE': 5 });
+    await assertFails(b.commit());
+    const c = writeBatch(d); c.set(doc(d, 'wall/p1/prayed/ben'), { at: serverTimestamp(), cc: 'KE' }); c.update(doc(d, 'wall/p1'), { prayed: 1, 'lands.US': 1 });
+    await assertFails(c.commit());
+  });
+  it('refuses a bare count bump with no marker', async () => {
+    await seedPost();
+    await assertFails(updateDoc(doc(db('ben'), 'wall/p1'), { prayed: 1 }));
+  });
+  it('never shows the requester who prayed', async () => {
+    await seedPost();
+    await pray(db('ben'), 'ben', 'p1', 'KE', 0);
+    await assertFails(getDoc(doc(db('ana'), 'wall/p1/prayed/ben')));
+    await assertFails(getDocs(collection(db('ana'), 'wall/p1/prayed')));
+    await assertSucceeds(getDoc(doc(db('ben'), 'wall/p1/prayed/ben')));
+  });
+});
+
+describe('answered and moderation (CON-007, SAFE-002)', () => {
+  it('lets only the author mark it answered with an update', async () => {
+    await seedPost();
+    await assertFails(updateDoc(doc(db('ben'), 'wall/p1'), { answered: serverTimestamp(), update: 'Done!' }));
+    await assertSucceeds(updateDoc(doc(db('ana'), 'wall/p1'), { answered: serverTimestamp(), update: 'Surgery went well. Thank you!' }));
+    await assertFails(updateDoc(doc(db('ana'), 'wall/p1'), { body: 'Something else' }));
+  });
+  it('lets only the author delete', async () => {
+    await seedPost();
+    await assertFails(deleteDoc(doc(db('ben'), 'wall/p1')));
+    const d = db('ana'); const b = writeBatch(d); b.delete(doc(d, 'wall/p1')); b.delete(doc(d, 'wallOwners/p1'));
+    await assertSucceeds(b.commit());
+  });
+  it('lets a moderator hide a post only with an audit entry', async () => {
+    await seedPost();
+    await assertFails(updateDoc(doc(db('mo'), 'wall/p1'), { hidden: true }));
+    await assertFails(updateDoc(doc(db('ben'), 'wall/p1'), { hidden: true }));
+    const d = db('mo'); const b = writeBatch(d);
+    b.set(doc(d, 'audit/a1'), { by: 'mo', action: 'hide', target: 'wall/p1', at: serverTimestamp() });
+    b.update(doc(d, 'wall/p1'), { hidden: true, audit: 'a1' });
+    await assertSucceeds(b.commit());
+  });
+  it('takes reports that quote the real post, and only staff read them', async () => {
+    await seedPost();
+    const rep = (text: string) => ({ by: 'ben', path: 'wall/p1', text, reason: 'Scam or money', at: serverTimestamp(), status: 'open', priority: 'normal' });
+    await assertFails(setDoc(doc(db('ben'), 'postReports/r1'), rep('Something she never wrote')));
+    await assertSucceeds(setDoc(doc(db('ben'), 'postReports/r1'), rep('Please pray for my mom’s surgery')));
+    await assertFails(getDoc(doc(db('ben'), 'postReports/r1')));
+    await assertSucceeds(getDoc(doc(db('mo'), 'postReports/r1')));
+  });
+  it('marks urgent reasons urgent', async () => {
+    await seedPost();
+    await assertFails(setDoc(doc(db('ben'), 'postReports/r1'), { by: 'ben', path: 'wall/p1', text: 'Please pray for my mom’s surgery', reason: 'Violence or threats', at: serverTimestamp(), status: 'open', priority: 'normal' }));
+  });
+});
+
+describe('Verse Drop (CON-015)', () => {
+  const drop = (over: object = {}) => ({ body: 'Starting a new job on Monday and terrified', tag: 'Work', at: serverTimestamp(), replies: 0, hidden: false, ...over });
+  const seedDrop = async () => { await seed('drops/d1', { ...drop(), at: new Date() }); await seed('dropOwners/d1', { uid: 'ana' }); };
+  const reply = (d: Firestore, uid: string, name: string, rid: string, ref: string, replies = 0) => {
+    const b = writeBatch(d);
+    b.set(doc(d, `drops/d1/replies/${rid}`), { by: uid, name, ref, text: 'You are not walking in alone.', at: serverTimestamp(), helped: 0, hidden: false });
+    b.update(doc(d, 'drops/d1'), { replies: replies + 1, last: rid });
+    return b.commit();
+  };
+  it('lets an adult drop anonymously', async () => {
+    const d = db('ana'); const b = writeBatch(d); b.set(doc(d, 'drops/d1'), drop()); b.set(doc(d, 'dropOwners/d1'), { uid: 'ana' });
+    await assertSucceeds(b.commit());
+  });
+  it('takes replies only with a Bible reference', async () => {
+    await seedDrop();
+    await assertFails(reply(db('ben'), 'ben', 'Ben', 'r1', 'be strong'));
+    await assertSucceeds(reply(db('ben'), 'ben', 'Ben', 'r1', 'Joshua 1:9'));
+  });
+  it('refuses a reply under someone else’s name', async () => {
+    await seedDrop();
+    await assertFails(reply(db('ben'), 'ben', 'Ana', 'r1', 'Joshua 1:9'));
+  });
+  it('refuses a count bump without a new reply', async () => {
+    await seedDrop();
+    await assertFails(updateDoc(doc(db('ben'), 'drops/d1'), { replies: 1, last: 'ghost' }));
+  });
+  it('counts "this helped" once per person, never by the replier', async () => {
+    await seedDrop();
+    await reply(db('ben'), 'ben', 'Ben', 'r1', 'Joshua 1:9');
+    const helped = (uid: string, n: number) => { const d = db(uid); const b = writeBatch(d); b.set(doc(d, `drops/d1/replies/r1/helped/${uid}`), { at: serverTimestamp() }); b.update(doc(d, 'drops/d1/replies/r1'), { helped: n }); return b.commit(); };
+    await assertSucceeds(helped('ana', 1));
+    await assertFails(helped('ana', 2));
+    await assertFails(helped('ben', 2));
+  });
+  it('lets a person list only their own replies', async () => {
+    await seedDrop();
+    await reply(db('ben'), 'ben', 'Ben', 'r1', 'Joshua 1:9');
+    const { collectionGroup } = await import('firebase/firestore');
+    await assertSucceeds(getDocs(query(collectionGroup(db('ben'), 'replies'), where('by', '==', 'ben'))));
+  });
+});
+
+describe('Prayer Room (CON-008)', () => {
+  const join = (uid: string, slot: string, n: number, create: boolean) => {
+    const d = db(uid); const b = writeBatch(d);
+    b.set(doc(d, `room/${slot}/in/${uid}`), { at: serverTimestamp() });
+    if (create) b.set(doc(d, `room/${slot}`), { n: 1 }); else b.update(doc(d, `room/${slot}`), { n: n + 1 });
+    return b.commit();
+  };
+  it('counts sign-ups one at a time, once per person', async () => {
+    await assertSucceeds(join('ana', '2026122014', 0, true));
+    await assertSucceeds(join('ben', '2026122014', 1, false));
+    await assertFails(join('ben', '2026122014', 2, false));
+    await assertFails(updateDoc(doc(db('ana'), 'room/2026122014'), { n: 9 }));
+  });
+  it('lets a person leave their slot', async () => {
+    await join('ana', '2026122014', 0, true);
+    const d = db('ana'); const b = writeBatch(d); b.delete(doc(d, 'room/2026122014/in/ana')); b.update(doc(d, 'room/2026122014'), { n: 0 });
+    await assertSucceeds(b.commit());
+  });
+  it('keeps who signed up private', async () => {
+    await join('ana', '2026122014', 0, true);
+    await assertFails(getDoc(doc(db('ben'), 'room/2026122014/in/ana')));
+    await assertSucceeds(getDoc(doc(db('ben'), 'room/2026122014')));
+  });
+});

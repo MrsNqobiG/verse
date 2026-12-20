@@ -223,6 +223,178 @@ service cloud.firestore {
         && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 500));
     }
 
+    // ==== Global Connect (CON-). New blocks only; the chat and moderation rules above are unchanged.
+    // Posting is for adults with a chat profile (POPIA s.35, the same reason as chat; LEGAL_REVIEW). Reading needs sign-in.
+    // An author's uid never sits on a public post: ownership lives in a separate owner doc only the author reads, so
+    // "anonymous" stays anonymous even to people who know your uid from a Circle.
+    function nums(t) { return t.matches('(?s).*\\d[\\d .()/-]{7,}\\d.*'); } // SAFE-003, the same pattern as chat
+    function text(t, max) { return t is string && t.size() >= 1 && t.size() <= max && !nums(t); }
+    function short(t, max) { return t is string && t.size() <= max && !nums(t); }
+    function cc(c) { return c is string && (c == '' || c.matches('^[A-Z]{2}$')); }
+    function poster() { return signedIn() && isAdult(me()) && free(me()); }
+    // A shown name is empty (anonymous) or exactly the person's own profile name, so nobody posts as someone else.
+    function ownName(n) { return n == '' || n == profile(me()).name; }
+    function ownerOf(coll, id) { return get(/databases/$(database)/documents/$(coll)/$(id)).data.uid; }
+    function hasOwner(coll, id) { return exists(/databases/$(database)/documents/$(coll)/$(id)); }
+
+    // ---- Prayer Wall (CON-001 to CON-009)
+    function topics() { return ['Family', 'Health', 'Work', 'Faith', 'Friends', 'Provision', 'Grief', 'Nations', 'Other']; }
+    match /wall/{pid} {
+      function n() { return request.resource.data; }
+      function o() { return resource.data; }
+      function owns() { return hasOwner('wallOwners', pid) && ownerOf('wallOwners', pid) == me(); }
+      allow get: if signedIn() && (o().hidden == false || isMod() || owns());
+      allow list: if signedIn() && o().hidden == false;
+      allow create: if poster()
+        && n().keys().hasOnly(['name', 'tag', 'body', 'verse', 'cc', 'region', 'city', 'church', 'at', 'prayed', 'lands', 'hidden'])
+        && ownName(n().name) && n().tag in topics() && text(n().body, 500)
+        && (!('verse' in n()) || short(n().verse, 40))
+        && cc(n().cc) && short(n().region, 60) && short(n().city, 60) && short(n().church, 80)
+        && n().at == request.time && n().prayed == 0 && n().lands == {} && n().hidden == false
+        && getAfter(/databases/$(database)/documents/wallOwners/$(pid)).data.uid == me();
+      // "I prayed" (CON-005): the count rises by exactly one, together with a new marker that only its maker can read.
+      // The country map rises by one for the marker's country, so the requester sees where, never who.
+      function marker() { return getAfter(/databases/$(database)/documents/wall/$(pid)/prayed/$(me())).data; }
+      function prays() {
+        return signedIn() && free(me()) && o().hidden == false
+          && n().diff(o()).affectedKeys().hasOnly(['prayed', 'lands'])
+          && n().prayed == o().prayed + 1
+          && !exists(/databases/$(database)/documents/wall/$(pid)/prayed/$(me()))
+          && existsAfter(/databases/$(database)/documents/wall/$(pid)/prayed/$(me()))
+          && (marker().cc == ''
+            ? n().lands == o().lands
+            : (n().lands.diff(o().lands).affectedKeys() == [marker().cc].toSet()
+              && n().lands[marker().cc] == o().lands.get(marker().cc, 0) + 1));
+      }
+      // The requester marks it answered and can post an update (CON-007).
+      function updates() {
+        return owns() && free(me())
+          && n().diff(o()).affectedKeys().hasOnly(['answered', 'update'])
+          && (!('answered' in n()) || n().answered == request.time || ('answered' in o() && n().answered == o().answered))
+          && (!('update' in n()) || short(n().update, 500));
+      }
+      // Moderators hide or restore, audited (SAFE-002).
+      function moderates() {
+        return isMod() && n().diff(o()).affectedKeys().hasOnly(['hidden', 'audit'])
+          && n().hidden is bool && audited('wall/' + pid);
+      }
+      allow update: if prays() || updates() || moderates();
+      allow delete: if signedIn() && owns();
+
+      match /prayed/{uid} {
+        allow get: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['at', 'cc'])
+          && request.resource.data.at == request.time && cc(request.resource.data.cc)
+          && getAfter(/databases/$(database)/documents/wall/$(pid)).data.prayed == get(/databases/$(database)/documents/wall/$(pid)).data.prayed + 1;
+      }
+    }
+    match /wallOwners/{pid} {
+      allow get: if signedIn() && (resource.data.uid == me() || isMod());
+      allow list: if signedIn() && resource.data.uid == me();
+      // Made in the same batch as its post, never for a post that already exists.
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == me()
+        && !exists(/databases/$(database)/documents/wall/$(pid)) && existsAfter(/databases/$(database)/documents/wall/$(pid));
+      allow delete: if signedIn() && resource.data.uid == me() && !existsAfter(/databases/$(database)/documents/wall/$(pid));
+    }
+
+    // ---- Verse Drop (CON-015). The drop is anonymous; replies carry a name and a reference the app checked.
+    match /drops/{did} {
+      function n() { return request.resource.data; }
+      function o() { return resource.data; }
+      function owns() { return hasOwner('dropOwners', did) && ownerOf('dropOwners', did) == me(); }
+      allow get: if signedIn() && (o().hidden == false || isMod() || owns());
+      allow list: if signedIn() && o().hidden == false;
+      allow create: if poster()
+        && n().keys().hasOnly(['body', 'tag', 'at', 'replies', 'hidden'])
+        && text(n().body, 400) && n().tag in topics()
+        && n().at == request.time && n().replies == 0 && n().hidden == false
+        && getAfter(/databases/$(database)/documents/dropOwners/$(did)).data.uid == me();
+      // The reply count rises only together with a new reply, named in `last`.
+      allow update: if (poster() && o().hidden == false
+          && n().diff(o()).affectedKeys().hasOnly(['replies', 'last']) && n().replies == o().replies + 1
+          && n().last is string
+          && !exists(/databases/$(database)/documents/drops/$(did)/replies/$(n().last))
+          && existsAfter(/databases/$(database)/documents/drops/$(did)/replies/$(n().last)))
+        || (isMod() && n().diff(o()).affectedKeys().hasOnly(['hidden', 'audit']) && n().hidden is bool && audited('drops/' + did));
+      allow delete: if signedIn() && owns();
+
+      match /replies/{rid} {
+        function r() { return request.resource.data; }
+        allow read: if signedIn();
+        // The reference must look like "Book chapter:verse"; the app also checks the verse exists in the corpus.
+        allow create: if poster()
+          && r().keys().hasOnly(['by', 'name', 'ref', 'text', 'at', 'helped', 'hidden'])
+          && r().by == me() && r().name == profile(me()).name
+          && r().ref is string && r().ref.size() <= 40 && r().ref.matches('^[1-3]? ?[A-Za-z][A-Za-z ]* [0-9]{1,3}:[0-9]{1,3}([-–][0-9]{1,3})?$')
+          && text(r().text, 280) && r().at == request.time && r().helped == 0 && r().hidden == false
+          && getAfter(/databases/$(database)/documents/drops/$(did)).data.last == rid;
+        // "This helped" (CON-060): one per person, with a marker only they read.
+        allow update: if (signedIn() && free(me()) && resource.data.by != me()
+            && r().diff(resource.data).affectedKeys().hasOnly(['helped']) && r().helped == resource.data.helped + 1
+            && !exists(/databases/$(database)/documents/drops/$(did)/replies/$(rid)/helped/$(me()))
+            && existsAfter(/databases/$(database)/documents/drops/$(did)/replies/$(rid)/helped/$(me())))
+          || (isMod() && r().diff(resource.data).affectedKeys().hasOnly(['hidden', 'audit']) && r().hidden is bool && audited('drops/' + did + '/replies/' + rid));
+        allow delete: if signedIn() && resource.data.by == me();
+        match /helped/{uid} {
+          allow get: if signedIn() && me() == uid;
+          allow create: if signedIn() && me() == uid && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+            && getAfter(/databases/$(database)/documents/drops/$(did)/replies/$(rid)).data.helped == get(/databases/$(database)/documents/drops/$(did)/replies/$(rid)).data.helped + 1;
+        }
+      }
+    }
+    match /dropOwners/{did} {
+      allow get: if signedIn() && (resource.data.uid == me() || isMod());
+      allow list: if signedIn() && resource.data.uid == me();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == me()
+        && !exists(/databases/$(database)/documents/drops/$(did)) && existsAfter(/databases/$(database)/documents/drops/$(did));
+      allow delete: if signedIn() && resource.data.uid == me() && !existsAfter(/databases/$(database)/documents/drops/$(did));
+    }
+    // Lets a person find their own replies, to see how many people they helped (CON-060).
+    match /{path=**}/replies/{rid} {
+      allow list: if signedIn() && resource.data.by == me();
+    }
+
+    // ---- Reports on Connect posts (SAFE-001). Separate from chat reports; staff read and close them, audited.
+    match /postReports/{id} {
+      function r() { return request.resource.data; }
+      function quoted() {
+        let p = get(path('/databases/' + database + '/documents/' + r().path)).data;
+        return p.get('body', p.get('text', '')) == r().text;
+      }
+      allow create: if signedIn()
+        && r().keys().hasOnly(['by', 'path', 'text', 'reason', 'at', 'status', 'priority'])
+        && r().by == me() && r().at == request.time
+        && r().path is string && r().path.matches('^(wall/[A-Za-z0-9]+|drops/[A-Za-z0-9]+(/replies/[A-Za-z0-9]+)?)$')
+        && r().text is string && r().text.size() <= 1000 && quoted()
+        && r().reason in reasons() && r().status == 'open'
+        && r().priority == (urgentReason(r().reason) ? 'urgent' : 'normal');
+      allow read: if isMod();
+      allow update: if isMod()
+        && r().diff(resource.data).affectedKeys().hasOnly(['status', 'outcome', 'handledBy', 'handledAt', 'audit'])
+        && r().status in ['open', 'closed'] && r().handledBy == me() && r().handledAt == request.time
+        && audited('postReports/' + id);
+    }
+
+    // ---- 24/7 Prayer Room (CON-008): hourly slots (UTC hour ids, e.g. 2026122014). Counts only, never names.
+    match /room/{slot} {
+      function mine() { return /databases/$(database)/documents/room/$(slot)/in/$(me()); }
+      allow read: if signedIn();
+      allow create: if signedIn() && free(me()) && slot.matches('^20[0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1 && existsAfter(mine());
+      allow update: if signedIn() && request.resource.data.keys().hasOnly(['n'])
+        && ((free(me()) && request.resource.data.n == resource.data.n + 1 && !exists(mine()) && existsAfter(mine()))
+          || (request.resource.data.n == resource.data.n - 1 && exists(mine()) && !existsAfter(mine())));
+      match /in/{uid} {
+        function slotNow() { return getAfter(/databases/$(database)/documents/room/$(slot)).data.n; }
+        function slotBefore() { return exists(/databases/$(database)/documents/room/$(slot)) ? get(/databases/$(database)/documents/room/$(slot)).data.n : 0; }
+        allow get: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == uid && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+          && slotNow() == slotBefore() + 1;
+        allow delete: if signedIn() && me() == uid && slotNow() == slotBefore() - 1;
+      }
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }
