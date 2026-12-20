@@ -190,7 +190,7 @@ export const EXPANSIONS: Record<string, string[]> = {
 /** Frogs & Locusts (GAM-048): funny plagues only. */
 export const PLAGUE_CARDS = ['Frogs in your shoes', 'Locusts at the picnic', 'Flies in the fellowship tea', 'Darkness: the power went out mid-sermon'];
 export const ACTION_CARDS: [name: string, text: string][] = [
-  ['Pass it on', 'Skip your draw; the next player draws instead.'],
+  ['Pass it on', 'Skip your draw. The next player draws twice.'],
   ['Peek', 'Look at the top three cards of the pile.'],
   ['Shuffle', 'Shuffle the draw pile.'],
   ['Manna', 'Take a card from any player.'],
