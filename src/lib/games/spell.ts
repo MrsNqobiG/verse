@@ -9,9 +9,11 @@ export const STEPS = 6;
 export type SpellWord = Cite & { answer: string; kids: boolean };
 
 const up = (s: string) => s.toUpperCase();
+const inVerse = (phrase: string, quote: string) => phrase.toLowerCase().replace(/[^a-z' ]/g, '').split(' ').filter(Boolean).every((w) => new RegExp(`\\b${w}\\b`, 'i').test(quote));
 export const SPELL_WORDS: SpellWord[] = [
   ...WORDS.map((w) => ({ answer: w.word, ref: w.ref, quote: w.quote, kids: true })),
-  ...THINGS.filter((t) => t.word.length <= 22).map((t) => ({ answer: up(t.word), ref: t.ref, quote: t.quote, kids: !!t.kids })),
+  // Only phrases whose words all sit in the cited verse, so the hint and the reveal always show the word itself.
+  ...THINGS.filter((t) => t.word.length <= 22 && inVerse(t.word, t.quote)).map((t) => ({ answer: up(t.word), ref: t.ref, quote: t.quote, kids: !!t.kids })),
 ];
 
 export const isLetter = (c: string) => /^[A-Z]$/.test(c);

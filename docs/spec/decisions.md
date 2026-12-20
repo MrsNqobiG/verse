@@ -2,6 +2,11 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 20 Dec 2026: Spell or Sink, and the look
+- The user asked for **Spell or Sink**, a solo and multiplayer Christian spelling game. It has no spec ID; it lives in the games shelf as a solo game with a pass-the-phone mode. Online play comes with the Firestore rooms (GAM-001/005). The name is LEGAL_REVIEW.
+- How it plays: Peter walks on the water (Matthew 14:29); each wrong letter sinks him a step, and at six Jesus catches him (Matthew 14:31). Words come only from verse-checked lists, and each phrase must sit in its cited verse.
+- The look: the user picked the reference board's galaxy sheet ("lean more stellara"). They want real renders from 21st.dev, not drawn scenes, starting with the Milky Way component (Hyperiux Vault, 21st id 27009; licence LEGAL_REVIEW). The quality bar is above the RAAYL preview site: "it needs to be cool".
+
 ## 20 Dec 2026: Name
 - The app is now **Gabr** (the user: "app name is Gabr"), replacing Verse. Game copy reads the name from `src/lib/brand.ts`. The app-wide rename (UI, wordmark, storage keys, events, CSS names) is still to do; LEGAL_REVIEW for the trademark search.
 

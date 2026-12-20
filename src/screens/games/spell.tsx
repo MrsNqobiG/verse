@@ -84,8 +84,7 @@ export function SpellOrSink({ onExit }: { onExit: () => void }) {
       if (s.solved) finish(true); else { play('tap'); say(`${g}: yes, ${letterPoints(w.answer, g)}.`); }
     } else if (s.solved) finish(true);
     else {
-      if (s.sunk) finish(false); else { play('tap'); say(`${g.length > 1 ? `Not ${g}` : `No ${g}`}. Peter sinks a step. ${STEPS - s.misses} left.`); }
-      nextPlayer();
+      if (s.sunk) finish(false); else { play('tap'); say(`${g.length > 1 ? `Not ${g}` : `No ${g}`}. Peter sinks a step. ${STEPS - s.misses} left.`); nextPlayer(); }
     }
   };
   const hint = () => { if (over || t.hinted) return; const n = { ...t, hinted: true, extra: t.extra + 1 }; setT(n); if (spellState(w.answer, n.guessed, n.extra).sunk) finish(false); else say('Hint shown. That cost a step.'); };

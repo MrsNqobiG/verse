@@ -4,7 +4,7 @@ import { versesOf } from './cite';
 
 describe('Spell or Sink', () => {
   it('every word sits in its cited verse, or its verse is shown as the clue', () => {
-    for (const w of SPELL_WORDS) expect(versesOf(w.ref).length, w.ref).toBeGreaterThan(0);
+    for (const w of SPELL_WORDS) { expect(versesOf(w.ref).length, w.ref).toBeGreaterThan(0); expect(hintOf(w), w.answer).not.toBe(w.quote); }
   });
   it('shows guessed letters and punctuation', () => {
     expect(spellState("NOAH'S ARK", ['A']).shown).toBe("__A_'_ A__");
