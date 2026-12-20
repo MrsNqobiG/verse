@@ -206,12 +206,13 @@ export default function Bible() {
     if (base === 'err') return <p className="status-msg" role="alert">This chapter didn't load. Check your connection. Chapters you've opened before still work offline.</p>;
     if (!base) return <p className="status-msg" aria-busy="true">Turning the pages…</p>;
     const extra = shown.slice(1).map((v) => [v, verses[`${v}:${pos.book}:${pos.chapter}`]] as const);
-    return <ol className="stacked">{base.map(({ verse, text }) => <li key={verse} id={`v${verse}`} data-verse={verse} className="v-stack">
-      <button className="v" data-sound="none" aria-haspopup="dialog" onClick={() => { tap(); setSel({ verse, text }); }} aria-label={`Verse ${verse}, ${label}. ${text}`}>
+    return <ol className="stacked verses">{base.map(({ verse, text }) => { const id = `${pos.book} ${pos.chapter}:${verse}`; return <li key={verse} className="v-stack">
+      <button id={`v${verse}`} data-verse={verse} className={`v${reading === verse ? ' reading' : ''}`} aria-current={reading === verse ? 'true' : undefined} data-sound="none" data-hue={marks[id]} data-note={notes[id] ? '' : undefined} data-bm={bookmarks.includes(id) ? '' : undefined} aria-haspopup="dialog"
+        onClick={() => { tap(); setSel({ verse, text }); }} aria-label={`Verse ${verse}, ${label}${marks[id] ? ', highlighted' : ''}${bookmarks.includes(id) ? ', bookmarked' : ''}${notes[id] ? ', has a note' : ''}. ${text}`}>
         <sup aria-hidden="true">{verse}</sup><span className="vlab" aria-hidden="true">{label}</span><span aria-hidden="true">{text}</span></button>
       {extra.map(([v, vs]) => { const short = VERSIONS.find(([id]) => id === v)![1]; const t = Array.isArray(vs) ? vs.find((x) => x.verse === verse)?.text : undefined;
         return <p key={v} className="v-alt" lang="en"><span className="vlab">{short}</span>{vs === undefined ? 'Loading…' : t ?? <em>{vs === 'err' ? 'Didn\'t load.' : `Not in ${short}: some versions number this verse differently or leave it out.`}</em>}</p>; })}
-    </li>)}</ol>;
+    </li>; })}</ol>;
   };
 
   return (
@@ -254,7 +255,7 @@ export default function Bible() {
         
         {compare && <div className="cmp-tools">
           <div className="cmp-chips" role="group" aria-label="Versions to compare with, up to three">
-            {VERSIONS.filter(([id]) => id !== version && usable(id)).map(([id, short, name]) => <button key={id} className="chip2" aria-pressed={others.includes(id)} aria-label={name} onClick={() => toggleOther(id)}>{short}</button>)}
+            {VERSIONS.filter(([id]) => id !== version && usable(id)).map(([id, short, name]) => <button key={id} className="chip2" aria-pressed={others.includes(id)} aria-label={`${short}, ${name}`} onClick={() => toggleOther(id)}>{short}</button>)}
           </div>
           <Seg label="Layout" value={layout} onChange={(l) => { tap(); setLayout(l); }} options={[{ id: 'stack', label: 'Verse by verse' }, { id: 'cols', label: 'Side by side' }]} />
         </div>}

@@ -111,7 +111,7 @@ export async function connections(book: string, chapter: number): Promise<Record
   const d = await cachedJson<{ chapter: { content: { verse: number; references: { book: string; chapter: number; verse: number; endVerse?: number; score: number }[] }[] } }>(`/d/open-cross-ref/${usfm(book)}/${chapter}.json`);
   const out: Record<number, Link[]> = {};
   for (const v of d.chapter.content) out[v.verse] = v.references
-    .filter((r) => BOOK_OF.has(r.book))
+    .filter((r) => BOOK_OF.has(r.book) && r.score > 0) // votes of zero or below mean readers rejected the link
     .map((r) => ({ book: BOOK_OF.get(r.book)!, chapter: r.chapter, verse: r.verse, endVerse: r.endVerse, votes: r.score }))
     .sort((a, b) => b.votes - a.votes);
   return out;

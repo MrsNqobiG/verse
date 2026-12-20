@@ -119,7 +119,7 @@
   .bible .v { font: 400 calc(4.55cqw * var(--type-scale)) / calc(6.55cqw * var(--type-scale)) var(--font-body); color: #15153A; padding: 1.5cqw 2.2cqw 1.7cqw;
     margin: 0 -2.2cqw; border-radius: 3.5cqw; letter-spacing: 0; }
   .bible .v > span { white-space: pre-line; }
-  .bible .v sup { font: 400 3cqw/1 var(--font-body); color: #9B89C8; vertical-align: 2.2cqw; margin-right: 1.4cqw; }
+  .bible .v sup { font: 400 3cqw/1 var(--font-body); color: #6E6894; vertical-align: 2.2cqw; margin-right: 1.4cqw; }
   .bible .v[aria-pressed=true] { background: rgba(244, 205, 205, .62); }
   .bible .reader-foot button { font-size: 3.6cqw; min-height: 11cqw; }
   [data-theme=light] .dock { border-radius: 4.6vw; background: rgba(255, 255, 255, .78); border: 1px solid #fff; box-shadow: 0 2vw 6vw rgba(110, 90, 160, .14); }

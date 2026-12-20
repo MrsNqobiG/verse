@@ -641,24 +641,24 @@ code.uid { display: block; padding: 10px; border-radius: 10px; background: rgba(
 .iwords button { display: grid; justify-items: center; gap: 2px; min-width: 64px; min-height: 44px; padding: 10px 12px; border-radius: 16px;
   background: rgba(250,248,255,.07); border: 1px solid rgba(250,248,255,.14); color: inherit; text-align: center; }
 .iwords button:focus-visible { outline: 2px solid #F6C9A2; outline-offset: 2px; }
-.iwords .orig { font: 500 24px/1.2 'SBL BibLit', 'Ezra SIL', 'Noto Serif Hebrew', 'Noto Serif', 'Times New Roman', serif; color: #fff; }
-.iwords .tr { font: italic 400 13px/1.2 var(--font-body); color: #F6C9A2; }
-.iwords .gl { font: 400 13px/1.25 var(--font-body); color: rgba(250,248,255,.75); max-width: 14ch; }
+.iwords .orig { font: 500 calc(24px * var(--type-scale, 1))/1.2 'SBL BibLit', 'Ezra SIL', 'Noto Serif Hebrew', 'Noto Serif', 'Times New Roman', serif; color: #fff; }
+.iwords .tr { font: italic 400 calc(13px * var(--type-scale, 1))/1.2 var(--font-body); color: #F6C9A2; }
+.iwords .gl { font: 400 calc(13px * var(--type-scale, 1))/1.25 var(--font-body); color: rgba(250,248,255,.75); max-width: 14ch; }
 .word-card .lemma { font: 500 40px/1.2 'SBL BibLit', 'Ezra SIL', 'Noto Serif Hebrew', 'Noto Serif', 'Times New Roman', serif; margin: 0; }
 .word-facts { display: grid; gap: 8px; margin: 0; }
 .word-facts div { display: grid; grid-template-columns: 9.5em 1fr; gap: 10px; }
-.word-facts dt { color: var(--text-secondary); font-size: 14px; }
-.word-facts dd { margin: 0; font-size: 15px; }
+.word-facts dt { color: var(--text-secondary); font-size: calc(14px * var(--type-scale, 1)); }
+.word-facts dd { margin: 0; font-size: calc(15px * var(--type-scale, 1)); }
 .definition h3 { font: 600 20px/1.3 var(--font-body); margin: 6px 0 8px; }
-.definition p { margin: 0 0 8px; font: 400 15px/1.55 var(--font-body); overflow-wrap: anywhere; }
+.definition p { margin: 0 0 8px; font: 400 calc(15px * var(--type-scale, 1))/1.55 var(--font-body); overflow-wrap: anywhere; }
 .definition .link { display: inline; min-height: 0; padding: 0; color: #F6C9A2; text-decoration: underline; text-underline-offset: 2px; font: inherit; }
 .links-list { list-style: none; padding: 0 !important; margin: 12px 0; display: grid; gap: 10px !important; }
 .link-row { display: grid; gap: 6px; width: 100%; padding: 14px 16px; border-radius: 18px; text-align: left; color: inherit;
   background: rgba(250,248,255,.07); border: 1px solid rgba(250,248,255,.12); }
 .link-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.link-head b { font: 600 16px var(--font-body); }
+.link-head b { font: 600 calc(16px * var(--type-scale, 1)) var(--font-body); }
 .link-head .chip2 { height: 24px; font-size: 11.5px; }
-.link-text { font: 400 15px/1.45 var(--font-body); color: rgba(250,248,255,.8); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.link-text { font: 400 calc(15px * var(--type-scale, 1))/1.45 var(--font-body); color: rgba(250,248,255,.8); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Bible: Chapter Compare and Verse Compare (BIB-020 to BIB-023) */
 .cmp-tools { display: grid; gap: 10px; margin: 0 0 18px; }
@@ -676,6 +676,12 @@ code.uid { display: block; padding: 10px; border-radius: 10px; background: rgba(
 .bible .cmp-chips .chip2 { border-color: rgba(75,46,131,.22); color: #4B2E83; font-weight: 600; }
 .bible .cmp-chips .chip2[aria-pressed=true] { background: #4B2E83; border-color: #4B2E83; color: #fff; }
 .bible .v-stack { border-bottom-color: rgba(75,46,131,.12); }
-.bible .v-stack .vlab, .bible .v-alt .vlab { color: #B8692A; }
+.bible .v-stack .vlab, .bible .v-alt .vlab { color: #9A5220; } /* 5.8:1 on the light reader */
 .bible .v-alt { color: #33405F; }
 .bible .v-alt em { color: #6E6894; }
+/* Chapter Compare columns on a phone (BIB-022): two at a time, swipe for a third or fourth. */
+@media (max-width: 1023px) {
+  .bible.cmp .compare { grid-auto-flow: column; grid-auto-columns: calc(50% - 7px); gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
+  .bible.cmp .compare > section { scroll-snap-align: start; min-width: 0; }
+  .bible.cmp .compare .v { font-size: calc(16px * var(--type-scale, 1)); line-height: 1.55; }
+}
