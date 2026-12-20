@@ -79,6 +79,6 @@ Companion rules: `CLAUDE.md` (how to work), `docs/spec/` (what to build, with ID
 
 ## Never in the repo
 
-- Personal email addresses or phone numbers. Commits use `MrsNqobiG <131915232+MrsNqobiG@users.noreply.github.com>`.
+- Personal email addresses or phone numbers. They live in `.env.local` (names in `.env.example`) and docs refer to them by name. Commits use `MrsNqobiG <131915232+MrsNqobiG@users.noreply.github.com>`.
 - Secrets: service-account keys, VAPID private keys, tokens. Firebase web config lives in `.env.local`, which is not committed.
 - AI co-author lines (spec rule 0.1.8), or anything that reveals an AI tool built the app.
