@@ -170,7 +170,7 @@ export default function You() {
       <h2 id="h-privacy" className="kicker">Privacy</h2>
       <p className="set-hint" style={{ marginBottom: 8 }}>Everything Verse keeps is on this device: {sum.personal} saved settings and notes, and {sum.chapters} Bible chapters for offline reading (about {sum.kb} KB).{user && consents.sync ? ' A private copy of your settings and notes is backed up in Johannesburg.' : ''} You decide what else happens.</p>
       {(Object.keys(CONSENT_COPY) as (keyof Consents)[]).map((k) =>
-        <Toggle key={k} label={CONSENT_COPY[k][0]} hint={CONSENT_COPY[k][1]} on={consents[k]} set={(v) => setConsent(k, v)} disabled={(k === 'sync' || k === 'chat') && !user && !consents[k]} />)}
+        <Toggle key={k} label={CONSENT_COPY[k][0]} hint={CONSENT_COPY[k][1]} on={consents[k]} set={(v) => setConsent(k, v)} disabled={(k === 'sync' || k === 'chat' || k === 'community') && !user && !consents[k]} />)}
       <div className="set-actions">
         <button className="btn-ghost" onClick={download}>Download my data</button>
         <button className="btn-ghost danger" onClick={() => setConfirm(true)}>Delete everything</button>

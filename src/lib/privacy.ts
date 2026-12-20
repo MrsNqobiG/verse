@@ -1,11 +1,12 @@
 // POPIA: everything optional starts OFF (s.11 consent, s.10 minimality). Data stays on this device unless the person turns sync on.
-export type Consents = { sync: boolean; crashReports: boolean; reminders: boolean; personalised: boolean; chat: boolean };
-export const CONSENT_DEFAULTS: Consents = { sync: false, crashReports: false, reminders: false, personalised: false, chat: false };
+export type Consents = { sync: boolean; crashReports: boolean; reminders: boolean; personalised: boolean; chat: boolean; community: boolean };
+export const CONSENT_DEFAULTS: Consents = { sync: false, crashReports: false, reminders: false, personalised: false, chat: false, community: false };
 export const CONSENT_COPY: Record<keyof Consents, [string, string]> = {
   personalised: ['Suggestions from my activity', 'Uses what you read and play, on this device only, to suggest plans and content. Nothing leaves your phone.'],
   reminders: ['Gentle reminders', 'A daily nudge for your reading or check-in. You choose the time.'],
   crashReports: ['Send crash reports', 'If the app breaks, send a technical report with no name, messages or prayers in it.'],
   chat: ['Partner chat', 'Chat with Partners and Circles you invite. Messages are stored in Johannesburg so your group can read them. Chat is for adults: your birth month and year are kept privately to check you are 18 or older. Needs you to sign in.'],
+  community: ['Prayer Wall and Verse Drop', 'Post and pray on the shared Prayer Wall, answer Verse Drops and sign up for the Prayer Room. Posts are stored in Johannesburg and seen by other signed-in people; you choose whether your name and town show. Posting is for adults. Needs you to sign in.'],
   sync: ['Back up and sync', 'Keep your highlights, notes, plans and settings safe and on all your devices. Stored privately in Johannesburg, South Africa. Needs you to sign in.'],
 };
 
