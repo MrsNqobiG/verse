@@ -11,7 +11,7 @@ import { familyOf, halfSibling, label, peopleIn, person, PEOPLE_SOURCES, type Pe
 import { daysOf, firstUnread, fmtMin, isRead, markRead, minutes, newUserPlan, toDay } from '../lib/study/plans';
 import { usePlans } from '../lib/study/usePlans';
 import { Clamp, Fold, Sheet, notify, tap } from '../ui/kit';
-import { ConnectionsLens, WordsLens } from './StudyLenses';
+import { ConnectionsLens, VerseNotes, WordsLens } from './StudyLenses';
 
 // Study session for ANY chapter (STU-010, STU-030–033, STU-040–044). Automatic lenses work everywhere:
 // Meanwhile in the world (History) and Family. Hand-written notes (history points, culture and customs, language,
@@ -192,6 +192,7 @@ export default function Study() {
       </>}
       <div className="head"><h2>Word by word</h2><span className="badge-src">Sourced</span></div>
       <WordsLens book={book} chapter={chapter} verse={vno} />
+      <VerseNotes book={book} chapter={chapter} verse={vno} onVerse={setVno} />
     </>;
     if (lens === 'CONNECTIONS') return <>
       <div className="head"><h2>Connections</h2><span className="badge-src">Sourced</span></div>

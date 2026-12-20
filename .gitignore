@@ -9,3 +9,4 @@ graphify-out/cache/
 firestore-debug.log
 firebase-debug.log
 ui-debug.log
+.concordance-cache
