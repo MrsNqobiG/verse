@@ -28,7 +28,7 @@ export const FISH_SETS: CardSet[] = [
   { id: 'twelve-b', name: 'The Twelve, next four', cards: ['Philip', 'Bartholomew', 'Thomas', 'Matthew'], ref: 'Matthew 10:3', quote: 'Philip, and Bartholomew; Thomas, and Matthew the publican' },
   { id: 'twelve-c', name: 'The Twelve, last four', cards: ['James son of Alphaeus', 'Thaddaeus', 'Simon the Canaanite', 'Judas Iscariot'], gasp: 'Judas Iscariot', ref: 'Matthew 10:3–4', quote: 'Simon the Canaanite, and Judas Iscariot, who also betrayed him' },
   { id: 'gospels', name: 'The Gospels', cards: ['Matthew', 'Mark', 'Luke', 'John'], ref: 'Mark 1:1', quote: 'The beginning of the gospel of Jesus Christ' },
-  { id: 'law', name: 'The books of the Law', cards: ['Genesis', 'Exodus', 'Leviticus', 'Numbers'], ref: 'Luke 24:44', quote: 'written in the law of Moses' },
+  { id: 'law', name: 'The Law, first four books', cards: ['Genesis', 'Exodus', 'Leviticus', 'Numbers'], ref: 'Luke 24:44', quote: 'written in the law of Moses' },
   { id: 'prophets', name: 'The big four prophets', cards: ['Isaiah', 'Jeremiah', 'Ezekiel', 'Daniel'], ref: 'Matthew 24:15', quote: 'spoken of by Daniel the prophet' },
 ];
 

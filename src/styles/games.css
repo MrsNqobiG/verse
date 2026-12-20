@@ -271,3 +271,4 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .frog-deck { width: 56px; height: 78px; border-radius: 12px; display: grid; place-items: center; background: var(--st-pill, #5B3FB0); color: #fff;
   font: 700 20px var(--font-body); box-shadow: 4px 4px 0 rgba(255,255,255,.12), 8px 8px 0 rgba(255,255,255,.06); flex: none; }
 .peek { margin: 6px 0 0 18px; }
+.refuge .pc-num { fill: #fff; font: 700 8px var(--font-body); paint-order: stroke; stroke: rgba(5,10,26,.9); stroke-width: 2px; }

@@ -103,6 +103,15 @@ export function CityOfRefuge({ onExit }: Props) {
   const [say, region] = useAnnounce();
   const players = names ? seats(names, 1) : [];
   const solo = names?.length === 1;
+  const where = (p: number, d: number) => (d === -1 ? 'Camp' : d === B.HOME ? 'the Tabernacle' : d >= B.LANE ? `home lane ${d - B.LANE + 1}` : `square ${B.abs(p, d)}`);
+  const whose = (q: number) => (players[q] === 'You' ? 'your' : `${players[q]}'s`);
+  const moveLabel = (gg: B.Refuge, m: B.RMove) => {
+    const p = gg.turn, n = m.piece + 1, from = gg.pieces[p][m.piece];
+    if (m.kind === 'out') return `Piece ${n} out of Camp`;
+    if (m.kind === 'bump' && m.other) return `Piece ${n} out of Camp, onto ${whose(m.other[0])} piece ${m.other[1] + 1}`;
+    if (m.kind === 'swap' && m.other) return `Piece ${n} swaps with ${whose(m.other[0])} piece ${m.other[1] + 1}`;
+    return `Piece ${n}: ${where(p, from)} to ${where(p, m.to)}`;
+  };
   const start = (n: string[]) => { const k = seats(n, 1).length; setNames(n); setG(B.refugeStart(k, newSeed())); setCard(null); setLog(''); setGrace(Array(k).fill(0)); setSorry(null); };
   const draw = () => { if (!g) return; const r = B.refugeDraw(g); setG(r.g); setCard(r.card); tap(6); play('tap');
     const moves = B.refugeMoves(r.g, r.card);
@@ -113,7 +122,7 @@ export function CityOfRefuge({ onExit }: Props) {
   const apply = (gg: B.Refuge, c: B.RCard, m: B.RMove | null) => {
     const who = players[gg.turn];
     const r = B.refugePlay(gg, c, m);
-    let line = m ? `${who}: ${m.label.toLowerCase()}.` : c === 'overboard' ? `${who} went overboard, like Jonah.` : `${who} had no move.`;
+    let line = m ? `${who}: ${moveLabel(gg, m)}.` : c === 'overboard' ? `${who} went overboard, like Jonah.` : `${who} had no move.`;
     if (r.slid) { line += ` Across the Jordan, ${r.slid} squares.`; setShown('jordan'); }
     if (r.bumped.length) { line += ` ${r.bumped.map(([q]) => players[q]).join(' and ')} back to Camp.`; play('error'); if (!solo && r.bumped[0][0] !== gg.turn) setSorry({ by: gg.turn, to: r.bumped[0][0] }); }
     else play(m ? 'success' : 'tap');
@@ -148,13 +157,13 @@ export function CityOfRefuge({ onExit }: Props) {
   return <GameFrame title="City of Refuge" gam="GAM-040" onExit={onExit} help={help}>
     {region}
     <Seat names={players} turn={g.turn} extra={(i) => `${home(i)} home${grace[i] ? ` · ${grace[i]} grace` : ''}`} />
-    <svg className="refuge" viewBox="0 0 320 320" role="img" aria-label={players.map((n, i) => `${n}: ${g.pieces[i].filter((d) => d === -1).length} in Camp, ${home(i)} home, others on ${g.pieces[i].filter((d) => d >= 0 && d < B.HOME).map((d) => (d >= B.LANE ? `home lane ${d - B.LANE + 1}` : `square ${B.abs(i, d)}`)).join(', ') || 'nowhere yet'}`).join('. ')}>
+    <svg className="refuge" viewBox="0 0 320 320" role="img" aria-label={players.map((n, i) => `${n}: ${g.pieces[i].map((d, k) => `piece ${k + 1} in ${where(i, d)}`).join(', ')}`).join('. ')}>
       <circle cx={CENTER} cy={CENTER} r={34} className="tab" />
       <text x={CENTER} y={CENTER + 4} textAnchor="middle" className="tab-t">Tabernacle</text>
       {Array.from({ length: B.RING }, (_, s) => { const [x, y] = ringXY(s); const cr = B.CROSSINGS.find((c) => s >= c.from && s <= c.from + c.len);
         return <circle key={s} cx={x} cy={y} r={6.4} className={B.CITIES.includes(s) ? 'city' : cr ? 'jordan' : 'sq'} style={cr ? { stroke: COLOURS[cr.owner] } : undefined} />; })}
       {players.map((_, p) => [0, 1, 2, 3, 4].map((k) => { const [x, y] = ringXY(B.startSq(p) - 2, R - 18 - k * 17); return <circle key={`${p}-${k}`} cx={x} cy={y} r={5.5} className="lane" style={{ stroke: COLOURS[p] }} />; }))}
-      {g.pieces.map((ps, p) => ps.map((d, i) => { const [x, y] = pieceXY(p, d, i); return <text key={`${p}${i}`} x={x} y={y + 4} textAnchor="middle" className="pc-tok" style={{ fill: COLOURS[p] }}>{SHAPES[p]}</text>; }))}
+      {g.pieces.map((ps, p) => ps.map((d, i) => { const [x, y] = pieceXY(p, d, i); return <g key={`${p}${i}`}><text x={x} y={y + 4} textAnchor="middle" className="pc-tok" style={{ fill: COLOURS[p] }}>{SHAPES[p]}</text>{d !== -1 && d !== B.HOME && <text x={x + 6} y={y - 3} className="pc-num">{i + 1}</text>}</g>; }))}
     </svg>
     {log && <p className="ask-log" aria-live="polite">{log}</p>}
     {cite && <Reveal refText={cite.ref} quote={cite.quote} />}
@@ -170,7 +179,7 @@ export function CityOfRefuge({ onExit }: Props) {
         {g.grace[g.turn] && g.pieces[g.turn].includes(-1) && <button className="btn-ghost" onClick={() => { const n = B.applyGrace(g); if (n) { setG(n); setShown('seventy'); say(`${players[g.turn]} used Seventy Times Seven. A piece walks out of Camp.`); } }}>Seventy Times Seven</button>}
       </div> : <div className="glass ask-who">
         <p className="kicker">You drew {B.RCARD_NAME(card)}</p>
-        <div className="moves">{moves.map((m, k) => <button key={k} className="chip" onClick={() => apply(g, card, m)}>{m.label}</button>)}</div>
+        <div className="moves">{moves.map((m, k) => <button key={k} className="chip" onClick={() => apply(g, card, m)}>{moveLabel(g, m)}</button>)}</div>
         {!moves.length && <button className="btn-ghost lobby-btn" onClick={() => apply(g, card, null)}>{card === 'overboard' ? 'Overboard! Pass the turn' : 'No move. Pass the turn'}</button>}
       </div>}
     </>}
@@ -215,6 +224,7 @@ export function Manna({ onExit }: Props) {
     if (!solo || winner >= 0 || turn === 0 || !names) return;
     const t = window.setTimeout(() => {
       if (!drawn.length) { gather(); return; }
+      if (B.bust(drawn)) return; // the bust timer passes the turn
       const best = B.bestKeep(drawn); const pts = B.mannaScore(best) ?? 0;
       const rest = left - best.length;
       const idx: number[] = []; const pool = [...drawn.entries()]; for (const v of best) { const k = pool.findIndex(([, x]) => x === v); idx.push(pool[k][0]); pool.splice(k, 1); }

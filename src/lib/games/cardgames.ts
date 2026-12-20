@@ -101,13 +101,15 @@ export function pairsBoard(seed: number, odd = false, n = 6): { tiles: Tile[]; p
 export type AskGame = { sets: CardSet[]; hands: string[][]; sea: string[]; made: string[][]; turn: number; mode: 'fish' | 'family'; last?: string };
 export const cardId = (set: string, i: number) => `${set}:${i}`;
 export const setOf = (id: string) => id.split(':')[0];
-export function askDeal(seed: number, players: number, mode: 'fish' | 'family', nSets = Math.min(6, players + 3)): AskGame {
+export function askDeal(seed: number, players: number, mode: 'fish' | 'family', nSets = 6): AskGame {
   const lots = new Lots(seed);
   const sets = lots.shuffle(mode === 'fish' ? FISH_SETS : FAMILIES).slice(0, nSets);
   const deck = lots.shuffle(sets.flatMap((s) => [0, 1, 2, 3].map((i) => cardId(s.id, i))));
-  const each = mode === 'fish' ? (players <= 3 ? 7 : 5) : Math.floor(deck.length / players);
-  const hands = Array.from({ length: players }, (_, p) => deck.slice(p * each, p * each + each));
-  return { sets, hands, sea: mode === 'fish' ? deck.slice(players * each) : [], made: hands.map(() => []), turn: 0, mode };
+  // Fishers deals a hand each and leaves the rest in the sea; Families deals every card round the table.
+  const each = mode === 'fish' ? (players <= 3 ? 7 : players === 4 ? 5 : 4) : Math.ceil(deck.length / players);
+  const dealt = mode === 'fish' ? players * each : deck.length;
+  const hands = Array.from({ length: players }, (_, p) => deck.slice(0, dealt).filter((_, i) => i % players === p));
+  return { sets, hands, sea: deck.slice(dealt), made: hands.map(() => []), turn: 0, mode };
 }
 /** Lay down any complete sets in this player's hand. */
 function layDown(g: AskGame, p: number) {

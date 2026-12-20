@@ -61,12 +61,15 @@ describe('Bible Snap and Pairs', () => {
 });
 
 describe('Fishers of Men and Bible Families', () => {
-  it('deals every card once', () => {
-    for (const mode of ['fish', 'family'] as const) {
-      const g = G.askDeal(11, 3, mode);
+  it('deals every card exactly once and plays to the end for 2 to 6 players', () => {
+    for (const mode of ['fish', 'family'] as const) for (let n = 2; n <= 6; n++) for (const seed of [1, 2, 3]) {
+      let g = G.askStart(G.askDeal(seed, n, mode));
       const all = [...g.hands.flat(), ...g.sea];
-      expect(new Set(all).size).toBe(all.length);
-      expect(all.length).toBe(g.sets.length * 4 - (mode === 'family' ? (g.sets.length * 4) % 3 : 0));
+      expect(all.length + g.made.flat().length * 4).toBe(24); expect(new Set(all).size).toBe(all.length);
+      expect(g.hands.filter((h) => h.length > 0).length).toBeGreaterThan(1);
+      let guard = 0;
+      while (!G.askOver(g) && guard++ < 5000) { if (!g.hands[g.turn].length) { g = { ...g, turn: G.nextWithCards(g, g.turn) }; continue; } const m = G.botAsk(g, g.turn, seed * 1000 + guard); g = G.ask(g, m.from, m.what).g; }
+      expect(G.askOver(g), `${mode} with ${n}`).toBe(true);
     }
   });
   it('a hit takes every card of the set and keeps the turn', () => {
