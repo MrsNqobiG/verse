@@ -98,6 +98,7 @@ export async function deleteCloudAccount() {
   const u = auth.currentUser;
   if (!u) return;
   const { ref, fs } = await backupRef(u.uid);
+  await (await import('./connect/member')).deleteConnect(u.uid); // LEG-005: wall posts, drops, replies, listings
   await (await import('./chat')).deleteChat(u.uid); // LEG-005: messages, memberships, profile
   await fs.deleteDoc(ref);
   await u.delete();
