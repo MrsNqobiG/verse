@@ -204,8 +204,8 @@
     "note": "Play screen; no rooms or room codes yet"
   },
   "MED-001": {
-    "s": "mockup",
-    "note": "Content screen with sample cards only"
+    "s": "partial",
+    "note": "Watch: BibleProject films, videos and playlists the Verse team lists in Admin > Content (titles from YouTube oEmbed), and verified churches' streams, all in YouTube's privacy-enhanced player. Live-now detection is not built"
   },
   "CON-001": {
     "s": "built",
@@ -482,5 +482,37 @@
   "CON-062": {
     "s": "partial",
     "note": "Verified badges on partners and checked churches, report sheet on posts and replies, number blocking (SAFE-003), discreet mode in Connect. Translation on demand not built"
+  },
+  "MED-002": {
+    "s": "partial",
+    "note": "Churches give their stream link in Church Finder; a YouTube channel plays its current live service (live_stream embed), other links open the church's own page. No provider API for live status or schedules yet"
+  },
+  "MED-003": {
+    "s": "partial",
+    "note": "Search by title, channel, church and staff theme. Not by Bible verse or book: that needs verse tagging (MED-004), and nobody may hand-tag sermons they have not watched"
+  },
+  "MED-005": {
+    "s": "not built",
+    "note": "Following churches and service reminders wait on push (the Cloudflare Worker); live chat waits on Parties"
+  },
+  "MED-020": {
+    "s": "partial",
+    "note": "Spotify and YouTube official embeds, loaded only on tap; Spotify may play previews without a login, and the player says so. Sync for parties is not built"
+  },
+  "MED-021": {
+    "s": "partial",
+    "note": "Playlists by genre (the spec's list), chosen by staff in Admin > Content, plus Spotify's own Top Christian & Gospel. Charts, new this week, moods and artist pages are not built. Picks stay a draft until the team reviews them (PIPE-001)"
+  },
+  "MED-022": {
+    "s": "not built",
+    "note": "Recommendations need consented play data; nothing is collected yet"
+  },
+  "MED-023": {
+    "s": "built",
+    "note": "Official players only: nothing is downloaded, extracted or stripped of ads (lib/content/embeds.ts)"
+  },
+  "MED-030": {
+    "s": "partial",
+    "note": "Apple's Christianity chart for your country, Apple search, follows on this device, episodes from each show's feed through the verse-feeds Worker (workers/feeds), audio straight from the publisher. Queue, share and chapters not built. The Worker is not deployed yet, so episodes open in Apple Podcasts until it is"
   }
 }

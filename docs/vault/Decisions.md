@@ -75,3 +75,10 @@ Newest first. Each one names the spec IDs it changes.
 - A post carries a country and nothing finer, for adults too. The app no longer asks for a town or church in "Where you are", and the rules refuse a post with a church, town or region on it.
 - When Needs posting is built, givers browse needs worldwide or by nation, the same way. Needs still opens region by region: your region only shows how close it is to opening, and is never attached to a need people can search.
 - Overrides [[CON-002]]'s "church → city → world" blend and the Near Me and My Church tabs, and [[CON-003]]'s region filter. Church Finder stays: it finds churches, not prayer requests.
+
+## 21 Dec 2026: Content sources ([[MED-001]], [[MED-020]], [[MED-030]], [[ARC-005]])
+- Uploads: the user asked for "a free alternative" to paid Firebase Storage (Storage now needs the Blaze plan). The proposal is Cloudinary's free plan behind a Worker that signs uploads. It is not built yet: it needs the user to create the account.
+- Music: "Spotify and Youtube music". Only official embeds, which load when someone taps play. Staff list playlists in Admin > Content; titles come from each platform's oEmbed. Spotify's own Top Christian & Gospel playlist is the only built-in pick.
+- Podcasts: a Cloudflare Worker is fine ("coolio"). It fetches only feeds found through Apple's directory by id, never an arbitrary address. Which shows appear is Apple's Christianity chart for the person's country, plus Apple's search. LEGAL_REVIEW: Apple's terms for directory data.
+- Watch: verified Church Finder streams "and YouTube videos that are already on Youtube", chosen by staff.
+
