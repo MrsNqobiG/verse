@@ -1,6 +1,6 @@
 // Global Connect on Firestore (free Spark plan, no Cloud Functions). firestore.rules enforce everything here.
-// COST_FLAG: the wall and drops load in pages of 60 with getDocs (one read per post), never a live listener on the
-// whole collection; the free tier allows 50,000 reads a day.
+// COST_FLAG: Firestore reads, one per post loaded; the wall and drops load in pages of 60, never a live listener.
+// The free tier is 50,000 reads a day, so roughly 800 full wall opens a day before Blaze billing per 100,000 reads would start.
 import { cloud } from '../cloud';
 import { token } from '../chat';
 import type { Post, Topic } from './wall';

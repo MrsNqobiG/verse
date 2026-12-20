@@ -224,7 +224,8 @@ service cloud.firestore {
     }
 
     // ==== Global Connect (CON-). New blocks only; the chat and moderation rules above are unchanged.
-    // Posting is for adults with a chat profile (POPIA s.35, the same reason as chat; LEGAL_REVIEW). Reading needs sign-in.
+    // Posting is for 13 and up (connects() below); partner and church listings for adults (poster()). Reading needs sign-in.
+    // LEGAL_REVIEW: POPIA s.35 parental consent for 13 to 17 year olds (decision 20 Dec 2026).
     // An author's uid never sits on a public post: ownership lives in a separate owner doc only the author reads, so
     // "anonymous" stays anonymous even to people who know your uid from a Circle.
     function nums(t) { return t.matches('(?s).*\\d[\\d .()/-]{7,}\\d.*'); } // SAFE-003, the same pattern as chat
@@ -418,7 +419,7 @@ service cloud.firestore {
     }
 
     // ---- Partner Network (CON-020 to CON-025). An organisation applies; staff approve it into the public list of
-    // Verified Partners and can suspend it. Registration documents wait for file storage (paid plan, COST_FLAG).
+    // Verified Partners and can suspend it. Registration documents wait for file storage (COST_FLAG: Cloud Storage, on any upload, needs the Blaze plan).
     // AGREEMENT is the partner agreement version (LEG-017, LEGAL_REVIEW: draft wording until counsel signs it off).
     function agreement() { return 'draft-2026-12-20'; }
     match /orgApps/{uid} {

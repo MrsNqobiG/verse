@@ -37,7 +37,7 @@ export function useCommunity(): Community {
     if (!user || !consents.community) return;
     let live = true;
     getMember(user.uid).then((p) => live && setProfile(p)).catch(() => live && setProfile(null));
-    mySanction(user.uid).then((s) => live && setPaused(blocks(s))).catch(() => {});
+    mySanction(user.uid).then((s) => live && setPaused(blocks(s))).catch(() => {}); // the rules refuse a paused poster anyway, and say so on send
     return () => { live = false; };
   }, [user, consents.community]);
   if (!cloudConfigured()) return { state: 'off' };
@@ -65,7 +65,7 @@ export function CommunityGate({ c, what }: { c: Community; what: string }) {
     {c.state === 'sign-in'
       ? <button className="btn-sunset block" onClick={() => go('/you')}>Sign in to join in</button>
       : <button className="btn-sunset block" onClick={() => { tap(); setConsents({ ...consents, community: true }); }}>Turn on {what}</button>}
-    <p className="row-sub">You can switch it off again in You, under privacy. Community spaces are used at your own risk; see the Terms (LEGAL_REVIEW, CON-052).</p>
+    <p className="row-sub">You can switch it off again in You, under privacy. Community spaces are used at your own risk, as the Terms explain.</p>
   </div>;
 }
 

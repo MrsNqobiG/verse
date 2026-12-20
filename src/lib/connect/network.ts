@@ -69,7 +69,7 @@ export async function withdrawApp(uid: string) { const [{ db }, f] = await fs();
 
 export async function listOrgs(): Promise<Org[]> {
   const [{ db }, f] = await fs();
-  const s = await f.getDocs(f.query(f.collection(db, 'orgs'), f.limit(500))); // COST_FLAG: fine while partners number in the hundreds
+  const s = await f.getDocs(f.query(f.collection(db, 'orgs'), f.limit(500))); // COST_FLAG: Firestore reads, one per partner on each Network or Needs open; free while partners number in the hundreds
   return s.docs.map((d) => { const x = d.data(); return { uid: d.id, name: x.name, kind: x.kind, cc: x.cc, region: x.region ?? '', city: x.city ?? '', website: x.website ?? '', status: x.status, since: ms(x.since), checked: x.checked ? ms(x.checked) : undefined }; });
 }
 export async function needsMin(): Promise<number> {
@@ -80,7 +80,7 @@ export async function needsMin(): Promise<number> {
 export async function listChurches(uid: string): Promise<Church[]> {
   const [{ db }, f] = await fs();
   const [pub, own] = await Promise.all([
-    f.getDocs(f.query(f.collection(db, 'churches'), f.where('verified', '==', true), f.limit(500))), // COST_FLAG
+    f.getDocs(f.query(f.collection(db, 'churches'), f.where('verified', '==', true), f.limit(500))), // COST_FLAG: Firestore reads, one per listed church on each Finder open; free tier covers about 100 opens a day at 500 churches
     f.getDocs(f.query(f.collection(db, 'churches'), f.where('admin', '==', uid), f.limit(20))),
   ]);
   const all = new Map<string, Church>();

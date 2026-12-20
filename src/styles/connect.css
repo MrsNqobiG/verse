@@ -28,7 +28,7 @@ fieldset.stack:disabled { opacity: .45; }
 .slot .n { font: 400 13px var(--font-body); color: var(--text-secondary); }
 .slot button { min-height: 44px; }
 .drop-card, .listing { padding: 16px; border-radius: 18px; background: rgba(20,22,46,.55); border: 1px solid rgba(250,248,255,.1); }
-.drop-card p.body { font: 400 17px/1.5 var(--font-body); margin: 6px 0 10px; }
+.drop-card p.body { font: 400 calc(17px * var(--type-scale, 1))/1.5 var(--font-body); margin: 6px 0 10px; }
 .reply-card { padding: 12px 14px; border-radius: 14px; background: rgba(250,248,255,.05); margin-top: 8px; }
 .reply-card .ref { color: #F6C9A2; font-weight: 600; background: none; border: 0; padding: 0; min-height: 44px; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 .verified { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font-body); color: #9FE0B8; padding: 2px 8px; border-radius: 999px; background: rgba(120,210,160,.12); }
@@ -44,3 +44,5 @@ fieldset.stack:disabled { opacity: .45; }
 
 /* Sunset buttons in a set-actions row need the same tap size as the ghost ones. */
 .set-actions .btn-sunset { min-height: 48px; padding: 0 20px; display: inline-flex; align-items: center; gap: 8px; }
+/* Reply text follows the reader's text size, like posts (ACC-018). */
+.reply-card p:not(.meta-line) { font-size: calc(16px * var(--type-scale, 1)); line-height: 1.5; }

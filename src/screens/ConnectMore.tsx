@@ -34,7 +34,8 @@ export default function ConnectMore() {
           <h2 className="set-label">Coming later</h2>
           <p className="set-hint">Giving to verified needs waits until Verse has a licensed payment provider, so money goes straight to a school, clinic or shop, never through us. State of the Church needs a private counting service first, so nobody can ever be picked out of the numbers. We'd rather wait than guess.</p>
         </section>
-        <p className="set-hint">Verse never organises in-person meetups or events (P-10). Community spaces are used at your own risk (Terms, LEGAL_REVIEW).</p>
+        {/* P-10; CON-052. LEGAL_REVIEW: own-risk wording belongs in the Terms (LEG-033). */}
+        <p className="set-hint">Verse never organises in-person meetups or events. Community spaces are used at your own risk, as the Terms explain.</p>
       </div>
     </div>
   </div>;
@@ -190,11 +191,12 @@ function Apply({ init, uid, done }: { init: OrgApp; uid: string; done: (a?: OrgA
       <label><span className="field-label">Website (optional)</span><input className="field2" type="url" maxLength={200} value={a.website} onChange={set('website')} placeholder="https://" /></label>
       <label><span className="field-label">Email for the Verse team</span><input className="field2" type="email" maxLength={120} value={a.email} onChange={set('email')} autoComplete="email" /></label>
       <label><span className="field-label">References: who knows your work? Names and roles</span><textarea className="field2" style={{ minHeight: 90, paddingTop: 10 }} maxLength={800} value={a.refs} onChange={set('refs')} /></label>
-      <p className="row-sub">Registration documents: the Verse team will ask for these by email for now. Uploads come when file storage is switched on (COST_FLAG).</p>
+      <p className="row-sub">Registration documents: the Verse team will ask for these by email for now. Uploading them in the app is coming later.</p>
       <label className="toggle-row"><input type="checkbox" checked={a.founding} onChange={(e) => setA({ ...a, founding: e.target.checked })} /><span>Join the Founding Partner waitlist</span></label>
       <details className="glass set-card"><summary className="set-label">Partner agreement ({AGREEMENT})</summary>
         <div className="set-hint stack" style={{ marginTop: 10 }}>
-          <p><b>Draft for legal review (LEG-017, LEGAL_REVIEW).</b> The final wording will come from counsel.</p>
+          {/* LEG-017. LEGAL_REVIEW: draft wording until counsel signs it off. */}
+          <p><b>Draft, still being checked by a lawyer.</b> The final wording may change.</p>
           <p>Code of conduct: treat every person with dignity, never ask for payment or favours, never move people to other apps, and never meet anyone in person through Verse.</p>
           <p>Safeguarding: follow your own safeguarding policy, report any risk to a child or vulnerable adult to the authorities and to Verse at once.</p>
           <p>Data: use what Verse shares only to verify and meet the need it came with, keep it safe, and delete it when you're done (POPIA operator duties).</p>
@@ -227,7 +229,7 @@ export function Needs() {
       <section className="glass set-card stack" aria-live="polite">
         <b><Sparkles size={16} aria-hidden="true" /> {!place.cc || place.discreet ? 'Where are you?' : u.open ? `Needs can open in ${where}` : `Needs is coming to ${where || 'your area'}`}</b>
         <p className="set-hint">{!place.cc || place.discreet ? 'Needs opens region by region. Tell Verse roughly where you are to see how close yours is.'
-          : u.open ? `${u.active} verified partners are active here. Posting needs opens once Verse has a payment provider to pay suppliers directly (open decision 6).`
+          : u.open ? `${u.active} verified partners are active here. Posting needs opens once Verse can pay suppliers directly.`
           : `${u.active} of ${u.min} verified partners so far. Needs is coming to your city. Invite an organisation you trust.`}</p>
         <div className="set-actions">
           <button className="btn-ghost" onClick={() => setSheet(true)}><MapPin size={16} aria-hidden="true" />{where || 'Set where you are'}</button>

@@ -38,7 +38,7 @@ export default function VerseDrop() {
   const load = () => loadDrops().then((r) => setDrops(r.drops)).catch(() => { setDrops([]); notify(OFFLINE); });
   useEffect(() => {
     if (!ready) return;
-    load(); myDropIds(ready.uid).then(setMine).catch(() => {});
+    load(); myDropIds(ready.uid).then(setMine).catch(() => {}); // only marks "Your drop"; the feed itself reports errors
     // CON-060: "Your Verse Drop helped 12 people", as an in-app notice when the total grows.
     helpedTotal(ready.uid).then((n) => { if (n > lastHelped) { if (lastHelped || n) addNotice(`Your Verse Drop replies helped ${n} ${n === 1 ? 'person' : 'people'}`, 'Someone tapped "This helped" on a verse you sent.', '/connect/drop'); setLastHelped(n); } }).catch(() => {});
   }, [ready?.uid]);

@@ -46,7 +46,7 @@ function Partners({ uid, role }: { uid: string; role: 'super' | 'moderator' }) {
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [min, setMin] = useState<number | null>(null);
   const [last, setLast] = useState('');
-  const load = () => { applications().then(setApps).catch(() => { setApps([]); notify(FAILED); }); listOrgs().then(setOrgs).catch(() => {}); needsMin().then(setMin); };
+  const load = () => { applications().then(setApps).catch(() => { setApps([]); notify(FAILED); }); listOrgs().then(setOrgs).catch(() => notify(FAILED)); needsMin().then(setMin).catch(() => notify(FAILED)); };
   useEffect(() => { load(); }, []);
   const decideOn = async (a: AppRow, status: 'approved' | 'declined' | 'more') => {
     const reason = ask(status === 'approved' ? 'Approve. Note for the log (optional):' : status === 'declined' ? 'Decline. Reason the organisation will see:' : 'What more do you need from them?');
