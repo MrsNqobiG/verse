@@ -114,9 +114,12 @@ chat:
 knowledge_base:
   code_guidelines:
     enabled: true
+    # Both documents govern every file, not only the folder they sit in.
     filePatterns:
-      - "docs/MASTERY.md"
+      - files: "docs/MASTERY.md"
+        applyTo: "**/*"
       - "CLAUDE.md"
-      - "docs/spec/decisions.md"
+      - files: "docs/spec/decisions.md"
+        applyTo: "**/*"
   learnings:
     scope: local

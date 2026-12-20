@@ -52,24 +52,43 @@ jobs:
   secrets:
     name: No secrets or personal data
     runs-on: ubuntu-latest
+    # gitleaks lists the pull request's commits through the API, which needs pull-requests: read on a private repo.
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      PERSONAL: '[A-Za-z0-9._%+-]+@(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|proton|protonmail|aol|gmx|mweb|telkomsa|vodamail|webmail)\.(com|co\.za|net|me)'
+      # South African phone numbers: +27 or 0, then nine digits, with optional spaces or dashes.
+      PHONE: '(\+27|\b0)[ -]?[1-8][0-9]([ -]?[0-9]){7}\b'
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - name: No personal email addresses
+      # Matches print the file or commit only, never the line, so an address never lands in a run log
+      # (logs outlive the fix, and become public with the repo).
+      - name: No personal email addresses in files
         run: |
-          if git grep -nIE '[A-Za-z0-9._%+-]+@(gmail|yahoo|outlook|hotmail|icloud)\.com' -- . ':!package-lock.json'; then
-            echo "::error::A personal email address is in the repo. Use the GitHub noreply address (docs/MASTERY.md, Never in the repo)."; exit 1; fi
+          files=$(git grep -lIE "$PERSONAL" -- . ':!package-lock.json' || true)
+          if [ -n "$files" ]; then echo "::error::A personal email address is in: $(echo $files | tr '\n' ' '). Use the GitHub noreply address (docs/MASTERY.md, Never in the repo)."; exit 1; fi
+      - name: No personal details added in this pull request's commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Commits whose own changes add an address or phone number, even if a later commit removed it.
+          # Tests and SVG path data are left out of the phone check: they hold fake numbers and long digit runs.
+          hits=$( { git log --format=%h -G"$PERSONAL" "$BASE..$HEAD_SHA" -- . ':!package-lock.json'
+                    git log --format=%h -G"$PHONE" "$BASE..$HEAD_SHA" -- . ':!package-lock.json' ':!e2e' ':!rules-tests' ':!**/*.test.ts' ':!**/*.svg'; } | sort -u)
+          if [ -n "$hits" ]; then echo "::error::These commits add a personal email address or phone number: $(echo $hits | tr '\n' ' '). Rewrite them out of the branch."; exit 1; fi
       - name: Commit authors use noreply addresses
         if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           # The pull request's own commits only: HEAD here is GitHub's test merge, signed noreply@github.com.
-          bad=$(git log --format='%ae %ce' origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }} | tr ' ' '\n' | grep -vE '(users\.)?noreply\.github\.com$|^noreply@github\.com$|^
-          if [ -n "$bad" ]; then echo "::error::Commits in this pull request use a non-noreply email."; exit 1; fi
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
- || true)
-          if [ -n "$bad" ]; then echo "::error::Commits in this pull request use a non-noreply email."; exit 1; fi
+          bad=$(git log --format='%h %ae %ce' "$BASE..$HEAD_SHA" | awk '$2 !~ /noreply\.github\.com$/ || $3 !~ /noreply\.github\.com$/ {print $1}')
+          if [ -n "$bad" ]; then echo "::error::These commits use a non-noreply author or committer email: $(echo $bad | tr '\n' ' ')."; exit 1; fi
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
