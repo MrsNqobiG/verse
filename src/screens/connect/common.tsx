@@ -1,0 +1,141 @@
+// Shared pieces for Global Connect: who may read and post, where you say you are, and reporting (SAFE-001).
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Flag } from 'lucide-react';
+import { usePersist } from '../../lib/store';
+import { useAccount } from '../../lib/useAccount';
+import { cloudConfigured } from '../../lib/cloud';
+import { CONSENT_DEFAULTS, type Consents } from '../../lib/privacy';
+import { ADULT, REPORT_REASONS, URGENT_REASONS, ageOn, createProfile, getProfile, isAdult, mySanction, blocks, type Profile } from '../../lib/chat';
+import { reportPost } from '../../lib/connect/cloud';
+import { countriesByName } from '../../lib/connect/countries';
+import { NO_PLACE, type Place } from '../../lib/connect/wall';
+import { Sheet, notify, tap } from '../../ui/kit';
+
+export const OFFLINE = 'That didn\'t go through. Check your connection and try again.';
+
+/** Where I say I am, kept on this device. Discreet mode (DISC-001) blanks it everywhere and sends no country. */
+export type MyPlace = Place & { discreet: boolean };
+export function usePlace() {
+  const [p, setP] = usePersist<MyPlace>('connect-place', { ...NO_PLACE, discreet: false });
+  const shared: Place = p.discreet ? NO_PLACE : { cc: p.cc, region: p.region, city: p.city, church: p.church };
+  return [p, setP, shared] as const;
+}
+
+export type Community =
+  | { state: 'off' | 'loading' | 'sign-in' | 'consent' }
+  | { state: 'ready'; uid: string; profile: Profile | null; canPost: boolean; paused: boolean; setProfile: (p: Profile) => void };
+
+/** Reading needs sign-in and the Prayer Wall consent (off by default, POPIA s.11). Posting also needs an adult profile. */
+export function useCommunity(): Community {
+  const user = useAccount();
+  const [consents] = usePersist<Consents>('consents', CONSENT_DEFAULTS);
+  const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (!user || !consents.community) return;
+    let live = true;
+    getProfile(user.uid).then((p) => live && setProfile(p)).catch(() => live && setProfile(null));
+    mySanction(user.uid).then((s) => live && setPaused(blocks(s))).catch(() => {});
+    return () => { live = false; };
+  }, [user, consents.community]);
+  if (!cloudConfigured()) return { state: 'off' };
+  if (user === undefined) return { state: 'loading' };
+  if (!user) return { state: 'sign-in' };
+  if (!consents.community) return { state: 'consent' };
+  if (profile === undefined) return { state: 'loading' };
+  return { state: 'ready', uid: user.uid, profile, canPost: !!profile && isAdult(profile) && !paused, paused, setProfile };
+}
+
+/** What to show until the person can read. */
+export function CommunityGate({ c, what }: { c: Community; what: string }) {
+  const go = useNavigate();
+  const [consents, setConsents] = usePersist<Consents>('consents', CONSENT_DEFAULTS);
+  if (c.state === 'ready') return null;
+  if (c.state === 'loading') return <p className="hint" role="status">Loading…</p>;
+  if (c.state === 'off') return <p className="hint">{what} needs the online part of Verse, which isn't switched on in this build yet.</p>;
+  return <div className="stack">
+    <ul className="plain-list">
+      <li>Requests are anonymous unless you choose to show your first name.</li>
+      <li>People see how many prayed and from which countries. Never who.</li>
+      <li>Posts are stored in Johannesburg. You can delete yours any time.</li>
+      <li>Posting is for adults, 18 and up. Reading is for everyone signed in.</li>
+    </ul>
+    {c.state === 'sign-in'
+      ? <button className="btn-sunset block" onClick={() => go('/you')}>Sign in to join in</button>
+      : <button className="btn-sunset block" onClick={() => { tap(); setConsents({ ...consents, community: true }); }}>Turn on {what}</button>}
+    <p className="row-sub">You can switch it off again in You, under privacy. Community spaces are used at your own risk; see the Terms (LEGAL_REVIEW, CON-052).</p>
+  </div>;
+}
+
+/** Asked once, the same check as partner chat: birth month and year stay private and only prove 18+. */
+export function AgeSetup({ uid, onDone }: { uid: string; onDone: (p: Profile) => void }) {
+  const [name, setName] = useState(''); const [bm, setBm] = useState(0); const [by, setBy] = useState(''); const [busy, setBusy] = useState(false);
+  const year = Number(by);
+  const valid = name.trim() && bm && year > 1900 && year <= new Date().getFullYear();
+  const young = valid ? ageOn({ by: year, bm }) < ADULT : false;
+  const save = async () => {
+    if (!valid || young) return;
+    if (!window.confirm(`Born ${new Date(2000, bm - 1).toLocaleString(undefined, { month: 'long' })} ${year}? You can't change this yourself later.`)) return;
+    setBusy(true);
+    const p = { by: year, bm, name: name.trim() };
+    try { await createProfile(uid, p); onDone(p); } catch { notify(OFFLINE); setBusy(false); }
+  };
+  return <form className="glass set-card stack" onSubmit={(e) => { e.preventDefault(); save(); }}>
+    <p className="hint">Before you post: two quick things, asked once. Your birth month and year stay private and only check you're 18 or older.</p>
+    <label><span className="field-label">First name, shown only when you choose</span><input className="field2" value={name} maxLength={40} autoComplete="given-name" onChange={(e) => setName(e.target.value)} /></label>
+    <fieldset><legend className="field-label">Birth month and year</legend><div className="book-range">
+      <select className="field2" aria-label="Birth month" value={bm} onChange={(e) => setBm(Number(e.target.value))}><option value={0}>Month</option>
+        {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{new Date(2000, i).toLocaleString(undefined, { month: 'long' })}</option>)}</select>
+      <input className="field2" aria-label="Birth year" inputMode="numeric" placeholder="Year" maxLength={4} value={by} onChange={(e) => setBy(e.target.value.replace(/\D/g, ''))} />
+    </div></fieldset>
+    {young && <p className="note-card" role="status">Posting is for grown-ups, 18 and up. You can still read and pray. Nothing has been saved.</p>}
+    <button className="btn-sunset block" disabled={!valid || busy || young}>Continue</button>
+  </form>;
+}
+
+/** Where you are, for Near Me and the country count. All optional, all self-described. */
+export function PlaceSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [p, setP] = usePlace();
+  const [list] = useState(countriesByName);
+  return <Sheet open={open} onClose={onClose} title="Where you are">
+    <div className="stack">
+      <p className="hint">Only what you type here, never your GPS. It shapes Near Me and adds your country to the count when you pray.</p>
+      <label className="toggle-row"><input type="checkbox" checked={p.discreet} onChange={(e) => setP({ ...p, discreet: e.target.checked })} />
+        <span>Discreet mode. <span className="row-sub">For places where following Jesus is dangerous. Nothing about where you are is shown or sent, and Near Me switches off.</span></span></label>
+      <fieldset disabled={p.discreet} className="stack">
+        <label><span className="field-label">Country</span><select className="field2" value={p.cc} onChange={(e) => setP({ ...p, cc: e.target.value })}>
+          <option value="">Not saying</option>{list.map((c) => <option key={c.cc} value={c.cc}>{c.name}</option>)}</select></label>
+        <label><span className="field-label">Province, state or region</span><input className="field2" maxLength={60} value={p.region} onChange={(e) => setP({ ...p, region: e.target.value })} /></label>
+        <label><span className="field-label">Town or city</span><input className="field2" maxLength={60} value={p.city} onChange={(e) => setP({ ...p, city: e.target.value })} /></label>
+        <label><span className="field-label">Your church, as it calls itself</span><input className="field2" maxLength={80} value={p.church} onChange={(e) => setP({ ...p, church: e.target.value })} /></label>
+      </fieldset>
+      <button className="btn-sunset block" onClick={onClose}>Done</button>
+    </div>
+  </Sheet>;
+}
+
+/** Report anything on the wall or in Verse Drop (SAFE-001). The rules check the quote is the real post. */
+export function ReportSheet({ target, uid, onClose }: { target: { path: string; text: string } | null; uid: string; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const send = async (reason: string) => {
+    if (!target || busy) return;
+    setBusy(true);
+    try { await reportPost(uid, target.path, target.text, reason, URGENT_REASONS.includes(reason)); notify('Reported. A moderator will look at it, and they never see who sent it to the person.'); onClose(); }
+    catch { notify(OFFLINE); } finally { setBusy(false); }
+  };
+  return <Sheet open={!!target} onClose={onClose} title="Report this" icon={Flag}>
+    <div className="stack">
+      <p className="hint">What's wrong with it? Someone on the Verse team will check.</p>
+      {REPORT_REASONS.map((r) => <button key={r} className="btn-ghost block" disabled={busy} onClick={() => send(r)}>{r}</button>)}
+      <p className="row-sub">If someone is in danger right now, call your local emergency number.</p>
+    </div>
+  </Sheet>;
+}
+
+export const ago = (t: number) => {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'just now'; if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60); if (h < 24) return `${h}h ago`;
+  const d = Math.round(h / 24); return d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+};

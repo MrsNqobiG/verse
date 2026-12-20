@@ -11,6 +11,10 @@ import Partners from './screens/Partners';
 import Admin from './screens/Admin';
 import Content from './screens/Content';
 import Connect from './screens/Connect';
+import VerseDrop from './screens/VerseDrop';
+import PrayerRoom from './screens/PrayerRoom';
+import ConnectMore, { ChurchFinder, Needs, PartnerNetwork } from './screens/ConnectMore';
+import RoomReminders from './components/RoomReminders';
 import Play from './screens/Play';
 import You from './screens/You';
 import Notifications from './screens/Notifications';
@@ -22,6 +26,7 @@ export default function App() {
   return (
     <>
     <CloudBoot />
+    <RoomReminders />
     <Routes>
       <Route path="/" element={<Navigate to={onboarded ? '/today' : '/welcome'} replace />} />
       <Route path="/welcome" element={<Splash />} />
@@ -37,7 +42,12 @@ export default function App() {
         <Route path="/connect/play" element={<Play />} />
         <Route path="/connect/partners" element={<Partners />} />
         <Route path="/admin" element={<Admin />} />
-        <Route path="/connect/needs" element={<Navigate to="/connect" replace />} />
+        <Route path="/connect/drop" element={<VerseDrop />} />
+        <Route path="/connect/room" element={<PrayerRoom />} />
+        <Route path="/connect/more" element={<ConnectMore />} />
+        <Route path="/connect/churches" element={<ChurchFinder />} />
+        <Route path="/connect/network" element={<PartnerNetwork />} />
+        <Route path="/connect/needs" element={<Needs />} />
         <Route path="/connect/pulse" element={<Navigate to="/connect" replace />} />
         <Route path="/you" element={<You />} />
         <Route path="/notifications" element={<Notifications />} />

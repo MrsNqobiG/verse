@@ -16,6 +16,7 @@ import './styles/app.css';
 import './styles/phone.css';
 import './styles/ui.css';
 import './styles/polish.css';
+import './styles/connect.css';
 
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>);
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js');

@@ -1,0 +1,37 @@
+/* Global Connect (CON-). Builds on the wall mockup (app.css, phone.css) and the ui kit (ui.css). */
+.toggle-row { display: flex; gap: 12px; align-items: flex-start; font: 400 15px/1.45 var(--font-body); color: var(--text-primary); cursor: pointer; }
+.toggle-row input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--accent-primary); flex: none; }
+fieldset.stack { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.stack:disabled { opacity: .45; }
+.con-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: 0 0 12px; }
+.con-tabs .chip { flex: none; min-height: 44px; font-size: 15px; padding: 0 16px; }
+.con-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
+.con-bar .btn-ghost { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; }
+.req .who { color: #F6C9A2; font-weight: 600; }
+.req .lands { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.req .lands li { font: 500 13px var(--font-body); padding: 3px 10px; border-radius: 999px; background: rgba(250,248,255,.08); color: var(--text-secondary); }
+.req .upd { margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid #F7B267; background: rgba(247,178,103,.08); border-radius: 0 12px 12px 0; font: 400 15px/1.5 var(--font-body); }
+.req .prayed-line { margin: 8px 0 0; font: 500 14px var(--font-body); color: var(--text-secondary); }
+.con-nation { display: flex; gap: 12px; align-items: center; margin-top: 16px; padding: 12px 14px; border-radius: 16px; background: rgba(250,248,255,.06); border: 1px solid rgba(250,248,255,.1); color: var(--text-primary); text-align: left; width: 100%; font: 400 15px/1.4 var(--font-body); }
+.con-nation b { display: block; font-weight: 600; }
+.con-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.con-links button { min-height: 52px; border-radius: 16px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; background: rgba(250,248,255,.06); border: 1px solid rgba(250,248,255,.12); color: var(--text-primary); font: 500 15px var(--font-body); text-align: left; }
+.badge-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.badge { padding: 14px; border-radius: 16px; background: rgba(250,248,255,.05); border: 1px solid rgba(250,248,255,.1); }
+.badge.on { border-color: rgba(247,178,103,.55); background: rgba(247,178,103,.1); }
+.badge b { display: block; font: 600 15px var(--font-body); margin-bottom: 4px; }
+.badge span { font: 400 13px/1.4 var(--font-body); color: var(--text-secondary); }
+.slot-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.slot { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(250,248,255,.05); border: 1px solid rgba(250,248,255,.1); }
+.slot.mine { border-color: rgba(247,178,103,.6); background: rgba(247,178,103,.1); }
+.slot .when { flex: 1; font: 500 15px var(--font-body); }
+.slot .n { font: 400 13px var(--font-body); color: var(--text-secondary); }
+.slot button { min-height: 44px; }
+.drop-card, .listing { padding: 16px; border-radius: 18px; background: rgba(20,22,46,.55); border: 1px solid rgba(250,248,255,.1); }
+.drop-card p.body { font: 400 17px/1.5 var(--font-body); margin: 6px 0 10px; }
+.reply-card { padding: 12px 14px; border-radius: 14px; background: rgba(250,248,255,.05); margin-top: 8px; }
+.reply-card .ref { color: #F6C9A2; font-weight: 600; background: none; border: 0; padding: 0; min-height: 44px; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.verified { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font-body); color: #9FE0B8; padding: 2px 8px; border-radius: 999px; background: rgba(120,210,160,.12); }
+.meta-line { font: 400 13px var(--font-body); color: var(--text-secondary); }
+.empty-card { padding: 18px; border-radius: 18px; border: 1px dashed rgba(250,248,255,.2); text-align: center; color: var(--text-secondary); font: 400 15px/1.5 var(--font-body); }
+.link-btn { background: none; border: 0; padding: 0 2px; min-height: 44px; color: #F6C9A2; font: 600 14px var(--font-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
