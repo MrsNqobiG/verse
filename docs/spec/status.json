@@ -77,7 +77,7 @@
   },
   "BIB-020": {
     "s": "partial",
-    "note": "Compare versions side by side"
+    "note": "Verse Compare stacks the verse in every translation. Choosing and reordering versions there not yet built"
   },
   "BIB-031": {
     "s": "partial",
@@ -145,7 +145,7 @@
   },
   "STU-042": {
     "s": "partial",
-    "note": "Language lens: one word note per written chapter"
+    "note": "Language lens: word-by-word Hebrew, Aramaic and Greek with morphology and lexicon for any verse, plus the hand-written word note where one exists. Manuscript differences and translation notes not yet built"
   },
   "STU-043": {
     "s": "overridden",
@@ -318,6 +318,26 @@
   "LEG-003": {
     "s": "partial",
     "note": "Staff access to chat messages is case-scoped and every staff action is audited."
+  },
+  "STU-014": {
+    "s": "partial",
+    "note": "Word by word for any verse (BSB interlinear, public domain): original word, transliteration, gloss, grammar, Strong's; tap for the STEPBible brief lexicon entry (CC BY 4.0) with tappable references. Every-occurrence search not yet built"
+  },
+  "STU-045": {
+    "s": "partial",
+    "note": "Connections lens: OpenBible.info cross references (CC BY 4.0) for any verse, ranked by reader votes, with verse text, tap to open. Visual web and Quotes/Parallels/Themes labels not yet built"
+  },
+  "BIB-021": {
+    "s": "built",
+    "note": "Arrows in Verse Compare move every translation to the next or previous verse together"
+  },
+  "BIB-022": {
+    "s": "partial",
+    "note": "Chapter Compare: pick up to three other versions; verse-by-verse stacked mode (default) or columns. Columns are one-up on a phone rather than two"
+  },
+  "BIB-023": {
+    "s": "partial",
+    "note": "Chapter arrows move every version together. Synced verse-by-verse scrolling between columns not yet built"
   },
   "GAM-002": {
     "s": "built",
