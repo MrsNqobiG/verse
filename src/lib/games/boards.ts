@@ -121,7 +121,7 @@ export function refugePlay(g0: Refuge, card: RCard, m: RMove | null): RResult {
   return { g, bumped, slid };
 }
 /** Seventy Times Seven (Matt 18:22): once a game, bring a piece back out of Camp onto your start square. */
-export function useGrace(g0: Refuge): Refuge | null {
+export function applyGrace(g0: Refuge): Refuge | null {
   const p = g0.turn, i = g0.pieces[p].indexOf(-1);
   if (!g0.grace[p] || i < 0 || !canLand(g0, p, 0)) return null;
   const g: Refuge = { ...g0, pieces: g0.pieces.map((x) => [...x]), grace: [...g0.grace] };

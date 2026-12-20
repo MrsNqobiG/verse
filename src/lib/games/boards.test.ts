@@ -68,7 +68,7 @@ describe('City of Refuge', () => {
   });
   it('Seventy Times Seven works once', () => {
     const camp: B.Refuge = { ...g0, pieces: [[-1, -1, -1, -1], [-1, -1, -1, -1]] };
-    const g = B.useGrace(camp)!; expect(g.pieces[0]).toContain(0); expect(B.useGrace(g)).toBeNull();
+    const g = B.applyGrace(camp)!; expect(g.pieces[0]).toContain(0); expect(B.applyGrace(g)).toBeNull();
   });
   it('Overboard has no moves', () => { expect(B.refugeMoves(g0, 'overboard')).toEqual([]); });
 });

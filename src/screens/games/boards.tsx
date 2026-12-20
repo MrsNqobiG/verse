@@ -167,7 +167,7 @@ export function CityOfRefuge({ onExit }: Props) {
     {!sorry && mine && <>
       {!card ? <div className="res-acts">
         <button className="btn-sunset lobby-btn" onClick={() => { setShown(null); draw(); }}>{solo ? 'Draw a card' : `${players[g.turn]}: draw a card`}</button>
-        {g.grace[g.turn] && g.pieces[g.turn].includes(-1) && <button className="btn-ghost" onClick={() => { const n = B.useGrace(g); if (n) { setG(n); setShown('seventy'); say(`${players[g.turn]} used Seventy Times Seven. A piece walks out of Camp.`); } }}>Seventy Times Seven</button>}
+        {g.grace[g.turn] && g.pieces[g.turn].includes(-1) && <button className="btn-ghost" onClick={() => { const n = B.applyGrace(g); if (n) { setG(n); setShown('seventy'); say(`${players[g.turn]} used Seventy Times Seven. A piece walks out of Camp.`); } }}>Seventy Times Seven</button>}
       </div> : <div className="glass ask-who">
         <p className="kicker">You drew {B.RCARD_NAME(card)}</p>
         <div className="moves">{moves.map((m, k) => <button key={k} className="chip" onClick={() => apply(g, card, m)}>{m.label}</button>)}</div>
