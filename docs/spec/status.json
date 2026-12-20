@@ -76,8 +76,8 @@
     "note": "Verse actions: copy, share, highlight, compare, listen"
   },
   "BIB-020": {
-    "s": "partial",
-    "note": "Verse Compare stacks the verse in every translation. Choosing and reordering versions there not yet built"
+    "s": "built",
+    "note": "Verse Compare stacks the verse in every translation, one arrow moves them all. Choose which versions show and their order: drag the grip, or Move earlier/later buttons with spoken results. Saved on the phone"
   },
   "BIB-031": {
     "s": "partial",
@@ -145,7 +145,7 @@
   },
   "STU-042": {
     "s": "partial",
-    "note": "Language lens: word-by-word Hebrew, Aramaic and Greek with morphology and lexicon for any verse, plus the hand-written word note where one exists. Manuscript differences and translation notes not yet built"
+    "note": "Word-by-word Hebrew, Aramaic and Greek with morphology and lexicon. Manuscript differences and translation choices: the BSB translators' own footnotes for the verse, split and sorted (Manuscripts, Translation choice, Quotation, Note), with links to other verses in the chapter that have manuscript notes. Versification and canon differences not yet built"
   },
   "STU-043": {
     "s": "overridden",
@@ -320,24 +320,24 @@
     "note": "Staff access to chat messages is case-scoped and every staff action is audited."
   },
   "STU-014": {
-    "s": "partial",
-    "note": "Word by word for any verse (BSB interlinear, public domain): original word, transliteration, gloss, grammar, Strong's; tap for the STEPBible brief lexicon entry (CC BY 4.0) with tappable references. Every-occurrence search not yet built"
+    "s": "built",
+    "note": "Word by word for any verse (BSB interlinear, public domain) with the STEPBible lexicon (CC BY 4.0). Every occurrence: an index of all 13,876 Strong's numbers built from the same interlinear and shipped with the app (works offline): how often, how it is translated, which books use it most, and every verse with its text, tap to open"
   },
   "STU-045": {
-    "s": "partial",
-    "note": "Connections lens: OpenBible.info cross references (CC BY 4.0) for any verse, ranked by reader votes, with verse text, tap to open. Visual web and Quotes/Parallels/Themes labels not yet built"
+    "s": "built",
+    "note": "Connections: OpenBible.info cross references (CC BY 4.0) as a web (this verse in the middle, line weight by reader votes) or a list. Labels come from the BSB footnotes on either end: Quotation, Fulfilment only when the quoting verse or the one before says 'fulfil', Parallel account (Gospels, Samuel/Kings with Chronicles), otherwise Shared theme. Filter by label. Every web node is a named button; the list is the spoken alternative (ACC-010)"
   },
   "BIB-021": {
     "s": "built",
     "note": "Arrows in Verse Compare move every translation to the next or previous verse together"
   },
   "BIB-022": {
-    "s": "partial",
-    "note": "Chapter Compare: pick up to three other versions; verse-by-verse stacked mode (default) or columns. Columns are one-up on a phone rather than two"
+    "s": "built",
+    "note": "Chapter Compare: up to three other versions, verse-by-verse stacked (default) or side by side. Side by side shows two columns on a phone (swipe for the rest) and all of them on a wide screen"
   },
   "BIB-023": {
-    "s": "partial",
-    "note": "Chapter arrows move every version together. Synced verse-by-verse scrolling between columns not yet built"
+    "s": "built",
+    "note": "Chapter arrows move every version together. Side by side is one row per verse in a single scroll area, so columns stay on the same verse while scrolling either way; the version names stay pinned at the top"
   },
   "CON-002": {
     "s": "built",
