@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normText } from '../bible';
-import { quoteOk, textOf } from './cite';
+import { quoteOk, textOf, versesOf } from './cite';
 import { FACTS, MYTHS, BLUFFS } from './content/facts';
 import * as all from './content';
 
@@ -66,4 +66,26 @@ describe('solo-game content', () => {
   });
   it('Book Order sections cover all 66 books', () => expect(SECTIONS.reduce((a, [, n]) => a + n, 0)).toBe(66));
   it('memory verses all load from the KJV', () => { for (const m of MEMORY) expect(textOf(m.ref).length, m.ref).toBeGreaterThan(5); });
+});
+
+describe('card and board game content', () => {
+  const names = (s: string) => s.split(/\s+/).filter((w) => /^[A-Z]/.test(w) && w !== 'The');
+  const said = (ref: string) => normText(versesOf(ref).join(' '));
+  it('both people in a pair are named in their verse', () => {
+    for (const p of all.PAIRS) for (const n of [p.a, p.b]) for (const w of names(n)) expect(said(p.ref), `${n} in ${p.ref}`).toContain(normText(w));
+  });
+  it('every person card is named in its verse, and book sets are real books', () => {
+    const books = BOOKS.map(([b]) => b);
+    for (const set of [...all.FISH_SETS, ...all.FAMILIES]) for (const card of set.cards) {
+      if (books.includes(card) && ['gospels', 'law', 'prophets'].includes(set.id)) continue;
+      for (const w of names(card)) expect(said(set.ref), `${card} in ${set.ref}`).toContain(normText(w));
+    }
+    for (const id of ['gospels', 'law', 'prophets']) for (const b of all.FISH_SETS.find((s) => s.id === id)!.cards) expect(books).toContain(b);
+  });
+  it('the board is sane: climbs go up, falls go down, nothing shares a square', () => {
+    for (const j of all.CLIMBS) expect(j.to).toBeGreaterThan(j.from);
+    for (const j of all.FALLS) expect(j.to).toBeLessThan(j.from);
+    const starts = [...all.CLIMBS, ...all.FALLS].map((j) => j.from).concat(all.VIPER.square);
+    expect(new Set(starts).size).toBe(starts.length);
+  });
 });
