@@ -138,3 +138,21 @@ input[type=range] { width: 100%; min-height: 44px; accent-color: var(--verse-gol
 .spy-card small { font: 500 10px var(--font-body); opacity: .85; }
 .spy-card.gold { border-color: #F7B267; } .spy-card.violet { border-color: #b99be0; } .spy-card.jericho { border-color: #FF8C8C; border-style: dashed; } .spy-card.camp { border-color: rgba(250,248,255,.3); border-style: dotted; }
 .spy-card.open.gold { background: rgba(247,178,103,.35); } .spy-card.open.violet { background: rgba(122,77,159,.55); } .spy-card.open.camp { background: rgba(8,10,30,.6); } .spy-card.open.jericho { background: rgba(160,40,40,.6); }
+
+/* Spell or Sink: night sea, champagne moon (the deep-space look the user chose, 20 Dec 2026) */
+.spell { display: flex; flex-direction: column; gap: 12px; }
+.sea { width: 100%; height: auto; border-radius: 22px; border: 1px solid rgba(247,178,103,.22); box-shadow: 0 18px 40px rgba(5,10,26,.55); }
+.sea .peter { transition: transform .6s cubic-bezier(.3,1.4,.5,1); }
+.sea .peter.still { transition: none; }
+@keyframes sea-swell { 50% { transform: translateX(-20px); } }
+.sea .wave { animation: sea-swell 6s ease-in-out infinite; }
+.spell-word { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin: 4px 0; }
+.sl-word { display: flex; gap: 4px; }
+.sl-tile { width: 26px; height: 36px; display: grid; place-items: center; border-bottom: 2px solid #F7B267; font: 700 20px var(--font-brand); color: #E6E8FF; }
+.sl-punct { font: 700 20px var(--font-brand); color: #E6E8FF; align-self: flex-end; }
+.spell-hint { margin: 0; text-align: center; font: italic 400 16px/1.5 var(--font-scripture-serif); color: var(--verse-mist); }
+.spell-whole { display: flex; gap: 8px; align-items: center; }
+.spell-whole .lobby-in { flex: 1; min-width: 0; }
+.turn-line { margin: 0; text-align: center; color: var(--verse-lavender-grey); }
+.vkey:disabled { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .sea .wave { animation: none; } .sea .peter { transition: none; } }

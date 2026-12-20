@@ -3,3 +3,4 @@ export * from './facts';
 export * from './text';
 export * from './lines';
 export * from './party';
+export * from './spell';

@@ -2,7 +2,7 @@
 // Names are working titles: every game name is LEGAL_REVIEW (GAM-010) and none uses a trademarked title or look.
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser } from 'lucide-react';
+import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser, Waves } from 'lucide-react';
 import '../../styles/games.css';
 
 type Props = { onExit: () => void };
@@ -14,6 +14,7 @@ const from = <K extends string>(load: () => Promise<Record<K, ComponentType<Prop
 const solo = () => import('./solo');
 const party = () => import('./party');
 const party2 = () => import('./party2');
+const spell = () => import('./spell');
 
 export const GAMES: GameDef[] = [
   { id: 'versle', gam: 'GAM-060', title: 'Versle', blurb: "Today's five-letter Bible word", kind: 'daily', icon: CalendarDays, C: from(solo, 'Versle') },
@@ -25,6 +26,7 @@ export const GAMES: GameDef[] = [
   { id: 'book-order', gam: 'GAM-063', title: 'Book Order', blurb: 'Genesis to Revelation, in order', kind: 'solo', icon: ListOrdered, C: from(solo, 'BookOrder') },
   { id: 'timeline', gam: 'GAM-069', title: 'Timeline Sort', blurb: 'What happened first?', kind: 'solo', icon: Shuffle, C: from(solo, 'TimelineSort') },
   { id: 'spot-diff', gam: 'GAM-067', title: 'Spot the Difference', blurb: 'One verse, three translations', kind: 'solo', icon: Search, C: from(solo, 'SpotDifference') },
+  { id: 'spell', gam: 'Spell or Sink', title: 'Spell or Sink', blurb: 'Spell it before Peter sinks. Solo or together', kind: 'solo', icon: Waves, C: from(spell, 'SpellOrSink') },
   { id: 'nhie', gam: 'GAM-042', title: 'Never Have I Ever', blurb: 'Lamps of oil, stories not confessions', kind: 'party', icon: Lamp, C: from(party, 'NeverHaveI') },
   { id: 'two-truths', gam: 'GAM-043', title: 'Two Truths and a Lie', blurb: 'Obscure Bible facts, plus Bluff Mode', kind: 'party', icon: Scale, C: from(party, 'TwoTruths') },
   { id: 'most-likely', gam: 'GAM-044', title: 'Most Likely To', blurb: 'Church edition, affectionate only', kind: 'party', icon: Users, C: from(party, 'MostLikely') },
