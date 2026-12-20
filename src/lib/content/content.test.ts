@@ -72,6 +72,9 @@ describe('podcast feeds (MED-030)', () => {
   it('strips markup and shortens long text', () => {
     expect(plain('<a href="x">Hi</a>&nbsp;there&#x21;')).toBe('Hi there!');
     expect(plain('abcdefghij', 5)).toBe('abcd…');
+    const long = plain('<![CDATA[<p>Hello <a href="https://x.org">world</a>. ' + 'More notes here. '.repeat(1000) + ']]>', 400);
+    expect(long.startsWith('Hello world. More notes')).toBe(true);
+    expect(long.length).toBe(400);
   });
 
   it('stays fast on a hostile feed full of openings that never close', () => {
