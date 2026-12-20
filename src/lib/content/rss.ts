@@ -7,7 +7,8 @@ export type Feed = { title: string; by: string; image: string; link: string; sum
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 /** Strips CDATA, tags and entities, and squeezes whitespace. */
 export function plain(s: string, max = 600): string {
-  const t = s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+  // Only the start can survive the cut, so the regexes below never see more than a few kilobytes of a hostile feed.
+  const t = s.slice(0, max * 8 + 200).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]*>/g, ' ')
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
@@ -17,8 +18,31 @@ export function plain(s: string, max = 600): string {
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
 const safe = (u: string) => { const t = plain(u, 2000); return /^https:\/\/[^\s"'<>]+$/i.test(t) ? t : ''; };
-const tag = (xml: string, name: string) => xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i'))?.[1] ?? '';
-const attr = (xml: string, name: string, a: string) => xml.match(new RegExp(`<${name}\\s[^>]*?${a}\\s*=\\s*["']([^"']*)["']`, 'i'))?.[1] ?? '';
+// Elements are found with indexOf, not lazy regexes: a feed full of openings with no closings stays linear.
+const isEnd = (c: string | undefined) => c === undefined || c === '>' || c === '/' || /\s/.test(c);
+/** Index of the first `<name` opening at or after from, or -1. lower is xml lower-cased once by the caller. */
+function opening(lower: string, name: string, from: number): number {
+  const needle = '<' + name.toLowerCase();
+  for (let i = lower.indexOf(needle, from); i !== -1; i = lower.indexOf(needle, i + 1)) if (isEnd(lower[i + needle.length])) return i;
+  return -1;
+}
+/** Inner text of the first <name>…</name>, or ''. */
+function tag(xml: string, name: string, lower = xml.toLowerCase()): string {
+  const i = opening(lower, name, 0);
+  if (i === -1) return '';
+  const open = lower.indexOf('>', i);
+  if (open === -1 || lower[open - 1] === '/') return '';
+  const close = lower.indexOf('</' + name.toLowerCase() + '>', open);
+  return close === -1 ? '' : xml.slice(open + 1, close);
+}
+/** An attribute of the first <name …> opening, read from that opening only (at most 4 KB). */
+function attr(xml: string, name: string, a: string, lower = xml.toLowerCase()): string {
+  const i = opening(lower, name, 0);
+  if (i === -1) return '';
+  const end = lower.indexOf('>', i);
+  const head = xml.slice(i, end === -1 ? i + 4096 : Math.min(end, i + 4096));
+  return head.match(new RegExp(`\\s${a}\\s*=\\s*["']([^"']*)["']`, 'i'))?.[1] ?? '';
+}
 
 /** "1:02:03", "62:03" or "3723" seconds. */
 export function seconds(d: string): number {
@@ -30,10 +54,15 @@ export function seconds(d: string): number {
 
 export function parseFeed(xml: string, max = 50): Feed | null {
   if (!/<rss[\s>]/i.test(xml) || !/<channel[\s>]/i.test(xml)) return null;
-  const head = xml.split(/<item[\s>]/i)[0];
+  const lower = xml.toLowerCase();
+  const first = opening(lower, 'item', 0);
+  const head = first === -1 ? xml : xml.slice(0, first);
   const episodes: Episode[] = [];
-  for (const m of xml.matchAll(/<item[\s>]([\s\S]*?)<\/item>/gi)) {
-    const it = m[1];
+  for (let at = first; at !== -1 && episodes.length < max;) {
+    const close = lower.indexOf('</item>', at);
+    if (close === -1) break; // a cut-off last item is dropped
+    const it = xml.slice(at, close);
+    at = opening(lower, 'item', close);
     const audio = safe(attr(it, 'enclosure', 'url'));
     if (!audio) continue; // an item with nothing to play isn't an episode
     const date = Date.parse(plain(tag(it, 'pubDate')));
@@ -43,7 +72,6 @@ export function parseFeed(xml: string, max = 50): Feed | null {
       seconds: seconds(plain(tag(it, 'itunes:duration'), 20)), link: safe(tag(it, 'link')),
       summary: plain(tag(it, 'itunes:summary') || tag(it, 'description'), 400),
     });
-    if (episodes.length >= max) break;
   }
   return {
     title: plain(tag(head, 'title'), 200), by: plain(tag(head, 'itunes:author'), 120),

@@ -9,7 +9,7 @@ import { useAccount } from '../lib/useAccount';
 import { PAINTINGS, VIDEOS, img, thumb, type Painting } from '../lib/media';
 import { GENRES, SEED, listMedia, matches, type Item } from '../lib/content/catalog';
 import { parseLink, thumbUrl, PLATFORM_NAME, type Embed } from '../lib/content/embeds';
-import { listChurches, type Church } from '../lib/connect/network';
+import { listChurches, safeLink, type Church } from '../lib/connect/network';
 import { countryName } from '../lib/connect/countries';
 import { PlayerSheet, type Playing } from './content/Player';
 import { Podcasts } from './content/Podcasts';
@@ -35,7 +35,7 @@ export default function Content() {
   const [q, setQ] = useState('');
   const [genre, setGenre] = useState('');
   useEffect(() => { listMedia().then((m) => setItems([...m, ...SEED.filter((s) => !m.some((x) => x.key === s.key))])).catch(() => {}); }, []); // offline: the built-in picks still show
-  useEffect(() => { if (user) listChurches(user.uid).then((c) => setChurches(c.filter((x) => x.verified && x.stream))).catch(() => {}); }, [user?.uid]);
+  useEffect(() => { if (user) listChurches(user.uid).then((c) => setChurches(c.filter((x) => x.verified && safeLink(x.stream)))).catch(() => {}); }, [user?.uid]);
 
   const show = (t: Tab) => tab === 'FOR YOU' || tab === t;
   const play = (embed: Embed, title: string, by: string) => { tap(); setPlaying({ embed, title, by }); };
@@ -80,7 +80,7 @@ export default function Content() {
                   <span className="film-img" style={thumbUrl(e) ? { backgroundImage: `url(${thumbUrl(e)})` } : undefined}><ChurchIcon size={20} /></span>
                   <b>{c.name}</b><span>{c.times || [c.city, countryName(c.cc)].filter(Boolean).join(', ')}</span>
                 </button>
-              : <a key={c.id} className="film" href={c.stream} target="_blank" rel="noopener noreferrer">
+              : <a key={c.id} className="film" href={safeLink(c.stream)} target="_blank" rel="noopener noreferrer">
                   <span className="film-img"><ExternalLink size={20} /></span><b>{c.name}</b><span>Opens the church's stream</span>
                 </a>; })}
           </Rail>}
