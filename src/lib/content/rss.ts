@@ -8,7 +8,7 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 /** Strips CDATA, tags and entities, and squeezes whitespace. */
 export function plain(s: string, max = 600): string {
   // Only the start can survive the cut, so the regexes below never see more than a few kilobytes of a hostile feed.
-  const t = s.slice(0, max * 8 + 200).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+  const t = s.slice(0, max * 8 + 200).replace(/<!\[CDATA\[|\]\]>/g, '')
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]*>/g, ' ')
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
