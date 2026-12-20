@@ -1,12 +1,12 @@
 # M7 Content
 
-1 mockup, 42 not built
+6 partial, 36 not built, 1 built
 
 Sections: [[8.1 Watch]] · [[8.2 Shorts]] · [[8.3 Music]] · [[8.4 Podcasts]] · [[8.5 Gallery]] · [[8.6 Creators]] · [[8.7 Parties (all online)]] · [[8.8 Feed and engagement]]
 
-- [[MED-001]] (mockup) Live now and on demand (sermons, series, conferences, testimonies) via official YouTube/Facebook embeds.
-- [[MED-002]] (not built) Church channels link their existing YouTube/Facebook streams; live status detected via provider APIs where fre…
-- [[MED-003]] (not built) Search by church, preacher, theme, Bible verse, Bible book.
+- [[MED-001]] (partial) Live now and on demand (sermons, series, conferences, testimonies) via official YouTube/Facebook embeds.
+- [[MED-002]] (partial) Church channels link their existing YouTube/Facebook streams; live status detected via provider APIs where fre…
+- [[MED-003]] (partial) Search by church, preacher, theme, Bible verse, Bible book.
 - [[MED-004]] (not built) Automatic verse tagging of sermons using captions/transcripts and the Shazam detector (BIB-036).
 - [[MED-005]] (not built) Follow churches; service-time reminders; moderated live chat; reactions.
 - [[MED-006]] (not built) Big-screen / cast support.
@@ -17,11 +17,11 @@ Sections: [[8.1 Watch]] · [[8.2 Shorts]] · [[8.3 Music]] · [[8.4 Podcasts]] �
 - [[MED-014]] (not built) For You and Following feeds; video replies; reactions, comments, shares, saves.
 - [[MED-015]] (not built) Rights: churches can opt in ("our messages may be clipped"); takedown on request (LEG-015); small source credi…
 - [[MED-016]] (not built) DMs with safety rules (SAFE-004).
-- [[MED-020]] (not built) Official embedded players: YouTube Music (default, plays full tracks, syncs for parties) and Spotify (may play…
-- [[MED-021]] (not built) Christian music discovery hub: curated playlists, browse by theme, genre (gospel, worship, amapiano gospel, hi…
+- [[MED-020]] (partial) Official embedded players: YouTube Music (default, plays full tracks, syncs for parties) and Spotify (may play…
+- [[MED-021]] (partial) Christian music discovery hub: curated playlists, browse by theme, genre (gospel, worship, amapiano gospel, hi…
 - [[MED-022]] (not built) In-app play/open/share/dwell data drives recommendations (with consent).
-- [[MED-023]] (not built) Follow provider terms: no downloading, no ad removal, no audio extraction.
-- [[MED-030]] (not built) RSS-based podcast directory and player; follow, queue, share, chapters where available; discovery by theme.
+- [[MED-023]] (built) Follow provider terms: no downloading, no ad removal, no audio extraction.
+- [[MED-030]] (partial) RSS-based podcast directory and player; follow, queue, share, chapters where available; discovery by theme.
 - [[MED-040]] (not built) Open to anyone. Still art, photography, fashion, sculpture, anything that uploads as an image.
 - [[MED-041]] (not built) Organised by theme (biblical scenes, worship, creation, lament, hope, grace, the cross, Christmas, Easter, lif…
 - [[MED-042]] (not built) Viewer filters: Traditional and Experimental lanes.
