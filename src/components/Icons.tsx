@@ -1,3 +1,4 @@
+import { APP_NAME } from '../lib/brand';
 // 1.5px-stroke line icons (design direction §6: zero emoji in UI chrome). All decorative: aria-hidden.
 const P: Record<string, string> = {
   home: 'M3.5 10.2 12 3.5l8.5 6.7V20a.8.8 0 0 1-.8.8H15v-6H9v6H4.3a.8.8 0 0 1-.8-.8z',
@@ -43,16 +44,14 @@ export function Mark({ w = 64, stroke = BRAND_ORANGE }: { w?: number; stroke?: s
   );
 }
 
-/** The VERSE wordmark as drawn letters, with the open Λ from the brand kit. */
+/** The GABR wordmark as drawn letters (app renamed Gabr, 20 Dec 2026; LEGAL_REVIEW). The A is the open Λ from the brand kit. */
 export function Wordmark({ h = 24, color = 'currentColor', weight = 5.5 }: { h?: number; color?: string; weight?: number }) {
-  // VERSE (renamed 2026-12-15; before that Hark, and Gab, which clashed with the gab.com trademark). The V mirrors the open Λ from the brand kit.
   return (
-    <svg height={h} width={h * (360 / 70)} viewBox="141 287 360 70" fill="none" stroke={color} strokeWidth={weight} strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Verse">
-      <path d="M150 292L173 352L196 292" />
-      <path d="M268 292L232 292L232 352L268 352M232 322L262 322" />
-      <path d="M304 352L304 292L325 292A15 15 0 0 1 325 322L304 322M321 322L344 352" />
-      <path d="M418 301A18 13 0 0 0 400 292A18 15 0 0 0 400 322A19 15 0 0 1 400 352A19 13 0 0 1 381 343" />
-      <path d="M492 292L456 292L456 352L492 352M456 322L486 322" />
+    <svg height={h} width={h * (272 / 70)} viewBox="141 287 272 70" fill="none" stroke={color} strokeWidth={weight} strokeLinecap="round" strokeLinejoin="round" role="img" aria-label={APP_NAME}>
+      <path d="M196 300A27 29 0 1 0 199 336L199 324L180 324" />
+      <path d="M222 352L245 292L268 352" />
+      <path d="M300 352L300 292L318 292A14 14 0 0 1 318 320L300 320M318 320A16 16 0 0 1 318 352L300 352" />
+      <path d="M362 352L362 292L383 292A15 15 0 0 1 383 322L362 322M379 322L402 352" />
     </svg>
   );
 }
@@ -60,7 +59,7 @@ export function Wordmark({ h = 24, color = 'currentColor', weight = 5.5 }: { h?:
 /** Mark and wordmark together, side by side or stacked. */
 export function Logo({ layout = 'inline', size = 24, color = BRAND_ORANGE, markStroke }: { layout?: 'inline' | 'stacked'; size?: number; color?: string; markStroke?: string }) {
   return (
-    <span className={`logo logo-${layout}`} role="img" aria-label="Verse">
+    <span className={`logo logo-${layout}`} role="img" aria-label={APP_NAME}>
       <Mark w={size * (layout === 'stacked' ? 1.2 : 1.1)} stroke={markStroke} />
       <Wordmark h={size * (layout === 'stacked' ? 0.62 : 0.78)} color={color} />
     </span>

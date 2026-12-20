@@ -2,6 +2,14 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 20 Dec 2026: Spell or Sink, and the look
+- The user asked for **Spell or Sink**, a solo and multiplayer Christian spelling game. It has no spec ID; it lives in the games shelf as a solo game with a pass-the-phone mode. Online play comes with the Firestore rooms (GAM-001/005). The name is LEGAL_REVIEW.
+- How it plays: Peter walks on the water (Matthew 14:29); each wrong letter sinks him a step, and at six Jesus catches him (Matthew 14:31). Words come only from verse-checked lists, and each phrase must sit in its cited verse.
+- The look: the user picked the reference board's galaxy sheet ("lean more stellara"). They want real renders from 21st.dev, not drawn scenes, starting with the Milky Way component (Hyperiux Vault, 21st id 27009; licence LEGAL_REVIEW). The quality bar is above the RAAYL preview site: "it needs to be cool".
+
+## 20 Dec 2026: Name
+- The app is now **Gabr** (the user: "app name is Gabr"), replacing Verse. Game copy reads the name from `src/lib/brand.ts`. The app-wide rename (UI, wordmark, storage keys, events, CSS names) is still to do; LEGAL_REVIEW for the trademark search.
+
 ## 18 Dec 2026: Partner chat (STU-100, STU-104, SAFE-004, LEG-004)
 - **No voice notes for now** (changes STU-104). Firebase file storage needs the pay-as-you-go plan. **Reminder for later:** bring voice notes back once the owner turns on pay-as-you-go (ARC-004, COST_FLAG). Text chat beside every voice feature stays required (ACC-015).
 - **Invite links only** (STU-106). Partners (1 on 1) and Circles (3 to 12) are started by link between people who know each other. No matching with strangers yet.

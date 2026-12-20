@@ -13,6 +13,7 @@ import { notify } from '../ui/kit';
 import { prepareNatural } from '../lib/naturalVoice';
 import { announceVoice, canHear, setVoice, voiceActive } from '../lib/a11y';
 import { NARRATORS } from '../lib/bible';
+import { SKY_MOTIONS, type SkyMotion } from '../ui/sky/Sky';
 
 type A11y = { dwell: boolean; big: boolean; theme: 'auto' | 'dark' | 'light' | 'sepia' };
 const THEMES: [A11y['theme'], string][] = [['auto', 'Automatic'], ['dark', 'Twilight'], ['light', 'Cloudlight'], ['sepia', 'Parchment']];
@@ -32,6 +33,7 @@ export default function You() {
   useEffect(() => { const on = (e: Event) => setVoiceOn((e as CustomEvent<boolean>).detail); window.addEventListener('verse-voice-state', on); return () => window.removeEventListener('verse-voice-state', on); }, []);
   const toggleVoice = (on: boolean) => { if (!setVoice(on, go, announceVoice)) notify('Voice control needs speech recognition. Try Chrome, Edge or Safari.'); };
   const [a11y, setA11y] = usePersist<A11y>('a11y', { dwell: false, big: false, theme: 'auto' });
+  const [sky, setSky] = usePersist<SkyMotion>('sky', 'full');
   const [consents, setConsents] = usePersist<Consents>('consents', CONSENT_DEFAULTS);
   const [sound, setSound] = useState(getSoundPrefs);
   const [confirm, setConfirm] = useState(false);
@@ -134,6 +136,10 @@ export default function You() {
       <div className="set-row col"><div className="set-label">Theme</div>
         <div className="seg" role="radiogroup" aria-label="Theme">{THEMES.map(([t, l]) =>
           <button key={t} role="radio" aria-checked={a11y.theme === t} onClick={() => setA11y({ ...a11y, theme: t })}>{l}</button>)}</div></div>
+      <div className="set-row col"><div className="set-label">The sky</div>
+        <p className="set-hint">The galaxy behind every screen. Reduced holds it still. Static swaps it for a painted sky and saves battery.</p>
+        <div className="seg" role="radiogroup" aria-label="Sky motion">{SKY_MOTIONS.map(([m, l]) =>
+          <button key={m} role="radio" aria-checked={sky === m} onClick={() => setSky(m)}>{l}</button>)}</div></div>
       <Toggle label="Larger text" hint="Makes reading text bigger across the app." on={a11y.big} set={(big) => setA11y({ ...a11y, big })} />
       <Toggle label="Voice control" hint={canHear() ? 'Say “open Bible”, “go to Study” or “sounds off”. Listens only while this is on.' : 'Needs speech recognition, which this browser doesn’t have. Try Chrome, Edge or Safari.'} on={voiceOn} set={toggleVoice} disabled={!canHear()} />
       <Toggle label="Dwell to click" hint="Rest the pointer on a button to press it. Helps if tapping is hard." on={a11y.dwell} set={(dwell) => setA11y({ ...a11y, dwell })} />
