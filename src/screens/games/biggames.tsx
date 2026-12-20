@@ -193,7 +193,7 @@ export function ArmourOfGod({ onExit }: Props) {
     {region}
     <ul className="armour" aria-label="Armour so far">{players.map((p, i) => <li key={p} aria-current={i === g.turn ? 'true' : undefined}>
       <span className="armour-n">{p}</span>
-      <span className="armour-ps">{G.ARMOUR.map((a) => <i key={a.id} className={g.pieces[i].includes(a.id) ? 'on' : ''} title={a.name} aria-label={`${a.name}${g.pieces[i].includes(a.id) ? ', earned' : ''}`} />)}</span></li>)}</ul>
+      <span className="armour-ps">{G.ARMOUR.map((a) => <i key={a.id} role="img" className={g.pieces[i].includes(a.id) ? "on" : ""} title={a.name} aria-label={`${a.name}${g.pieces[i].includes(a.id) ? ', earned' : ''}`} />)}</span></li>)}</ul>
     {!topic ? <LotDraw lots={lots} values={[1, 2, 3, 4, 5, 6]} who={players[g.turn]} label={`${players.length === 1 ? 'Your' : `${players[g.turn]}'s`} turn: draw a lot`}
       render={(v) => <span>{piece(G.ARMOUR[v - 1].id).name}</span>} onResult={(v) => { const t = G.ARMOUR[v - 1].id; window.setTimeout(() => setTopic(t), 700); say(`${G.TOPIC_NAME[t]} for the ${piece(t).name}.`); }} />
       : q && <>
