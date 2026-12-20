@@ -24,10 +24,6 @@ function Sea({ misses, caught }: { misses: number; caught: boolean }) {
       <radialGradient id="moon" cx="78%" cy="18%" r="45%"><stop offset="0" stopColor="#F7B267" stopOpacity=".55" /><stop offset="1" stopColor="#F7B267" stopOpacity="0" /></radialGradient>
       <linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0B1B3F" /><stop offset="1" stopColor="#050A1A" /></linearGradient>
     </defs>
-    <rect width="320" height="170" fill="#050A1A" />
-    <rect width="320" height="170" fill="url(#neb2)" />
-    <rect width="320" height="170" fill="url(#neb1)" />
-    <ellipse cx="96" cy="46" rx="70" ry="14" transform="rotate(-14 96 46)" fill="#E6E8FF" opacity=".08" />
     <rect width="320" height="170" fill="url(#moon)" />
     {[[22, 18], [60, 40], [104, 14], [148, 34], [196, 12], [232, 44], [290, 70], [40, 74], [126, 66], [270, 26]].map(([x, yy], i) => <circle key={i} cx={x} cy={yy} r={i % 3 ? 1 : 1.6} fill="#E6E8FF" opacity={i % 2 ? 0.6 : 0.9} />)}
     <circle cx="250" cy="34" r="11" fill="#F7B267" opacity=".9" />

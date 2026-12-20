@@ -334,3 +334,17 @@ img { display: block; max-width: 100%; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch span { transition: none; } }
 @media (max-width: 1023px) { .top-actions .avatar, .avatar-btn .avatar { width: 13cqw; height: 13cqw; max-width: 52px; max-height: 52px; } }
 .link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; min-height: 24px; }
+
+/* The live sky behind every screen (user direction, 20 Dec 2026). Pages sit on a translucent veil over it. */
+body { background: #050A1A; }
+.cosmos { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: #050A1A; }
+.cosmos-poster { position: absolute; inset: 0; background:
+  radial-gradient(60% 38% at 30% 34%, rgba(247,178,103,.22), transparent 60%),
+  radial-gradient(80% 50% at 34% 36%, rgba(122,77,159,.55), transparent 65%),
+  radial-gradient(70% 60% at 85% 10%, rgba(75,46,131,.5), transparent 70%),
+  radial-gradient(90% 70% at 10% 100%, rgba(11,27,63,.9), transparent 70%), #050A1A; }
+.cosmos-live { position: absolute; inset: 0; animation: cosmos-in 1.6s ease both; }
+@keyframes cosmos-in { from { opacity: 0; } }
+.cosmos-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,10,26,.15) 0%, rgba(5,10,26,.35) 55%, rgba(5,10,26,.7) 100%); }
+.bg-twilight { background: linear-gradient(180deg, rgba(5,10,26,.25) 0%, rgba(11,16,48,.45) 60%, rgba(5,10,26,.65) 100%); }
+@media (prefers-reduced-motion: reduce) { .cosmos-live { animation: none; } }

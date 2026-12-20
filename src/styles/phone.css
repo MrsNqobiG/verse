@@ -254,7 +254,7 @@
 
 /* ----- Connect header, Play hub (set-2/04) and Prayer Wall (set-1/04) ----- */
 @media (max-width: 1023px) {
-  .playpg.frame, .wall.frame { padding: 0; background: #0f1428; }
+  .playpg.frame, .wall.frame { padding: 0; background: transparent; }
   .playpg > .backdrop, .wall > .backdrop { position: absolute; inset: 0 0 auto 0; aspect-ratio: 1530 / 2720; background: 0 0 / 100% auto no-repeat; z-index: 0; }
   .playpg > .backdrop { background-image: url(/img/bg-play.webp); }
   .wall > .backdrop { background-image: url(/img/bg-connect.webp); }
