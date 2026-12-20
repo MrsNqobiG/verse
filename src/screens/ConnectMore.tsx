@@ -78,7 +78,7 @@ export function ChurchFinder() {
           <button className="btn-ghost danger" style={{ minHeight: 44, padding: '0 14px', marginTop: 0 }} onClick={async () => { if (window.confirm('Remove this listing?')) { await deleteChurch(x.id).catch(() => notify(OFFLINE)); load(); } }}>Remove</button>
         </div>
       </div>)}
-      {!ready.profile ? <AgeSetup uid={ready.uid} onDone={ready.setProfile} /> : ready.canPost && <button className="btn-sunset block" onClick={() => setEditing({ c: BLANK })}>List your church</button>}
+      {!ready.profile ? <AgeSetup uid={ready.uid} onDone={ready.setProfile} /> : ready.adult ? <button className="btn-sunset block" onClick={() => setEditing({ c: BLANK })}>List your church</button> : !ready.paused && <p className="set-hint">Listing a church is for adults who help run it.</p>}
       <p className="row-sub">Listing a church makes you its admin on Verse (the claim). The Verse team checks each listing and every edit before it shows.</p>
     </>}
   </div></div>;
@@ -155,7 +155,7 @@ export function PartnerNetwork() {
           <button className="btn-ghost" onClick={() => setForm(mine)}>Edit</button>
           <button className="btn-ghost danger" style={{ marginTop: 0 }} onClick={async () => { if (window.confirm('Withdraw your application?')) { await withdrawApp(ready.uid).catch(() => notify(OFFLINE)); setMine(null); } }}>Withdraw</button>
         </div>}
-      </section> : !ready.profile ? <AgeSetup uid={ready.uid} onDone={ready.setProfile} /> : ready.canPost && <button className="btn-sunset block" onClick={() => setForm(EMPTY_APP)}>Apply as an organisation</button>}
+      </section> : !ready.profile ? <AgeSetup uid={ready.uid} onDone={ready.setProfile} /> : ready.adult ? <button className="btn-sunset block" onClick={() => setForm(EMPTY_APP)}>Apply as an organisation</button> : !ready.paused && <p className="set-hint">Applying is for adults who can speak for the organisation.</p>}
       <button className="btn-ghost block" style={{ minHeight: 48 }} onClick={invite}><Share2 size={16} aria-hidden="true" />Invite an organisation you trust</button>
       <Head icon={BadgeCheck} title="Verified Partners" />
       {orgs === null ? <p className="hint" role="status">Loading…</p> : active.length === 0 ? <p className="empty-card">No verified partners yet. The first ones will show here.</p>

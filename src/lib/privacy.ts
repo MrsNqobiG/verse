@@ -6,7 +6,7 @@ export const CONSENT_COPY: Record<keyof Consents, [string, string]> = {
   reminders: ['Gentle reminders', 'A daily nudge for your reading or check-in. You choose the time.'],
   crashReports: ['Send crash reports', 'If the app breaks, send a technical report with no name, messages or prayers in it.'],
   chat: ['Partner chat', 'Chat with Partners and Circles you invite. Messages are stored in Johannesburg so your group can read them. Chat is for adults: your birth month and year are kept privately to check you are 18 or older. Needs you to sign in.'],
-  community: ['Prayer Wall and Verse Drop', 'Post and pray on the shared Prayer Wall, answer Verse Drops and sign up for the Prayer Room. Posts are stored in Johannesburg and seen by other signed-in people; you choose whether your name and town show. Posting is for adults. Needs you to sign in.'],
+  community: ['Prayer Wall and Verse Drop', 'Post and pray on the shared Prayer Wall, answer Verse Drops and sign up for the Prayer Room. Posts are stored in Johannesburg and seen by other signed-in people; you choose whether your name and town show. Posting is for 13 and up. Needs you to sign in.'],
   sync: ['Back up and sync', 'Keep your highlights, notes, plans and settings safe and on all your devices. Stored privately in Johannesburg, South Africa. Needs you to sign in.'],
 };
 

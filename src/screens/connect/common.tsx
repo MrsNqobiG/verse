@@ -6,7 +6,8 @@ import { usePersist } from '../../lib/store';
 import { useAccount } from '../../lib/useAccount';
 import { cloudConfigured } from '../../lib/cloud';
 import { CONSENT_DEFAULTS, type Consents } from '../../lib/privacy';
-import { ADULT, REPORT_REASONS, URGENT_REASONS, ageOn, createProfile, getProfile, isAdult, mySanction, blocks, type Profile } from '../../lib/chat';
+import { REPORT_REASONS, URGENT_REASONS, ageOn, mySanction, blocks } from '../../lib/chat';
+import { MIN_AGE, createMember, getMember, type Member } from '../../lib/connect/member';
 import { reportPost } from '../../lib/connect/cloud';
 import { countriesByName } from '../../lib/connect/countries';
 import { NO_PLACE, type Place } from '../../lib/connect/wall';
@@ -24,18 +25,18 @@ export function usePlace() {
 
 export type Community =
   | { state: 'off' | 'loading' | 'sign-in' | 'consent' }
-  | { state: 'ready'; uid: string; profile: Profile | null; canPost: boolean; paused: boolean; setProfile: (p: Profile) => void };
+  | { state: 'ready'; uid: string; profile: Member | null; canPost: boolean; adult: boolean; paused: boolean; setProfile: (p: Member) => void };
 
-/** Reading needs sign-in and the Prayer Wall consent (off by default, POPIA s.11). Posting also needs an adult profile. */
+/** Reading needs sign-in and the Prayer Wall consent (off by default, POPIA s.11). Posting needs 13 or older; partner and church listings need 18. */
 export function useCommunity(): Community {
   const user = useAccount();
   const [consents] = usePersist<Consents>('consents', CONSENT_DEFAULTS);
-  const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
+  const [profile, setProfile] = useState<Member | null | undefined>(undefined);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     if (!user || !consents.community) return;
     let live = true;
-    getProfile(user.uid).then((p) => live && setProfile(p)).catch(() => live && setProfile(null));
+    getMember(user.uid).then((p) => live && setProfile(p)).catch(() => live && setProfile(null));
     mySanction(user.uid).then((s) => live && setPaused(blocks(s))).catch(() => {});
     return () => { live = false; };
   }, [user, consents.community]);
@@ -44,7 +45,7 @@ export function useCommunity(): Community {
   if (!user) return { state: 'sign-in' };
   if (!consents.community) return { state: 'consent' };
   if (profile === undefined) return { state: 'loading' };
-  return { state: 'ready', uid: user.uid, profile, canPost: !!profile && isAdult(profile) && !paused, paused, setProfile };
+  return { state: 'ready', uid: user.uid, profile, canPost: !!profile && ageOn(profile) >= MIN_AGE && !paused, adult: !!profile?.adult && !paused, paused, setProfile };
 }
 
 /** What to show until the person can read. */
@@ -59,7 +60,7 @@ export function CommunityGate({ c, what }: { c: Community; what: string }) {
       <li>Requests are anonymous unless you choose to show your first name.</li>
       <li>People see how many prayed and from which countries. Never who.</li>
       <li>Posts are stored in Johannesburg. You can delete yours any time.</li>
-      <li>Posting is for adults, 18 and up. Reading is for everyone signed in.</li>
+      <li>Posting is for 13 and up. Reading is for everyone signed in.</li>
     </ul>
     {c.state === 'sign-in'
       ? <button className="btn-sunset block" onClick={() => go('/you')}>Sign in to join in</button>
@@ -68,28 +69,28 @@ export function CommunityGate({ c, what }: { c: Community; what: string }) {
   </div>;
 }
 
-/** Asked once, the same check as partner chat: birth month and year stay private and only prove 18+. */
-export function AgeSetup({ uid, onDone }: { uid: string; onDone: (p: Profile) => void }) {
+/** Asked once: birth month and year stay private and only check the person is 13 or older (decision 20 Dec 2026). */
+export function AgeSetup({ uid, onDone }: { uid: string; onDone: (p: Member) => void }) {
   const [name, setName] = useState(''); const [bm, setBm] = useState(0); const [by, setBy] = useState(''); const [busy, setBusy] = useState(false);
   const year = Number(by);
   const valid = name.trim() && bm && year > 1900 && year <= new Date().getFullYear();
-  const young = valid ? ageOn({ by: year, bm }) < ADULT : false;
+  const young = valid ? ageOn({ by: year, bm }) < MIN_AGE : false;
   const save = async () => {
     if (!valid || young) return;
     if (!window.confirm(`Born ${new Date(2000, bm - 1).toLocaleString(undefined, { month: 'long' })} ${year}? You can't change this yourself later.`)) return;
     setBusy(true);
     const p = { by: year, bm, name: name.trim() };
-    try { await createProfile(uid, p); onDone(p); } catch { notify(OFFLINE); setBusy(false); }
+    try { onDone(await createMember(uid, p)); } catch { notify(OFFLINE); setBusy(false); }
   };
   return <form className="glass set-card stack" onSubmit={(e) => { e.preventDefault(); save(); }}>
-    <p className="hint">Before you post: two quick things, asked once. Your birth month and year stay private and only check you're 18 or older.</p>
+    <p className="hint">Before you post: two quick things, asked once. Your birth month and year stay private and only check you're 13 or older.</p>
     <label><span className="field-label">First name, shown only when you choose</span><input className="field2" value={name} maxLength={40} autoComplete="given-name" onChange={(e) => setName(e.target.value)} /></label>
     <fieldset><legend className="field-label">Birth month and year</legend><div className="book-range">
       <select className="field2" aria-label="Birth month" value={bm} onChange={(e) => setBm(Number(e.target.value))}><option value={0}>Month</option>
         {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{new Date(2000, i).toLocaleString(undefined, { month: 'long' })}</option>)}</select>
       <input className="field2" aria-label="Birth year" inputMode="numeric" placeholder="Year" maxLength={4} value={by} onChange={(e) => setBy(e.target.value.replace(/\D/g, ''))} />
     </div></fieldset>
-    {young && <p className="note-card" role="status">Posting is for grown-ups, 18 and up. You can still read and pray. Nothing has been saved.</p>}
+    {young && <p className="note-card" role="status">Posting opens at 13. Until then you can still read and pray for people. Nothing has been saved.</p>}
     <button className="btn-sunset block" disabled={!valid || busy || young}>Continue</button>
   </form>;
 }

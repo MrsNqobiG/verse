@@ -232,10 +232,29 @@ service cloud.firestore {
     function short(t, max) { return t is string && t.size() <= max && !nums(t); }
     function cc(c) { return c is string && (c == '' || c.matches('^[A-Z]{2}$')); }
     function poster() { return signedIn() && isAdult(me()) && free(me()); }
+    // Wall, Verse Drop and replies are for 13 and up (decision 20 Dec 2026). Adults hold a chat profile; 13 to 17 year olds
+    // hold a Connect-only member record instead, because chat stays 18+. Partner applications and church listings use poster().
+    function member(uid) { return get(/databases/$(database)/documents/members/$(uid)).data; }
+    function hasMember(uid) { return exists(/databases/$(database)/documents/members/$(uid)); }
+    function connects() { return signedIn() && free(me()) && (isAdult(me()) || (hasMember(me()) && ageOf(member(me())) >= 13)); }
+    function myName() { return hasProfile(me()) ? profile(me()).name : member(me()).name; }
     // A shown name is empty (anonymous) or exactly the person's own profile name, so nobody posts as someone else.
-    function ownName(n) { return n == '' || n == profile(me()).name; }
+    function ownName(n) { return n == '' || n == myName(); }
     function ownerOf(coll, id) { return get(/databases/$(database)/documents/$(coll)/$(id)).data.uid; }
     function hasOwner(coll, id) { return exists(/databases/$(database)/documents/$(coll)/$(id)); }
+
+    // ---- Connect member record for 13 to 17 year olds (decision 20 Dec 2026). Same shape and checks as a chat profile,
+    // but only for ages 13 to 17, and only for someone without a chat profile. Private to its owner.
+    match /members/{uid} {
+      function m() { return request.resource.data; }
+      allow get: if signedIn() && me() == uid;
+      allow create: if signedIn() && me() == uid && !hasProfile(uid)
+        && m().keys().hasOnly(['by', 'bm', 'name']) && m().by is int && m().bm is int
+        && m().bm >= 1 && m().bm <= 12 && m().by >= 1900 && m().by <= request.time.year()
+        && ageOf(m()) >= 13 && ageOf(m()) < 18 && validName(m().name) && !nums(m().name);
+      allow update: if signedIn() && me() == uid && m().diff(resource.data).affectedKeys().hasOnly(['name']) && validName(m().name) && !nums(m().name);
+      allow delete: if signedIn() && me() == uid;
+    }
 
     // ---- Prayer Wall (CON-001 to CON-009)
     function topics() { return ['Family', 'Health', 'Work', 'Faith', 'Friends', 'Provision', 'Grief', 'Nations', 'Other']; }
@@ -245,7 +264,7 @@ service cloud.firestore {
       function owns() { return hasOwner('wallOwners', pid) && ownerOf('wallOwners', pid) == me(); }
       allow get: if signedIn() && (o().hidden == false || isMod() || owns());
       allow list: if signedIn() && o().hidden == false;
-      allow create: if poster()
+      allow create: if connects()
         && n().keys().hasOnly(['name', 'tag', 'body', 'verse', 'cc', 'region', 'city', 'church', 'at', 'prayed', 'lands', 'hidden'])
         && ownName(n().name) && n().tag in topics() && text(n().body, 500)
         && (!('verse' in n()) || short(n().verse, 40))
@@ -305,13 +324,13 @@ service cloud.firestore {
       function owns() { return hasOwner('dropOwners', did) && ownerOf('dropOwners', did) == me(); }
       allow get: if signedIn() && (o().hidden == false || isMod() || owns());
       allow list: if signedIn() && o().hidden == false;
-      allow create: if poster()
+      allow create: if connects()
         && n().keys().hasOnly(['body', 'tag', 'at', 'replies', 'hidden'])
         && text(n().body, 400) && n().tag in topics()
         && n().at == request.time && n().replies == 0 && n().hidden == false
         && getAfter(/databases/$(database)/documents/dropOwners/$(did)).data.uid == me();
       // The reply count rises only together with a new reply, named in `last`.
-      allow update: if (poster() && o().hidden == false
+      allow update: if (connects() && o().hidden == false
           && n().diff(o()).affectedKeys().hasOnly(['replies', 'last']) && n().replies == o().replies + 1
           && n().last is string
           && !exists(/databases/$(database)/documents/drops/$(did)/replies/$(n().last))
@@ -324,9 +343,9 @@ service cloud.firestore {
         // Hidden replies are seen only by moderators and the person who wrote them.
         allow get, list: if signedIn() && (resource.data.hidden == false || isMod() || resource.data.by == me());
         // The reference must look like "Book chapter:verse"; the app also checks the verse exists in the corpus.
-        allow create: if poster()
+        allow create: if connects()
           && r().keys().hasOnly(['by', 'name', 'ref', 'text', 'at', 'helped', 'hidden'])
-          && r().by == me() && r().name == profile(me()).name
+          && r().by == me() && r().name == myName()
           && r().ref is string && r().ref.size() <= 40 && r().ref.matches('^[1-3]? ?[A-Za-z][A-Za-z ]* [0-9]{1,3}:[0-9]{1,3}([-–][0-9]{1,3})?$')
           && text(r().text, 280) && r().at == request.time && r().helped == 0 && r().hidden == false
           && getAfter(/databases/$(database)/documents/drops/$(did)).data.last == rid;

@@ -42,9 +42,29 @@ describe('prayer wall posts (CON-001)', () => {
   it('refuses a name that is not your own', async () => {
     await assertFails(writePost(db('ana'), 'ana', 'p1', { name: 'Ben' }));
   });
-  it('keeps under-18s and people without a profile from posting', async () => {
-    await assertFails(writePost(db('tia'), 'tia', 'p1'));
+  it('lets 13 to 17 year olds post with a Connect member record (decision 20 Dec 2026)', async () => {
+    await assertFails(writePost(db('kai'), 'kai', 'p1')); // no record yet
+    await assertSucceeds(setDoc(doc(db('kai'), 'members/kai'), { by: Y - 14, bm: 1, name: 'Kai' }));
+    await assertSucceeds(writePost(db('kai'), 'kai', 'p1', { name: 'Kai' }));
+    await assertFails(writePost(db('kai'), 'kai', 'p2', { name: 'Ana' }));
+  });
+  it('keeps under-13s, and people with no age on record, from posting', async () => {
+    await assertFails(setDoc(doc(db('lu'), 'members/lu'), { by: Y - 11, bm: 1, name: 'Lu' }));
     await assertFails(writePost(db('nobody'), 'nobody', 'p1'));
+  });
+  it('gives member records only to 13 to 17 year olds without a chat profile, kept private', async () => {
+    await assertFails(setDoc(doc(db('zed'), 'members/zed'), { by: Y - 30, bm: 1, name: 'Zed' }));
+    await assertFails(setDoc(doc(db('ana'), 'members/ana'), { by: Y - 15, bm: 1, name: 'Ana' }));
+    await assertFails(setDoc(doc(db('kai'), 'members/lu'), { by: Y - 15, bm: 1, name: 'Lu' }));
+    await assertSucceeds(setDoc(doc(db('kai'), 'members/kai'), { by: Y - 15, bm: 1, name: 'Kai' }));
+    await assertFails(getDoc(doc(db('ben'), 'members/kai')));
+    await assertFails(updateDoc(doc(db('kai'), 'members/kai'), { by: Y - 30 }));
+    await assertSucceeds(updateDoc(doc(db('kai'), 'members/kai'), { name: 'K' }));
+    await assertSucceeds(deleteDoc(doc(db('kai'), 'members/kai')));
+  });
+  it('keeps partner applications and church listings for adults', async () => {
+    await seed('members/kai', { by: Y - 15, bm: 1, name: 'Kai' });
+    await assertFails(setDoc(doc(db('kai'), 'churches/c1'), { name: 'Grace Church', denom: '', address: '', cc: 'ZA', city: 'Soweto', times: '', stream: '', admin: 'kai', verified: false, at: serverTimestamp() }));
   });
   it('blocks phone and bank numbers (SAFE-003)', async () => {
     await assertFails(writePost(db('ana'), 'ana', 'p1', { body: 'Call me on 082 555 1234' }));
@@ -156,6 +176,13 @@ describe('Verse Drop (CON-015)', () => {
     b.update(doc(d, 'drops/d1'), { replies: replies + 1, last: rid });
     return b.commit();
   };
+  it('lets a 13 to 17 year old drop and reply under their own name', async () => {
+    await seed('members/kai', { by: Y - 15, bm: 1, name: 'Kai' });
+    await seedDrop();
+    await assertSucceeds(reply(db('kai'), 'kai', 'Kai', 'r1', 'Joshua 1:9'));
+    const d = db('kai'); const b = writeBatch(d); b.set(doc(d, 'drops/d2'), drop()); b.set(doc(d, 'dropOwners/d2'), { uid: 'kai' });
+    await assertSucceeds(b.commit());
+  });
   it('lets an adult drop anonymously', async () => {
     const d = db('ana'); const b = writeBatch(d); b.set(doc(d, 'drops/d1'), drop()); b.set(doc(d, 'dropOwners/d1'), { uid: 'ana' });
     await assertSucceeds(b.commit());
@@ -277,6 +304,20 @@ describe('Church Finder (CON-051)', () => {
     await assertFails(updateDoc(doc(db('ana'), 'churches/c1'), { times: 'Sundays 10:00' }));
     await assertSucceeds(updateDoc(doc(db('ana'), 'churches/c1'), { times: 'Sundays 10:00', verified: false }));
     await assertFails(updateDoc(doc(db('ben'), 'churches/c1'), { times: 'x', verified: false }));
+  });
+});
+
+describe('account deletion (LEG-005)', () => {
+  it('lets a person remove their posts with the owner docs, their replies and their listing', async () => {
+    await seedPost('p1', 'ana');
+    await seed('drops/d1', { body: 'x', tag: 'Work', at: new Date(), replies: 1, hidden: false }); await seed('dropOwners/d1', { uid: 'ana' });
+    await seed('drops/d2', { body: 'y', tag: 'Work', at: new Date(), replies: 1, hidden: false });
+    await seed('drops/d2/replies/r1', { by: 'ana', name: 'Ana', ref: 'Joshua 1:9', text: 'Hold on.', at: new Date(), helped: 0, hidden: false });
+    await seed('churches/c1', { name: 'Grace Church', admin: 'ana', verified: true });
+    const d = db('ana'); const b = writeBatch(d);
+    b.delete(doc(d, 'wall/p1')); b.delete(doc(d, 'wallOwners/p1')); b.delete(doc(d, 'drops/d1')); b.delete(doc(d, 'dropOwners/d1'));
+    b.delete(doc(d, 'drops/d2/replies/r1')); b.delete(doc(d, 'churches/c1'));
+    await assertSucceeds(b.commit());
   });
 });
 
