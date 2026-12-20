@@ -1,0 +1,100 @@
+# The mastery standard, enforced on every pull request (docs/MASTERY.md, disciplines 5, 9, 10, 27, 28).
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Types, lint and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx eslint src
+      - run: npx vitest run
+
+  rules:
+    name: Firestore rules tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' } # firebase-tools needs Java 25 or later
+      - run: npm ci
+      - run: npm run test:rules
+
+  phone:
+    name: Phone screens and accessibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps msedge
+      - run: npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: playwright-results, path: test-results, retention-days: 7 }
+
+  secrets:
+    name: No secrets or personal data
+    runs-on: ubuntu-latest
+    # gitleaks lists the pull request's commits through the API, which needs pull-requests: read on a private repo.
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      PERSONAL: '[A-Za-z0-9._%+-]+@(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|proton|protonmail|aol|gmx|mweb|telkomsa|vodamail|webmail)\.(com|co\.za|net|me)'
+      # South African phone numbers: +27 or 0, then nine digits, with optional spaces or dashes.
+      PHONE: '(\+27|\b0)[ -]?[1-8][0-9]([ -]?[0-9]){7}\b'
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      # Matches print the file or commit only, never the line, so an address never lands in a run log
+      # (logs outlive the fix, and become public with the repo).
+      - name: No personal email addresses in files
+        run: |
+          files=$(git grep -lIE "$PERSONAL" -- . ':!package-lock.json' || true)
+          if [ -n "$files" ]; then echo "::error::A personal email address is in: $(echo $files | tr '\n' ' '). Use the GitHub noreply address (docs/MASTERY.md, Never in the repo)."; exit 1; fi
+      - name: No personal details added in this pull request's commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Lines each commit adds (not removes: removing an address is the fix), even if a later commit removed them.
+          # Tests and SVG path data are left out of the phone check: they hold fake numbers and long digit runs.
+          hits=""
+          for c in $(git rev-list "$BASE..$HEAD_SHA"); do
+            # Diff against the first parent, so merge commits are checked too; drop only the +++ file headers.
+            added() { git diff -U0 "$c^1" "$c" -- "$@" | grep -E '^\+' | grep -vE '^\+\+\+ (b/|/dev/null)'; }
+            if added . ':!package-lock.json' | grep -qE "$PERSONAL" \
+              || added . ':!package-lock.json' ':!e2e' ':!rules-tests' ':!**/*.test.ts' ':!**/*.svg' | grep -qE "$PHONE"; then
+              hits="$hits $(git rev-parse --short "$c")"; fi
+          done
+          if [ -n "$hits" ]; then echo "::error::These commits add a personal email address or phone number:$hits. Rewrite them out of the branch."; exit 1; fi
+      - name: Commit authors use noreply addresses
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # The pull request's own commits only: HEAD here is GitHub's test merge, signed noreply@github.com.
+          bad=$(git log --format='%h %ae %ce' "$BASE..$HEAD_SHA" | awk '$2 !~ /noreply\.github\.com$/ || $3 !~ /noreply\.github\.com$/ {print $1}')
+          if [ -n "$bad" ]; then echo "::error::These commits use a non-noreply author or committer email: $(echo $bad | tr '\n' ' ')."; exit 1; fi
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
