@@ -3,6 +3,11 @@
 // Milky Way fades in over it when the phone can run it. Reduced motion gets one still frame (ACC-017), and
 // screen readers never meet it.
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
+import { usePersist } from '../../lib/store';
+
+/** The sky switch in You > Look and feel: full motion, a still galaxy, or the painted sky only. */
+export type SkyMotion = 'full' | 'reduced' | 'static';
+export const SKY_MOTIONS: [SkyMotion, string][] = [['full', 'Full'], ['reduced', 'Reduced'], ['static', 'Static']];
 
 const MilkyWay = lazy(() => import('./MilkyWay'));
 
@@ -35,9 +40,11 @@ class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
 const reducedQuery = () => window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 export default function Sky() {
-  // Motion choice (like a Full / Reduced / Static switch): 'static' keeps the painted sky only.
-  const [ok] = useState(() => typeof window !== 'undefined' && localStorage.getItem('verse:sky') !== 'static' && canRender());
-  const [still, setStill] = useState(() => !!reducedQuery()?.matches);
+  const [motion] = usePersist<SkyMotion>('sky', 'full');
+  const [capable] = useState(() => typeof window !== 'undefined' && canRender());
+  const [osStill, setStill] = useState(() => !!reducedQuery()?.matches);
+  const ok = capable && motion !== 'static';
+  const still = osStill || motion === 'reduced';
   useEffect(() => {
     const q = reducedQuery(); if (!q) return;
     const on = () => setStill(q.matches);

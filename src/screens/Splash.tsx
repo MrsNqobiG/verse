@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Mark, Wordmark } from '../components/Icons';
 import { usePersist } from '../lib/store';
+import { APP_NAME } from '../lib/brand';
 
 // Mockup set-1/01. Horizon photo is cut from the approved mockup itself.
 export default function Splash() {
@@ -9,7 +10,7 @@ export default function Splash() {
   const start = () => { setOnboarded(true); go('/today'); };
   return (
     <main className="splash frame">
-      <div className="art" role="img" aria-label="Verse. To shameless workmen." />
+      <div className="art" role="img" aria-label={`${APP_NAME}. To shameless workmen.`} />
       <div className="horizon" aria-hidden="true" />
       <div className="lips" aria-hidden="true"><Mark w={220} /></div>
       <div className="name" aria-hidden="true"><Wordmark h={92} color="#F3EFFF" weight={5} /></div>

@@ -1,0 +1,71 @@
+/* Stellara: the look the user chose for the whole app (20 Dec 2026, "lean more stellara", "the aesthetic applies to
+   the entire app"). Loaded last, so it restyles the existing screens without moving their measured layouts.
+   Deep space behind everything (the live Milky Way in src/ui/sky), Playfair Display for headlines, purple-to-blue
+   pills, champagne accents, deep-space glass. Reading themes the user picks (Cloudlight, Parchment) stay as they are. */
+
+:root {
+  --st-space: #050A1A;
+  --st-cosmic: #0B1B3F;
+  --st-purple: #4B2E83;
+  --st-nebula: #7A4D9F;
+  --st-champagne: #F7B267;
+  --st-starlight: #E6E8FF;
+  --st-azure: #2E6BEB;
+  --st-pill: linear-gradient(100deg, #7A4D9F 0%, #5B3FB0 45%, #2E6BEB 100%);
+  --st-pill-glow: 0 10px 30px rgba(91, 63, 176, .45), 0 0 0 1px rgba(230, 232, 255, .22) inset, 0 1px 0 rgba(255, 255, 255, .28) inset;
+  --st-glass: rgba(11, 18, 44, .52);
+  --st-glass-line: rgba(230, 232, 255, .13);
+  --font-display: "Playfair Display Variable", "Playfair Display", Georgia, serif;
+  --bg-canvas: #050A1A;
+  /* The old sunset and warm gradients now point at the Stellara pill and a champagne-gold pill. */
+  --gradient-sunset: var(--st-pill);
+  --gradient-cta-warm: linear-gradient(100deg, #F9D2A0 0%, #F7B267 100%);
+}
+
+/* ---------- The sky shows through: the painted mockup backgrounds step aside ---------- */
+.splash.frame, .today .sky.frame, .study.frame, .playpg.frame, .wall.frame, .hub.frame { background: transparent !important; }
+.splash .art, .today .art, .study > .art, .hub > .art, .playpg > .backdrop, .wall > .backdrop { background-image: none !important; }
+.splash .horizon { display: none; }
+.bg-twilight { background: linear-gradient(180deg, rgba(5,10,26,.10) 0%, rgba(5,10,26,.35) 60%, rgba(5,10,26,.6) 100%); }
+.today .sky { background: linear-gradient(180deg, rgba(5,10,26,0) 0%, rgba(5,10,26,.25) 55%, rgba(5,10,26,.65) 100%) !important; }
+
+/* ---------- Type ---------- */
+h1, h2, .greet, .verse-hero blockquote, .page-title, .lobby-h, .big-prompt, .charade-word { font-family: var(--font-display); }
+.verse-hero blockquote { font-weight: 400 !important; font-style: italic; letter-spacing: 0 !important; text-shadow: 0 2px 24px rgba(5,10,26,.6); }
+.greet { font-weight: 400 !important; }
+.kicker, .verse-hero .kicker { color: var(--st-champagne) !important; letter-spacing: .22em !important; font-family: var(--font-brand) !important; font-weight: 600 !important; }
+
+/* ---------- Pills ---------- */
+.btn-sunset, .splash .continue, .lobby-btn.btn-sunset, .playpg .room .btn-sunset, .play-btn, .wall .map-card .cast {
+  background: var(--st-pill) !important; color: #fff !important; box-shadow: var(--st-pill-glow) !important; border: 0 !important;
+  font-family: var(--font-brand) !important; font-weight: 600 !important; letter-spacing: .01em;
+}
+.btn-sunset:hover, .splash .continue:hover { filter: brightness(1.08); }
+.btn-sunset:disabled { filter: saturate(.4) brightness(.8); }
+.btn-ghost, .splash .signin { border: 1px solid rgba(230,232,255,.28) !important; border-radius: 999px; background: rgba(5,10,26,.25) !important; color: var(--st-starlight) !important; }
+.chip { border-color: rgba(230,232,255,.18); background: rgba(11,18,44,.4); color: var(--st-starlight); }
+.chip[aria-pressed=true], .chip.on, .chip[aria-selected=true] { background: var(--st-pill); border-color: transparent; color: #fff; }
+.round { background: rgba(11,18,44,.55); border: 1px solid rgba(230,232,255,.22); color: var(--st-starlight); }
+
+/* ---------- Glass ---------- */
+.glass {
+  background: linear-gradient(180deg, rgba(23, 30, 70, .55) 0%, var(--st-glass) 100%);
+  border: 1px solid var(--st-glass-line);
+  box-shadow: 0 18px 40px rgba(2, 5, 16, .45), inset 0 1px 0 rgba(230, 232, 255, .08);
+  backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
+}
+
+/* ---------- Dock ---------- */
+.dock { background: rgba(8, 13, 34, .62) !important; border: 1px solid rgba(230,232,255,.14) !important; backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow: 0 14px 34px rgba(2,5,16,.55), inset 0 1px 0 rgba(230,232,255,.08) !important; }
+.tab[aria-current=page] { color: var(--st-starlight) !important; }
+.tab[aria-current=page] svg { filter: drop-shadow(0 0 8px rgba(122, 77, 159, .9)); }
+.tab[aria-current=page]::after { background: var(--st-champagne) !important; box-shadow: 0 0 8px var(--st-champagne); }
+
+/* The Bible keeps its reading paper: the reading themes (Twilight, Cloudlight, Parchment) are the user's choice. */
+.charade-word { color: #fff; }
+.sw[data-on=true] { background: var(--st-pill); }
+/* Light reading themes keep a light dock. */
+[data-theme=light] .dock { background: rgba(252, 250, 255, .9) !important; border-color: rgba(75, 46, 131, .12) !important; box-shadow: 0 10px 26px rgba(40, 30, 80, .18) !important; }
+[data-theme=light] .tab { color: #6B6790; }
+[data-theme=light] .tab[aria-current=page] { color: #4B2E83 !important; }
