@@ -22,7 +22,7 @@ beforeEach(async () => {
   await seed('admins/mo', { role: 'moderator', name: 'Mo' });
 });
 
-const post = (over: object = {}) => ({ name: '', tag: 'Family', body: 'Please pray for my mom’s surgery', cc: 'ZA', region: 'Gauteng', city: 'Soweto', church: '', at: serverTimestamp(), prayed: 0, lands: {}, hidden: false, ...over });
+const post = (over: object = {}) => ({ name: '', tag: 'Family', body: 'Please pray for my mom’s surgery', cc: 'ZA', region: '', city: '', church: '', at: serverTimestamp(), prayed: 0, lands: {}, hidden: false, ...over });
 const writePost = (d: Firestore, uid: string, id: string, over: object = {}) => {
   const b = writeBatch(d); b.set(doc(d, 'wall', id), post(over)); b.set(doc(d, 'wallOwners', id), { uid }); return b.commit();
 };
@@ -39,17 +39,20 @@ describe('prayer wall posts (CON-001)', () => {
     await assertSucceeds(writePost(db('ana'), 'ana', 'p1'));
     await assertSucceeds(writePost(db('ana'), 'ana', 'p2', { name: 'Ana', verse: 'Psalm 46:1' }));
   });
+  it('keeps church, town and region off every post, so the wall is only searchable by nation (decision 20 Dec 2026)', async () => {
+    await assertFails(writePost(db('ana'), 'ana', 'p1', { church: 'Grace Church' }));
+    await assertFails(writePost(db('ana'), 'ana', 'p2', { city: 'Soweto' }));
+    await assertFails(writePost(db('ana'), 'ana', 'p3', { region: 'Gauteng' }));
+  });
   it('refuses a name that is not your own', async () => {
     await assertFails(writePost(db('ana'), 'ana', 'p1', { name: 'Ben' }));
   });
   it('lets 13 to 17 year olds post with a Connect member record (decision 20 Dec 2026)', async () => {
     await assertFails(writePost(db('kai'), 'kai', 'p1')); // no record yet
     await assertSucceeds(setDoc(doc(db('kai'), 'members/kai'), { by: Y - 14, bm: 1, name: 'Kai' }));
-    await assertSucceeds(writePost(db('kai'), 'kai', 'p1', { city: '' }));
-    // Under 18: never named, and no town or church
-    await assertFails(writePost(db('kai'), 'kai', 'p2', { name: 'Kai', city: '' }));
-    await assertFails(writePost(db('kai'), 'kai', 'p3'));
-    await assertFails(writePost(db('kai'), 'kai', 'p4', { city: '', church: 'Grace Church' }));
+    await assertSucceeds(writePost(db('kai'), 'kai', 'p1'));
+    // Under 18: never named
+    await assertFails(writePost(db('kai'), 'kai', 'p2', { name: 'Kai' }));
   });
   it('keeps under-13s, and people with no age on record, from posting', async () => {
     await assertFails(setDoc(doc(db('lu'), 'members/lu'), { by: Y - 11, bm: 1, name: 'Lu' }));

@@ -41,7 +41,8 @@ export default function Connect() {
   const c = useCommunity();
   const ready = c.state === 'ready' ? c : null;
   const [view, setView] = usePersist<View>('connect-view', 'wall');
-  const [tab, setTab] = usePersist<Tab>('connect-tab', 'foryou');
+  const [saved, setTab] = usePersist<Tab>('connect-tab', 'world');
+  const tab: Tab = saved === 'nation' ? 'nation' : 'world'; // older installs may hold For You, Near Me or My Church
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [place, , shared] = usePlace();
   const [log, setLog] = usePersist<PrayLog[]>('connect-praylog', []);
@@ -78,7 +79,7 @@ export default function Connect() {
   const mineIds = useMemo(() => new Set((mine ?? []).map((p) => p.id)), [mine]);
   const open = (posts ?? []).filter((p) => !p.answered);
   const answered = (posts ?? []).filter((p) => p.answered).sort((a, b) => (b.answered ?? 0) - (a.answered ?? 0));
-  const feed = applyFilters(byTab(open, tab, shared), filters);
+  const feed = applyFilters(byTab(open, tab, shared.cc), filters);
   const nation = countryOfDay(open);
   const prayedToday = log.filter((l) => today(l.at)).length;
   const witness = (posts ?? []).filter((p) => p.answered && prayedIds.has(p.id)).length;
@@ -113,9 +114,9 @@ export default function Connect() {
     if (v && !ref) return notify('That verse doesn\'t look right. Try something like Psalm 46:1.');
     setBusy('post');
     try {
-      // Under 18: always anonymous, and only country and region (decision 20 Dec 2026; the rules check it too).
+      // Posts carry a country only. Under 18 they are always anonymous too (decisions 20 Dec 2026; the rules check both).
       const teen = !ready.profile.adult;
-      await postPrayer(ready.uid, { name: !teen && f.get('named') ? ready.profile.name : '', tag: writing.tag, body, verse: ref?.label, ...shared, ...(teen ? { city: '', church: '' } : {}) });
+      await postPrayer(ready.uid, { name: !teen && f.get('named') ? ready.profile.name : '', tag: writing.tag, body, verse: ref?.label, cc: shared.cc });
       if (writing.from) saveList(list.map((r) => r.id === writing.from ? { ...r, shared: true } : r));
       play('success'); setWriting(null); setView('mine'); notify('On the wall. People will start praying.');
       load(); loadMine(ready.uid);
@@ -132,20 +133,20 @@ export default function Connect() {
     return <>
       {view === 'wall' && <>
         <div className="con-tabs sub" role="group" aria-label="Whose requests">
-          {([['foryou', 'For You'], ['near', 'Near Me'], ['church', 'My Church'], ['world', 'World']] as const).map(([id, l]) =>
+          {([['world', 'World'], ['nation', place.cc && !place.discreet ? countryName(place.cc) : 'My nation']] as const).map(([id, l]) =>
             <button key={id} className="chip" aria-pressed={tab === id} onClick={() => setTab(id)}>{l}</button>)}
         </div>
         <div className="con-bar">
           <button className="btn-ghost" onClick={() => setSheet('filters')}><SlidersHorizontal size={16} aria-hidden="true" />Filters{filterCount(filters) ? ` · ${filterCount(filters)}` : ''}</button>
-          <button className="btn-ghost" onClick={() => setSheet('place')}><MapPin size={16} aria-hidden="true" />{place.discreet ? 'Discreet' : place.city || countryName(place.cc) || 'Where you are'}</button>
+          <button className="btn-ghost" onClick={() => setSheet('place')}><MapPin size={16} aria-hidden="true" />{place.discreet ? 'Discreet' : countryName(place.cc) || 'Your country'}</button>
           {ready.canPost && <button className="btn-ghost" aria-expanded={!!writing} onClick={() => setWriting(writing ? null : { body: '', tag: 'Family' })}>+ Ask for prayer</button>}
         </div>
         {!ready.profile && <AgeSetup uid={ready.uid} onDone={ready.setProfile} />}
         {ready.paused && <p className="note-card" role="status"><Flag size={16} aria-hidden="true" />A moderator has paused your posting for now. You can still read.</p>}
-        {writing && <Compose writing={writing} setWriting={setWriting} busy={busy === 'post'} onSubmit={submit} name={ready.profile?.name ?? ''} teen={!ready.profile?.adult} where={place.discreet ? 'Discreet mode: no place is shown.' : [ready.profile?.adult ? shared.city : shared.region, countryName(shared.cc)].filter(Boolean).join(', ') || 'No place set'} />}
+        {writing && <Compose writing={writing} setWriting={setWriting} busy={busy === 'post'} onSubmit={submit} name={ready.profile?.name ?? ''} teen={!ready.profile?.adult} where={place.discreet ? 'Discreet mode: no country is shown.' : countryName(shared.cc) || 'No country set'} />}
       </>}
       {shown.length === 0 && <p className="set-hint" style={{ margin: '16px 4px' }}>{view === 'answered' ? 'Answered prayers show up here when people come back to say so.'
-        : tab === 'near' && !shared.cc ? 'Tell Verse roughly where you are to see requests near you.' : tab === 'church' && !shared.church ? 'Add your church under "Where you are" to see its requests.'
+        : tab === 'nation' && !shared.cc ? 'Pick your country to see requests from your nation.'
         : filterCount(filters) ? 'Nothing matches those filters yet.' : 'Nothing here yet. The first request could be yours.'}</p>}
       {shown.map((p) => <PostCard key={p.id} p={p} mine={mineIds.has(p.id)} prayed={prayedIds.has(p.id)} busy={busy === p.id}
         onPray={() => pray(p)} onReport={() => setReporting({ path: `wall/${p.id}`, text: p.body })} />)}
@@ -207,7 +208,7 @@ export default function Connect() {
 
 function PostCard({ p, mine, prayed, busy, onPray, onReport }: { p: Post; mine: boolean; prayed: boolean; busy: boolean; onPray: () => void; onReport: () => void }) {
   const go = useNavigate();
-  const where = [p.city, countryName(p.cc)].filter(Boolean).join(', ');
+  const where = countryName(p.cc);
   return <article className="glass req">
     <div className="meta"><span><span className="who">{p.name || 'Anonymous'}</span> · {p.tag}{where ? ` · ${where}` : ''} · {p.answered ? `answered ${ago(p.answered)}` : ago(p.at)}</span></div>
     <p className="body">{p.body}</p>
@@ -232,7 +233,7 @@ function Compose({ writing, setWriting, busy, onSubmit, name, teen, where }: { t
     <div className="chips" role="radiogroup" aria-label="Theme" style={{ marginTop: 6 }}>{TOPICS.map((t) => <button key={t} type="button" role="radio" className="chip" aria-checked={writing.tag === t} onClick={() => setWriting({ ...writing, tag: t })}>{t}</button>)}</div>
     <label className="set-label" htmlFor="wall-verse" style={{ marginTop: 10 }}>A verse you're holding on to (optional)</label>
     <input id="wall-verse" name="verse" className="field" placeholder="Psalm 46:1" autoComplete="off" />
-    {teen ? <p className="set-hint" style={{ marginTop: 12 }}>Under 18, your requests always say Anonymous and show only your country and region.</p>
+    {teen ? <p className="set-hint" style={{ marginTop: 12 }}>Under 18, your requests always say Anonymous.</p>
       : <label className="toggle-row" style={{ marginTop: 12 }}><input type="checkbox" name="named" /><span>Show my first name ({name || 'from your profile'}). Otherwise it says Anonymous.</span></label>}
     <p className="set-hint" style={{ marginTop: 8 }}>Place shown: {where}</p>
     <div className="acts"><button className="prayed" type="submit" disabled={busy || !writing.body.trim() || !!problem}>Post to the wall</button><button type="button" className="reply" onClick={() => setWriting(null)}>Cancel</button></div>
@@ -296,7 +297,6 @@ function FilterForm({ f, set, done }: { f: Filters; set: (f: Filters) => void; d
       <option value="any">Any time</option><option value="day">Last 24 hours</option><option value="week">Last 7 days</option><option value="month">Last 30 days</option></select></label>
     <label><span className="field-label">Country</span><select className="field2" value={f.cc} onChange={(e) => set({ ...f, cc: e.target.value })}>
       <option value="">Anywhere</option>{countries.map((c) => <option key={c.cc} value={c.cc}>{c.name}</option>)}</select></label>
-    <label><span className="field-label">Province, state or region</span><input className="field2" value={f.region} maxLength={60} onChange={(e) => set({ ...f, region: e.target.value })} /></label>
     <label><span className="field-label">Theme</span><select className="field2" value={f.tag} onChange={(e) => set({ ...f, tag: e.target.value })}>
       <option value="">Every theme</option>{TOPICS.map((t) => <option key={t}>{t}</option>)}</select></label>
     <div className="set-actions"><button className="btn-ghost" onClick={() => set(NO_FILTERS)}>Clear</button><button className="btn-sunset" onClick={done}>Show requests</button></div>

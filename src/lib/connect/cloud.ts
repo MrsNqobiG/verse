@@ -25,11 +25,12 @@ export async function loadWall(after?: Cursor): Promise<{ posts: Post[]; next: C
   return { posts: s.docs.map((d) => toPost(d.id, d.data({ serverTimestamps: 'estimate' }))), next: s.docs.length === PAGE ? s.docs[s.docs.length - 1] : null };
 }
 
-export type NewPost = Omit<Post, 'id' | 'at' | 'prayed' | 'lands' | 'answered' | 'update'>;
+export type NewPost = Pick<Post, 'name' | 'tag' | 'body' | 'verse' | 'cc'>;
 export async function postPrayer(uid: string, p: NewPost) {
   const [{ db }, f] = await fs();
+  // Country only: the wall is never searched by church, town or region (decision 20 Dec 2026).
   const id = token(20), b = f.writeBatch(db);
-  const data: Record<string, unknown> = { name: p.name, tag: p.tag, body: p.body.trim(), cc: p.cc, region: p.region.trim(), city: p.city.trim(), church: p.church.trim(), at: f.serverTimestamp(), prayed: 0, lands: {}, hidden: false };
+  const data: Record<string, unknown> = { name: p.name, tag: p.tag, body: p.body.trim(), cc: p.cc, region: '', city: '', church: '', at: f.serverTimestamp(), prayed: 0, lands: {}, hidden: false };
   if (p.verse) data.verse = p.verse;
   b.set(f.doc(db, 'wall', id), data);
   b.set(f.doc(db, 'wallOwners', id), { uid });

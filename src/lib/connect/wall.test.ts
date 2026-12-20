@@ -1,44 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { applyFilters, badges, bestStreak, blend, byTab, castLots, closeness, countryOfDay, NO_FILTERS, postProblem, prayedLine, prayerNotices, streak, topLands, verseRef, type Post } from './wall';
+import { applyFilters, badges, bestStreak, byTab, castLots, countryOfDay, NO_FILTERS, postProblem, prayedLine, prayerNotices, streak, topLands, verseRef, type Post } from './wall';
 import { dueReminders, gaps, nextSlots, slotId, slotStart } from './room';
 
 const H = 36e5, NOW = Date.UTC(2026, 11, 20, 12);
 const p = (id: string, over: Partial<Post> = {}): Post => ({ id, name: '', tag: 'Family', body: 'x', cc: '', region: '', city: '', church: '', at: NOW - H, prayed: 0, lands: {}, ...over });
-const me = { cc: 'ZA', region: 'Gauteng', city: 'Soweto', church: 'Grace Church' };
 
-describe('feed (CON-002, CON-003)', () => {
-  it('ranks church, then city, region, country, world', () => {
-    expect(closeness(p('a', { church: 'grace church ' }), me)).toBe(4);
-    expect(closeness(p('a', { cc: 'ZA', city: 'soweto' }), me)).toBe(3);
-    expect(closeness(p('a', { cc: 'ZA', region: 'Gauteng' }), me)).toBe(2);
-    expect(closeness(p('a', { cc: 'ZA' }), me)).toBe(1);
-    expect(closeness(p('a', { cc: 'KE', city: 'Soweto' }), me)).toBe(0);
+describe('feed: worldwide or by nation only (CON-002, CON-003, decision 20 Dec 2026)', () => {
+  it('World shows everything, newest first', () => {
+    const list = [p('old', { cc: 'ZA', at: NOW - 5 * H }), p('new', { cc: 'BR', at: NOW })];
+    expect(byTab(list, 'world', 'ZA').map((x) => x.id)).toEqual(['new', 'old']);
   });
-  it('does not match blank churches or places', () => {
-    expect(closeness(p('a'), { cc: '', region: '', city: '', church: '' })).toBe(0);
+  it('My nation shows only my country, and nothing when I have not said', () => {
+    const list = [p('za', { cc: 'ZA' }), p('ke', { cc: 'KE' })];
+    expect(byTab(list, 'nation', 'ZA').map((x) => x.id)).toEqual(['za']);
+    expect(byTab(list, 'nation', '')).toEqual([]);
   });
-  it('blends nearby first but lets fresh world posts through after a day', () => {
-    const near = p('near', { cc: 'ZA', city: 'Soweto', at: NOW - 30 * H });
-    const world = p('world', { cc: 'BR', at: NOW });
-    expect(blend([world, near], me, NOW).map((x) => x.id)).toEqual(['world', 'near']);
-    expect(blend([world, { ...near, at: NOW - H }], me, NOW).map((x) => x.id)).toEqual(['near', 'world']);
+  it('never groups by church, town or region, even on old posts that carry them', () => {
+    const list = [p('a', { cc: 'ZA', church: 'Grace Church', city: 'Soweto' }), p('b', { cc: 'ZA', at: NOW })];
+    expect(byTab(list, 'nation', 'ZA').map((x) => x.id)).toEqual(['b', 'a']);
+    expect(Object.keys(NO_FILTERS).sort()).toEqual(['cc', 'since', 'tag']);
   });
-  it('Near Me falls back from city to region to country', () => {
-    const list = [p('r', { cc: 'ZA', region: 'Gauteng', city: 'Pretoria' }), p('c', { cc: 'ZA', region: 'Western Cape' })];
-    expect(byTab(list, 'near', me).map((x) => x.id)).toEqual(['r']);
-    expect(byTab([list[1]], 'near', me).map((x) => x.id)).toEqual(['c']);
-    expect(byTab(list, 'near', { ...me, cc: '' })).toEqual([]);
-  });
-  it('My Church shows only my church, and nothing without one', () => {
-    const list = [p('g', { church: 'Grace Church' }), p('o', { church: 'Other' })];
-    expect(byTab(list, 'church', me).map((x) => x.id)).toEqual(['g']);
-    expect(byTab(list, 'church', { ...me, church: '' })).toEqual([]);
-  });
-  it('combines date, country, region and theme filters', () => {
-    const list = [p('a', { cc: 'ZA', region: 'Gauteng', tag: 'Work' }), p('b', { cc: 'ZA', tag: 'Work', at: NOW - 10 * 864e5 }), p('c', { cc: 'KE', tag: 'Work' })];
+  it('combines date, country and theme filters', () => {
+    const list = [p('a', { cc: 'ZA', tag: 'Work' }), p('b', { cc: 'ZA', tag: 'Work', at: NOW - 10 * 864e5 }), p('c', { cc: 'KE', tag: 'Work' })];
     expect(applyFilters(list, { ...NO_FILTERS, cc: 'ZA', tag: 'Work' }, NOW).map((x) => x.id)).toEqual(['a', 'b']);
     expect(applyFilters(list, { ...NO_FILTERS, cc: 'ZA', since: 'week' }, NOW).map((x) => x.id)).toEqual(['a']);
-    expect(applyFilters(list, { ...NO_FILTERS, region: 'gauteng' }, NOW).map((x) => x.id)).toEqual(['a']);
   });
 });
 

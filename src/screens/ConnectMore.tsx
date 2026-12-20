@@ -230,7 +230,7 @@ export function Needs() {
         <b><MapPin size={16} aria-hidden="true" /> {!place.cc || place.discreet ? 'Where are you?' : u.open ? `Needs can open in ${where}` : `Needs is coming to ${where || 'your area'}`}</b>
         <p className="set-hint">{!place.cc || place.discreet ? 'Needs opens region by region. Tell Verse roughly where you are to see how close yours is.'
           : u.open ? `${u.active} verified partners are active here. Posting needs opens once Verse can pay suppliers directly.`
-          : `${u.active} of ${u.min} verified partners so far. Needs is coming to your city. Invite an organisation you trust.`}</p>
+          : `${u.active} of ${u.min} verified partners so far. Invite an organisation you trust.`}</p>
         <div className="set-actions">
           <button className="btn-ghost" onClick={() => setSheet(true)}><MapPin size={16} aria-hidden="true" />{where || 'Set where you are'}</button>
           <button className="btn-sunset" onClick={invite}><Share2 size={16} aria-hidden="true" />Invite an organisation</button>
@@ -242,6 +242,7 @@ export function Needs() {
         <li>A verified partner near you checks it, with your consent, by call, video or documents. A home visit only if you want one.</li>
         <li>Checked needs go live. Givers pay the supplier directly, and both sides can stay anonymous.</li>
         <li>You can withdraw your need at any time.</li>
+        <li>Givers browse needs worldwide or by nation, never by church or town.</li>
       </ul>
       <button className="btn-ghost block" style={{ minHeight: 48 }} onClick={() => go('/connect/network')}>Are you a church or non-profit? Become a partner</button>
     </>}

@@ -268,8 +268,10 @@ service cloud.firestore {
       allow create: if connects()
         && n().keys().hasOnly(['name', 'tag', 'body', 'verse', 'cc', 'region', 'city', 'church', 'at', 'prayed', 'lands', 'hidden'])
         && ownName(n().name) && n().tag in topics() && text(n().body, 500)
-        // Under 18: anonymous, with no town or church (decision 20 Dec 2026).
-        && (isAdult(me()) || (n().name == '' && n().city == '' && n().church == ''))
+        // Country only, for everyone: the wall is searched worldwide or by nation, never by church, town or region.
+        // Under 18 also anonymous (decisions 20 Dec 2026).
+        && n().region == '' && n().city == '' && n().church == ''
+        && (isAdult(me()) || n().name == '')
         && (!('verse' in n()) || short(n().verse, 40))
         && cc(n().cc) && short(n().region, 60) && short(n().city, 60) && short(n().church, 80)
         && n().at == request.time && n().prayed == 0 && n().lands == {} && n().hidden == false

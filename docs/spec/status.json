@@ -221,7 +221,7 @@
   },
   "CON-030": {
     "s": "built",
-    "note": "Region unlock counts active verified partners in the person's region (province or state) against a threshold a super admin sets in Admin (3, confirmed by the user 20 Dec 2026); shows the coming-to-your-city state until then"
+    "note": "Region unlock counts active verified partners in the person's region (province or state) against a threshold a super admin sets in Admin (3, confirmed by the user 20 Dec 2026); shows how many of the needed partners are active until then. Needs, once built, are browsed worldwide or by nation only (decision 21 Dec 2026)"
   },
   "CON-040": {
     "s": "not built",
@@ -340,12 +340,12 @@
     "note": "Chapter arrows move every version together. Synced verse-by-verse scrolling between columns not yet built"
   },
   "CON-002": {
-    "s": "partial",
-    "note": "For You blends church, city, region, country, then world, newest first; Near Me, My Church and World tabs. Circles posts are not in the blend: Circles chat is private"
+    "s": "built",
+    "note": "World (newest first) and My nation tabs, plus Cast Lots for random. No church, city or region views: the user decided on 21 Dec 2026 that the wall is searched worldwide or by nation only (decisions.md). Circles chat stays private, so it is not in the feed"
   },
   "CON-003": {
     "s": "built",
-    "note": "Open feed by default; combinable date, country, region and topic filters (wall.ts applyFilters, unit tested)"
+    "note": "Open feed by default; combinable date, country and theme filters (wall.ts applyFilters, unit tested). The region filter was dropped on 21 Dec 2026: nation is the finest search"
   },
   "CON-006": {
     "s": "not built",

@@ -1,11 +1,11 @@
 # M8 Global Connect
 
-14 built, 11 partial, 22 not built
+15 built, 22 not built, 10 partial
 
 Sections: [[9.1 Prayer Wall]] · [[9.2 Verse Drop]] · [[9.3 Partner Network]] · [[9.4 Needs (goes live region by region)]] · [[9.5 Volunteering]] · [[9.6 State of the Church]] · [[9.7 Community]] · [[9.8 Engagement and safety]] · [[3.11 Discreet mode (DISC)]] · [[3.12 Payments and donations (PAY)]]
 
 - [[CON-001]] (built) Post anonymously or with your name; optional theme tag; optional link to a verse.
-- [[CON-002]] (partial) Feed opens on a blended For You (Circles and church → city → world); tabs Near Me · My Church · World.
+- [[CON-002]] (built) Feed opens on a blended For You (Circles and church → city → world); tabs Near Me · My Church · World.
 - [[CON-003]] (built) Open, uncategorised scrolling by default; combinable filters: date, country, region, theme.
 - [[CON-004]] (built) Random prayer button ("Cast Lots"): one tap pops up a random request; weighted toward requests with the fewest…
 - [[CON-005]] (built) "I prayed" button. The requester sees how many people prayed and from which countries/regions, never who ("31 …
