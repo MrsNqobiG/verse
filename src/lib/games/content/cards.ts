@@ -91,3 +91,7 @@ export const JOB: Cite = { ref: 'James 5:11', quote: 'Ye have heard of the patie
 
 /** Sword Drill (GAM-049). */
 export const SWORD: Cite = { ref: 'Hebrews 4:12', quote: 'sharper than any twoedged sword' };
+
+/** Armour of God (GAM-022) and Wolves in Sheep's Clothing (GAM-023). */
+export const ARMOUR_CITE: Cite = { ref: 'Ephesians 6:14–17', quote: 'having on the breastplate of righteousness' };
+export const WOLVES_CITE: Cite = { ref: 'Matthew 7:15', quote: "which come to you in sheep's clothing" };
