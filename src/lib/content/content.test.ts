@@ -73,4 +73,12 @@ describe('podcast feeds (MED-030)', () => {
     expect(plain('<a href="x">Hi</a>&nbsp;there&#x21;')).toBe('Hi there!');
     expect(plain('abcdefghij', 5)).toBe('abcd…');
   });
+
+  it('stays fast on a hostile feed full of openings that never close', () => {
+    const evil = '<rss><channel><title>x</title>' + '<item><title><script><![CDATA[<enclosure url="'.repeat(60_000);
+    const t0 = performance.now();
+    expect(parseFeed(evil)?.episodes).toEqual([]);
+    expect(plain('<script>'.repeat(200_000)).length).toBeLessThan(700);
+    expect(performance.now() - t0).toBeLessThan(1500);
+  });
 });
