@@ -10,6 +10,7 @@ import {
 } from '../lib/moderation';
 import { Head, Seg, notify, tap, TitleBar } from '../ui/kit';
 import StaffConnect from './connect/StaffConnect';
+import StaffContent from './content/StaffContent';
 
 // Moderation console (ADM-001; SAFE-002 queue with targets; SAFE-005 sanctions; SAFE-006 shielding). Web, staff only.
 // Roles and the audit trail are enforced by firestore.rules; this screen only hides what a role can't do anyway.
@@ -41,7 +42,7 @@ function Console({ uid, role }: { uid: string; role: Role }) {
   const go = useNavigate();
   const [reports, setReports] = useState<Report[] | null>(null);
   const [tab, setTab] = useState<Tab>('urgent');
-  const [view, setView] = useState<'queue' | 'connect' | 'staff' | 'audit'>('queue');
+  const [view, setView] = useState<'queue' | 'connect' | 'content' | 'staff' | 'audit'>('queue');
   const [, tick] = useState(0);
   useEffect(() => { let off: (() => void) | undefined; watchReports(uid, setReports, () => notify(FAILED)).then((f) => { off = f; }).catch(() => notify(FAILED)); return () => off?.(); }, []);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
@@ -60,8 +61,8 @@ function Console({ uid, role }: { uid: string; role: Role }) {
 
   return <div className="scr"><div className="scr-in">
     <TitleBar title="Moderation" lead={<button className="ibtn" aria-label="Back" onClick={() => go('/you')}><ArrowLeft size={20} /></button>} />
-    <Seg label="Section" value={view} onChange={setView} options={[{ id: 'queue', label: 'Chat' }, { id: 'connect', label: 'Connect' }, ...(role === 'super' ? [{ id: 'staff' as const, label: 'Team' }, { id: 'audit' as const, label: 'Log' }] : [])]} />
-    {view === 'connect' ? <StaffConnect uid={uid} role={role} /> : view === 'staff' ? <StaffPanel uid={uid} /> : view === 'audit' ? <AuditPanel /> : <>
+    <Seg label="Section" value={view} onChange={setView} options={[{ id: 'queue', label: 'Chat' }, { id: 'connect', label: 'Connect' }, { id: 'content', label: 'Content' }, ...(role === 'super' ? [{ id: 'staff' as const, label: 'Team' }, { id: 'audit' as const, label: 'Log' }] : [])]} />
+    {view === 'connect' ? <StaffConnect uid={uid} role={role} /> : view === 'content' ? <StaffContent uid={uid} /> : view === 'staff' ? <StaffPanel uid={uid} /> : view === 'audit' ? <AuditPanel /> : <>
       <p className="hint">Targets: urgent within an hour, everything else within a day. Urgent covers sexual content, grooming signs, violence and self-harm.</p>
       <Seg label="Queue" value={tab} onChange={setTab} options={[
         { id: 'urgent', label: `Urgent ${lists.urgent.length}` }, { id: 'normal', label: `Normal ${lists.normal.length}` },
