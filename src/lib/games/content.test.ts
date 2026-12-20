@@ -35,3 +35,35 @@ describe('game content is checked against the Bible text (GAM-007)', () => {
     for (const b of BLUFFS) expect(normText(textOf(b.ref))).toContain(normText(b.answer));
   });
 });
+
+import { SAID, EVENTS, WORDS, GROUPS, SECTIONS, MEMORY } from './content/text';
+import { BOOKS } from '../bible';
+const has = (ref: string, word: string) => normText(textOf(ref)).includes(normText(word));
+describe('solo-game content', () => {
+  it('Who Said It: the speaker is named in the verses cited', () => {
+    for (const s of SAID) {
+      if (s.whoRef) expect(quoteOk(s.whoRef, s.whoQuote!) && has(s.whoRef, s.name), s.line).toBe(true);
+      else expect(has(s.ref, s.name), `${s.name} not named in ${s.ref}`).toBe(true);
+      expect(s.wrong).not.toContain(s.who);
+    }
+  });
+  it('Timeline Sort: every set is listed in the order the Bible tells it', () => {
+    const at = (r: string) => { const m = r.match(/ (\d+):(\d+)/)!; return +m[1] * 1000 + +m[2]; };
+    for (const set of EVENTS) for (let i = 1; i < set.events.length; i++) expect(at(set.events[i].ref), `${set.id} ${set.events[i].label}`).toBeGreaterThan(at(set.events[i - 1].ref));
+  });
+  it('Versle: five-letter words, each in its verse, no repeats', () => {
+    for (const w of WORDS) { expect(w.word).toMatch(/^[A-Z]{5}$/); expect(has(w.ref, w.word), w.word).toBe(true); }
+    expect(new Set(WORDS.map((w) => w.word)).size).toBe(WORDS.length);
+  });
+  it('Tribes: every word is in its group\'s verses, or is a real book that fits', () => {
+    for (const g of GROUPS) {
+      expect(g.words.length, g.name).toBeGreaterThanOrEqual(4);
+      for (const w of g.words) {
+        if (g.books) { const b = BOOKS.find(([n]) => n === w); expect(b, w).toBeTruthy(); if (g.name.startsWith('One-chapter')) expect(b![1]).toBe(1); }
+        else expect(g.cites!.some((c) => has(c.ref, w)), `${w} (${g.name})`).toBe(true);
+      }
+    }
+  });
+  it('Book Order sections cover all 66 books', () => expect(SECTIONS.reduce((a, [, n]) => a + n, 0)).toBe(66));
+  it('memory verses all load from the KJV', () => { for (const m of MEMORY) expect(textOf(m.ref).length, m.ref).toBeGreaterThan(5); });
+});
