@@ -119,6 +119,22 @@ describe('startSync never wipes a backup', () => {
     afterSignOut();
     expect(m.has('verse:games:names')).toBe(false); expect(m.has('verse:games:people')).toBe(false);
   });
+  it('backs up the newer value the phone could not store, and clears it with the rest', async () => {
+    const { clearPersonal } = await import('./sync');
+    const s = fake({ 'verse:notes': '"old"', 'verse:consents': '{}' }), pending = new Map([['notes', '"newer"'], ['prayers', '"held"'], ['consents', '{"x":1}']]);
+    expect(snapshot(s, pending)).toEqual({ notes: '"newer"', prayers: '"held"' });
+    (s as any).removeItem = (k: string) => (s as any).m.delete(k);
+    expect(clearPersonal(s, pending).sort()).toEqual(['notes', 'prayers']);
+    expect([...pending.keys()]).toEqual(['consents']); // device-only stays
+  });
+  it("drops a restore that arrives after someone else has taken the phone", async () => {
+    const cloud = await import('./cloud'); const { startSync } = await import('./sync');
+    const m = env({ 'verse:plans': '"b"', 'verse:sync-meta': '{"uid":"a"}' });
+    vi.mocked(cloud.pushBackup).mockClear();
+    vi.mocked(cloud.pullBackup).mockImplementationOnce(async () => { m.set('verse:sync-meta', '{"uid":"b"}'); return { data: { plans: '"a"' }, updatedAt: 1 }; });
+    await startSync('a');
+    expect(m.get('verse:plans')).toBe('"b"'); expect(cloud.pushBackup).not.toHaveBeenCalled();
+  });
   it('joins game progress on a restore instead of replacing it', async () => {
     const cloud = await import('./cloud'); const { startSync } = await import('./sync');
     const m = env({ 'verse:games:records': '{"plays":{"snap":4},"badges":["first"],"daily":{},"points":0}', 'verse:sync-meta': '{"uid":"a"}' });

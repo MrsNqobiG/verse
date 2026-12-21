@@ -4,6 +4,9 @@ import AxeBuilder from '@axe-core/playwright';
 // Each new game, played into a real in-play state (not just its lobby): no page errors, no serious accessibility
 // problems, no sideways scroll on a phone. Every entry returns something only the game itself shows, and the test waits
 // for it, so a start button that does nothing fails here.
+// docs/MASTERY.md: phone work is checked at 375px, the narrowest common phone.
+test.use({ viewport: { width: 375, height: 812 } });
+
 const solo = async (p: Page) => { await p.getByRole('button', { name: /^(Play the computer|Play on my own|Drill on my own)$/ }).first().click(); };
 const names = async (p: Page, list: string[]) => {
   for (const n of list) { await p.getByLabel('Player name').fill(n); await p.getByRole('button', { name: 'Add player' }).click(); }

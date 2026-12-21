@@ -47,6 +47,9 @@ h1, h2, .greet, .verse-hero blockquote, .page-title, .lobby-h, .big-prompt, .cha
 .btn-ghost, .splash .signin { border: 1px solid rgba(230,232,255,.28) !important; border-radius: 999px; background: rgba(5,10,26,.25) !important; color: var(--st-starlight) !important; }
 .chip { border-color: rgba(230,232,255,.18); background: rgba(11,18,44,.4); color: var(--st-starlight); }
 /* On paper the starlight text would vanish. */
+/* Pale peach was made for the night sky; on paper it needs the theme's own ink (4.5:1 text, 3:1 progress ring). */
+:is([data-theme=light], [data-theme=sepia]) .bubble-from { color: var(--text-secondary); }
+:is([data-theme=light], [data-theme=sepia]) .focus-ring .fill { stroke: var(--accent-primary); }
 :is([data-theme=light], [data-theme=sepia]) .btn-ghost { border-color: var(--text-muted) !important; background: transparent !important; color: var(--text-primary) !important; }
 :is([data-theme=light], [data-theme=sepia]) .chip:not([aria-pressed=true], .on, [aria-selected=true]) { border-color: var(--text-muted); background: transparent; color: var(--text-primary); }
 .chip[aria-pressed=true], .chip.on, .chip[aria-selected=true] { background: var(--st-pill); border-color: transparent; color: #fff; }

@@ -29,10 +29,13 @@ export function mergeRecords(mine: string | null, theirs: string): string {
   const back = a.back ?? b.back;
   let old: Record<string, unknown> = {}; // names this phone has not moved out of the record yet (records.ts) must not be lost
   try { const o = obj(JSON.parse(mine ?? '{}')); old = { ...(o.wins ? { wins: o.wins } : {}), ...(o.h2h ? { h2h: o.h2h } : {}) }; } catch { /* unreadable */ }
+  const daily = Object.fromEntries(keys(a.daily, b.daily).map((k) => [k, [...new Set([...(a.daily[k] ?? []), ...(b.daily[k] ?? [])])].sort()]));
+  // A daily game is played once a day, so it has been played at least once for every day either phone finished it.
+  const plays = Object.fromEntries(keys(a.plays, { ...b.plays, ...daily }).map((k) => [k, Math.max(a.plays[k] ?? 0, b.plays[k] ?? 0, daily[k]?.length ?? 0)]));
   return JSON.stringify({
-    plays: Object.fromEntries(keys(a.plays, b.plays).map((k) => [k, Math.max(a.plays[k] ?? 0, b.plays[k] ?? 0)])),
+    plays,
     badges: [...new Set([...a.badges, ...b.badges])],
-    daily: Object.fromEntries(keys(a.daily, b.daily).map((k) => [k, [...new Set([...(a.daily[k] ?? []), ...(b.daily[k] ?? [])])].sort().slice(-400)])),
+    daily: Object.fromEntries(Object.entries(daily).map(([k, d]) => [k, d.slice(-400)])),
     points: Math.max(a.points, b.points),
     ...(back ? { back } : {}),
     ...old,

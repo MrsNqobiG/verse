@@ -3,6 +3,7 @@
 // (ACC-007), nothing flashes (ACC-017), reduced motion turns animation off, and game events are announced (ACC-008).
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { podiumOrder } from '../../lib/games/party';
 import { BookOpen, Plus, RotateCcw, Settings2, Share2, Smile, Swords, Timer as TimerIcon, Trophy, Users, X } from 'lucide-react';
 import { Sheet, notify, tap } from '../../ui/kit';
 import { play } from '../../lib/sound';
@@ -200,17 +201,13 @@ export type Score = [name: string, points: number];
 // `winners` is for games won by something other than points. `onRevenge` gets the name of whoever came last, and must
 // start with them; games where everyone plays at once leave it out.
 export function Podium({ game, title, scores, onRematch, onRevenge, winners, note, unit = 'pts', lowWins }: { game: string; title: string; scores: Score[]; onRematch: () => void; onRevenge?: (first: string) => void; winners?: string[]; note?: ReactNode; unit?: string; lowWins?: boolean }) {
-  const won = (n: string) => (winners?.includes(n) ? 0 : 1);
-  const ranked = [...scores].sort((a, b) => won(a[0]) - won(b[0]) || (lowWins ? a[1] - b[1] : b[1] - a[1]));
-  const top = winners?.length ? winners : ranked.filter((x) => x[1] === ranked[0][1]).map(([n]) => n);
-  const allTied = top.length === ranked.length;
+  const { ranked, top, others, allTied } = podiumOrder(scores, { winners, lowWins });
   const [badges, setBadges] = useState<string[]>([]);
   const done = useRef(false);
   useEffect(() => {
     if (done.current) return; done.current = true;
     play('achievement'); tap([10, 40, 20]);
-    const names = ranked.map(([n]) => n);
-    setBadges(recordGame(game, top, names.filter((n) => !top.includes(n))).newBadges);
+    setBadges(recordGame(game, top, others).newBadges);
   }, []);
   const [a, b] = ranked;
   const riv = a && b && a[0] && b[0] ? rivalry(game, title, a[0], b[0]) : null;
