@@ -1,0 +1,6 @@
+# Verse feeds Worker (MED-030). Deploy: npx wrangler deploy --config workers/feeds/wrangler.toml
+# Then put its address in .env.local as VITE_FEEDS_URL. Each deploy needs the user's yes.
+name = "verse-feeds"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
