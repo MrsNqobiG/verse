@@ -84,7 +84,7 @@ export default function Planner() {
           <button className="ibtn" aria-label={`Move ${s.title} to another day`} onClick={() => { tap(); setMoving(s); }}><MoveRight size={16} /></button>
           <button className="ibtn" aria-label={`Remove ${s.title}`} onClick={() => { tap(); setSessions(sessions.filter((x) => x.id !== s.id)); }}><Trash2 size={16} /></button>
         </div>)}
-        {!reads.length && !mineToday.length && <p className="wempty">{d < today ? 'Nothing planned.' : 'Free. Tap + to plan something.'}</p>}
+        {!reads.length && !mineToday.length && <p className="wempty">{d < today ? 'Nothing planned.' : d === today ? 'Free. Tap + to plan something.' : 'Free'}</p>}
       </li>;
     })}</ol>
     <button className="btn block" onClick={exportWeek}><CalendarPlus size={18} />Add this week to my calendar</button>

@@ -25,7 +25,7 @@ export function ConnectHeader({ title, active }: { title: string; active: string
   return <>
     <header className="hdr3">
       <h1>{title === 'PLAY' ? 'Play' : 'Connect'}</h1>
-      <div className="right"><TopActions avatar={false} /><button className="icon-btn" aria-label="You: profile and settings" onClick={() => go('/you')}><Icon n="user" /></button></div>
+      <div className="right"><TopActions /></div>
     </header>
     <nav className="con-nav" aria-label="Connect sections">
       {CONNECT_CHIPS.map(([l, to]) => <button key={l} aria-current={l === active ? 'page' : undefined} onClick={() => go(to)}>{l}</button>)}
@@ -166,7 +166,7 @@ export default function Connect() {
           <section className="map-card" aria-labelledby="live">
             <div className="live">
               <h2 id="live">{ready && posts ? `${open.length} request${open.length === 1 ? '' : 's'} · you prayed ${prayedToday} today` : 'Pray for someone you\'ll never meet'}</h2>
-              <p>{ready && posts ? (answered.length ? `${answered.length} answered so far. Keep going.` : 'Pray for someone you\'ll never meet.') : 'Real requests from around the world. Your own list works offline.'}</p>
+              {ready && <p>{posts ? (answered.length ? `${answered.length} answered so far. Keep going.` : 'Real requests from around the world.') : 'Loading the wall…'}</p>}
             </div>
             <div className="map-img" aria-hidden="true" />
             <button className={`cast${ready ? '' : ' ghost'}`} data-sound="none" onClick={() => (ready && view !== 'list' ? cast() : setView('list'))}><Icon n="lots" size={28} />{ready && view !== 'list' ? 'Cast Lots · Pray for someone' : 'Open my prayer list'}</button>

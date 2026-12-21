@@ -805,6 +805,6 @@
   },
   "MED-030": {
     "s": "partial",
-    "note": "Apple's Christianity chart for your country, Apple search, follows on this device, episodes from each show's feed through the verse-feeds Worker (workers/feeds), audio straight from the publisher. Queue, share and chapters not built. The Worker is not deployed yet, so episodes open in Apple Podcasts until it is"
+    "note": "Apple's Christianity chart for your country, Apple search, follows on this device, episodes from each show's feed through the verse-feeds Worker (workers/feeds), audio straight from the publisher. Queue, share and chapters not built. The Worker was deployed on 21 Dec 2026; the live site needs a build with VITE_FEEDS_URL to use it"
   }
 }

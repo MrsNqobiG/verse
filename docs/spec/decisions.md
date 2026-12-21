@@ -90,3 +90,13 @@ Newest first. Each one names the spec IDs it changes.
 - Podcasts: a Cloudflare Worker is fine ("coolio"). It fetches only feeds found through Apple's directory by id, never an arbitrary address. Which shows appear is Apple's Christianity chart for the person's country, plus Apple's search. LEGAL_REVIEW: Apple's terms for directory data.
 - Watch: verified Church Finder streams "and YouTube videos that are already on Youtube", chosen by staff.
 
+
+## 22 Dec 2026: the whole app gets the Stellara look (ACC-016, ACC-018)
+- The user: "push the ui, ux, graphics, gui, design, visual design and graphic design to perfect mastery of the latest state of the art". Shown Welcome, Today and Connect first, they answered "Yes, roll it out".
+- The live 3D Milky Way (from 21st.dev, chosen earlier by the user) is gone, and three.js with it. It drew an almost empty sky even on a good graphics card. In its place: a galaxy and star field we render ourselves (`scripts/render-sky.mjs`).
+- The user: "more galaxy photos with the same colour composition as our current one". Each part of the app looks out on a real galaxy, recoloured to match ours (`scripts/grade-sky-photos.mjs`): Study has Messier 81, Content NGC 1300, Connect Messier 83, Play Messier 106, and Search, Notifications and You the Sombrero. Only colour, background and edges are changed.
+- The user: "new earth photo". The Prayer Wall shows Earth at night instead of the old prayer map: NASA Earth Observatory image by Robert Simmon, using Suomi NPP VIIRS data from Chris Elvidge (NOAA NGDC). NASA Image Library id GSFC_20171208_Archive_e001591.
+- Galaxy photo ids: PIA09579, GSFC_20171208_Archive_e002154, GSFC_20171208_Archive_e001262, GSFC_20171208_Archive_e001558, PIA15226. Credits are in You, About. LEGAL_REVIEW: NASA's image guidelines, for photos credited to partners outside NASA (R. Gendler on Messier 106).
+- The sky setting in You is now Moving or Still.
+- One header everywhere: the title on the left, actions on the right, text tabs underneath. Violet to blue marks what is chosen; gold marks places and progress. The Bible keeps its paper, and its passage is the title.
+- Study, Bible, Play, Quiz and Partners changed through styles only, so some capital-letter labels written into those screens remain.
