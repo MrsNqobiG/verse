@@ -1,6 +1,6 @@
 // Party games on one phone, passed around (GAM-042 to GAM-045, GAM-047, GAM-052 to GAM-054, GAM-058, GAM-059).
 // Secret answers happen behind a "pass the phone" screen. Write-ins only exist here, in the room, never online.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Flame, Heart, MessageCircle, SkipForward, Users } from 'lucide-react';
 import { Countdown, GameFrame, Pass, Players, Podium, Reveal, ScoreStrip, StoryTime, useAdults, useSettings, type Score } from './kit';
 import { notify, tap } from '../../ui/kit';
@@ -36,10 +36,17 @@ export function NeverHaveI({ onExit }: P) {
   const [round, setRound] = useState(0);
   const [lamps, setLamps] = useState<Record<string, number>>({});
   const [stage, setStage] = useState<'card' | 'secret' | 'reveal' | 'story' | 'end'>('card');
+  // In anonymous mode only the number is kept: no name is ever stored, so no later switch can show one (GAM-006).
   const [have, setHave] = useState<string[]>([]);
+  const [haveN, setHaveN] = useState(0);
+  const [shownAnon, setShownAnon] = useState(false);
   const [winners, setWinners] = useState<string[]>([]);
   const [haves, setHaves] = useState(0);
-  // Taking back "Everyone here is 18+" closes a deep deck there and then (GAM-006).
+  // Taking back "Everyone here is 18+" ends a deep-deck game there and then (GAM-006): nothing from it is kept.
+  useEffect(() => {
+    if (adults || !NHIE.find((x) => x.id === deck)?.deep) return;
+    setDeck(''); setRound(0); setStage('card'); setHave([]); setHaveN(0); setWinners([]); setHaves(0); setLamps(Object.fromEntries(players.map((x) => [x, 5])));
+  }, [adults, deck]);
   const d = NHIE.find((x) => x.id === deck && (!x.deep || adults));
   const cards = useMemo(() => (d ? new Lots(seed).shuffle(d.cards) : []), [d, seed]);
   const help = <><p>A prompt appears. Everyone secretly taps "I have" or "Never", then all are revealed at once.</p><p>Everyone starts with five lamps of oil (Matthew 25). Each "I have" burns one. Last lamp burning wins.</p><p>Anonymous mode only ever says how many: no names, no lamps and no winner, because a lamp going out would tell on you.</p><p>Anyone who tapped "I have" can tell the story, if they want to. Nobody has to.</p></>;
@@ -66,10 +73,10 @@ export function NeverHaveI({ onExit }: P) {
       <button className="btn-ghost lobby-btn" onClick={() => setRound(round + 1)}><SkipForward size={18} aria-hidden="true" /> Skip this card</button>{round === 0 && anonToggle}</section>}
     {stage === 'secret' && <Secret<boolean> players={players} ask={(who, give) => <section className="quiz-q"><p className="kicker">{who}, in secret</p><h2 className="big-prompt">Never have I ever {card}.</h2>
       <div className="row2"><button className="btn-sunset lobby-btn" onClick={() => give(true)}>I have</button><button className="btn-ghost lobby-btn" onClick={() => give(false)}>Never</button></div></section>}
-      onDone={(all) => { const h = players.filter((p) => all[p]); setHave(h); setHaves(haves + h.length); if (anon) { play('success'); setStage('reveal'); return; } const after = burnLamps(lamps, h); const w = lampWinner(lamps, after); setLamps(after); play('success'); if (w) { setWinners(w); setStage('end'); } else setStage('reveal'); }} />}
+      onDone={(all) => { const h = players.filter((p) => all[p]); setHaveN(h.length); setShownAnon(anon); setHave(anon ? [] : h); setHaves(haves + h.length); if (anon) { play('success'); setStage('reveal'); return; } const after = burnLamps(lamps, h); const w = lampWinner(lamps, after); setLamps(after); play('success'); if (w) { setWinners(w); setStage('end'); } else setStage('reveal'); }} />}
     {stage === 'reveal' && <section className="podium" aria-live="polite"><p className="kicker">The reveal</p>
-      <h2 className="quiz-title">{anon ? `${have.length} of ${players.length} have.` : have.length ? `${have.join(', ')} ${have.length === 1 ? 'has' : 'have'}.` : 'Nobody has. Saints, all of you.'}</h2>
-      {have.length > 0 && <p className="res-note">Story moment: {anon ? 'anyone who has' : have.join(' or ')} can take 60 seconds to tell it. Totally optional.</p>}
+      <h2 className="quiz-title">{shownAnon ? `${haveN} of ${players.length} have.` : have.length ? `${have.join(', ')} ${have.length === 1 ? 'has' : 'have'}.` : 'Nobody has. Saints, all of you.'}</h2>
+      {haveN > 0 && <p className="res-note">Story moment: {shownAnon ? 'anyone who has' : have.join(' or ')} can take 60 seconds to tell it. Totally optional.</p>}
       <button className="btn-sunset lobby-btn" onClick={() => { const next = round + 1; if (s.story && next % 4 === 0) setStage('story'); else { setRound(next); setStage('card'); } }}>Next card</button>
       <button className="btn-ghost lobby-btn" onClick={finish}>End game</button></section>}
   </GameFrame>;

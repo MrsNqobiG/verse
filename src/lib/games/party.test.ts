@@ -36,6 +36,21 @@ describe('party rules', () => {
   });
 });
 
+describe('the podium order', () => {
+  it('ranks by score, and everyone level at the top shares the win', () => {
+    const r = P.podiumOrder([['Ana', 3], ['Ben', 5], ['Cat', 5]]);
+    expect(r.ranked.map(([n]) => n)).toEqual(['Ben', 'Cat', 'Ana']); expect(r.top).toEqual(['Ben', 'Cat']); expect(r.others).toEqual(['Ana']); expect(r.allTied).toBe(false);
+  });
+  it('lowest first when low wins, and a full tie is a tie', () => {
+    expect(P.podiumOrder([['Ana', 3], ['Ben', 1]], { lowWins: true }).top).toEqual(['Ben']);
+    expect(P.podiumOrder([['Ana', 2], ['Ben', 2]]).allTied).toBe(true);
+  });
+  it('named winners come first, whatever the points', () => {
+    const r = P.podiumOrder([['Ana', 9], ['Ben', 1]], { winners: ['Ben'] });
+    expect(r.ranked[0][0]).toBe('Ben'); expect(r.top).toEqual(['Ben']); expect(r.others).toEqual(['Ana']);
+  });
+});
+
 describe('scoring shared by the party games', () => {
   it('adds points without touching the old table, even for a player called constructor', () => {
     const a = { Ana: 1 };

@@ -3,6 +3,7 @@
 // choices (consents, pending sign-in email) never leave the device.
 import { pullBackup, pushBackup } from './cloud';
 import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
+import { unsaved } from './pending';
 
 const PREFIX = 'verse:';
 const DEVICE_ONLY = ['bible:', 'audio:', 'consents', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting'];
@@ -12,10 +13,13 @@ const GUESTS = ['games:names', 'games:people'];
 const isGuest = (fullKey: string) => GUESTS.some((g) => fullKey === PREFIX + g);
 export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !isGuest(fullKey) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
 
-/** The data to back up: raw stored strings keyed without the prefix. */
-export function snapshot(store: Storage = localStorage): Record<string, string> {
+/** The data to back up: raw stored strings keyed without the prefix. A newer value the phone could not store (pending)
+ *  is what gets backed up, never the older one on disk. */
+export function snapshot(store: Storage = localStorage, pending: Map<string, string> = unsaved): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const k of Object.keys(store)) if (syncable(k)) { const key = k.slice(PREFIX.length), v = store.getItem(k)!; out[key] = key === RECORDS_KEY ? forBackup(v) : v; }
+  for (const k of Object.keys(store)) if (syncable(k)) out[k.slice(PREFIX.length)] = store.getItem(k)!;
+  for (const [key, v] of pending) if (syncable(PREFIX + key)) out[key] = v;
+  if (out[RECORDS_KEY] !== undefined) out[RECORDS_KEY] = forBackup(out[RECORDS_KEY]);
   return out;
 }
 
@@ -32,10 +36,14 @@ export function apply(data: Record<string, string>, store: Storage = localStorag
 }
 
 /** Remove this device's personal data (everything that would be backed up, and guests' names). Device-only keys stay. */
-export function clearPersonal(store: Storage = localStorage): string[] {
-  const gone = Object.keys(store).filter((k) => syncable(k) || isGuest(k));
+export function clearPersonal(store: Storage = localStorage, pending: Map<string, string> = unsaved): string[] {
+  const mine = (k: string) => syncable(k) || isGuest(k);
+  const gone = Object.keys(store).filter(mine);
   for (const k of gone) store.removeItem(k);
-  return gone.map((k) => k.slice(PREFIX.length));
+  // Including what only lives in memory: the next person must never be shown it (LEG-001).
+  const held = [...pending.keys()].filter((k) => mine(PREFIX + k));
+  for (const k of held) pending.delete(k);
+  return [...new Set([...gone.map((k) => k.slice(PREFIX.length)), ...held])];
 }
 
 /** uid: whose data is on this device. dirty: changed since the last backup. at: when it was last backed up. */
@@ -121,6 +129,8 @@ export async function startSync(uid: string) {
   if (!ready) {
     try {
       const remote = await pullBackup(uid);
+      // Someone else may have signed in, or sync stopped, while this was loading: then it is not this phone's to keep.
+      if (!live || readMeta().uid !== uid) return;
       if (remote) announce(apply(remote.data));
       ready = true;
     } catch { return; /* offline: try again next time sync starts; nothing is written meanwhile */ }

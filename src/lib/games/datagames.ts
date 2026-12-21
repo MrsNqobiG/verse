@@ -52,7 +52,9 @@ export function bearing(a: { lat: number; lon: number }, b: { lat: number; lon: 
  *  in the question. The landmark is a well-known place that is not one of the choices. */
 export function placeHints(q: PlaceQ): { place: Place; text: string }[] {
   const from = (o: Place) => q.choices.map((place) => ({ place, text: `${Math.round(km(o, place)).toLocaleString('en-GB')} km ${bearing(o, place)} of ${o.name}` }));
-  const marks = ['Jerusalem', 'Damascus', 'Nazareth', 'Babylon', 'Rome'].flatMap((n) => PLACE_DATA.places.find((p) => p.name === n) ?? []).filter((o) => !q.choices.some((c) => km(c, o) < 3));
+  // Well-known landmarks first, then any other place in the data, so there is always one that is not a choice.
+  const famous = ['Jerusalem', 'Damascus', 'Nazareth', 'Rome', 'Bethlehem', 'Jericho'].flatMap((n) => PLACE_DATA.places.find((p) => p.name === n) ?? []);
+  const marks = [...famous, ...PLACE_DATA.places].filter((o) => !q.choices.some((c) => km(c, o) < 3));
   // Two places can look the same from one landmark: use the first that tells all four apart.
   return marks.map(from).find((h) => new Set(h.map((x) => x.text)).size === h.length) ?? from(marks[0]);
 }
@@ -61,7 +63,12 @@ export function placesRound(seed: number, n = 6): PlaceQ[] {
   const lots = new Lots(seed);
   const picks = lots.pick(PLACE_DATA.places, n);
   return picks.map((place) => {
-    const others = lots.shuffle(PLACE_DATA.places.filter((p) => p.name !== place.name && !place.text.includes(p.name))).slice(0, 3);
+    // No two choices in the same spot (Athens and the Areopagus): on the map, or in words, they could not be told apart.
+    const others: Place[] = [];
+    for (const p of lots.shuffle(PLACE_DATA.places.filter((p) => p.name !== place.name && !place.text.includes(p.name)))) {
+      if (others.length === 3) break;
+      if ([place, ...others].every((c) => km(c, p) >= 3)) others.push(p);
+    }
     return { place, choices: lots.shuffle([place, ...others]) };
   });
 }

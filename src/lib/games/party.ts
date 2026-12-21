@@ -15,6 +15,14 @@ export function addRound(total: Table, round: Table | [string, number][], player
   const r = Array.isArray(round) ? Object.fromEntries(round) : round;
   return Object.fromEntries(players.map((p) => [p, own(total, p) + own(r, p)]));
 }
+/** The end-of-game order (GAM-008): named winners first (games not won on points), then by score. Everyone level with
+ *  the top score shares the win. `allTied` means nobody lost. */
+export function podiumOrder<S extends [string, number]>(scores: S[], { winners, lowWins }: { winners?: string[]; lowWins?: boolean } = {}) {
+  const won = (n: string) => (winners?.includes(n) ? 0 : 1);
+  const ranked = [...scores].sort((a, b) => won(a[0]) - won(b[0]) || (lowWins ? a[1] - b[1] : b[1] - a[1]));
+  const top = winners?.length ? winners : ranked.filter((x) => x[1] === ranked[0]?.[1]).map(([n]) => n);
+  return { ranked, top, others: ranked.map(([n]) => n).filter((n) => !top.includes(n)), allTied: top.length === ranked.length };
+}
 /** The same players in the same order round the room, starting with `first` (GAM-018: loser goes first). */
 export const startingWith = (names: string[], first: string) => { const i = Math.max(0, names.indexOf(first)); return [...names.slice(i), ...names.slice(0, i)]; };
 
