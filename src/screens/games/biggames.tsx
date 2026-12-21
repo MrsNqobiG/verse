@@ -6,6 +6,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { GameFrame, Players, Podium, Reveal, ScoreStrip, Kicker, Pass, LotDraw, useAnnounce, type Score } from './kit';
 import { tap } from '../../ui/kit';
 import { play } from '../../lib/sound';
+import { startingWith } from '../../lib/games/party';
 import { Lots, newSeed } from '../../lib/games/lots';
 import * as G from '../../lib/games/biggames';
 import { ARMOUR_CITE, WOLVES_CITE } from '../../lib/games/content/cards';
@@ -113,13 +114,13 @@ export function BibleBingo({ onExit }: Props) {
   const help = <><p>Each square is a Bible answer. The caller reads a clue (“Lived 969 years”); if the answer is on your card, mark it.</p>
     <p>Patterns: any line, the cross (middle row and middle column) or Full Ark (the whole card). Got it? Tap <b>Amen!</b></p>
     <p>For a group: one phone is the caller and shows a code. Everyone else joins with that code on their own phone. Nothing is sent anywhere: the code is enough to deal the same game.</p></>;
-  const pick = (m: 'solo' | 'caller') => { const s = newSeed() % 24 ** 4; setSeed(s); setCode(G.codeOf(s)); setMode(m); setN(m === 'solo' ? 1 : 0); setMarked(new Set()); setClaim(null); };
+  const pick = (m: 'solo' | 'caller') => { const s = G.bingoSeed(newSeed(), pattern); setSeed(s); setCode(G.codeOf(s)); setMode(m); setN(m === 'solo' ? 1 : 0); setMarked(new Set()); setClaim(null); };
   if (!mode) return <GameFrame title="Bible Bingo" gam="GAM-025" onExit={onExit} help={help}>
     <section className="quiz-q"><Kicker>Know-the-answer bingo</Kicker><p className="res-note">Clues, not numbers. Know your Bible, mark your card, shout Amen.</p>
       <div className="seg" role="radiogroup" aria-label="Pattern">{(Object.keys(G.PATTERN_NAME) as G.Pattern[]).map((p) => <button key={p} role="radio" aria-checked={pattern === p} onClick={() => setPattern(p)}>{G.PATTERN_NAME[p]}</button>)}</div>
       <button className="btn-sunset lobby-btn" onClick={() => pick('solo')}>Play on my own</button>
       <button className="btn-ghost lobby-btn" onClick={() => pick('caller')}>Be the caller for a group</button>
-      <form className="glass lobby" onSubmit={(e) => { e.preventDefault(); if (code.length === 4 && name.trim()) { setSeed(G.seedOf(code)); setMode('player'); setMarked(new Set()); setClaim(null); } }}>
+      <form className="glass lobby" onSubmit={(e) => { e.preventDefault(); if (code.length === 4 && name.trim()) { const s = G.seedOf(code); setSeed(s); setPattern(G.patternOf(s)); setMode('player'); setMarked(new Set()); setClaim(null); } }}>
         <h2 className="lobby-h">Join a caller</h2>
         <label className="sr-only" htmlFor="bcode">Game code</label>
         <input id="bcode" className="lobby-in" value={code} maxLength={4} placeholder="Code, e.g. KQMP" autoComplete="off" onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />
@@ -137,7 +138,7 @@ export function BibleBingo({ onExit }: Props) {
       {last && <p className="res-note">Answer (for the caller): {last.a}</p>}
       <button className="btn-sunset lobby-btn" disabled={n >= calls.length} onClick={() => { setN(n + 1); play('tap'); say(calls[n].clue); }}>{n ? 'Next clue' : 'First clue'}</button></section>
     {last && <Reveal refText={last.ref} quote={last.quote} />}
-    <p className="res-note">When someone shouts Amen, ask for the call number on their phone. If it is {n} or lower, they have it.</p>
+    <p className="res-note">When someone shouts Amen, ask for the call number on their phone (they are playing {G.PATTERN_NAME[pattern].toLowerCase()} too: it's in the code). If it is {n} or lower, they have it.</p>
     <details className="bingo-log"><summary>All clues called</summary><ol>{called.map((c) => <li key={c.clue}>{c.clue}: <b>{c.a}</b></li>)}</ol></details>
   </GameFrame>;
   const markable = mode === 'solo';
@@ -185,7 +186,7 @@ export function ArmourOfGod({ onExit }: Props) {
     <Players min={2} max={6} solo="Play on my own" onStart={start} intro={<><Kicker>Six categories, six pieces</Kicker><p className="res-note">Belt, breastplate, shoes, shield, helmet and sword. Suit up.</p></>} />
   </GameFrame>;
   if (g.winner !== undefined) return <GameFrame title="Armour of God" gam="GAM-022" onExit={onExit} help={help}>
-    <Podium game="armour" title="Armour of God" scores={players.length === 1 ? [['', asked]] : players.map((p, i) => [p, g.pieces[i].length])} unit={players.length === 1 ? 'questions' : 'pieces'} lowWins={players.length === 1} onRematch={() => start(names)}
+    <Podium game="armour" title="Armour of God" scores={players.length === 1 ? [['', asked]] : players.map((p, i) => [p, g.pieces[i].length])} unit={players.length === 1 ? 'questions' : 'pieces'} lowWins={players.length === 1} onRematch={() => start(names)} onRevenge={names.length > 1 ? (f) => start(startingWith(names, f)) : undefined}
       note={<Reveal refText={ARMOUR_CITE.ref} quote={ARMOUR_CITE.quote}><p className="kicker">Fully armoured</p></Reveal>} /></GameFrame>;
   const q = topic ? banks[topic][g.asked[topic] % banks[topic].length] : null;
   const piece = (t: G.Topic) => G.ARMOUR.find((p) => p.id === t)!;
@@ -311,7 +312,7 @@ export function HolyMoly({ onExit }: Props) {
   const order = players.map((_, k) => k).filter((k) => k !== judge);
   const top = Math.max(...score);
   if (top >= TARGET) return <GameFrame title="Holy Moly" gam="GAM-020" onExit={onExit} help={help}>
-    <Podium game="holymoly" title="Holy Moly" scores={players.map((p, k) => [p, score[k]])} onRematch={() => { const sd = newSeed(); setSeed(sd); start(names, sd); }} /></GameFrame>;
+    <Podium game="holymoly" title="Holy Moly" scores={players.map((p, k) => [p, score[k]])} onRematch={() => { const sd = newSeed(); setSeed(sd); start(names, sd); }} onRevenge={(f) => { const sd = newSeed(); setSeed(sd); start(startingWith(names, f), sd); }} /></GameFrame>;
   const who = order[i];
   const submit = (card: G.HCard, idx: number) => {
     const hs = hands.map((h) => [...h]);

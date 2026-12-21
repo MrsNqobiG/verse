@@ -1,17 +1,19 @@
 // The games in Play (GAM-001 to GAM-079). Each loads on demand so Play stays light.
 // Names are working titles: every game name is LEGAL_REVIEW (GAM-010) and none uses a trademarked title or look.
-import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react';
+import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Club, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword, Mic2, Shield, Moon, LayoutGrid, Quote } from 'lucide-react';
 import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser, Waves } from 'lucide-react';
+import { setAdults } from './kit';
 import '../../styles/games.css';
 
 type Props = { onExit: () => void };
 export type Kind = 'daily' | 'solo' | 'party' | 'board' | 'big';
 export const KINDS: [Kind, string][] = [['daily', 'Daily'], ['solo', 'Solo'], ['party', 'Party · one phone'], ['board', 'Board and cards'], ['big', 'Big games']];
-export type GameDef = { id: string; gam: string; title: string; blurb: string; kind: Kind; icon: LucideIcon; C: LazyExoticComponent<ComponentType<Props>> };
+export type GameDef = { id: string; gam: string; title: string; blurb: string; kind: Kind; icon: LucideIcon; C: Load };
+type Load = () => LazyExoticComponent<ComponentType<Props>>;
 
-const from = <K extends string>(load: () => Promise<Record<K, ComponentType<Props>>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
+const from = <K extends string>(load: () => Promise<Record<K, ComponentType<Props>>>, name: K): Load => () => lazy(() => load().then((m) => ({ default: m[name] })));
 const solo = () => import('./solo');
 const party = () => import('./party');
 const party2 = () => import('./party2');
@@ -68,10 +70,32 @@ export const GAMES: GameDef[] = [
 ];
 export const BookIcon = BookOpenCheck;
 
+/** A game that could not load (no signal, or a new version went out while this one was open) says so and offers a way on. */
+class LoadGuard extends Component<{ title: string; onExit: () => void; onRetry: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    const { title, onExit, onRetry } = this.props;
+    return <div className="page px bg-twilight quizpg gamepg" style={{ minHeight: '100dvh' }}><section className="glass pass" role="alert">
+      <h1 className="quiz-title">{title} didn't load</h1>
+      <p className="res-note">{navigator.onLine ? 'Something tripped on the way in. Try it again.' : "You're offline, and this game hasn't been opened on this phone before. Find some signal, then try again."}</p>
+      <button className="btn-sunset lobby-btn" onClick={onRetry}>Try again</button>
+      <button className="btn-ghost lobby-btn" onClick={onExit}>Back to Play</button>
+    </section></div>;
+  }
+}
+
 export function GameHost({ id, onExit }: { id: string; onExit: () => void }) {
   const g = GAMES.find((x) => x.id === id);
-  if (!g) return <div className="page px bg-twilight quizpg gamepg" style={{ minHeight: '100dvh' }}><p className="res-note">That game isn't here (yet).</p><button className="btn-ghost lobby-btn" onClick={onExit}>Back to Play</button></div>;
-  return <Suspense fallback={<div className="page px bg-twilight quizpg gamepg" style={{ minHeight: '100dvh' }}><p className="res-note" role="status">Setting up {g.title}…</p></div>}><g.C onExit={onExit} /></Suspense>;
+  // React remembers a failed load, so every try makes a new one.
+  const [load, setLoad] = useState(() => ({ id, tries: 0, C: g?.C() }));
+  if (load.id !== id) setLoad({ id, tries: 0, C: g?.C() });
+  useEffect(() => { setAdults(false); return () => setAdults(false); }, [id]); // GAM-006: ask each group again
+  // A second failure with signal means this page is older than the site: reload it.
+  const retry = () => { if (load.tries && navigator.onLine) location.reload(); else setLoad({ id, tries: load.tries + 1, C: g?.C() }); };
+  if (!g || !load.C) return <div className="page px bg-twilight quizpg gamepg" style={{ minHeight: '100dvh' }}><p className="res-note">That game isn't here (yet).</p><button className="btn-ghost lobby-btn" onClick={onExit}>Back to Play</button></div>;
+  return <LoadGuard key={`${id}-${load.tries}`} title={g.title} onExit={onExit} onRetry={retry}><Suspense fallback={<div className="page px bg-twilight quizpg gamepg" style={{ minHeight: '100dvh' }}><p className="res-note" role="status">Setting up {g.title}…</p></div>}><load.C onExit={onExit} /></Suspense></LoadGuard>;
 }
 
 /** The games on the Play page, grouped. */

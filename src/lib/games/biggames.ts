@@ -85,6 +85,10 @@ export function checkClaim(card: string[], marked: Set<number>, calls: BingoCall
 /** A short code people can read out: four letters, no lookalikes. */
 const CODE = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const codeOf = (seed: number) => Array.from({ length: 4 }, (_, i) => CODE[Math.floor(seed / CODE.length ** i) % CODE.length]).join('');
+const PATTERNS = Object.keys(PATTERN_NAME) as Pattern[];
+/** The code carries the pattern too, so every phone that joins plays for the same one as the caller. */
+export const bingoSeed = (seed: number, p: Pattern) => { const s = seed % CODE.length ** 4; return s - (s % PATTERNS.length) + PATTERNS.indexOf(p); };
+export const patternOf = (seed: number): Pattern => PATTERNS[seed % PATTERNS.length];
 export const seedOf = (code: string) => code.toUpperCase().split('').reduce((s, ch, i) => s + Math.max(0, CODE.indexOf(ch)) * CODE.length ** i, 0);
 
 // ------------------------------------------------------------------ Armour of God ----------

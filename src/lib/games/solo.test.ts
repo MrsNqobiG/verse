@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BOOKS } from '../bible';
 import { markGuess, tribesPuzzle, checkTribe, sectionOf, booksIn, bookRound, timelineRound, placed, quizRound, dataQuestion, fadeMask, recall, changedWords, dailyWord, shareGrid } from './solo';
+import * as S from './solo';
+import { FACTS, factsAt } from './content/facts';
+import { NARRATOR, say, type Moment } from './content/lines';
 import { Lots } from './lots';
 import { GROUPS } from './content/text';
 
@@ -69,5 +72,25 @@ describe('Verse Builder, Speak It, Spot the Difference', () => {
   });
   it('finds the words that change between translations', () => {
     expect(changedWords('The LORD is my shepherd; I shall not want.', 'Yahweh is my shepherd: I shall lack nothing.')).toEqual([0, 6, 7]);
+  });
+});
+
+describe('small helpers', () => {
+  it('finds a Tribes group by name', () => { const g = GROUPS[0]; expect(S.groupFor(g.name)).toBe(g); expect(S.groupFor('Nobody')).toBeUndefined(); });
+  it('Verse Builder: ignores punctuation and capitals, takes either copy of a repeated word, and stops at the end', () => {
+    const ws = ['Holy,', 'holy,', 'is', 'the', 'LORD'];
+    expect(S.isNext(ws, 0, 'holy,')).toBe(true); expect(S.isNext(ws, 1, 'Holy,')).toBe(true); expect(S.isNext(ws, 2, 'the')).toBe(false); expect(S.isNext(ws, 5, 'LORD')).toBe(false);
+  });
+  it('Verse Builder: five off a slip, never below zero', () => { expect([0, 3, 40].map(S.builderScore)).toEqual([100, 85, 0]); });
+  it('facts are filtered by level and by kind', () => {
+    const cat = FACTS[0].cat, easy = factsAt(1);
+    expect(easy.length).toBeGreaterThan(0); expect(easy.length).toBeLessThan(FACTS.length); expect(easy.every((f) => f.level <= 1)).toBe(true);
+    expect(factsAt(5).length).toBe(FACTS.length); expect(factsAt(5, cat)).toEqual(FACTS.filter((f) => f.cat === cat));
+  });
+  it('the narrator says names, and has a word for nobody', () => {
+    for (const m of Object.keys(NARRATOR) as Moment[]) NARRATOR[m].forEach((line, i) => {
+      expect(say(m, 'Ana', 'Ben', i)).toBe(line.replaceAll('{name}', 'Ana').replaceAll('{other}', 'Ben'));
+      expect(say(m, '', '', i)).toBe(line.replaceAll('{name}', 'Someone').replaceAll('{other}', 'someone'));
+    });
   });
 });

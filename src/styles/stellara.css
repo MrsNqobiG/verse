@@ -16,11 +16,13 @@
   --st-glass: rgba(11, 18, 44, .52);
   --st-glass-line: rgba(230, 232, 255, .13);
   --font-display: "Playfair Display Variable", "Playfair Display", Georgia, serif;
-  --bg-canvas: #050A1A;
   /* The old sunset and warm gradients now point at the Stellara pill and a champagne-gold pill. */
   --gradient-sunset: var(--st-pill);
   --gradient-cta-warm: linear-gradient(100deg, #F9D2A0 0%, #F7B267 100%);
 }
+
+/* Only the dark theme sits on space. Cloudlight and Parchment keep their own paper (tokens.css); lib/theme.ts says which screens those are. */
+:root:not([data-theme=light]):not([data-theme=sepia]) { --bg-canvas: #050A1A; }
 
 /* ---------- The sky shows through: the painted mockup backgrounds step aside ---------- */
 .splash.frame, .today .sky.frame, .study.frame, .playpg.frame, .wall.frame, .hub.frame { background: transparent !important; }
@@ -44,6 +46,12 @@ h1, h2, .greet, .verse-hero blockquote, .page-title, .lobby-h, .big-prompt, .cha
 .btn-sunset:disabled { filter: saturate(.4) brightness(.8); }
 .btn-ghost, .splash .signin { border: 1px solid rgba(230,232,255,.28) !important; border-radius: 999px; background: rgba(5,10,26,.25) !important; color: var(--st-starlight) !important; }
 .chip { border-color: rgba(230,232,255,.18); background: rgba(11,18,44,.4); color: var(--st-starlight); }
+/* On paper the starlight text would vanish. */
+/* Pale peach was made for the night sky; on paper it needs the theme's own ink (4.5:1 text, 3:1 progress ring). */
+:is([data-theme=light], [data-theme=sepia]) .bubble-from { color: var(--text-secondary); }
+:is([data-theme=light], [data-theme=sepia]) .focus-ring .fill { stroke: var(--accent-primary); }
+:is([data-theme=light], [data-theme=sepia]) .btn-ghost { border-color: var(--text-muted) !important; background: transparent !important; color: var(--text-primary) !important; }
+:is([data-theme=light], [data-theme=sepia]) .chip:not([aria-pressed=true], .on, [aria-selected=true]) { border-color: var(--text-muted); background: transparent; color: var(--text-primary); }
 .chip[aria-pressed=true], .chip.on, .chip[aria-selected=true] { background: var(--st-pill); border-color: transparent; color: #fff; }
 .round { background: rgba(11,18,44,.55); border: 1px solid rgba(230,232,255,.22); color: var(--st-starlight); }
 

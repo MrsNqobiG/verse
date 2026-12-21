@@ -10,6 +10,7 @@ import { play } from '../../lib/sound';
 import { newSeed } from '../../lib/games/lots';
 import { readHref } from '../../lib/games/cite';
 import { BOOKS } from '../../lib/bible';
+import { startingWith } from '../../lib/games/party';
 import * as D from '../../lib/games/datagames';
 import { SWORD } from '../../lib/games/content/cards';
 
@@ -48,7 +49,7 @@ export function ConnectVerses({ onExit }: Props) {
       const state = checked ? (isLink(o.ref) ? 'cv-yes' : on ? 'cv-no' : '') : '';
       return <li key={o.ref}><button className={`cv-opt ${state}`} aria-pressed={on} disabled={checked || (!on && picked.length >= 3)}
         aria-label={`${o.ref}: ${o.text}${checked ? (isLink(o.ref) ? '. A link.' : on ? '. Not a link.' : '') : ''}`} onClick={() => { tap(4); setPicked((p) => (p.includes(o.ref) ? p.filter((r) => r !== o.ref) : p.length < 3 ? [...p, o.ref] : p)); }}>
-        <b>{o.ref}</b><span>{o.text}</span></button></li>;
+        <b>{o.ref}</b><span>{o.text}</span>{state && <em className="cv-tag" aria-hidden="true">{isLink(o.ref) ? 'A link' : 'Not a link'}</em>}</button></li>;
     })}</ul>
     {!checked ? <button className="btn-sunset lobby-btn" disabled={picked.length !== 3} onClick={check}>{picked.length === 3 ? 'Check my links' : `Pick ${3 - picked.length} more`}</button>
       : <div className="res-acts"><ReadLink refText={q.card.ref} /><button className="btn-sunset" onClick={() => { setI(i + 1); setPicked([]); setChecked(false); }}>Next verse</button></div>}
@@ -61,10 +62,15 @@ export function ConnectVerses({ onExit }: Props) {
 const ZA = D.toXY({ lat: 33.9, lon: 33.6 }), ZB = D.toXY({ lat: 29.4, lon: 37.4 });
 const ZOOM = `${ZA.x} ${ZA.y} ${ZB.x - ZA.x} ${ZB.y - ZA.y}`;
 const ZK = (ZB.x - ZA.x) / D.PLACE_DATA.width;
+const WIDE = { x0: 0, y0: 0, x1: D.PLACE_DATA.width, y1: D.PLACE_DATA.height }, CLOSE = { x0: ZA.x, y0: ZA.y, x1: ZB.x, y1: ZB.y };
 function BibleMap({ pin, answer, onPin, label, zoom }: { pin: { x: number; y: number } | null; answer?: D.Place; onPin?: (x: number, y: number) => void; label: string; zoom?: boolean }) {
   const ref = useRef<SVGSVGElement>(null);
   const k = zoom ? ZK : 1;
-  const [cur, setCur] = useState({ x: D.PLACE_DATA.width * 0.58, y: D.PLACE_DATA.height * 0.62 });
+  // The marker never leaves the part of the map on screen, and comes back into view when the view changes.
+  const view = zoom ? CLOSE : WIDE;
+  const inView = (p: { x: number; y: number }) => ({ x: Math.min(view.x1, Math.max(view.x0, p.x)), y: Math.min(view.y1, Math.max(view.y0, p.y)) });
+  const [spot, setCur] = useState({ x: D.PLACE_DATA.width * 0.58, y: D.PLACE_DATA.height * 0.62 });
+  const cur = useMemo(() => inView(spot), [spot, zoom]);
   const down = (e: PointerEvent<SVGSVGElement>) => {
     if (!onPin || !ref.current) return;
     const m = ref.current.getScreenCTM(); if (!m) return;
@@ -74,7 +80,7 @@ function BibleMap({ pin, answer, onPin, label, zoom }: { pin: { x: number; y: nu
   const key = (e: KeyboardEvent<SVGSVGElement>) => {
     if (!onPin) return;
     const step = (e.shiftKey ? 16 : 4) * k, moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    if (moves[e.key]) { e.preventDefault(); const n = { x: Math.min(D.PLACE_DATA.width, Math.max(0, cur.x + moves[e.key][0])), y: Math.min(D.PLACE_DATA.height, Math.max(0, cur.y + moves[e.key][1])) }; setCur(n); }
+    if (moves[e.key]) { e.preventDefault(); setCur(inView({ x: cur.x + moves[e.key][0], y: cur.y + moves[e.key][1] })); }
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPin(cur.x, cur.y); }
   };
   const a = answer ? D.toXY(answer) : null;
@@ -109,7 +115,7 @@ export function WhereInBible({ onExit }: Props) {
     say(`${Math.round(d)} km from ${q.place.name}. ${pts} points.`);
   };
   const help = <><p>Read the verse, then drop a pin where it happened. The closer you are, the more you score: 1,000 for a direct hit.</p>
-    <p>Tap the map, or focus it and use the arrow keys and Enter. Prefer names? Choose from a list instead.</p><p>{D.PLACE_DATA.source}</p></>;
+    <p>Tap the map, or focus it and use the arrow keys and Enter. Prefer words? Choose a distance and direction from a list instead.</p><p>{D.PLACE_DATA.source}</p></>;
   if (i >= round.length) return <GameFrame title="Where in the Bible?" gam="GAM-055" onExit={onExit} help={help}>
     <Podium game="where" title="Where in the Bible?" scores={[['', total]]} onRematch={restart} note={<Sources text={D.PLACE_DATA.source} />} /></GameFrame>;
   return <GameFrame title="Where in the Bible?" gam="GAM-055" onExit={onExit} help={help}>
@@ -119,7 +125,7 @@ export function WhereInBible({ onExit }: Props) {
     <div className="seg" role="radiogroup" aria-label="Map view"><button role="radio" aria-checked={!zoom} onClick={() => setZoom(false)}>Bible lands</button><button role="radio" aria-checked={zoom} onClick={() => setZoom(true)}>Holy Land close up</button></div>
     <BibleMap zoom={zoom} pin={pin} answer={pin ? q.place : undefined} onPin={pin || list ? undefined : answer} label={`Map of the Bible lands. Where is ${q.place.name}?`} />
     {!pin && <button className="btn-ghost lobby-btn" aria-pressed={list} onClick={() => setList(!list)}>{list ? 'Use the map' : 'Choose from a list instead'}</button>}
-    {!pin && list && <div className="moves">{q.choices.map((c) => <button key={c.name} className="chip" onClick={() => answer(D.toXY(c).x, D.toXY(c).y)}>{c.name}</button>)}</div>}
+    {!pin && list && <div className="moves">{D.placeHints(q).map(({ place: c, text }) => <button key={text} className="chip" onClick={() => answer(D.toXY(c).x, D.toXY(c).y)}>{text}</button>)}</div>}
     {pin && last && <div className="res-acts" aria-live="polite">
       <p className="res-note">{last.d < 5 ? 'Bang on.' : `${Math.round(last.d)} km away.`} {last.pts} points.</p>
       <button className="btn-sunset" onClick={() => { setI(i + 1); setPin(null); setLast(null); }}>Next place</button></div>}
@@ -144,8 +150,9 @@ export function WordDetective({ onExit }: Props) {
   const w = words[wi], cases = w.cases.slice(0, 4), c = cases[ci], win = D.windowOf(c);
   const pick = (k: number) => {
     if (got !== null) return;
-    if (k === win.at) { const pts = tries.length ? 1 : 3; setGot(k); setTotal(total + pts); play('success'); tap(8); say(`Yes: ${c.gloss}. ${pts} points.`); }
-    else { setTries([...tries, k]); play('error'); say(`Not "${win.words[k]}".`); if (tries.length >= 1) { setGot(win.at); say(`It was "${c.gloss}".`); } }
+    const r = D.tryWord(win.hits, k, tries.length);
+    if (r.right) { setGot(k); setTotal(total + r.points); play('success'); tap(8); say(`Yes: ${win.words[k]}. ${r.points} points.`); }
+    else { setTries([...tries, k]); play('error'); say(`Not "${win.words[k]}".`); if (r.over) { setGot(win.at); say(`It was "${c.gloss}".`); } }
   };
   const next = () => { setGot(null); setTries([]); if (ci + 1 < cases.length) setCi(ci + 1); else { setCi(0); setWi(wi + 1); } };
   return <GameFrame title="Word Detective" gam="GAM-066" onExit={onExit} help={help}>
@@ -153,13 +160,13 @@ export function WordDetective({ onExit }: Props) {
     <p className="res-note">Word {wi + 1} of {words.length} · clue {ci + 1} of {cases.length} · {total} points</p>
     <section className="glass wd-word">
       <Kicker>{w.language === 'hebrew' ? 'Hebrew' : 'Greek'} · {w.id}</Kicker>
-      <p className="wd-lemma" lang={w.language === 'hebrew' ? 'he' : 'el'}>{w.lemma}</p>
+      <p className="wd-lemma" lang={w.language === 'hebrew' ? 'he' : 'el'} dir={w.language === 'hebrew' ? 'rtl' : 'ltr'}>{w.lemma}</p>
       <p className="wd-tr">{w.translit} · “{w.meaning}”</p>
-      <p className="res-note">Found {w.total} times in the chapters we searched.</p>
+      <p className="res-note">Found in {w.total} verses in the chapters we searched.</p>
     </section>
     <p className="lobby-h">Which words translate <i>{w.translit}</i> in {c.ref}?</p>
     <p className="wd-verse">{win.cutStart && '… '}{win.words.map((x, k) => {
-      const state = got !== null && k === win.at ? 'hit' : tries.includes(k) ? 'miss' : '';
+      const state = got !== null && win.hits.includes(k) ? 'hit' : tries.includes(k) ? 'miss' : '';
       return <button key={k} className={`wd-w ${state}`} disabled={got !== null || tries.includes(k)} onClick={() => pick(k)}>{x}</button>;
     })}{win.cutEnd && ' …'}</p>
     {got !== null && <div className="res-acts" aria-live="polite">
@@ -195,11 +202,13 @@ export function SwordDrill({ onExit }: Props) {
   const help = <><p>Swords drawn. A reference appears: find it as fast as you can. Tap the book, then the chapter.</p>
     <p>A wrong book or chapter costs you. With friends, everyone hunts the same verse in turn and the quickest scores most.</p>
     <p>“…{SWORD.quote}.” {SWORD.ref}</p></>;
+  const zero = (n: string[]) => Object.fromEntries(n.map((p) => [p, 0]));
+  const again = (n: string[]) => { setNames(n); setSeed(newSeed()); setRi(0); setPi(0); setScores(zero(n)); setReady(false); };
   if (!names) return <GameFrame title="Sword Drill" gam="GAM-049" onExit={onExit} help={help}>
-    <Players min={2} max={6} solo="Drill on my own" onStart={(n) => { setNames(n); setRi(0); setPi(0); setScores({}); setReady(false); }} intro={<><Kicker>Swords drawn</Kicker><p className="res-note">The church sword drill, minus the paper cuts. Find the verse first.</p></>} />
+    <Players min={2} max={6} solo="Drill on my own" onStart={(n) => { setNames(n); setRi(0); setPi(0); setScores(zero(n)); setReady(false); }} intro={<><Kicker>Swords drawn</Kicker><p className="res-note">The church sword drill, minus the paper cuts. Find the verse first.</p></>} />
   </GameFrame>;
   if (!target) return <GameFrame title="Sword Drill" gam="GAM-049" onExit={onExit} help={help}>
-    <Podium game="sword" title="Sword Drill" scores={players.map((p) => [p, scores[p] ?? 0] as Score)} onRematch={() => { setSeed(newSeed()); setRi(0); setPi(0); setScores({}); setReady(false); }} /></GameFrame>;
+    <Podium game="sword" title="Sword Drill" scores={players.map((p) => [p, scores[p] ?? 0] as Score)} onRematch={() => again(players)} onRevenge={names.length > 1 ? (f) => again(startingWith(names, f)) : undefined} /></GameFrame>;
   if (!ready) return <GameFrame title="Sword Drill" gam="GAM-049" onExit={onExit} help={help}>{region}
     {!solo && <ScoreStrip scores={players.map((p) => [p, scores[p] ?? 0] as Score)} turn={who} />}
     {solo ? <section className="glass pass"><Kicker>Reference {ri + 1} of {refs.length}</Kicker><h2 className="quiz-title">Swords up</h2><button className="btn-sunset lobby-btn" onClick={go}>Draw your sword</button></section>

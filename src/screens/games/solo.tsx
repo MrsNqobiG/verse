@@ -1,15 +1,15 @@
 // Solo and daily games: Versle, Tribes, Verse Builder, Speak It, Book Order, Tiered Quiz, Spot the Difference,
 // Who Said It?, Timeline Sort (GAM-060 to GAM-069). Every drag is a tap (ACC-006); nothing needs speed (ACC-007).
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, Delete, Mic, RotateCcw, Share2, Undo2 } from 'lucide-react';
 import { GameFrame, Podium, Reveal, share, useAnnounce, useSettings } from './kit';
 import { notify, tap } from '../../ui/kit';
 import { play } from '../../lib/sound';
 import { usePersist } from '../../lib/store';
 import { Lots, dayKey, daySeed, newSeed } from '../../lib/games/lots';
-import { markGuess, dailyWord, shareGrid, tribesPuzzle, checkTribe, groupFor, bookRound, booksIn, timelineRound, placed, quizRound, fadeMask, words, recall, changedWords, type Mark, type Q } from '../../lib/games/solo';
+import { markGuess, dailyWord, shareGrid, tribesPuzzle, checkTribe, groupFor, bookRound, booksIn, timelineRound, placed, quizRound, fadeMask, words, recall, changedWords, isNext, builderScore, BUILDER_LEVELS, type Mark, type Q } from '../../lib/games/solo';
 import { SECTIONS, MEMORY, SAID } from '../../lib/games/content/text';
-import { LEVELS } from '../../lib/games/content/facts';
+import { LEVELS, type Level } from '../../lib/games/content/facts';
 import { textOf } from '../../lib/games/cite';
 import { getChapter, refLabel, type VersionId } from '../../lib/bible';
 import { markDaily } from '../../lib/games/records';
@@ -41,7 +41,8 @@ export function Versle({ onExit }: P) {
   };
   const key = (k: string) => { if (over) return; tap(6); if (k === 'del') setCur(cur.slice(0, -1)); else if (k === 'go') submit(); else if (cur.length < 5) setCur(cur + k); };
   useEffect(() => {
-    const on = (e: KeyboardEvent) => { if (e.metaKey || e.ctrlKey || (e.target as HTMLElement).tagName === 'INPUT') return; if (e.key === 'Enter') key('go'); else if (e.key === 'Backspace') key('del'); else if (/^[a-z]$/i.test(e.key)) key(e.key.toUpperCase()); };
+    const on = (e: KeyboardEvent) => { if (e.metaKey || e.ctrlKey || (e.target as HTMLElement).closest('input, textarea, [role=dialog]')) return; if (e.key === 'Enter') { if (!(e.target as HTMLElement).closest('button, a, summary')) key('go'); } // Enter on a button presses that button
+       else if (e.key === 'Backspace') key('del'); else if (/^[a-z]$/i.test(e.key)) key(e.key.toUpperCase()); };
     window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
   });
   const grid = [...rows, ...(over ? [] : [cur.padEnd(5, ' ')])].concat(Array(Math.max(0, 6 - rows.length - (over ? 0 : 1))).fill('     '));
@@ -50,7 +51,7 @@ export function Versle({ onExit }: P) {
     <div className="versle" role="grid" aria-label="Guesses">{grid.slice(0, 6).map((r, i) => <div role="row" key={i} className="vrow">{[...r].map((c, j) => { const m = marks[i]?.[j]; return <span role="gridcell" key={j} className={`vcell ${m ?? ''}`} aria-label={c.trim() ? `${c}${m ? `, ${m === 'hit' ? 'right place' : m === 'near' ? 'in the word' : 'not in the word'}` : ''}` : 'empty'}>{c.trim()}</span>; })}</div>)}</div>
     {!over && <div className="vkeys">{['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((row, i) => <div key={row} className="vkrow">
       {i === 2 && <button className="vkey wide" onClick={() => key('go')}>Enter</button>}
-      {[...row].map((c) => <button key={c} className={`vkey ${keyMark[c] ?? ''}`} aria-label={`${c}${keyMark[c] ? `, ${keyMark[c] === 'hit' ? 'placed' : keyMark[c] === 'near' ? 'in the word' : 'not in the word'}` : ''}`} onClick={() => key(c)}>{c}</button>)}
+      {[...row].map((c) => <button key={c} className={`vkey ${keyMark[c] ?? ''}`} onMouseDown={(e) => e.preventDefault() /* a mouse click leaves Enter free to send the guess */} aria-label={`${c}${keyMark[c] ? `, ${keyMark[c] === 'hit' ? 'placed' : keyMark[c] === 'near' ? 'in the word' : 'not in the word'}` : ''}`} onClick={() => key(c)}>{c}</button>)}
       {i === 2 && <button className="vkey wide" aria-label="Delete letter" onClick={() => key('del')}><Delete size={18} /></button>}
     </div>)}</div>}
     {over && <section className="podium">
@@ -168,12 +169,12 @@ function Choice({ qs, game, title, gam, onExit, onAgain, help, kicker }: { qs: Q
 
 export function TieredQuiz({ onExit }: P) {
   const [s, set] = useSettings();
-  const [run, setRun] = useState<{ seed: number } | null>(null);
-  const qs = useMemo(() => (run ? quizRound(run.seed, s.level, 10) : []), [run, s.level]);
-  if (run) return <Choice key={run.seed} qs={qs} game="tiered-quiz" title="Tiered Quiz" gam="GAM-064" kicker={LEVELS[s.level - 1]} onExit={onExit} onAgain={() => setRun(null)} help={<p>Ten questions at your level. Every answer shows its verse, or says where it comes from.</p>} />;
+  const [run, setRun] = useState<{ seed: number; level: Level } | null>(null); // the level is fixed for the round
+  const qs = useMemo(() => (run ? quizRound(run.seed, run.level, 10) : []), [run]);
+  if (run) return <Choice key={run.seed} qs={qs} game="tiered-quiz" title="Tiered Quiz" gam="GAM-064" kicker={LEVELS[run.level - 1]} onExit={onExit} onAgain={() => setRun(null)} help={<p>Ten questions at your level. Every answer shows its verse, or says where it comes from.</p>} />;
   return <GameFrame title="Tiered Quiz" gam="GAM-064" onExit={onExit} help={<p>Pick a level from Seed (just starting) to Cedar (you read Leviticus for fun). Ten questions per round.</p>}>
     <h2 className="quiz-title">Pick your level</h2>
-    <div className="answers">{LEVELS.map((l, i) => <button key={l} className="answer" aria-pressed={s.level === i + 1} onClick={() => { tap(); set({ level: (i + 1) as 1 }); setRun({ seed: newSeed() }); }}><b>{l}</b> · {['Just starting out', 'Sunday school graduate', 'Small group regular', 'Bible study leader', 'Reads Leviticus for fun'][i]}</button>)}</div>
+    <div className="answers">{LEVELS.map((l, i) => <button key={l} className="answer" aria-pressed={s.level === i + 1} onClick={() => { tap(); const level = (i + 1) as Level; set({ level }); setRun({ seed: newSeed(), level }); }}><b>{l}</b> · {['Just starting out', 'Sunday school graduate', 'Small group regular', 'Bible study leader', 'Reads Leviticus for fun'][i]}</button>)}</div>
   </GameFrame>;
 }
 
@@ -200,17 +201,16 @@ export function VerseBuilder({ onExit }: P) {
     <h2 className="quiz-title">Pick a verse to learn</h2>
     <div className="answers">{MEMORY.map((m) => <button key={m.ref} className="answer" onClick={() => { tap(); setPick(m.ref); setLevel(0); setPlaced(0); setUsed([]); setMiss(0); }}><b>{label(m.ref)}</b> · {m.quote}…</button>)}</div>
   </GameFrame>;
-  if (level > 3) return <GameFrame title="Verse Builder" gam="GAM-061" onExit={onExit}><Podium game="verse-builder" title="Verse Builder" scores={[['', Math.max(0, 100 - miss * 5)]]} unit="%" onRematch={() => setPick(null)} note={<Reveal refText={label(pick)} quote={text} />} /></GameFrame>;
+  if (level >= BUILDER_LEVELS) return <GameFrame title="Verse Builder" gam="GAM-061" onExit={onExit}><Podium game="verse-builder" title="Verse Builder" scores={[['', builderScore(miss)]]} unit="%" onRematch={() => setPick(null)} note={<Reveal refText={label(pick)} quote={text} />} /></GameFrame>;
   const place = (w: string, idx: number) => {
-    const want = ws[placedN];
-    if (w.replace(/[^\w']/g, '').toLowerCase() === want.replace(/[^\w']/g, '').toLowerCase()) {
+    if (isNext(ws, placedN, w)) {
       tap(6); play('tap'); setUsed([...used, idx]); const n = placedN + 1; setPlaced(n);
-      if (n === ws.length) { play('success'); say(level < 3 ? 'Done. Next level hides more.' : 'You know it by heart.'); window.setTimeout(() => { setLevel(level + 1); setPlaced(0); setUsed([]); }, 700); }
+      if (n === ws.length) { play('success'); say(level + 1 < BUILDER_LEVELS ? 'Done. Next level hides more.' : 'You know it by heart.'); window.setTimeout(() => { setLevel(level + 1); setPlaced(0); setUsed([]); }, 700); }
     } else { setMiss(miss + 1); play('error'); tap([10, 30, 10]); say(`Not that one. Word ${placedN + 1} comes next.`); }
   };
   return <GameFrame title="Verse Builder" gam="GAM-061" onExit={onExit} help={<p>Tap the words in order. Level 1 shows the whole verse faintly; by level 4 it's all you.</p>}>
     {region}
-    <p className="kicker">{label(pick)} · Level {level + 1} of 4</p>
+    <p className="kicker">{label(pick)} · Level {level + 1} of {BUILDER_LEVELS}</p>
     <div className="built-line" aria-label="Verse so far">{ws.map((w, i) => <span key={i} className={i < placedN ? 'bw done' : mask[i] ? 'bw blank' : 'bw ghost'} aria-hidden={i >= placedN}>{i < placedN || !mask[i] ? w : '____'}</span>)}<span className="sr-only">{ws.slice(0, placedN).join(' ')}</span></div>
     <div className="word-bank">{bank.map(([w, idx]) => <button key={idx} className="tile" disabled={used.includes(idx)} onClick={() => place(w, idx)}>{w}</button>)}</div>
     <p className="res-note">{miss ? `${miss} slip${miss === 1 ? '' : 's'}. Grace abounds.` : 'No slips yet.'}</p>
@@ -218,7 +218,7 @@ export function VerseBuilder({ onExit }: P) {
 }
 
 // ---------- Speak It ----------
-type Rec = { start: () => void; stop: () => void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; lang: string; interimResults: boolean; continuous: boolean };
+type Rec = { start: () => void; stop: () => void; abort: () => void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; lang: string; interimResults: boolean; continuous: boolean };
 export function SpeakIt({ onExit }: P) {
   const [pick, setPick] = useState<string | null>(null);
   const [said, setSaid] = useState('');
@@ -227,12 +227,18 @@ export function SpeakIt({ onExit }: P) {
   const [peek, setPeek] = useState(true);
   const SR = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
   const text = pick ? textOf(pick) : '';
+  // One recording at a time, and it belongs to this verse: leaving, trying again or scoring switches the microphone off
+  // and ignores anything it says afterwards.
+  const rec = useRef<Rec | null>(null);
+  const hush = () => { const r = rec.current; rec.current = null; if (r) { r.onresult = () => {}; r.onend = () => {}; r.abort(); } setListening(false); };
+  useEffect(() => hush, []);
   const listen = () => {
     if (!SR) return;
+    hush();
     const r = new SR(); r.lang = 'en-GB'; r.interimResults = false; r.continuous = false;
     r.onresult = (e) => { const t = Array.from(e.results).map((x) => x[0].transcript).join(' '); setSaid(t); };
-    r.onend = () => setListening(false);
-    setListening(true); setPeek(false); r.start();
+    r.onend = () => { rec.current = null; setListening(false); };
+    rec.current = r; setListening(true); setPeek(false); r.start();
   };
   if (!pick) return <GameFrame title="Speak It" gam="GAM-062" onExit={onExit} help={<p>Read a verse, hide it, then say it out loud (or type it). Your score is how much of it you got, in order.</p>}>
     <h2 className="quiz-title">Pick a verse</h2>
@@ -244,11 +250,12 @@ export function SpeakIt({ onExit }: P) {
     {peek && <button className="btn-ghost lobby-btn" onClick={() => setPeek(false)}>Hide it, I'm ready</button>}
     {SR ? <button className="btn-sunset lobby-btn" aria-pressed={listening} onClick={listen} disabled={listening}><Mic size={20} aria-hidden="true" />{listening ? 'Listening…' : 'Say it'}</button>
       : <p className="res-note left">Your browser can't listen here. Type it instead.</p>}
+    {SR && <p className="res-note left">Say it uses your browser's own speech service. Some browsers send the recording to their maker (Chrome sends it to Google) to turn it into words. {APP_NAME} never keeps the audio. Rather not? Type it.</p>}
     <label className="sr-only" htmlFor="said">Type the verse</label>
     <textarea id="said" className="lobby-in said" rows={4} value={said} placeholder="Or type it here" onChange={(e) => setSaid(e.target.value)} />
-    <button className="btn-sunset lobby-btn" disabled={!said.trim()} onClick={() => { const s = recall(said, text); setScore(s); play(s >= 90 ? 'achievement' : 'success'); setPeek(true); }}><Check size={18} aria-hidden="true" /> Score me</button>
+    <button className="btn-sunset lobby-btn" disabled={!said.trim()} onClick={() => { hush(); const s = recall(said, text); setScore(s); play(s >= 90 ? 'achievement' : 'success'); setPeek(true); }}><Check size={18} aria-hidden="true" /> Score me</button>
     {score !== null && <section className="podium" aria-live="polite"><h2 className="res-name sm">{score}%</h2><p className="res-note">{score >= 95 ? "Hidden in your heart. Psalm 119:11 would be proud." : score >= 70 ? 'Nearly there. One more go?' : 'Good start. Read it again and have another go.'}</p>
-      <div className="res-acts"><button className="btn-ghost" onClick={() => { setSaid(''); setScore(null); setPeek(true); }}><RotateCcw size={18} aria-hidden="true" />Again</button><button className="btn-ghost" onClick={() => setPick(null)}>Another verse</button></div></section>}
+      <div className="res-acts"><button className="btn-ghost" onClick={() => { hush(); setSaid(''); setScore(null); setPeek(true); }}><RotateCcw size={18} aria-hidden="true" />Again</button><button className="btn-ghost" onClick={() => { hush(); setPick(null); }}>Another verse</button></div></section>}
   </GameFrame>;
 }
 
@@ -262,10 +269,12 @@ export function SpotDifference({ onExit }: P) {
   const [found, setFound] = useState<Record<string, number[]>>({});
   const kjv = textOf(ref);
   useEffect(() => {
+    let current = true; // a slow answer for the last verse must not land on this one
     setOther(null); setErr(false); setFound({});
     const m = ref.match(/^(.+) (\d+):(\d+)$/)!;
     Promise.all(COMPARE.map((v) => getChapter(m[1], +m[2], v).then((vs) => ({ v, text: vs.find((x) => x.verse === +m[3])?.text ?? '' }))))
-      .then((xs) => setOther(xs.filter((x) => x.text))).catch(() => setErr(true));
+      .then((xs) => { if (current) setOther(xs.filter((x) => x.text)); }).catch(() => { if (current) setErr(true); });
+    return () => { current = false; };
   }, [ref]);
   const diffs = useMemo(() => Object.fromEntries((other ?? []).map((o) => [o.v, changedWords(kjv, o.text)])), [other, kjv]);
   const total = Object.values(diffs).reduce((a, d) => a + d.length, 0);

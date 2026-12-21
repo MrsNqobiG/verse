@@ -1,8 +1,9 @@
 // The game kit every Verse game is built from (GAM-002, GAM-005 to GAM-006, GAM-011 to GAM-019).
 // One phone, passed around the room, unless a game says otherwise. Every timer can be lengthened or switched off
 // (ACC-007), nothing flashes (ACC-017), reduced motion turns animation off, and game events are announced (ACC-008).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { podiumOrder } from '../../lib/games/party';
 import { BookOpen, Plus, RotateCcw, Settings2, Share2, Smile, Swords, Timer as TimerIcon, Trophy, Users, X } from 'lucide-react';
 import { Sheet, notify, tap } from '../../ui/kit';
 import { play } from '../../lib/sound';
@@ -15,8 +16,15 @@ import { BADGES, COSMETICS, addPoints, readRecords, recordGame, rivalry, setBack
 import { readHref } from '../../lib/games/cite';
 import { APP_NAME } from '../../lib/brand';
 
-export type GameSettings = { timer: 0 | 1 | 1.5 | 2; voice: boolean; level: Level; adults: boolean; story: boolean };
-const DEFAULTS: GameSettings = { timer: 1, voice: false, level: 2, adults: false, story: true };
+export type GameSettings = { timer: 0 | 1 | 1.5 | 2; voice: boolean; level: Level; story: boolean };
+const DEFAULTS: GameSettings = { timer: 1, voice: false, level: 2, story: true };
+
+// "Everyone here is 18+" is about the people in the room now (GAM-006). It is never stored or backed up, and it ends
+// with the game: GameHost clears it whenever a game opens or closes, so the next group is asked again.
+let adultsHere = false;
+const adultSubs = new Set<() => void>();
+export const setAdults = (on: boolean) => { adultsHere = on; adultSubs.forEach((f) => f()); };
+export const useAdults = () => useSyncExternalStore((f) => { adultSubs.add(f); return () => { adultSubs.delete(f); }; }, () => adultsHere);
 export function useSettings() {
   const [s, set] = usePersist<GameSettings>('games:settings', DEFAULTS);
   return [{ ...DEFAULTS, ...s }, (p: Partial<GameSettings>) => set({ ...DEFAULTS, ...s, ...p })] as const;
@@ -62,6 +70,7 @@ export function GameFrame({ title, gam, onExit, children, help }: { title: strin
 
 function SettingsPanel() {
   const [s, set] = useSettings();
+  const adults = useAdults();
   const r = readRecords();
   const [back, setB] = useState(r.back);
   return <div className="settings-list">
@@ -73,9 +82,9 @@ function SettingsPanel() {
     </fieldset>
     <label className="row-toggle"><input type="checkbox" checked={s.voice} onChange={(e) => set({ voice: e.target.checked })} /> Narrator reads out loud</label>
     <label className="row-toggle"><input type="checkbox" checked={s.story} onChange={(e) => set({ story: e.target.checked })} /> Story Time cards between rounds</label>
-    <label className="row-toggle"><input type="checkbox" checked={s.adults} onChange={(e) => { if (e.target.checked && !confirm('Deep and connection decks are for adults. Is everyone playing 18 or older?')) return; set({ adults: e.target.checked }); }} /> Everyone here is 18+ (unlocks deep decks)</label>
+    <label className="row-toggle"><input type="checkbox" checked={adults} onChange={(e) => { if (e.target.checked && !confirm('Deep and connection decks are for adults. Is everyone playing 18 or older?')) return; setAdults(e.target.checked); }} /> Everyone here is 18+ (includes deep decks)</label>
     <fieldset className="seg-field"><legend>Card back</legend>
-      <div className="backs">{COSMETICS.map((c) => { const open = unlocked(r).some((u) => u.id === c.id); return <button key={c.id} className="back-swatch" disabled={!open} aria-pressed={back === c.id} aria-label={`${c.name}${open ? '' : `, unlocks after ${c.need} games`}`} style={{ background: c.css }} onClick={() => { setBack(c.id); setB(c.id); }} />; })}</div>
+      <div className="backs">{COSMETICS.map((c) => { const open = unlocked(r).some((u) => u.id === c.id); return <button key={c.id} className="back-swatch" disabled={!open} aria-pressed={back === c.id} aria-label={`${c.name}${open ? '' : `, available after ${c.need} games`}`} style={{ background: c.css }} onClick={() => { setBack(c.id); setB(c.id); }} />; })}</div>
     </fieldset>
     <p className="res-note left">Points and badges only. Nothing to buy, ever.</p>
   </div>;
@@ -84,10 +93,11 @@ function SettingsPanel() {
 /** Lobby: add the players' names. Remembers the last group. */
 export function Players({ min = 2, max = 10, onStart, intro, solo }: { min?: number; max?: number; onStart: (names: string[]) => void; intro?: ReactNode; solo?: string }) {
   const [last, setLast] = usePersist<string[]>('games:names', []);
-  const [names, setNames] = useState<string[]>(last.slice(0, max));
+  const [names, setNames] = useState<string[]>(last.filter((n) => !(n in {})).slice(0, max));
   const [draft, setDraft] = useState('');
   const add = () => {
     const n = draft.trim().slice(0, 16); if (!n) return;
+    if (n in {}) { notify("That one's taken by the computer. Try a nickname."); return; } // "constructor" and friends would break the score tables
     if (names.includes(n)) { notify(`There's already a ${n}. Add a surname, or a nickname.`); return; }
     if (names.length >= max) { notify(`${max} players max for this one.`); return; }
     tap(); setNames([...names, n]); setDraft('');
@@ -106,6 +116,7 @@ export function Players({ min = 2, max = 10, onStart, intro, solo }: { min?: num
       <button className="btn-sunset lobby-btn" disabled={names.length < min} onClick={() => { tap(); play('success'); setLast(names); onStart(names); }}>
         {names.length < min ? `Add at least ${min} players` : `Start with ${names.length}`}
       </button>
+      <p className="res-note left">Names stay on this phone.</p>
     </div>
   </section>;
 }
@@ -180,21 +191,23 @@ export function StoryTime({ onDone, seed = 0 }: { onDone: () => void; seed?: num
     <Countdown seconds={60} onEnd={() => {}} label="Story time" />
     <div className="res-acts">
       <button className="btn-ghost" onClick={() => { tap(); onDone(); }}>Pass</button>
-      <button className="btn-sunset" onClick={() => { tap(12); addPoints(5, 'storyteller'); notify('Thanks for sharing. +5 bragging points.'); onDone(); }}>Someone shared</button>
+      <button className="btn-sunset" onClick={() => { tap(12); notify(addPoints(5, 'storyteller') ? 'Thanks for sharing. +5 bragging points.' : "Thanks for sharing. This phone is out of space, so the points didn't stick."); onDone(); }}>Someone shared</button>
     </div>
   </section>;
 }
 
 export type Score = [name: string, points: number];
 /** End of game: podium, narrator line, rivalry, badges, rematch and revenge (GAM-008, GAM-017, GAM-018). */
-export function Podium({ game, title, scores, onRematch, note, unit = 'pts', lowWins }: { game: string; title: string; scores: Score[]; onRematch: () => void; note?: ReactNode; unit?: string; lowWins?: boolean }) {
-  const ranked = [...scores].sort((a, b) => (lowWins ? a[1] - b[1] : b[1] - a[1]));
+// `winners` is for games won by something other than points. `onRevenge` gets the name of whoever came last, and must
+// start with them; games where everyone plays at once leave it out.
+export function Podium({ game, title, scores, onRematch, onRevenge, winners, note, unit = 'pts', lowWins }: { game: string; title: string; scores: Score[]; onRematch: () => void; onRevenge?: (first: string) => void; winners?: string[]; note?: ReactNode; unit?: string; lowWins?: boolean }) {
+  const { ranked, top, others, allTied } = podiumOrder(scores, { winners, lowWins });
   const [badges, setBadges] = useState<string[]>([]);
   const done = useRef(false);
   useEffect(() => {
     if (done.current) return; done.current = true;
     play('achievement'); tap([10, 40, 20]);
-    setBadges(recordGame(game, ranked.map(([n]) => n)).newBadges);
+    setBadges(recordGame(game, top, others).newBadges);
   }, []);
   const [a, b] = ranked;
   const riv = a && b && a[0] && b[0] ? rivalry(game, title, a[0], b[0]) : null;
@@ -202,15 +215,15 @@ export function Podium({ game, title, scores, onRematch, note, unit = 'pts', low
   const recap = solo ? `${title} on ${APP_NAME}: ${ranked[0][1]} ${unit}.` : `${title} on ${APP_NAME}. ${ranked.map(([n, p], i) => `${i + 1}. ${n} (${p})`).join(', ')}.${riv ? ` ${riv}` : ''}`;
   return <section className="podium" aria-live="polite">
     <p className="kicker"><Trophy size={14} aria-hidden="true" /> {solo ? 'Done' : 'Final scores'}</p>
-    {!solo && <h2 className="res-name sm">{ranked[0][0]} wins</h2>}
-    <ol className="score-list">{ranked.map(([n, p], i) => <li key={n || i} className={i === 0 ? 'top' : ''}><span>{n || 'You'}</span><b>{p} {unit}</b></li>)}</ol>
+    {!solo && <h2 className="res-name sm">{top.length === 1 ? `${top[0]} wins` : `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]} tie`}</h2>}
+    <ol className="score-list">{ranked.map(([n, p], i) => <li key={n || i} className={top.includes(n) ? 'top' : ''}><span>{n || 'You'}</span><b>{p} {unit}</b></li>)}</ol>
     {riv && <p className="rival"><Swords size={16} aria-hidden="true" /> {riv}</p>}
     {badges.length > 0 && <p className="badge-new">New badge: {badges.map((x) => BADGES[x]).join(', ')}</p>}
     {note}
     {!solo && <p className="res-note">{APPRECIATE[ranked.length % APPRECIATE.length]}</p>}
     <div className="res-acts">
       <button className="btn-ghost" onClick={() => { tap(); onRematch(); }}><RotateCcw size={18} aria-hidden="true" />{solo ? 'Again' : 'Rematch'}</button>
-      {!solo && <button className="btn-ghost" onClick={() => { tap(); notify(`${ranked[ranked.length - 1][0]} wants revenge. Same players, loser goes first.`); onRematch(); }}><Swords size={18} aria-hidden="true" />Revenge</button>}
+      {!solo && !allTied && onRevenge && <button className="btn-ghost" onClick={() => { tap(); notify(`${ranked[ranked.length - 1][0]} wants revenge. Same players, loser goes first.`); onRevenge(ranked[ranked.length - 1][0]); }}><Swords size={18} aria-hidden="true" />Revenge</button>}
       <button className="btn-sunset" onClick={() => share(recap)}><Share2 size={18} aria-hidden="true" />Share</button>
     </div>
   </section>;

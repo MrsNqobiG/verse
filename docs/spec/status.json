@@ -497,11 +497,11 @@
   },
   "GAM-006": {
     "s": "partial",
-    "note": "Humour guardrails in content tests; age settings for decks not yet wired to profiles"
+    "note": "Humour guardrails in content tests; deep decks need \"Everyone here is 18+\", asked again for every game and never stored; not yet wired to profiles"
   },
   "GAM-007": {
-    "s": "built",
-    "note": "Every Bible fact, clue and card cites a verse checked against the KJV in content.test.ts; open-data games cite their dataset and reveal the verse"
+    "s": "partial",
+    "note": "Not yet: Tiered Quiz questions about book order and chapter counts reveal where the answer comes from, not a verse. Done: every Bible fact, clue and card cites a verse checked against the KJV in content.test.ts; open-data games cite their dataset and reveal the verse"
   },
   "GAM-008": {
     "s": "partial",

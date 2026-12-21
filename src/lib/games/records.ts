@@ -1,6 +1,8 @@
 // Points, badges, rivalries and cosmetics (GAM-008, GAM-017, GAM-019). Points and badges only: nothing of value,
-// nothing to buy, no loot boxes (LEG-031). Stored on this phone like everything else (local-first) and backed up
-// only if the person turns sync on. Names here are the nicknames typed into a game, not accounts.
+// nothing to buy, no loot boxes (LEG-031). Stored on this phone like everything else (local-first). If the person turns
+// sync on, their own progress is backed up (progress.ts); the names typed into a game, and the wins and rivalries tied
+// to them, are other people's and stay on this phone. Names here are nicknames, not accounts.
+import { RECORDS_KEY } from './progress';
 
 export type Records = {
   plays: Record<string, number>; // game id → games finished
@@ -11,10 +13,34 @@ export type Records = {
   points: number; // bragging points from predictions and story time (GAM-014, GAM-090)
   back: string; // chosen card back / board skin
 };
-const KEY = 'verse:games:records';
-const EMPTY: Records = { plays: {}, wins: {}, h2h: {}, badges: [], daily: {}, points: 0, back: 'linen' };
-export const readRecords = (): Records => { try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return { ...EMPTY }; } };
-const save = (r: Records) => { try { localStorage.setItem(KEY, JSON.stringify(r)); window.dispatchEvent(new CustomEvent('verse-store', { detail: 'games:records' })); } catch { /* storage full */ } };
+const KEY = `verse:${RECORDS_KEY}`, PEOPLE = 'verse:games:people';
+/** A table with no inherited keys, so a player called "constructor" starts from nothing like everyone else. */
+const table = <T>(o?: Record<string, T>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, o);
+const stored = (key: string): Partial<Records> => { try { return JSON.parse(localStorage.getItem(key) ?? '{}') ?? {}; } catch { return {}; } };
+/** A fresh copy every time: nothing a game changes leaks into the next read. */
+export function readRecords(): Records {
+  const mine = stored(KEY), people = stored(PEOPLE);
+  return {
+    plays: table(mine.plays), badges: [...(mine.badges ?? [])], daily: table(mine.daily), points: mine.points ?? 0, back: mine.back ?? 'linen',
+    // Records from before the split kept the names in one place; the next save moves them.
+    wins: table(people.wins ?? mine.wins), h2h: table(people.h2h ?? mine.h2h),
+  };
+}
+/** Returns false, with nothing changed, if the phone would not store it (full, or private browsing). */
+function save(r: Records): boolean {
+  const { wins, h2h, ...mine } = r;
+  let before: string | null = null;
+  try {
+    before = localStorage.getItem(PEOPLE);
+    localStorage.setItem(PEOPLE, JSON.stringify({ wins, h2h }));
+    localStorage.setItem(KEY, JSON.stringify(mine));
+  } catch {
+    try { if (before === null) localStorage.removeItem(PEOPLE); else localStorage.setItem(PEOPLE, before); } catch { /* storage blocked altogether */ }
+    return false;
+  }
+  window.dispatchEvent(new CustomEvent('verse-store', { detail: RECORDS_KEY }));
+  return true;
+}
 
 export const BADGES: Record<string, string> = {
   first: 'First game night',
@@ -41,29 +67,34 @@ export const COSMETICS: Cosmetic[] = [
 export const totalPlays = (r = readRecords()) => Object.values(r.plays).reduce((a, b) => a + b, 0);
 export const unlocked = (r = readRecords(), now = new Date()) => COSMETICS.filter((c) => totalPlays(r) >= c.need && (c.month === undefined || c.month === now.getMonth()));
 export const backCss = (r = readRecords()) => (COSMETICS.find((c) => c.id === r.back) ?? COSMETICS[0]).css;
-export function setBack(id: string) { const r = readRecords(); r.back = id; save(r); }
+export function setBack(id: string): boolean { const r = readRecords(); r.back = id; return save(r); }
 
 const pairKey = (game: string, a: string, b: string) => (a < b ? `${game}|${a}|${b}` : `${game}|${b}|${a}`);
-/** Record a finished game. `ranking` is best first; ties share a place only if you pass them in the same order. */
-export function recordGame(game: string, ranking: string[], r = readRecords()): { r: Records; newBadges: string[] } {
-  const before = new Set(r.badges);
-  r.plays[game] = (r.plays[game] ?? 0) + 1;
-  const names = ranking.filter(Boolean);
-  if (names.length > 1) {
-    r.wins[names[0]] = (r.wins[names[0]] ?? 0) + 1;
-    for (const other of names.slice(1)) {
-      const k = pairKey(game, names[0], other); const cur = r.h2h[k] ?? [0, 0];
-      r.h2h[k] = names[0] < other ? [cur[0] + 1, cur[1]] : [cur[0], cur[1] + 1];
-    }
-  }
+/** Badges for the number of games finished. */
+function countBadges(r: Records) {
   const total = totalPlays(r);
   if (total >= 1) r.badges.push('first');
   if (total >= 10) r.badges.push('ten');
   if (total >= 50) r.badges.push('fifty');
   if (Object.keys(r.plays).length >= 5) r.badges.push('allrounder');
   r.badges = [...new Set(r.badges)];
-  save(r);
-  return { r, newBadges: r.badges.filter((b) => !before.has(b)) };
+}
+/** Record a finished game. Everyone in `winners` won (more than one is a tie, and a tie is not a win over each other).
+ *  `saved` is false, and there are no new badges, if this phone could not store the result. */
+export function recordGame(game: string, winners: string[], others: string[] = [], r = readRecords()): { r: Records; newBadges: string[]; saved: boolean } {
+  const before = new Set(r.badges);
+  r.plays[game] = (r.plays[game] ?? 0) + 1;
+  const top = winners.filter(Boolean), rest = others.filter(Boolean);
+  if (top.length + rest.length > 1) for (const w of top) {
+    r.wins[w] = (r.wins[w] ?? 0) + 1;
+    for (const other of rest) {
+      const k = pairKey(game, w, other), cur = r.h2h[k] ?? [0, 0];
+      r.h2h[k] = w < other ? [cur[0] + 1, cur[1]] : [cur[0], cur[1] + 1];
+    }
+  }
+  countBadges(r);
+  const saved = save(r);
+  return { r, newBadges: saved ? r.badges.filter((b) => !before.has(b)) : [], saved };
 }
 /** "Thabo leads 7–5 in Jubilee" (GAM-017). */
 export function rivalry(game: string, title: string, a: string, b: string, r = readRecords()): string | null {
@@ -72,19 +103,23 @@ export function rivalry(game: string, title: string, a: string, b: string, r = r
   if (x === y) return `${a} and ${b} are level at ${x}–${y} in ${title}.`;
   return x > y ? `${a} leads ${x}–${y} in ${title}.` : `${b} leads ${y}–${x} in ${title}.`;
 }
-/** Daily games (Versle, Tribes, Patience of Job): mark today played and return the current streak. */
+/** Daily games (Versle, Tribes, Patience of Job): mark a day played and return the streak, or 0 if this phone
+ *  could not store it. The first finish of a day counts as a game played; finishing again that day changes nothing. */
 export function markDaily(game: string, day: string, r = readRecords()): number {
-  const days = new Set(r.daily[game] ?? []); days.add(day); r.daily[game] = [...days].sort().slice(-400);
+  const days = new Set(r.daily[game] ?? []);
+  if (!days.has(day)) { r.plays[game] = (r.plays[game] ?? 0) + 1; countBadges(r); }
+  days.add(day); r.daily[game] = [...days].sort().slice(-400);
   const s = streak(r.daily[game], day);
   if (s >= 3) r.badges.push('streak3');
   if (s >= 7) r.badges.push('streak7');
   r.badges = [...new Set(r.badges)];
-  save(r);
-  return s;
+  return save(r) ? s : 0;
 }
+/** Days in a row up to today. The dates are plain calendar days (see dayKey), so the sums are done in UTC throughout. */
 export function streak(days: string[], today: string): number {
-  const set = new Set(days); let n = 0; const d = new Date(`${today}T12:00:00`);
-  while (set.has(d.toISOString().slice(0, 10))) { n++; d.setDate(d.getDate() - 1); }
+  const set = new Set(days); let n = 0; const d = new Date(`${today}T00:00:00Z`);
+  while (set.has(d.toISOString().slice(0, 10))) { n++; d.setUTCDate(d.getUTCDate() - 1); }
   return n;
 }
-export function addPoints(n: number, badge?: string) { const r = readRecords(); r.points += n; if (badge) r.badges = [...new Set([...r.badges, badge])]; save(r); }
+/** Returns false if this phone could not store them. */
+export function addPoints(n: number, badge?: string): boolean { const r = readRecords(); r.points += n; if (badge) r.badges = [...new Set([...r.badges, badge])]; return save(r); }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as P from './party';
 import { burnLamps, lampWinner, flock, spectrumPoints, tally, stranger, twoTruths, bluffScores, spyGrid, spyStatus, SPY_WORDS } from './party';
 
 describe('party rules', () => {
@@ -33,4 +34,39 @@ describe('party rules', () => {
     expect(spyStatus(g, firsts).winner).toBe(g.first);
     expect(SPY_WORDS.length).toBeGreaterThan(40);
   });
+});
+
+describe('the podium order', () => {
+  it('ranks by score, and everyone level at the top shares the win', () => {
+    const r = P.podiumOrder([['Ana', 3], ['Ben', 5], ['Cat', 5]]);
+    expect(r.ranked.map(([n]) => n)).toEqual(['Ben', 'Cat', 'Ana']); expect(r.top).toEqual(['Ben', 'Cat']); expect(r.others).toEqual(['Ana']); expect(r.allTied).toBe(false);
+  });
+  it('lowest first when low wins, and a full tie is a tie', () => {
+    expect(P.podiumOrder([['Ana', 3], ['Ben', 1]], { lowWins: true }).top).toEqual(['Ben']);
+    expect(P.podiumOrder([['Ana', 2], ['Ben', 2]]).allTied).toBe(true);
+  });
+  it('named winners come first, whatever the points', () => {
+    const r = P.podiumOrder([['Ana', 9], ['Ben', 1]], { winners: ['Ben'] });
+    expect(r.ranked[0][0]).toBe('Ben'); expect(r.top).toEqual(['Ben']); expect(r.others).toEqual(['Ana']);
+  });
+});
+
+describe('scoring shared by the party games', () => {
+  it('adds points without touching the old table, even for a player called constructor', () => {
+    const a = { Ana: 1 };
+    expect(P.award(a, ['Ana', 'constructor'], 2)).toEqual({ Ana: 3, constructor: 2 }); expect(a).toEqual({ Ana: 1 });
+  });
+  it('adds a round of points or votes for the players only', () => {
+    expect(P.addRound({ Ana: 1 }, { Ana: 2, Zed: 9 }, ['Ana', 'Ben'])).toEqual({ Ana: 3, Ben: 0 });
+    expect(P.addRound({ Ben: 1 }, P.tally(['Ben', 'Ben', 'Ana']), ['Ana', 'Ben'])).toEqual({ Ana: 1, Ben: 3 });
+  });
+  it('starts with the loser and keeps the order round the room', () => {
+    expect(P.startingWith(['Ana', 'Ben', 'Cat'], 'Ben')).toEqual(['Ben', 'Cat', 'Ana']); expect(P.startingWith(['Ana', 'Ben'], 'Zed')).toEqual(['Ana', 'Ben']);
+  });
+  it('Stranger in the Camp: getting away or naming the place pays the stranger; anything else pays the camp', () => {
+    const all = ['Ana', 'Ben', 'Cat'];
+    for (const e of ['away', 'guessed'] as const) expect(P.campPoints(e, 'Ana', all, {})).toEqual({ Ana: 2 });
+    for (const e of ['caught', 'missed'] as const) expect(P.campPoints(e, 'Ana', all, {})).toEqual({ Ben: 1, Cat: 1 });
+  });
+  it('spots a fake that is really the answer', () => { expect(P.isTruth(' TentMakers! ', 'tentmakers')).toBe(true); expect(P.isTruth('fishermen', 'tentmakers')).toBe(false); });
 });

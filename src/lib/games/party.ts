@@ -5,6 +5,27 @@ import { FACTS, MYTHS, type Cite } from './content/facts';
 import { PLACES, type Place } from './content/party';
 import { GROUPS, WORDS } from './content/text';
 
+// ---------- Shared scoring ----------
+export type Table = Record<string, number>;
+const own = (s: Table, n: string) => (Object.hasOwn(s, n) ? s[n] : 0);
+/** Add `n` points to each of these players. Returns a new table. */
+export function award(s: Table, names: string[], n = 1): Table { const o = { ...s }; for (const x of names) o[x] = own(o, x) + n; return o; }
+/** Add a round's points or votes (a table, or tally()'s pairs) to the running totals, for these players only. */
+export function addRound(total: Table, round: Table | [string, number][], players: string[]): Table {
+  const r = Array.isArray(round) ? Object.fromEntries(round) : round;
+  return Object.fromEntries(players.map((p) => [p, own(total, p) + own(r, p)]));
+}
+/** The end-of-game order (GAM-008): named winners first (games not won on points), then by score. Everyone level with
+ *  the top score shares the win. `allTied` means nobody lost. */
+export function podiumOrder<S extends [string, number]>(scores: S[], { winners, lowWins }: { winners?: string[]; lowWins?: boolean } = {}) {
+  const won = (n: string) => (winners?.includes(n) ? 0 : 1);
+  const ranked = [...scores].sort((a, b) => won(a[0]) - won(b[0]) || (lowWins ? a[1] - b[1] : b[1] - a[1]));
+  const top = winners?.length ? winners : ranked.filter((x) => x[1] === ranked[0]?.[1]).map(([n]) => n);
+  return { ranked, top, others: ranked.map(([n]) => n).filter((n) => !top.includes(n)), allTied: top.length === ranked.length };
+}
+/** The same players in the same order round the room, starting with `first` (GAM-018: loser goes first). */
+export const startingWith = (names: string[], first: string) => { const i = Math.max(0, names.indexOf(first)); return [...names.slice(i), ...names.slice(0, i)]; };
+
 // ---------- Never Have I Ever: lamps of oil (A.10) ----------
 /** Each "I have" burns one lamp. Returns the new lamps. */
 export const burnLamps = (lamps: Record<string, number>, have: string[]) => Object.fromEntries(Object.entries(lamps).map(([n, l]) => [n, have.includes(n) ? Math.max(0, l - 1) : l]));
@@ -46,6 +67,12 @@ export function stranger(players: string[], seed: number): { place: Place; stran
   const l = new Lots(seed); return { place: l.draw(PLACES), stranger: l.draw(players), first: l.draw(players) };
 }
 
+/** Points for a round. Voted out: a point each to everyone else. Got away: two to the stranger. A stranger who guesses the
+ *  place wins the same two; a wrong guess gives them up. */
+export type CampEnd = 'caught' | 'away' | 'guessed' | 'missed';
+export const campPoints = (end: CampEnd, who: string, players: string[], pts: Table): Table =>
+  end === 'away' || end === 'guessed' ? award(pts, [who], 2) : award(pts, players.filter((p) => p !== who));
+
 // ---------- Two Truths and a Lie (GAM-043, A.11) ----------
 export type Statement = { text: string; truth: boolean; cite?: Cite; fix?: string };
 export function twoTruths(seed: number): Statement[] {
@@ -54,6 +81,8 @@ export function twoTruths(seed: number): Statement[] {
   const m = l.draw(MYTHS);
   return l.shuffle([...truths, { text: m.lie, truth: false, fix: m.fix, cite: m.ref ? { ref: m.ref, quote: m.quote! } : undefined }]);
 }
+/** A fake that is really the answer would give the game away (and leave its writer nothing to pick). */
+export const isTruth = (fake: string, truth: string) => normText(fake) === normText(truth);
 /** Bluff Mode: +2 for finding the truth, +1 to a faker for each player their fake fooled. */
 export function bluffScores(picks: Record<string, string>, fakes: Record<string, string>, truth: string): Record<string, number> {
   const s: Record<string, number> = Object.fromEntries(Object.keys(picks).map((n) => [n, 0]));

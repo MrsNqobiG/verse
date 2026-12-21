@@ -11,8 +11,8 @@ export type Link = VCard & { links: VCard[]; decoys: VCard[] };
 export const CONNECT_DATA = CONNECT as { source: string; cards: Link[] };
 export type Place = VCard & { name: string; type: string; lat: number; lon: number };
 export const PLACE_DATA = PLACES as { source: string; box: { west: number; east: number; south: number; north: number }; width: number; height: number; land: string; lakes: string; places: Place[] };
-export type WordCase = { ref: string; words: string[]; at: number; original: string; gloss: string };
-export type DWord = { id: string; language: string; lemma: string; translit: string; gloss: string; meaning: string; total: number; cases: WordCase[] };
+export type WordCase = { ref: string; words: string[]; at: number; also?: number[]; original: string; gloss: string };
+export type DWord = { id: string; language: string; lemma: string; translit: string; gloss: string; meaning: string; /** verses it was found in */ total: number; cases: WordCase[] };
 export const WORD_DATA = WORDS as { source: string; words: DWord[] };
 
 // ------------------------------------------------------------------ Connect the Verses ----------
@@ -41,28 +41,56 @@ const { box, width, height } = PLACE_DATA;
 export const toXY = (p: { lat: number; lon: number }) => ({ x: ((p.lon - box.west) / (box.east - box.west)) * width, y: ((box.north - p.lat) / (box.north - box.south)) * height });
 export const fromXY = (x: number, y: number) => ({ lon: box.west + (x / width) * (box.east - box.west), lat: box.north - (y / height) * (box.north - box.south) });
 export type PlaceQ = { place: Place; choices: Place[] };
+const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+/** Which of eight directions `b` is from `a`. */
+export function bearing(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+  const r = Math.PI / 180, dLon = (b.lon - a.lon) * r;
+  const y = Math.sin(dLon) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos(dLon);
+  return COMPASS[Math.round(((Math.atan2(y, x) / r + 360) % 360) / 45) % 8];
+}
+/** The choices for anyone not using the map, said as distance and direction from a landmark, never by name: the name is
+ *  in the question. The landmark is a well-known place that is not one of the choices. */
+export function placeHints(q: PlaceQ): { place: Place; text: string }[] {
+  const from = (o: Place) => q.choices.map((place) => ({ place, text: `${Math.round(km(o, place)).toLocaleString('en-GB')} km ${bearing(o, place)} of ${o.name}` }));
+  // Well-known landmarks first, then any other place in the data, so there is always one that is not a choice.
+  const famous = ['Jerusalem', 'Damascus', 'Nazareth', 'Rome', 'Bethlehem', 'Jericho'].flatMap((n) => PLACE_DATA.places.find((p) => p.name === n) ?? []);
+  const marks = [...famous, ...PLACE_DATA.places].filter((o) => !q.choices.some((c) => km(c, o) < 3));
+  // Two places can look the same from one landmark: use the first that tells all four apart.
+  return marks.map(from).find((h) => new Set(h.map((x) => x.text)).size === h.length) ?? from(marks[0]);
+}
 /** A round of places, each with three other places as named choices for anyone not using the map. */
 export function placesRound(seed: number, n = 6): PlaceQ[] {
   const lots = new Lots(seed);
-  const picks = lots.shuffle(PLACE_DATA.places).slice(0, n);
+  const picks = lots.pick(PLACE_DATA.places, n);
   return picks.map((place) => {
-    const others = lots.shuffle(PLACE_DATA.places.filter((p) => p.name !== place.name && !place.text.includes(p.name))).slice(0, 3);
+    // No two choices in the same spot (Athens and the Areopagus): on the map, or in words, they could not be told apart.
+    const others: Place[] = [];
+    for (const p of lots.shuffle(PLACE_DATA.places.filter((p) => p.name !== place.name && !place.text.includes(p.name)))) {
+      if (others.length === 3) break;
+      if ([place, ...others].every((c) => km(c, p) >= 3)) others.push(p);
+    }
     return { place, choices: lots.shuffle([place, ...others]) };
   });
 }
 
 // ------------------------------------------------------------------ Word Detective ----------
-/** A few words either side of the target, so a long verse fits on a phone. */
+/** A few words either side of the target, so a long verse fits on a phone. `hits` is every place in the window where the
+ *  same original word stands: a verse can use it more than once. */
 export function windowOf(c: WordCase, span = 7) {
   const from = Math.max(0, c.at - span), to = Math.min(c.words.length, c.at + span + 1);
-  return { from, to, words: c.words.slice(from, to), at: c.at - from, cutStart: from > 0, cutEnd: to < c.words.length };
+  return { from, to, words: c.words.slice(from, to), at: c.at - from, hits: [c.at, ...(c.also ?? [])].filter((i) => i >= from && i < to).map((i) => i - from), cutStart: from > 0, cutEnd: to < c.words.length };
 }
-export function wordRound(seed: number, n = 4): DWord[] { return new Lots(seed).shuffle(WORD_DATA.words).slice(0, n); }
+/** One tap in Word Detective: three points first time, one after a miss, and the second miss gives it away. */
+export function tryWord(hits: number[], k: number, misses: number): { right: boolean; points: number; over: boolean } {
+  const right = hits.includes(k);
+  return { right, points: right ? (misses ? 1 : 3) : 0, over: right || misses >= 1 };
+}
+export function wordRound(seed: number, n = 4): DWord[] { return new Lots(seed).pick(WORD_DATA.words, n); }
 
 // ------------------------------------------------------------------ Sword Drill ----------
 /** Single verses only: the anchors and their links from the cross-reference data, all KJV. */
 export const DRILL_POOL: VCard[] = [...new Map(CONNECT_DATA.cards.flatMap((c) => [c, ...c.links]).filter((v) => !v.ref.includes('–')).map((v) => [v.ref, { ref: v.ref, text: v.text }])).values()];
-export const drillRound = (seed: number, n = 6) => new Lots(seed).shuffle(DRILL_POOL).slice(0, n);
+export const drillRound = (seed: number, n = 6) => new Lots(seed).pick(DRILL_POOL, n);
 export const splitRef = (ref: string) => { const m = ref.match(/^(.+) (\d+):(\d+)$/)!; return { book: m[1], chapter: +m[2], verse: +m[3] }; };
 /** Points for finding a reference: faster is better, a wrong book or chapter costs. */
 export const drillPoints = (seconds: number, slips: number) => Math.max(10, Math.round(100 - seconds * 4 - slips * 15));

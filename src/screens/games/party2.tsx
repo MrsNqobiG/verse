@@ -8,7 +8,7 @@ import { tap } from '../../ui/kit';
 import { play } from '../../lib/sound';
 import { Lots, newSeed } from '../../lib/games/lots';
 import { THINGS, PARABLES } from '../../lib/games/content/party';
-import { spyGrid, spyStatus, type Team } from '../../lib/games/party';
+import { award, spyGrid, spyStatus, startingWith, type Team } from '../../lib/games/party';
 
 type P = { onExit: () => void };
 const label = (ref: string) => ref.replace(/^Psalms (\d+)/, 'Psalm $1');
@@ -86,16 +86,18 @@ export function Pictionary({ onExit }: P) {
   const [players, setPlayers] = useState<string[]>([]);
   const [seed, setSeed] = useState(newSeed);
   const [turn, setTurn] = useState(0);
-  const [stage, setStage] = useState<'pass' | 'draw' | 'guess'>('pass');
+  const [stage, setStage] = useState<'pass' | 'draw' | 'guess' | 'reveal'>('pass');
+  const [by, setBy] = useState<string | null>(null);
   const [words, setWords] = useState(false);
   const [desc, setDesc] = useState('');
   const [pts, setPts] = useState<Record<string, number>>({});
   const list = useMemo(() => new Lots(seed).shuffle(THINGS), [seed]);
   const help = <p>The artist secretly sees a Bible scene and draws it while everyone shouts guesses. Prefer not to draw? Switch to words-only and describe it without saying the words. When someone gets it, tap who: they and the artist both score.</p>;
   if (!players.length) return <GameFrame title="Bible Pictionary" gam="GAM-057" onExit={onExit} help={help}><Players min={2} onStart={setPlayers} /></GameFrame>;
-  if (turn >= players.length * 2) return <GameFrame title="Bible Pictionary" gam="GAM-057" onExit={onExit}><Podium game="pictionary" title="Bible Pictionary" scores={asScores(players, pts)} onRematch={() => { setTurn(0); setPts({}); setSeed(newSeed()); setStage('pass'); }} /></GameFrame>;
+  if (turn >= players.length * 2) return <GameFrame title="Bible Pictionary" gam="GAM-057" onExit={onExit}><Podium game="pictionary" title="Bible Pictionary" scores={asScores(players, pts)} onRematch={() => { setTurn(0); setPts({}); setSeed(newSeed()); setStage('pass'); }} onRevenge={(f) => { setPlayers(startingWith(players, f)); setTurn(0); setPts({}); setSeed(newSeed()); setStage('pass'); }} /></GameFrame>;
   const artist = players[turn % players.length]; const w = list[turn % list.length];
-  const award = (g: string | null) => { if (g) { setPts({ ...pts, [g]: (pts[g] ?? 0) + 1, [artist]: (pts[artist] ?? 0) + 1 }); play('success'); } setTurn(turn + 1); setStage('pass'); setDesc(''); };
+  const settle = (g: string | null) => { if (g) { setPts(award(pts, [g, artist])); play('success'); } setBy(g); setStage('reveal'); };
+  const next = () => { setTurn(turn + 1); setStage('pass'); setDesc(''); };
   return <GameFrame title="Bible Pictionary" gam="GAM-057" onExit={onExit} help={help}>
     <ScoreStrip scores={asScores(players, pts)} turn={artist} />
     {stage === 'pass' && <Pass to={artist} note="You're the artist. Only you look at the next screen." onReady={() => setStage('draw')} />}
@@ -106,8 +108,10 @@ export function Pictionary({ onExit }: P) {
     {stage === 'guess' && <section className="quiz-q"><p className="kicker">Everyone guess out loud</p>
       {desc.startsWith('data:image') ? <img className="sketch-img" src={desc} alt={`${artist}'s drawing`} /> : <p className="narr">{desc || `${artist} is describing it out loud.`}</p>}
       <Countdown seconds={90} onEnd={() => {}} label="Guessing" />
-      <p className="kicker">Who got it?</p><div className="answers">{players.filter((p) => p !== artist).map((p) => <button key={p} className="answer" onClick={() => award(p)}>{p}</button>)}<button className="answer" onClick={() => award(null)}>Nobody. Reveal it.</button></div>
-      <Reveal refText={label(w.ref)} quote={w.quote}><b>{w.word}</b></Reveal></section>}
+      <p className="kicker">Who got it?</p><div className="answers">{players.filter((p) => p !== artist).map((p) => <button key={p} className="answer" onClick={() => settle(p)}>{p}</button>)}<button className="answer" onClick={() => settle(null)}>Nobody. Reveal it.</button></div></section>}
+    {stage === 'reveal' && <section className="podium" aria-live="polite"><p className="kicker">{by ? `${by} got it. One each for ${by} and ${artist}.` : 'Nobody got it. Art is subjective.'}</p>
+      <Reveal refText={label(w.ref)} quote={w.quote}><b>{w.word}</b></Reveal>
+      <button className="btn-sunset lobby-btn" onClick={next}>Next artist</button></section>}
   </GameFrame>;
 }
 
@@ -153,7 +157,7 @@ export function Spies({ onExit }: P) {
   const [clue, setClue] = useState('');
   const [lastBy, setLastBy] = useState<Team | undefined>();
   const [say, region] = useAnnounce();
-  useEffect(() => { setTeam(g.first); setOpen([]); setClue(''); }, [g]);
+  useEffect(() => { setTeam(g.first); setOpen([]); setClue(''); setPeek(false); }, [g]); // a new grid starts with its map hidden
   const st = spyStatus(g, open, lastBy);
   const name = (t: Team) => (t === 'gold' ? 'Gold' : 'Violet');
   const reveal = (i: number) => {
