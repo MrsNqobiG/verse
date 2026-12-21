@@ -119,7 +119,7 @@ export default function You() {
   const sounds = (s: typeof sound) => { setSound(s); setSoundPrefs(s); };
 
   return <div className="page bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner you">
-    <SubHeader title="YOU" />
+    <SubHeader title="You" />
 
     {staff && <button className="btn block staff-link" onClick={() => go('/admin')}>Open the moderation console</button>}
     <section className="glass set-card" aria-labelledby="h-profile">
@@ -137,9 +137,9 @@ export default function You() {
         <div className="seg" role="radiogroup" aria-label="Theme">{THEMES.map(([t, l]) =>
           <button key={t} role="radio" aria-checked={a11y.theme === t} onClick={() => setA11y({ ...a11y, theme: t })}>{l}</button>)}</div></div>
       <div className="set-row col"><div className="set-label">The sky</div>
-        <p className="set-hint">The galaxy behind every screen. Reduced holds it still. Static swaps it for a painted sky and saves battery.</p>
+        <p className="set-hint">The galaxy behind every screen drifts as you move around. Still keeps it in one place.</p>
         <div className="seg" role="radiogroup" aria-label="Sky motion">{SKY_MOTIONS.map(([m, l]) =>
-          <button key={m} role="radio" aria-checked={sky === m} onClick={() => setSky(m)}>{l}</button>)}</div></div>
+          <button key={m} role="radio" aria-checked={(sky === 'full') === (m === 'full')} onClick={() => setSky(m)}>{l}</button>)}</div></div>
       <Toggle label="Larger text" hint="Makes reading text bigger across the app." on={a11y.big} set={(big) => setA11y({ ...a11y, big })} />
       <Toggle label="Voice control" hint={canHear() ? 'Say “open Bible”, “go to Study” or “sounds off”. Listens only while this is on.' : 'Needs speech recognition, which this browser doesn’t have. Try Chrome, Edge or Safari.'} on={voiceOn} set={toggleVoice} disabled={!canHear()} />
       <Toggle label="Dwell to click" hint="Rest the pointer on a button to press it. Helps if tapping is hard." on={a11y.dwell} set={(dwell) => setA11y({ ...a11y, dwell })} />

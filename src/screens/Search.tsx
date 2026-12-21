@@ -26,7 +26,7 @@ export default function Search() {
   const places = useMemo(() => searchPlaces(q), [q]);
   const submit = (e: React.FormEvent) => { e.preventDefault(); if (refs[0]) go(`/bible?ref=${encodeURIComponent(refLabel(refs[0]))}`); else if (places[0]) go(places[0][1]); };
   return <div className="page bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner">
-    <SubHeader title="SEARCH" />
+    <SubHeader title="Search" />
     <form role="search" onSubmit={submit} className="glass search-all">
       <label className="sr-only" htmlFor="qa">Search Verse</label>
       <input id="qa" className="field" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="John 3:16, prayer, settings…" autoComplete="off" />

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Award, Clock, Flag, Globe, MapPin, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { Icon, Logo } from '../components/Icons';
+import { Icon } from '../components/Icons';
 import TopActions from '../components/TopActions';
 import { usePersist } from '../lib/store';
 import { haptic, play } from '../lib/sound';
@@ -24,12 +24,11 @@ export function ConnectHeader({ title, active }: { title: string; active: string
   const go = useNavigate();
   return <>
     <header className="hdr3">
-      <div className="hdr-logo"><Logo layout={title === 'PLAY' ? 'inline' : 'stacked'} size={title === 'PLAY' ? 26 : 34} /></div>
-      <h1 className="title-xl">{title}</h1>
-      <div className="right"><TopActions search={false} avatar={false} /><button className="icon-btn" aria-label="You: profile and settings" onClick={() => go('/you')}><Icon n="user" /></button></div>
+      <h1>{title === 'PLAY' ? 'Play' : 'Connect'}</h1>
+      <div className="right"><TopActions avatar={false} /><button className="icon-btn" aria-label="You: profile and settings" onClick={() => go('/you')}><Icon n="user" /></button></div>
     </header>
-    <nav className="chips con-nav" aria-label="Connect sections">
-      {CONNECT_CHIPS.map(([l, to]) => <button key={l} className="chip hero" style={{ fontSize: 21, minHeight: 56, padding: '0 26px' }} aria-pressed={l === active} onClick={() => go(to)}>{l}</button>)}
+    <nav className="con-nav" aria-label="Connect sections">
+      {CONNECT_CHIPS.map(([l, to]) => <button key={l} aria-current={l === active ? 'page' : undefined} onClick={() => go(to)}>{l}</button>)}
     </nav>
   </>;
 }
@@ -128,8 +127,9 @@ export default function Connect() {
   const fromList = (r: Req) => { setView('wall'); setWriting({ body: r.body, tag: (TOPICS as readonly string[]).includes(r.tag) ? r.tag as Topic : 'Other', from: r.id }); };
 
   const wallBody = () => {
+    // Your own list lives on this phone, so it opens without an account.
+    if (view === 'list') return <PrivateList lot={(req) => setLot({ kind: 'list', req })} onShare={ready?.canPost ? fromList : undefined} />;
     if (!ready) return <div className="glass req"><CommunityGate c={c} what="the Prayer Wall" /></div>;
-    if (view === 'list') return <PrivateList lot={(req) => setLot({ kind: 'list', req })} onShare={ready.canPost ? fromList : undefined} />;
     if (posts === null) return <p className="set-hint" role="status">Loading the wall…</p>;
     if (view === 'mine') return <Mine posts={mine} log={log} witness={witness} onBadges={() => setSheet('badges')} reload={() => loadMine(ready.uid)} />;
     const shown = view === 'answered' ? answered : feed;
@@ -163,13 +163,13 @@ export default function Connect() {
       <div className="page-inner">
         <ConnectHeader title="CONNECT" active="Prayer Wall" />
         <div className="connect-grid">
-          <section className="glass map-card" aria-labelledby="live">
-            <div className="live"><span className="dot" aria-hidden="true" /><div>
-              <h2 id="live">{ready && posts ? `${open.length} request${open.length === 1 ? '' : 's'} · you prayed ${prayedToday} today` : 'The Prayer Wall'}</h2>
-              <p>{ready && posts ? (answered.length ? `${answered.length} answered so far. Keep going.` : 'Pray for someone you\'ll never meet.') : 'Your own list works offline. The wall needs you signed in.'}</p>
-            </div></div>
+          <section className="map-card" aria-labelledby="live">
+            <div className="live">
+              <h2 id="live">{ready && posts ? `${open.length} request${open.length === 1 ? '' : 's'} · you prayed ${prayedToday} today` : 'Pray for someone you\'ll never meet'}</h2>
+              <p>{ready && posts ? (answered.length ? `${answered.length} answered so far. Keep going.` : 'Pray for someone you\'ll never meet.') : 'Real requests from around the world. Your own list works offline.'}</p>
+            </div>
             <div className="map-img" aria-hidden="true" />
-            <button className="cast" data-sound="none" onClick={() => (ready && view !== 'list' ? cast() : setView('list'))}><Icon n="lots" size={28} />{ready && view !== 'list' ? 'Cast Lots · Pray for someone' : 'Open my prayer list'}</button>
+            <button className={`cast${ready ? '' : ' ghost'}`} data-sound="none" onClick={() => (ready && view !== 'list' ? cast() : setView('list'))}><Icon n="lots" size={28} />{ready && view !== 'list' ? 'Cast Lots · Pray for someone' : 'Open my prayer list'}</button>
           </section>
           <div className="con-under">
             {ready && nation && view === 'wall' && <button className="con-nation" onClick={() => { setTab('world'); setFilters({ ...NO_FILTERS, cc: nation }); }}>
@@ -181,8 +181,8 @@ export default function Connect() {
           </div>
           <div>
             <div className="con-tabs" role="group" aria-label="Show">
-              {([['wall', 'Wall'], ['answered', 'Answered'], ['mine', 'Mine'], ['list', 'My list']] as const).map(([id, l]) =>
-                <button key={id} className="chip" aria-pressed={view === id} onClick={() => setView(id)}>{l}</button>)}
+              {([['wall', 'Wall'], ['answered', 'Answered'], ['mine', 'Mine'], ['list', 'My list']] as const).filter(([id]) => ready || id === 'wall' || id === 'list').map(([id, l]) =>
+                <button key={id} className="chip" aria-pressed={view === id || (!ready && id === 'wall' && view !== 'list')} onClick={() => setView(id)}>{l}</button>)}
             </div>
             {wallBody()}
           </div>

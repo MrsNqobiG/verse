@@ -12,7 +12,7 @@ export default function Notifications() {
   const [, setUnread] = usePersist<number>('unread', 0);
   useEffect(() => setUnread(0), []);
   return <div className="page bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner">
-    <SubHeader title="NOTIFICATIONS" />
+    <SubHeader title="Notifications" />
     {items.length === 0 ? <section className="glass set-card empty">
       <h2>All quiet</h2>
       <p className="set-hint">Reminders you turn on in You will land here, and nothing else will.</p>

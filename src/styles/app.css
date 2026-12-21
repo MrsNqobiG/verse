@@ -14,7 +14,6 @@ img { display: block; max-width: 100%; }
 .app { min-height: 100%; display: flex; }
 .page { flex: 1; min-width: 0; position: relative; padding: calc(env(safe-area-inset-top) + 28px) 22px 130px; }
 .page-inner { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; }
-.bg-twilight { background: radial-gradient(120% 60% at 85% 0%, rgba(122,77,159,.35), transparent 60%), linear-gradient(180deg, #17163d 0%, #101433 45%, #0b1030 100%); }
 .bg-cloud { background: radial-gradient(70% 40% at 60% 0%, rgba(217,129,183,.38), transparent 70%), radial-gradient(60% 40% at 100% 10%, rgba(233,185,174,.45), transparent 70%), linear-gradient(180deg, #ECEBFF 0%, #FAF8FF 45%, #FBF7FA 100%); }
 
 /* ---------- Dock (phone) ---------- */
@@ -64,50 +63,8 @@ img { display: block; max-width: 100%; }
 .badge-src { font: 500 13px var(--font-body); color: var(--text-secondary); border: 1px solid rgba(250,248,255,.2); border-radius: 999px; padding: 5px 14px; }
 
 /* ---------- Splash ---------- */
-.splash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; position: relative; overflow: hidden; background: linear-gradient(180deg, #1c1d4f 0%, #2f2a6c 25%, #5a4790 42%, #8a6aa8 47%); }
-.splash .horizon { position: absolute; left: 0; right: 0; top: 46%; height: 54%; background: url(/img/splash-horizon.webp) center top / cover no-repeat; }
-.splash .horizon::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(138,106,168,.9) 0%, transparent 10%, transparent 70%, #12143a 100%); }
-.splash .mark { position: relative; margin-top: 17vh; display: flex; flex-direction: column; align-items: center; gap: 26px; text-align: center; }
-.splash .name-h1 { font: 300 clamp(72px, 13vw, 120px)/1 var(--font-display); letter-spacing: .3em; margin-right: -.3em; color: #F3EFFF; }
-.splash .tagline { display: none; }
-.splash .tag { font: 500 15px var(--font-brand); letter-spacing: .14em; color: #E6E3F7; }
-.splash .actions { position: relative; margin-top: auto; margin-bottom: 9vh; width: min(84%, 420px); display: flex; flex-direction: column; align-items: center; gap: 26px; }
-.splash .continue { width: 100%; height: 66px; border-radius: 999px; background: var(--gradient-cta-warm); color: #0b1030; font: 600 22px var(--font-body); box-shadow: 0 0 28px rgba(247,178,103,.45), inset 0 1px 0 rgba(255,255,255,.6); }
-.splash .signin { font: 500 21px var(--font-body); color: #DADCF8; min-height: 48px; padding: 0 20px; }
 
 /* ---------- Today ---------- */
-.today { padding: 0; }
-.today .sky { position: relative; min-height: 100vh; padding: calc(env(safe-area-inset-top) + 28px) 22px 130px; background: linear-gradient(180deg, #333062 0%, #4a3d78 18%, #6e5590 34%, #a37197 46%, #d79a87 53%, #6b5585 60%, #2c2a52 70%, #111633 82%, #0c1030 100%); }
-.today .clouds { position: absolute; left: 0; right: 0; top: 47%; height: 12%; background: url(/img/today-clouds.webp) center / cover no-repeat; mask: linear-gradient(180deg, transparent, #000 25%, #000 70%, transparent); -webkit-mask: linear-gradient(180deg, transparent, #000 25%, #000 70%, transparent); pointer-events: none; }
-.today .wrap { position: relative; max-width: 640px; margin: 0 auto; }
-.greet { display: flex; align-items: center; gap: 18px; font: 300 32px var(--font-display); }
-.verse-hero { text-align: center; margin-top: 15vh; }
-.verse-hero blockquote { font: 300 clamp(36px, 9vw, 54px)/1.25 var(--font-display); margin: 26px 0 34px; text-wrap: balance; }
-.listen { display: inline-flex; align-items: center; gap: 14px; height: 62px; padding: 0 28px; border-radius: 999px; background: rgba(250,248,255,.16); border: 1.5px solid rgba(250,248,255,.3); backdrop-filter: blur(12px); font: 500 21px var(--font-body); }
-.listen .muted { color: rgba(250,248,255,.7); }
-.listen .wave { display: flex; align-items: center; gap: 3px; height: 28px; }
-.listen .wave i { width: 2px; border-radius: 2px; background: rgba(250,248,255,.75); }
-.checkin { margin-top: 15vh; text-align: center; }
-.dial { position: relative; height: 150px; margin: 8px -22px 0; }
-.dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.dial button { position: absolute; transform: translate(-50%, 0); font: 400 22px var(--font-body); color: rgba(250,248,255,.6); min-height: 48px; padding: 0 8px; }
-.dial button[aria-checked=true] { color: var(--accent-warm); font-weight: 500; }
-.dial .knob { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #F4C6A8; box-shadow: 0 0 18px #F7B267; transform: translate(-50%,-50%); transition: left var(--motion-base), top var(--motion-base); }
-.resume { margin-top: 44px; display: flex; align-items: center; gap: 18px; padding: 22px 24px; }
-.resume .bar { height: 6px; border-radius: 9px; background: rgba(250,248,255,.14); margin: 12px 0; position: relative; }
-.resume .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: linear-gradient(90deg, #E9B9AE, #F7B267); }
-.resume .bar i::after { content: ""; position: absolute; right: -6px; top: -3px; width: 12px; height: 12px; border-radius: 50%; background: #F4C6A8; }
-.play-btn { height: 74px; min-width: 150px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; border-radius: 22px; background: linear-gradient(120deg, #8a6fd0 0%, #D981B7 55%, #F7C08a 100%); color: #fff; font: 600 26px var(--font-body); box-shadow: 0 8px 24px rgba(217,129,183,.35); }
-.side-cards { display: none; }
-@media (min-width: 1024px) {
-  .today .sky { padding: 40px 56px 56px; min-height: 100vh; }
-  .today .wrap { max-width: 1180px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 56px; align-items: start; }
-  .today .wrap > .greet-row { grid-column: 1 / -1; }
-  .verse-hero { margin-top: 10vh; }
-  .side-cards { display: flex; flex-direction: column; gap: 16px; margin-top: 10vh; }
-  .resume { margin-top: 0; }
-  .today .clouds { top: 50%; }
-}
 
 /* ---------- Bible (Cloudlight) ---------- */
 .bible { color: #0B1B3F; }
@@ -208,16 +165,7 @@ img { display: block; max-width: 100%; }
 }
 
 /* ---------- Connect / Play ---------- */
-.hdr3 { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-bottom: 30px; }
-.hdr3 .right { display: flex; justify-content: flex-end; gap: 6px; }
 .chips { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin-bottom: 26px; }
-.map-card { padding: 22px 22px 24px; }
-.map-card .live { display: flex; gap: 14px; align-items: flex-start; }
-.map-card .live .dot { width: 22px; height: 22px; border-radius: 50%; background: #F7C08a; box-shadow: 0 0 0 6px rgba(247,178,103,.18); margin-top: 6px; flex: none; }
-.map-card h2 { font: 600 24px var(--font-body); }
-.map-card p { color: rgba(250,248,255,.7); font-size: 18px; }
-.map-img { aspect-ratio: 1258 / 620; background: url(/img/prayer-map.webp) center / cover; margin: 10px -10px 0; border-radius: 16px; }
-.cast { width: 100%; height: 66px; border-radius: 999px; margin-top: 4px; background: linear-gradient(90deg, #F7C08a 0%, #E88fa8 50%, #9a7ad6 100%); color: #fff; font: 600 24px var(--font-body); display: flex; align-items: center; justify-content: center; gap: 12px; text-shadow: 0 1px 6px rgba(0,0,0,.2); box-shadow: 0 8px 26px rgba(217,129,183,.35); }
 .req { padding: 22px 24px; margin-top: 20px; }
 .req .meta { color: rgba(250,248,255,.65); font-size: 18px; display: flex; gap: 10px; align-items: center; }
 .req .body { font-size: 21px; line-height: 1.45; margin: 12px 0 18px; }
@@ -280,30 +228,17 @@ img { display: block; max-width: 100%; }
 .prayed, .reply { white-space: nowrap; }
 @media (min-width: 1024px) { .prayed, .reply { font-size: 17px; height: 44px; padding: 0 16px; } }
 /* Today: shared dial coordinates (phone cqw / laptop px), desktop text sizes */
-.dial .knob, .dial button { top: calc(var(--dy) * 1px); }
-.today .kicker { font-size: 19px; }
-.resume .t1 { font: 600 26px var(--font-body); } .resume .t1 span { color: rgba(250,248,255,.7); }
-.resume .t2 { color: rgba(250,248,255,.75); font-size: 20px; }
-.today .art, .splash .art, .dial svg.hz { display: none; }
-.greet { font-weight: 300; }
-.listen svg, .play-btn svg { fill: currentColor; }
 .qa-vol { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; font: 500 13px var(--font-body); color: var(--text-secondary); }
 .qa-vol input { width: 100%; accent-color: #F7B267; min-height: 24px; }
 .logo { display: inline-flex; align-items: center; gap: .55em; line-height: 0; }
 .logo-stacked { flex-direction: column; gap: .3em; }
 .logo svg[role=img] { overflow: visible; }
-.splash .lips { display: none; }
-.splash .mark > svg { filter: drop-shadow(0 0 10px rgba(247,178,103,.45)); }
-.splash .name-h1 { line-height: 0; margin-right: 0; }
-.splash .name { display: none; }
 
 /* Shared header actions + secondary pages (You, Notifications, Search) */
 .top-actions { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
 .avatar-btn { border-radius: 50%; padding: 0; line-height: 0; }
 .bell { position: relative; }
 .bell .dot { position: absolute; top: 8px; right: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-warm); box-shadow: 0 0 0 2px #17163d; }
-.sub-hdr { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; text-align: center; margin-bottom: 26px; }
-.sub-hdr .title-xl { font-size: 30px; }
 .set-card { padding: 22px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 4px; }
 .set-card .kicker { margin-bottom: 6px; }
 .set-row { display: flex; align-items: center; gap: 16px; justify-content: space-between; padding: 12px 0; border-top: 1px solid rgba(250,248,255,.08); }
@@ -337,14 +272,3 @@ img { display: block; max-width: 100%; }
 
 /* The live sky behind every screen (user direction, 20 Dec 2026). Pages sit on a translucent veil over it. */
 body { background: #050A1A; }
-.cosmos { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background: #050A1A; }
-.cosmos-poster { position: absolute; inset: 0; background:
-  radial-gradient(60% 38% at 30% 34%, rgba(247,178,103,.22), transparent 60%),
-  radial-gradient(80% 50% at 34% 36%, rgba(122,77,159,.55), transparent 65%),
-  radial-gradient(70% 60% at 85% 10%, rgba(75,46,131,.5), transparent 70%),
-  radial-gradient(90% 70% at 10% 100%, rgba(11,27,63,.9), transparent 70%), #050A1A; }
-.cosmos-live { position: absolute; inset: 0; animation: cosmos-in 1.6s ease both; }
-@keyframes cosmos-in { from { opacity: 0; } }
-.cosmos-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,10,26,.15) 0%, rgba(5,10,26,.35) 55%, rgba(5,10,26,.7) 100%); }
-.bg-twilight { background: linear-gradient(180deg, rgba(5,10,26,.25) 0%, rgba(11,16,48,.45) 60%, rgba(5,10,26,.65) 100%); }
-@media (prefers-reduced-motion: reduce) { .cosmos-live { animation: none; } }

@@ -11,7 +11,6 @@ input, select, textarea { font-size: max(16px, 1em); }
 .meta, .tag-sm, [role=progressbar], .muted, .t1 span, .code input, time { font-variant-numeric: tabular-nums; }
 /* Real screen height on phones, below browser bars. */
 @supports (height: 100dvh) {
-  .splash, .today .sky { min-height: 100dvh; }
   @media (min-width: 1024px) { .rail { height: 100dvh; } }
 }
 /* Brand-coloured selection. */
