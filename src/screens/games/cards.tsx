@@ -7,6 +7,7 @@ import { Undo2 } from 'lucide-react';
 import { GameFrame, Players, Podium, Reveal, ScoreStrip, Kicker, Pass, useAnnounce, useSettings, type Score } from './kit';
 import { tap } from '../../ui/kit';
 import { play } from '../../lib/sound';
+import { startingWith } from '../../lib/games/party';
 import { Lots, dayKey, daySeed, newSeed } from '../../lib/games/lots';
 import { markDaily } from '../../lib/games/records';
 import * as G from '../../lib/games/cardgames';
@@ -26,7 +27,7 @@ function PlayingCard({ c, sel, onClick, label }: { c?: G.PCard; sel?: boolean; o
 }
 
 export function PatienceOfJob({ onExit }: Props) {
-  const today = dayKey();
+  const [day, setDay] = useState(dayKey); // the day this deal belongs to, even if it is finished after midnight
   const [daily, setDaily] = useState(true);
   const [hist, setHist] = useState<G.Patience[]>(() => [G.deal(daySeed())]);
   const [sel, setSel] = useState<G.From | null>(null);
@@ -38,9 +39,9 @@ export function PatienceOfJob({ onExit }: Props) {
     setSel(null);
     if (!n) { play('error'); say('That card does not go there.'); return; }
     tap(6); play('tap'); setHist([...hist, n]); if (msg) say(msg);
-    if (G.won(n)) { play('achievement'); if (daily) setStreakN(markDaily('patience', today)); }
+    if (G.won(n)) { play('achievement'); if (daily) setStreakN(markDaily('patience', day)); }
   };
-  const restart = (d: boolean) => { const s = d ? daySeed() : newSeed(); setDaily(d); setHist([G.deal(s)]); setSel(null); };
+  const restart = (d: boolean) => { const now = new Date(), s = d ? daySeed(now) : newSeed(); setDay(dayKey(now)); setStreakN(0); setDaily(d); setHist([G.deal(s)]); setSel(null); };
   const pick = (f: G.From) => {
     if (sel && JSON.stringify(sel) === JSON.stringify(f)) { push(G.autoMove(g, f), 'Moved.'); return; }
     if (sel && f.kind === 'tab') { push(G.move(g, sel, { kind: 'tab', i: f.i })); return; }
@@ -103,7 +104,7 @@ export function BibleSnap({ onExit }: Props) {
   const [last, setLast] = useState<{ who: string; ok: boolean; card?: G.SnapCard } | null>(null);
   const [say, region] = useAnnounce();
   const pile = deck.slice(0, n);
-  const over = n >= deck.length;
+  const over = n > deck.length; // the last card gets its turn too: the round ends one step after it
   const manual = s.timer === 0;
   const ms = SPEEDS[speed][1] * (s.timer || 1);
   const solo = names?.length === 1;
@@ -152,7 +153,7 @@ export function BibleSnap({ onExit }: Props) {
       <div className={`snap-btns n${solo ? 1 : players.length}`}>
         {players.filter((p) => !bot(p) || !solo).map((p) => <button key={p} className="btn-sunset snap-btn" onClick={() => snap(p)}>Snap{players.length > 1 && !solo ? `, ${p}` : '!'}</button>)}
       </div>
-      {manual && <button className="btn-ghost lobby-btn" onClick={() => setN(n + 1)}>Turn the next card</button>}
+      {manual && <button className="btn-ghost lobby-btn" onClick={() => setN(n + 1)}>{n < deck.length ? 'Turn the next card' : 'Finish'}</button>}
     </>}
   </GameFrame>;
 }
@@ -198,7 +199,7 @@ export function Pairs({ onExit }: Props) {
   return <GameFrame title={odd ? 'Pairs: unlikely duos' : 'Pairs'} gam="GAM-078" onExit={onExit}>
     {region}
     {!solo && <ScoreStrip scores={players.map((n) => [n, scores[n] ?? 0] as Score)} turn={who} />}
-    {done ? (odd ? <Podium game="pairs" title="Pairs" scores={solo ? [['', moves]] : players.map((n) => [n, scores[n] ?? 0])} unit={solo ? 'moves' : 'pairs'} lowWins={solo} onRematch={() => next(false)} />
+    {done ? (odd ? <Podium game="pairs" title="Pairs" scores={solo ? [['', moves]] : players.map((n) => [n, scores[n] ?? 0])} unit={solo ? 'moves' : 'pairs'} lowWins={solo} onRematch={() => next(false)} onRevenge={solo ? undefined : (f) => { setNames(startingWith(players, f)); next(false); }} />
       : <section className="podium"><Kicker>All found in {moves} moves</Kicker><h2 className="res-name sm">Bonus round</h2>
         <p className="res-note">Now the unlikely duos. A prophet and his catering birds, and friends.</p>
         <div className="res-acts"><button className="btn-sunset" onClick={() => next(true)}>Bring on the odd ones</button></div></section>)
@@ -256,7 +257,7 @@ function AskGameScreen({ onExit, mode }: Props & { mode: 'fish' | 'family' }) {
       <p className="res-note">{mode === 'fish' ? 'Collect sets of four: disciples, Gospels, prophets and more. Ask anyone for a set you hold. If they have none, go fishing.' : 'Collect whole households. Ask someone for one named person from a family you hold. Get them and you go again.'}</p></>} />
   </GameFrame>;
   const scores: Score[] = players.map((p, i) => [p, g.made[i].length]);
-  if (over) return <GameFrame title={title} gam={gam} onExit={onExit}><Podium game={mode} title={title} scores={scores} unit="sets" onRematch={() => start(names)} /></GameFrame>;
+  if (over) return <GameFrame title={title} gam={gam} onExit={onExit}><Podium game={mode} title={title} scores={scores} unit="sets" onRematch={() => start(names)} onRevenge={names.length > 1 ? (f) => start(startingWith(names, f)) : undefined} /></GameFrame>;
   if (!solo && !ready) return <GameFrame title={title} gam={gam} onExit={onExit}>{region}{log && <p className="res-note">{log}</p>}<Pass to={players[me]} onReady={() => setReady(true)} /></GameFrame>;
   const mine = g.hands[human ? me : 0];
   const bySet = g.sets.map((s) => ({ s, cards: mine.filter((c) => G.setOf(c) === s.id) })).filter((x) => x.cards.length);
@@ -346,7 +347,7 @@ export function AmenGame({ onExit }: Props) {
     <p><b>Sabbath</b>: the next player rests. <b>Turn Around</b>: play changes direction. <b>Double Portion</b>: the next player draws two and rests (2 Kings 2:9). <b>The Wind</b>: wild, you choose the colour (John 3:8). <b>Four Winds</b>: wild, and the next player draws four.</p>
     <p>On your last card, tap <b>Amen!</b>. Forget, and anyone can tap <b>Caught!</b> to make you draw two.</p></>;
   if (g.winner !== undefined) return <GameFrame title="Amen!" gam="GAM-074" onExit={onExit} help={help}>
-    <Podium game="amen" title="Amen!" scores={players.map((p, i) => [p, i === g.winner ? 0 : g.hands[i].length])} unit="cards left" lowWins onRematch={() => start(names)}
+    <Podium game="amen" title="Amen!" scores={players.map((p, i) => [p, i === g.winner ? 0 : g.hands[i].length])} unit="cards left" lowWins onRematch={() => start(names)} onRevenge={names.length > 1 ? (f) => start(startingWith(names, f)) : undefined}
       note={<Reveal refText={AMEN.last.ref} quote={AMEN.last.quote}><p className="kicker">Most cards left? Some comfort</p></Reveal>} />
   </GameFrame>;
   const me = g.turn;

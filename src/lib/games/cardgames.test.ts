@@ -146,3 +146,30 @@ describe('Amen!', () => {
     expect(G.amenBot(g).play).toBe(2);
   });
 });
+
+describe('card helpers', () => {
+  const num = (id: number, c: G.Colour, n: number): G.ACard => ({ id, c, k: 'n', n });
+  const amen = (over: Partial<G.Amen> = {}): G.Amen => ({ draw: [num(1, 'gold', 3)], pile: [num(2, 'gold', 5)], hands: [[num(3, 'blue', 1)], [num(4, 'blue', 2)], [num(5, 'blue', 4)]], turn: 0, dir: 1, colour: 'gold', said: [false, false, false], ...over });
+  it('says every card in words', () => {
+    expect(G.cardName({ r: 1, s: 0, up: true })).toBe('Ace of spades'); expect(G.cardName({ r: 12, s: 1, up: true })).toBe('Queen of hearts');
+    expect(G.aName(num(1, 'gold', 7))).toBe('gold 7'); expect(G.aName({ id: 1, c: 'blue', k: 'sabbath' })).toBe('blue Sabbath'); expect(G.aName({ id: 1, c: null, k: 'winds' })).toBe('Four Winds');
+    const g = G.askDeal(1, 2, 'family'), s = g.sets[0];
+    expect(G.cardLabel(g, `${s.id}:2`)).toBe(s.cards[2]);
+  });
+  it('a drawn card that plays keeps the turn; one that does not passes it', () => {
+    const a = G.amenDraw(amen()); expect(a.card).toEqual(num(1, 'gold', 3)); expect(a.g.turn).toBe(0); expect(a.g.hands[0].length).toBe(2);
+    expect(G.amenDraw(amen({ draw: [num(1, 'scarlet', 9)] })).g.turn).toBe(1);
+  });
+  it('passing moves on, the way play is going', () => { expect(G.amenPass(amen()).turn).toBe(1); expect(G.amenPass(amen({ dir: -1 })).turn).toBe(2); });
+  it('an empty draw pile is refilled from under the top card', () => {
+    const { g, card } = G.amenDraw(amen({ draw: [], pile: [num(6, 'blue', 8), num(7, 'purple', 8), num(2, 'gold', 5)] }));
+    expect([6, 7]).toContain(card!.id); expect(g.pile).toEqual([num(2, 'gold', 5)]); expect(g.draw.length).toBe(1);
+  });
+  it('never opens on a player with no cards', () => {
+    for (const mode of ['fish', 'family'] as const) for (const seed of [3599, ...Array.from({ length: 400 }, (_, i) => i)]) {
+      const g = G.askStart(G.askDeal(seed, 6, mode));
+      expect(g.hands[g.turn].length, `${mode} ${seed}`).toBeGreaterThan(0);
+    }
+    expect(G.askStart(G.askDeal(3599, 6, 'fish')).hands[0]).toEqual([]);
+  });
+});

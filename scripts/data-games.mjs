@@ -142,8 +142,9 @@ for (const s of WORD_CHAPTERS) {
   for (const v of j.chapter.content) {
     const words = v.words.filter((w) => w.gloss && w.bsbPos).sort((x, y) => x.bsbPos - y.bsbPos);
     for (const id of WORD_SEEDS) {
-      const i = words.findIndex((w) => w.strongs === id); if (i < 0) continue;
-      hits[id].push({ ref: refOf(b, +c, v.verse), words: words.map((w) => w.gloss), at: i, original: words[i].text, gloss: words[i].gloss });
+      const all = words.flatMap((w, k) => (w.strongs === id ? [k] : [])); if (!all.length) continue;
+      const [i, ...also] = all; // every place this word stands in the verse, from the interlinear, so any of them is a right answer
+      hits[id].push({ ref: refOf(b, +c, v.verse), words: words.map((w) => w.gloss), at: i, ...(also.length ? { also } : {}), original: words[i].text, gloss: words[i].gloss });
     }
   }
 }

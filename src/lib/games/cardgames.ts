@@ -143,8 +143,8 @@ export function nextWithCards(g: AskGame, from: number) {
   return from;
 }
 export const askOver = (g: AskGame) => g.made.flat().length === g.sets.length;
-/** Start of game: anyone dealt a full set lays it down. */
-export function askStart(g0: AskGame): AskGame { const g = { ...g0, hands: g0.hands.map((h) => [...h]), made: g0.made.map((m) => [...m]) }; g.hands.forEach((_, p) => layDown(g, p)); return g; }
+/** Start of game: anyone dealt a full set lays it down. If that empties the first player's hand, the next one starts. */
+export function askStart(g0: AskGame): AskGame { const g = { ...g0, hands: g0.hands.map((h) => [...h]), made: g0.made.map((m) => [...m]) }; g.hands.forEach((_, p) => layDown(g, p)); if (!g.hands[g.turn].length) g.turn = nextWithCards(g, g.turn); return g; }
 /** The computer asks for the set it holds most of, from whoever it has seen take that set, or anyone. */
 export function botAsk(g: AskGame, p: number, seed: number): { from: number; what: string } {
   const lots = new Lots(seed);

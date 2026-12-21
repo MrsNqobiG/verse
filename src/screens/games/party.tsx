@@ -2,17 +2,17 @@
 // Secret answers happen behind a "pass the phone" screen. Write-ins only exist here, in the room, never online.
 import { useMemo, useState, type ReactNode } from 'react';
 import { Flame, Heart, MessageCircle, SkipForward, Users } from 'lucide-react';
-import { Countdown, GameFrame, Pass, Players, Podium, Reveal, ScoreStrip, StoryTime, useSettings, type Score } from './kit';
-import { tap } from '../../ui/kit';
+import { Countdown, GameFrame, Pass, Players, Podium, Reveal, ScoreStrip, StoryTime, useAdults, useSettings, type Score } from './kit';
+import { notify, tap } from '../../ui/kit';
 import { play } from '../../lib/sound';
 import { Lots, newSeed } from '../../lib/games/lots';
-import { NHIE, MOST_LIKELY, ANNOUNCE, FLOCK, SPECTRA, CONNECT, EDITIONS, BLESSING_STARTERS, TALE_STARTERS } from '../../lib/games/content/party';
+import { recordGame } from '../../lib/games/records';
+import { NHIE, MOST_LIKELY, ANNOUNCE, FLOCK, SPECTRA, CONNECT, EDITIONS, PLACES, BLESSING_STARTERS, TALE_STARTERS } from '../../lib/games/content/party';
 import { BLUFFS } from '../../lib/games/content/facts';
-import { burnLamps, lampWinner, flock, spectrumPoints, tally, stranger, twoTruths, bluffScores } from '../../lib/games/party';
+import { burnLamps, lampWinner, flock, spectrumPoints, tally, stranger, twoTruths, bluffScores, award, addRound, campPoints, isTruth, startingWith, type CampEnd } from '../../lib/games/party';
 
 type P = { onExit: () => void };
 const label = (ref: string) => ref.replace(/^Psalms (\d+)/, 'Psalm $1');
-const add = (s: Record<string, number>, names: string[], n = 1) => { const o = { ...s }; for (const x of names) o[x] = (o[x] ?? 0) + n; return o; };
 const asScores = (players: string[], s: Record<string, number>): Score[] => players.map((p) => [p, s[p] ?? 0]);
 
 /** Collect one secret input from each player in turn. */
@@ -28,6 +28,7 @@ function Secret<T>({ players, ask, onDone, note }: { players: string[]; ask: (wh
 // ---------- Never Have I Ever (GAM-042, A.10) ----------
 export function NeverHaveI({ onExit }: P) {
   const [s] = useSettings();
+  const adults = useAdults();
   const [players, setPlayers] = useState<string[]>([]);
   const [deck, setDeck] = useState('');
   const [anon, setAnon] = useState(false);
@@ -37,33 +38,40 @@ export function NeverHaveI({ onExit }: P) {
   const [stage, setStage] = useState<'card' | 'secret' | 'reveal' | 'story' | 'end'>('card');
   const [have, setHave] = useState<string[]>([]);
   const [winners, setWinners] = useState<string[]>([]);
-  const d = NHIE.find((x) => x.id === deck);
+  const [haves, setHaves] = useState(0);
+  // Taking back "Everyone here is 18+" closes a deep deck there and then (GAM-006).
+  const d = NHIE.find((x) => x.id === deck && (!x.deep || adults));
   const cards = useMemo(() => (d ? new Lots(seed).shuffle(d.cards) : []), [d, seed]);
-  const help = <><p>A prompt appears. Everyone secretly taps "I have" or "Never", then all are revealed at once.</p><p>Everyone starts with five lamps of oil (Matthew 25). Each "I have" burns one. Last lamp burning wins.</p><p>Anyone who tapped "I have" can tell the story, if they want to. Nobody has to.</p></>;
+  const help = <><p>A prompt appears. Everyone secretly taps "I have" or "Never", then all are revealed at once.</p><p>Everyone starts with five lamps of oil (Matthew 25). Each "I have" burns one. Last lamp burning wins.</p><p>Anonymous mode only ever says how many: no names, no lamps and no winner, because a lamp going out would tell on you.</p><p>Anyone who tapped "I have" can tell the story, if they want to. Nobody has to.</p></>;
   if (!players.length) return <GameFrame title="Never Have I Ever" gam="GAM-042" onExit={onExit} help={help}><Players min={2} onStart={(n) => { setPlayers(n); setLamps(Object.fromEntries(n.map((x) => [x, 5]))); }} intro={<h2 className="quiz-title">Stories, not confessions.</h2>} /></GameFrame>;
+  const anonToggle = <label className="row-toggle"><input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} /> Anonymous reveal ("4 of 6 have…")</label>;
   if (!d) return <GameFrame title="Never Have I Ever" gam="GAM-042" onExit={onExit} help={help}>
     <h2 className="quiz-title">Pick a deck</h2>
-    <div className="answers">{NHIE.filter((x) => !x.deep || s.adults).map((x) => <button key={x.id} className="answer" onClick={() => { tap(); setDeck(x.id); setAnon(!!x.deep); }}><b>{x.name}</b>{x.deep ? ' · deep, anonymous by default' : ''}</button>)}</div>
-    {!s.adults && <p className="res-note left">The Faith Journey deck is for adults. Turn on "Everyone here is 18+" in game settings to see it.</p>}
-    <label className="row-toggle"><input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} /> Anonymous reveal ("4 of 6 have…")</label>
+    <div className="answers">{NHIE.filter((x) => !x.deep || adults).map((x) => <button key={x.id} className="answer" onClick={() => { tap(); setDeck(x.id); setRound(0); setHaves(0); setStage('card'); if (x.deep) setAnon(true); }}><b>{x.name}</b>{x.deep ? ' · deep, anonymous by default' : ''}</button>)}</div>
+    {!adults && <p className="res-note left">The Faith Journey deck is for adults. Turn on "Everyone here is 18+" in game settings to see it.</p>}
+    {anonToggle}
   </GameFrame>;
   const card = cards[round % cards.length];
-  const reset = () => { setRound(0); setSeed(newSeed()); setLamps(Object.fromEntries(players.map((x) => [x, 5]))); setStage('card'); setWinners([]); };
-  if (stage === 'end') return <GameFrame title="Never Have I Ever" gam="GAM-042" onExit={onExit}><Podium game="nhie" title="Never Have I Ever" scores={asScores(players, lamps)} unit="lamps" onRematch={reset} note={<p className="narr">{winners.join(' and ')} kept the lamp burning. Matthew 25:4 energy.</p>} /></GameFrame>;
+  const reset = () => { setRound(0); setSeed(newSeed()); setLamps(Object.fromEntries(players.map((x) => [x, 5]))); setStage('card'); setWinners([]); setHaves(0); };
+  const finish = () => { if (anon) recordGame('nhie', []); setStage('end'); };
+  if (stage === 'end' && anon) return <GameFrame title="Never Have I Ever" gam="GAM-042" onExit={onExit} help={help}><section className="podium" aria-live="polite"><p className="kicker">Done</p>
+    <h2 className="res-name sm">What's said here stays here</h2><p className="narr">{round + 1} card{round ? 's' : ''}, {haves} "I have"{haves === 1 ? '' : 's'} between you, and nobody's name on any of them.</p>
+    <button className="btn-sunset lobby-btn" onClick={reset}>Again</button></section></GameFrame>;
+  if (stage === 'end') return <GameFrame title="Never Have I Ever" gam="GAM-042" onExit={onExit}><Podium game="nhie" title="Never Have I Ever" scores={asScores(players, lamps)} unit="lamps" onRematch={reset} winners={winners.length ? winners : undefined} note={winners.length > 0 && <p className="narr">{winners.join(' and ')} kept the lamp burning. Matthew 25:4 energy.</p>} /></GameFrame>;
   return <GameFrame title="Never Have I Ever" gam="GAM-042" onExit={onExit} help={help}>
-    <ScoreStrip scores={asScores(players, lamps)} />
+    {!anon && <ScoreStrip scores={asScores(players, lamps)} />}
     {stage === 'story' && <StoryTime seed={round} onDone={() => { setRound(round + 1); setStage('card'); }} />}
     {stage === 'card' && <section className="glass story"><p className="kicker">{d.name} · card {round + 1}</p><h2 className="big-prompt">Never have I ever {card}.</h2>
       <button className="btn-sunset lobby-btn" onClick={() => { tap(); setStage('secret'); }}>Everyone answer in secret</button>
-      <button className="btn-ghost lobby-btn" onClick={() => setRound(round + 1)}><SkipForward size={18} aria-hidden="true" /> Skip this card</button></section>}
+      <button className="btn-ghost lobby-btn" onClick={() => setRound(round + 1)}><SkipForward size={18} aria-hidden="true" /> Skip this card</button>{round === 0 && anonToggle}</section>}
     {stage === 'secret' && <Secret<boolean> players={players} ask={(who, give) => <section className="quiz-q"><p className="kicker">{who}, in secret</p><h2 className="big-prompt">Never have I ever {card}.</h2>
       <div className="row2"><button className="btn-sunset lobby-btn" onClick={() => give(true)}>I have</button><button className="btn-ghost lobby-btn" onClick={() => give(false)}>Never</button></div></section>}
-      onDone={(all) => { const h = players.filter((p) => all[p]); setHave(h); const after = burnLamps(lamps, h); const w = lampWinner(lamps, after); setLamps(after); play('success'); if (w) { setWinners(w); setStage('end'); } else setStage('reveal'); }} />}
+      onDone={(all) => { const h = players.filter((p) => all[p]); setHave(h); setHaves(haves + h.length); if (anon) { play('success'); setStage('reveal'); return; } const after = burnLamps(lamps, h); const w = lampWinner(lamps, after); setLamps(after); play('success'); if (w) { setWinners(w); setStage('end'); } else setStage('reveal'); }} />}
     {stage === 'reveal' && <section className="podium" aria-live="polite"><p className="kicker">The reveal</p>
       <h2 className="quiz-title">{anon ? `${have.length} of ${players.length} have.` : have.length ? `${have.join(', ')} ${have.length === 1 ? 'has' : 'have'}.` : 'Nobody has. Saints, all of you.'}</h2>
       {have.length > 0 && <p className="res-note">Story moment: {anon ? 'anyone who has' : have.join(' or ')} can take 60 seconds to tell it. Totally optional.</p>}
       <button className="btn-sunset lobby-btn" onClick={() => { const next = round + 1; if (s.story && next % 4 === 0) setStage('story'); else { setRound(next); setStage('card'); } }}>Next card</button>
-      <button className="btn-ghost lobby-btn" onClick={() => setStage('end')}>End game</button></section>}
+      <button className="btn-ghost lobby-btn" onClick={finish}>End game</button></section>}
   </GameFrame>;
 }
 
@@ -105,12 +113,12 @@ function Bluff({ onExit, help }: P & { help: ReactNode }) {
   return <GameFrame title="Bluff Mode" gam="GAM-043" onExit={onExit} help={help}>
     <ScoreStrip scores={asScores(players, total)} />
     <p className="kicker">Round {round + 1} of 5</p><h2 className="big-prompt">{b.text}</h2>
-    {stage === 'write' && <Secret<string> players={players} note="Write a fake answer. Make it convincing." ask={(who, give) => <form className="quiz-q" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { give(draft.trim().slice(0, 40)); setDraft(''); } }}>
+    {stage === 'write' && <Secret<string> players={players} note="Write a fake answer. Make it convincing." ask={(who, give) => <form className="quiz-q" onSubmit={(e) => { e.preventDefault(); if (isTruth(draft, b.answer)) { notify('Too close to the truth. Write something sneakier.'); return; } if (draft.trim()) { give(draft.trim().slice(0, 40)); setDraft(''); } }}>
       <label className="kicker" htmlFor="fake">{who}, your fake answer</label><input id="fake" className="lobby-in" value={draft} maxLength={40} autoComplete="off" onChange={(e) => setDraft(e.target.value)} />
       <button className="btn-sunset lobby-btn" type="submit" disabled={!draft.trim()}>Lock it in</button></form>} onDone={(all) => { setFakes(all); setStage('pick'); }} />}
     {stage === 'pick' && <Secret<string> players={players} note="Find the real answer." ask={(who, give) => <section className="quiz-q"><p className="kicker">{who}: which is real?</p>
       <div className="answers">{options.filter((o) => o !== fakes[who]?.toLowerCase()).map((o) => <button key={o} className="answer" onClick={() => give(o)}>{o}</button>)}</div></section>}
-      onDone={(all) => { setPicks(all); const sc = bluffScores(all, fakes, b.answer); setTotal(Object.fromEntries(players.map((p) => [p, (total[p] ?? 0) + (sc[p] ?? 0)]))); setStage('reveal'); }} />}
+      onDone={(all) => { setPicks(all); setTotal(addRound(total, bluffScores(all, fakes, b.answer), players)); setStage('reveal'); }} />}
     {stage === 'reveal' && <section className="podium" aria-live="polite">
       <Reveal refText={label(b.ref)} quote={b.quote}><b>It's "{b.answer}".</b></Reveal>
       <ul className="cites">{players.map((p) => <li key={p}><b>{p}</b> picked "{picks[p]}"{fakes[p] ? `, wrote "${fakes[p]}"` : ''}</li>)}</ul>
@@ -135,7 +143,7 @@ export function MostLikely({ onExit }: P) {
     <p className="kicker">{i + 1} of 8</p><h2 className="big-prompt">Who's most likely to {p}?</h2>
     {stage === 'prompt' && <button className="btn-sunset lobby-btn" onClick={() => setStage('vote')}>Vote in secret</button>}
     {stage === 'vote' && <Secret<string> players={players} ask={(who, give) => <section className="quiz-q"><p className="kicker">{who}, your vote</p><div className="answers">{players.map((x) => <button key={x} className="answer" onClick={() => give(x)}>{x}{x === who ? ' (yes, you can)' : ''}</button>)}</div></section>}
-      onDone={(all) => { const t = tally(Object.values(all)); setRes(t); setCrowns(Object.fromEntries(players.map((x) => [x, (crowns[x] ?? 0) + (t.find(([n]) => n === x)?.[1] ?? 0)]))); play('success'); setStage('reveal'); }} />}
+      onDone={(all) => { const t = tally(Object.values(all)); setRes(t); setCrowns(addRound(crowns, t, players)); play('success'); setStage('reveal'); }} />}
     {stage === 'reveal' && <section className="podium" aria-live="polite"><h2 className="res-name sm">{res[0]?.[0]}</h2><ol className="score-list">{res.map(([n, v]) => <li key={n}><span>{n}</span><b>{v}</b></li>)}</ol>
       <p className="res-note">{res[0]?.[0]}, defend yourself. Or accept it graciously.</p>
       <button className="btn-sunset lobby-btn" onClick={() => { setI(i + 1); setStage('prompt'); }}>Next</button></section>}
@@ -153,7 +161,7 @@ export function TallTale({ onExit }: P) {
   const [pts, setPts] = useState<Record<string, number>>({});
   const help = <p>The storyteller writes three one-line stories from their life: two true testimonies and one tall tale. They tell all three, then everyone guesses the made-up one. 1 point per right guess; the storyteller gets 1 for each person fooled.</p>;
   if (!players.length) return <GameFrame title="Testimony or Tall Tale" gam="GAM-045" onExit={onExit} help={help}><Players min={3} onStart={setPlayers} /></GameFrame>;
-  if (teller >= players.length) return <GameFrame title="Testimony or Tall Tale" gam="GAM-045" onExit={onExit}><Podium game="tall-tale" title="Testimony or Tall Tale" scores={asScores(players, pts)} onRematch={() => { setTeller(0); setPts({}); setStage('pass'); }} /></GameFrame>;
+  if (teller >= players.length) return <GameFrame title="Testimony or Tall Tale" gam="GAM-045" onExit={onExit}><Podium game="tall-tale" title="Testimony or Tall Tale" scores={asScores(players, pts)} onRematch={() => { setTeller(0); setPts({}); setStage('pass'); }} onRevenge={(f) => { setPlayers(startingWith(players, f)); setTeller(0); setPts({}); setStage('pass'); }} /></GameFrame>;
   const who = players[teller]; const others = players.filter((p) => p !== who);
   return <GameFrame title="Testimony or Tall Tale" gam="GAM-045" onExit={onExit} help={help}>
     <ScoreStrip scores={asScores(players, pts)} turn={who} />
@@ -165,7 +173,7 @@ export function TallTale({ onExit }: P) {
     {stage === 'tell' && <section className="quiz-q"><p className="kicker">{who}, tell all three</p><ol className="score-list">{lines.map((l, i) => <li key={i}><span>{l}</span></li>)}</ol>
       <button className="btn-sunset lobby-btn" onClick={() => setStage('guess')}>Everyone guess</button></section>}
     {stage === 'guess' && <Secret<number> players={others} ask={(g, give) => <section className="quiz-q"><p className="kicker">{g}: which is the tall tale?</p><div className="answers">{lines.map((l, i) => <button key={i} className="answer" onClick={() => give(i)}>{l}</button>)}</div></section>}
-      onDone={(all) => { setGuesses(all); const right = others.filter((o) => all[o] === fake); const fooled = others.length - right.length; setPts(add(add(pts, right), [who], fooled)); play('success'); setStage('reveal'); }} />}
+      onDone={(all) => { setGuesses(all); const right = others.filter((o) => all[o] === fake); const fooled = others.length - right.length; setPts(award(award(pts, right), [who], fooled)); play('success'); setStage('reveal'); }} />}
     {stage === 'reveal' && <section className="podium" aria-live="polite"><p className="kicker">The tall tale was</p><h2 className="quiz-title">{lines[fake]}</h2>
       <ul className="cites">{others.map((o) => <li key={o}><b>{o}</b> {guesses[o] === fake ? 'saw through it' : 'was fooled'}</li>)}</ul>
       <button className="btn-sunset lobby-btn" onClick={() => { setTeller(teller + 1); setLines(['', '', '']); setFake(-1); setStage('pass'); }}>Next storyteller</button></section>}
@@ -196,7 +204,7 @@ export function Announcements({ onExit }: P) {
       <button className="btn-sunset lobby-btn" type="submit" disabled={!draft.trim()}>Submit</button></form>} onDone={(all) => { setNotes(all); setStage('read'); }} />}
     {stage === 'read' && <section className="quiz-q"><p className="kicker">Read them out loud</p><ol className="score-list">{order.map((k, i) => <li key={k}><span>{i + 1}. {notes[k]}</span></li>)}</ol><button className="btn-sunset lobby-btn" onClick={() => setStage('vote')}>Vote</button></section>}
     {stage === 'vote' && <Secret<string> players={players} ask={(who, give) => <section className="quiz-q"><p className="kicker">{who}: best notice (not yours)</p><div className="answers">{order.filter((k) => k !== who).map((k) => <button key={k} className="answer" onClick={() => give(k)}>{notes[k]}</button>)}</div></section>}
-      onDone={(all) => { const t = tally(Object.values(all)); setRes(t); setPts(Object.fromEntries(players.map((p) => [p, (pts[p] ?? 0) + (t.find(([n]) => n === p)?.[1] ?? 0)]))); play('success'); setStage('reveal'); }} />}
+      onDone={(all) => { const t = tally(Object.values(all)); setRes(t); setPts(addRound(pts, t, players)); play('success'); setStage('reveal'); }} />}
     {stage === 'reveal' && <section className="podium" aria-live="polite"><p className="kicker">Notice of the week, by {res[0]?.[0]}</p><p className="narr">{notes[res[0]?.[0]]}</p>
       <button className="btn-sunset lobby-btn" onClick={() => { setRound(round + 1); setNotes({}); setStage('scene'); }}>Next</button></section>}
   </GameFrame>;
@@ -218,7 +226,7 @@ export function Flock({ onExit }: P) {
   const winner = players.find((p) => (pts[p] ?? 0) >= target && sheep !== p);
   const help = <><p>Answer like the group. The biggest matching group scores a point each (a tie for biggest scores nobody).</p><p>If exactly one person gives an answer nobody else did, they hold the lost sheep (Luke 15). You can't win while holding it. First to {target} wins.</p></>;
   if (!players.length) return <GameFrame title="Flock Mentality" gam="GAM-052" onExit={onExit} help={help}><Players min={3} onStart={setPlayers} /></GameFrame>;
-  if (winner || round >= 12) return <GameFrame title="Flock Mentality" gam="GAM-052" onExit={onExit}><Podium game="flock" title="Flock Mentality" scores={asScores(players, pts)} onRematch={() => { setRound(0); setPts({}); setSheep(null); setSeed(newSeed()); setStage('q'); }} /></GameFrame>;
+  if (winner || round >= 12) return <GameFrame title="Flock Mentality" gam="GAM-052" onExit={onExit}><Podium game="flock" title="Flock Mentality" scores={asScores(players, pts)} winners={winner ? [winner] : undefined} onRematch={() => { setRound(0); setPts({}); setSheep(null); setSeed(newSeed()); setStage('q'); }} /></GameFrame>;
   return <GameFrame title="Flock Mentality" gam="GAM-052" onExit={onExit} help={help}>
     <ScoreStrip scores={asScores(players, pts)} />{sheep && <p className="res-note left">{sheep} is holding the lost sheep.</p>}
     <p className="kicker">Round {round + 1}</p><h2 className="big-prompt">{qs[round % qs.length]}</h2>
@@ -226,7 +234,7 @@ export function Flock({ onExit }: P) {
     {stage === 'answer' && <Secret<string> players={players} ask={(who, give) => <form className="quiz-q" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { give(draft.trim().slice(0, 30)); setDraft(''); } }}>
       <label className="kicker" htmlFor="fa">{who}: think like the flock</label><input id="fa" className="lobby-in" maxLength={30} value={draft} autoComplete="off" onChange={(e) => setDraft(e.target.value)} />
       <button className="btn-sunset lobby-btn" type="submit" disabled={!draft.trim()}>Lock it in</button></form>}
-      onDone={(all) => { const f = flock(all); setAns(all); setR(f); setPts(add(pts, f.points)); if (f.sheep) setSheep(f.sheep); play('success'); setStage('reveal'); }} />}
+      onDone={(all) => { const f = flock(all); setAns(all); setR(f); setPts(award(pts, f.points)); if (f.sheep) setSheep(f.sheep); play('success'); setStage('reveal'); }} />}
     {stage === 'reveal' && r && <section className="podium" aria-live="polite">
       <ul className="cites">{r.groups.map((g) => <li key={g[0]}><b>{ans[g[0]]}</b> · {g.join(', ')}</li>)}</ul>
       <p className="narr">{r.points.length ? `${r.points.join(', ')} moved with the flock. +1 each.` : 'No clear flock this time. Sheep, scattered.'}{r.sheep ? ` ${r.sheep} wandered off and now holds the lost sheep.` : ''}</p>
@@ -249,7 +257,7 @@ export function MarthaMary({ onExit }: P) {
   const help = <p>One player secretly sees where the target sits between two poles, and gives a clue ("A Saturday tidying for guests"). Everyone else moves the needle together. Closer = more points, for the clue-giver and the room.</p>;
   if (!players.length) return <GameFrame title="Martha or Mary" gam="GAM-053" onExit={onExit} help={help}><Players min={2} onStart={setPlayers} /></GameFrame>;
   const giver = players[round % players.length];
-  if (round >= players.length * 2) return <GameFrame title="Martha or Mary" gam="GAM-053" onExit={onExit}><Podium game="martha-mary" title="Martha or Mary" scores={asScores(players, pts)} onRematch={() => { setRound(0); setPts({}); setSeed(newSeed()); setStage('pass'); }} /></GameFrame>;
+  if (round >= players.length * 2) return <GameFrame title="Martha or Mary" gam="GAM-053" onExit={onExit}><Podium game="martha-mary" title="Martha or Mary" scores={asScores(players, pts)} onRematch={() => { setRound(0); setPts({}); setSeed(newSeed()); setStage('pass'); }} onRevenge={(f) => { setPlayers(startingWith(players, f)); setRound(0); setPts({}); setSeed(newSeed()); setStage('pass'); }} /></GameFrame>;
   const Spectrum = ({ show }: { show: boolean }) => <div className="spectrum" aria-hidden="true"><span>{sp[1]}</span><div className="sp-bar">{show && <i className="sp-target" style={{ left: `${target}%` }} />}<i className="sp-needle" style={{ left: `${guess}%` }} /></div><span>{sp[2]}</span></div>;
   return <GameFrame title="Martha or Mary" gam="GAM-053" onExit={onExit} help={help}>
     <ScoreStrip scores={asScores(players, pts)} turn={giver} />
@@ -261,7 +269,7 @@ export function MarthaMary({ onExit }: P) {
     {stage === 'guess' && <section className="quiz-q">{clue && <p className="narr">Clue: {clue}</p>}<Spectrum show={false} />
       <label className="sr-only" htmlFor="needle">Needle position</label><input id="needle" type="range" min={0} max={100} value={guess} aria-valuetext={`${guess} out of 100, toward ${guess < 50 ? sp[1] : sp[2]}`} onChange={(e) => setGuess(+e.target.value)} />
       <div className="row3"><button className="btn-ghost" onClick={() => setGuess(Math.max(0, guess - 5))}>◀ {sp[1].split(' ')[0]}</button><span className="center">{guess}</span><button className="btn-ghost" onClick={() => setGuess(Math.min(100, guess + 5))}>{sp[2].split(' ')[0]} ▶</button></div>
-      <button className="btn-sunset lobby-btn" onClick={() => { const p = spectrumPoints(target, guess); setPts(add(pts, players, p)); play(p >= 3 ? 'achievement' : 'success'); setStage('reveal'); }}>Lock the needle</button></section>}
+      <button className="btn-sunset lobby-btn" onClick={() => { const p = spectrumPoints(target, guess); setPts(award(pts, players, p)); play(p >= 3 ? 'achievement' : 'success'); setStage('reveal'); }}>Lock the needle</button></section>}
     {stage === 'reveal' && <section className="podium" aria-live="polite"><Spectrum show /><p className="narr">Target {target}, needle {guess}: {spectrumPoints(target, guess)} points to everyone.</p>
       <button className="btn-sunset lobby-btn" onClick={() => { setRound(round + 1); setClue(''); setStage('pass'); }}>Next clue-giver</button></section>}
   </GameFrame>;
@@ -271,30 +279,33 @@ export function MarthaMary({ onExit }: P) {
 export function Stranger({ onExit }: P) {
   const [players, setPlayers] = useState<string[]>([]);
   const [seed, setSeed] = useState(newSeed);
-  const [stage, setStage] = useState<'roles' | 'talk' | 'vote' | 'reveal'>('roles');
-  const [votes, setVotes] = useState<Record<string, string>>({});
+  const [stage, setStage] = useState<'roles' | 'talk' | 'place' | 'vote' | 'reveal'>('roles');
+  const [end, setEnd] = useState<CampEnd>('away');
   const [pts, setPts] = useState<Record<string, number>>({});
   const [games, setGames] = useState(0);
   const s = useMemo(() => (players.length ? stranger(players, seed) : null), [players, seed]);
-  const help = <p>Everyone but one sees the same Bible place. The stranger sees nothing and has to bluff. Take turns asking each other questions; then vote out the stranger. The stranger can also guess the place to win.</p>;
+  const help = <p>Everyone but one sees the same Bible place. The stranger sees nothing and has to bluff. Take turns asking each other questions; then vote out the stranger. The stranger can also step forward before the vote and name the place: right wins the round, wrong loses it.</p>;
   if (!players.length) return <GameFrame title="Stranger in the Camp" gam="GAM-054" onExit={onExit} help={help}><Players min={3} onStart={setPlayers} /></GameFrame>;
   if (!s) return null;
   if (games >= 3) return <GameFrame title="Stranger in the Camp" gam="GAM-054" onExit={onExit}><Podium game="stranger" title="Stranger in the Camp" scores={asScores(players, pts)} onRematch={() => { setGames(0); setPts({}); setSeed(newSeed()); setStage('roles'); }} /></GameFrame>;
-  const top = tally(Object.values(votes))[0];
-  const caught = top?.[0] === s.stranger;
+  const settle = (e: CampEnd) => { setEnd(e); setPts(campPoints(e, s.stranger, players, pts)); play('success'); setStage('reveal'); };
   return <GameFrame title="Stranger in the Camp" gam="GAM-054" onExit={onExit} help={help}>
     <ScoreStrip scores={asScores(players, pts)} />
     {stage === 'roles' && <Secret<boolean> players={players} note="See your role, then pass it on." ask={(who, give) => <section className="glass story">{who === s.stranger ? <><p className="kicker">{who}</p><h2 className="big-prompt">You're the stranger.</h2><p className="res-body">Blend in. Listen for clues. Guess the place if you dare.</p></>
       : <><p className="kicker">{who}, the place is</p><h2 className="big-prompt">{s.place.name}</h2><p className="res-note">Don't say it. Don't make it obvious.</p></>}<button className="btn-sunset lobby-btn" onClick={() => give(true)}>Got it, hide</button></section>} onDone={() => setStage('talk')} />}
     {stage === 'talk' && <section className="quiz-q"><h2 className="quiz-title">{s.first} asks the first question.</h2><p className="res-note left">Ask anyone a question about "this place". Answer, then ask someone else.</p>
       <Countdown seconds={240} onEnd={() => setStage('vote')} label="Questioning" />
-      <button className="btn-sunset lobby-btn" onClick={() => setStage('vote')}>Time to vote</button></section>}
+      <button className="btn-sunset lobby-btn" onClick={() => setStage('vote')}>Time to vote</button>
+      <button className="btn-ghost lobby-btn" onClick={() => setStage('place')}>I'm the stranger, and I know the place</button></section>}
+    {stage === 'place' && <section className="quiz-q"><p className="kicker">Stranger, one guess</p><h2 className="quiz-title">Where is the camp?</h2>
+      <div className="answers">{PLACES.map((p) => <button key={p.name} className="answer" onClick={() => { tap(); settle(p.name === s.place.name ? 'guessed' : 'missed'); }}>{p.name}</button>)}</div>
+      <button className="btn-ghost lobby-btn" onClick={() => setStage('talk')}>Back to the questions</button></section>}
     {stage === 'vote' && <Secret<string> players={players} ask={(who, give) => <section className="quiz-q"><p className="kicker">{who}: who's the stranger?</p><div className="answers">{players.filter((x) => x !== who).map((x) => <button key={x} className="answer" onClick={() => give(x)}>{x}</button>)}</div></section>}
-      onDone={(all) => { setVotes(all); const t = tally(Object.values(all))[0]; const c = t?.[0] === s.stranger; setPts(c ? add(pts, players.filter((p) => p !== s.stranger)) : add(pts, [s.stranger], 2)); play('success'); setStage('reveal'); }} />}
+      onDone={(all) => settle(tally(Object.values(all))[0]?.[0] === s.stranger ? 'caught' : 'away')} />}
     {stage === 'reveal' && <section className="podium" aria-live="polite"><p className="kicker">The stranger was</p><h2 className="res-name sm">{s.stranger}</h2>
-      <p className="narr">{caught ? 'Caught! The camp is safe. +1 to everyone else.' : `${s.stranger} got away with it. +2.`}</p>
+      <p className="narr">{end === 'caught' ? 'Caught! The camp is safe. +1 to everyone else.' : end === 'away' ? `${s.stranger} got away with it. +2.` : end === 'guessed' ? `${s.stranger} named the place. +2.` : `Not the place. ${s.stranger} gave the game away. +1 to everyone else.`}</p>
       <Reveal refText={label(s.place.ref)} quote={s.place.quote}><b>{s.place.name}</b></Reveal>
-      <button className="btn-sunset lobby-btn" onClick={() => { setGames(games + 1); setSeed(newSeed()); setVotes({}); setStage('roles'); }}>Next round</button></section>}
+      <button className="btn-sunset lobby-btn" onClick={() => { setGames(games + 1); setSeed(newSeed()); setStage('roles'); }}>Next round</button></section>}
   </GameFrame>;
 }
 
@@ -325,17 +336,17 @@ export function HotSeat({ onExit }: P) {
 
 // ---------- Connection Cards (GAM-059, A.12) ----------
 export function Connection({ onExit }: P) {
-  const [s] = useSettings();
+  const adults = useAdults();
   const [ed, setEd] = useState('');
   const [players, setPlayers] = useState<string[]>([]);
   const [seed] = useState(newSeed);
   const [i, setI] = useState(0);
-  const levels = (['light', 'real', ...(s.adults ? ['deep'] as const : [])] as const);
-  const cards = useMemo(() => levels.flatMap((lv) => new Lots(seed).pick(CONNECT[lv], 3).map((c) => [lv, c] as const)), [seed, s.adults]);
-  const help = <p>Light, then real{s.adults ? ', then deep' : ''}. Take turns answering the card. Free pass on every card, no questions asked. It ends with an encouragement round.</p>;
+  const levels = (['light', 'real', ...(adults ? ['deep'] as const : [])] as const);
+  const cards = useMemo(() => levels.flatMap((lv) => new Lots(seed).pick(CONNECT[lv], 3).map((c) => [lv, c] as const)), [seed, adults]);
+  const help = <p>Light, then real{adults ? ', then deep' : ''}. Take turns answering the card. Free pass on every card, no questions asked. It ends with an encouragement round.</p>;
   if (!ed) return <GameFrame title="Connection Cards" gam="GAM-059" onExit={onExit} help={help}><h2 className="quiz-title"><Users size={22} aria-hidden="true" /> Pick an edition</h2>
     <div className="answers">{EDITIONS.map((e) => <button key={e} className="answer" onClick={() => setEd(e)}>{e}</button>)}</div>
-    {!s.adults && <p className="res-note left">Deep cards are for adults: switch on "Everyone here is 18+" in settings.</p>}</GameFrame>;
+    {!adults && <p className="res-note left">Deep cards are for adults: switch on "Everyone here is 18+" in settings.</p>}</GameFrame>;
   if (!players.length) return <GameFrame title="Connection Cards" gam="GAM-059" onExit={onExit} help={help}><Players min={2} onStart={setPlayers} /></GameFrame>;
   const done = i >= cards.length;
   const who = players[i % players.length];

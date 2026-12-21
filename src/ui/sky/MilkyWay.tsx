@@ -1344,13 +1344,16 @@ function SceneBackground({ color }: { color: string }) {
    return <color attach="background" args={[color]} />
 }
 
-function SceneReady({ onReady }: { onReady: () => void }) {
+function SceneReady({ onReady, still }: { onReady: () => void; still: boolean }) {
+   const invalidate = useThree((s) => s.invalidate)
    const frameCountRef = useRef(0)
    const readyRef = useRef(false)
 
    useFrame(() => {
-      if (readyRef.current) return
       frameCountRef.current += 1
+      // A still sky only draws when asked: ask for the warm-up frames, and two more once the smoke is in.
+      if (still && frameCountRef.current < 26) invalidate()
+      if (readyRef.current) return
       if (frameCountRef.current < 24) return
       readyRef.current = true
       onReady()
@@ -1449,7 +1452,7 @@ export default function MilkyWay({
                   gl.setClearColor(resolvedProps.backgroundColor, 1)
                }}
             >
-               <SceneReady onReady={() => setIsSceneReady(true)} />
+               <SceneReady still={still} onReady={() => setIsSceneReady(true)} />
                <SceneBackground color={resolvedProps.backgroundColor} />
                <BackgroundStars color={resolvedProps.coreColor} />
                <group rotation={[degToRad(-10), degToRad(0), degToRad(0)]} position={portrait ? [-1, -1.4, 0] : [-1.2, 0.5, 0]}>

@@ -28,9 +28,12 @@ export class Lots {
   draw<T>(values: readonly T[], who?: string): T { const value = values[this.int(values.length)]; this.log.push({ n: this.log.length + 1, value, who }); return value; }
   /** Draw several lots at once (Manna draws six). */
   drawMany<T>(values: readonly T[], k: number, who?: string): T[] { return Array.from({ length: k }, () => this.draw(values, who)); }
-  /** Fisher–Yates, seeded. Returns a new array. */
-  shuffle<T>(xs: readonly T[]): T[] { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = this.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-  pick<T>(xs: readonly T[], k: number): T[] { return this.shuffle(xs).slice(0, k); }
+  /** Fisher–Yates, seeded. */
+  private mix<T>(xs: readonly T[]): T[] { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = this.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  /** A new array in a random order. Logged as one draw: the whole order. */
+  shuffle<T>(xs: readonly T[]): T[] { const value = this.mix(xs); this.log.push({ n: this.log.length + 1, value }); return value; }
+  /** `k` different values, each logged as its own draw. */
+  pick<T>(xs: readonly T[], k: number): T[] { const got = this.mix(xs).slice(0, k); for (const value of got) this.log.push({ n: this.log.length + 1, value }); return got; }
 }
 export const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 /** The lot values most board games use: 1 to 6, like a die, drawn as straws. */

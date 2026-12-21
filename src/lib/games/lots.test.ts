@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { Lots, SIX, commit, daySeed, rng, verifyCommit } from './lots';
+import { describe, expect, it, vi } from 'vitest';
+import { Lots, SIX, commit, dayKey, daySeed, newSeed, rng, verifyCommit } from './lots';
 
 describe('lots (GAM-002)', () => {
   it('replays the same draws from the same seed, and logs every one', () => {
@@ -30,4 +30,18 @@ describe('lots (GAM-002)', () => {
     expect(await verifyCommit(1235, h)).toBe(false);
   });
   it('rng stays in [0, 1)', () => { const r = rng(9); for (let i = 0; i < 1000; i++) { const x = r(); expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThan(1); } });
+});
+
+describe('lots: the log, seeds and days', () => {
+  it('logs a pick as its values, once each, and a shuffle as one order', () => {
+    const l = new Lots(42), got = l.pick(SIX, 2);
+    expect(l.log).toEqual([{ n: 1, value: got[0] }, { n: 2, value: got[1] }]);
+    const order = l.shuffle(SIX); expect(l.log[2]).toEqual({ n: 3, value: order }); expect(l.log).toHaveLength(3);
+  });
+  it('takes a new seed from the system, with a fallback', () => {
+    vi.stubGlobal('crypto', { getRandomValues: (a: Uint32Array) => { a[0] = 1234; return a; } }); expect(newSeed()).toBe(1234);
+    vi.stubGlobal('crypto', undefined); vi.spyOn(Math, 'random').mockReturnValue(0.5); expect(newSeed()).toBe(2 ** 31);
+    vi.unstubAllGlobals(); vi.restoreAllMocks();
+  });
+  it('writes days with leading zeros', () => { expect(dayKey(new Date(2026, 0, 5))).toBe('2026-01-05'); });
 });

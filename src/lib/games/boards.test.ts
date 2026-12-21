@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as B from './boards';
+import { Lots } from './lots';
 import { CLIMBS, FALLS, VIPER } from './content/cards';
 
 describe('Serpents & Ladders', () => {
@@ -112,5 +113,51 @@ describe('Frogs & Locusts', () => {
     const g = B.frogsDeal(4, 2); g.hands[0].push({ id: 901, kind: 'action', name: 'Peek' }, { id: 902, kind: 'action', name: 'Manna' });
     expect(B.frogsAct(g, 901)!.seen!.length).toBe(3);
     const m = B.frogsAct(g, 902, 1)!; expect(m.hands[0].length).toBe(g.hands[0].length); expect(m.hands[1].length).toBe(g.hands[1].length - 1);
+  });
+});
+
+describe('City of Refuge: the deck and the edges', () => {
+  it('draws without replacement, and shuffles a fresh deck when it runs out', () => {
+    const g = B.refugeStart(2, 3), a = B.refugeDraw(g);
+    expect(a.card).toBe(g.deck[0]); expect(a.g.deck).toEqual(g.deck.slice(1)); expect(g.deck.length).toBe(47);
+    const b = B.refugeDraw({ ...g, deck: [] });
+    expect(b.g.deck.length).toBe(46); expect(b.g.seed).not.toBe(g.seed);
+  });
+  it('names its cards', () => { expect([B.RCARD_NAME('bump'), B.RCARD_NAME('overboard'), B.RCARD_NAME(7)]).toEqual(['Make Way', 'Overboard!', '7']); });
+  it('never swaps or bumps a piece into a home lane', () => {
+    // Player 1 at 43 stands on square 2, which would read as player 0's home lane (58).
+    const g: B.Refuge = { ...B.refugeStart(2, 3), pieces: [[10, -1, -1, -1], [43, -1, -1, -1]] };
+    expect(B.abs(1, 43)).toBe(2);
+    expect(B.refugeMoves(g, 'bump')).toEqual([]);
+    expect(B.refugeMoves(g, 11).some((m) => m.kind === 'swap')).toBe(false);
+    // The other way round: the swap would put player 1 in player 1's lane.
+    const h: B.Refuge = { ...g, pieces: [[13, -1, -1, -1], [0, -1, -1, -1]] };
+    expect(B.abs(0, 13)).toBe(B.startSq(1) - 2);
+    expect(B.refugeMoves(h, 11).some((m) => m.kind === 'swap')).toBe(false);
+    // An ordinary swap still works.
+    expect(B.refugeMoves({ ...g, pieces: [[20, -1, -1, -1], [10, -1, -1, -1]] }, 11).some((m) => m.kind === 'swap')).toBe(true);
+  });
+  it('sends nobody to Camp for a slide that cannot happen', () => {
+    const g: B.Refuge = { ...B.refugeStart(2, 3), pieces: [[50, 55, -1, -1], [37, -1, -1, -1]] };
+    const r = B.refugePlay(g, 1, B.refugeMoves(g, 1).find((m) => m.piece === 0 && m.kind === 'fwd')!);
+    expect(r.slid).toBeUndefined(); expect(r.bumped).toEqual([]); expect(r.g.pieces[1][0]).toBe(37); expect(r.g.pieces[0][0]).toBe(51);
+  });
+});
+
+describe('Frogs & Locusts: Sabbath, the computer and the lots', () => {
+  const card = (id: number, kind: B.FCard['kind'], name: string): B.FCard => ({ id, kind, name });
+  const table = (hand: B.FCard[], over: Partial<B.Frogs> = {}): B.Frogs => ({ draw: [card(90, 'blank', 'Hymn book')], hands: [hand, [card(80, 'blank', 'Biscuit tin')]], out: [false, false], turn: 0, owed: 1, ...over });
+  it('Sabbath ends the whole turn, even when two draws are owed', () => {
+    const n = B.frogsAct(table([card(1, 'action', 'Sabbath')], { owed: 2 }), 1)!;
+    expect(n.turn).toBe(1); expect(n.owed).toBe(1);
+  });
+  it('the computer dodges a plague it has seen, and otherwise draws', () => {
+    const hand = [card(1, 'action', 'Sabbath')];
+    expect(B.frogsBot(table(hand, { seen: [card(9, 'plague', 'Frogs')] }), 1)).toEqual({ act: 1 });
+    expect(B.frogsBot(table([card(2, 'blank', 'Flask of tea')]), 1)).toEqual({});
+  });
+  it('drawLots gives the asked number of lots from one to six, and logs them', () => {
+    const l = new Lots(5), d = B.drawLots(l, 40, 'Ana');
+    expect(d.length).toBe(40); expect(new Set(d)).toEqual(new Set([1, 2, 3, 4, 5, 6])); expect(l.log[0]).toMatchObject({ who: 'Ana', value: d[0] });
   });
 });

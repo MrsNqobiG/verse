@@ -65,3 +65,35 @@ describe('data games: engines', () => {
     for (const v of D.drillRound(1, 6)) { const s = D.splitRef(v.ref); expect(BOOKS.map(([b]) => b)).toContain(s.book); expect(s.verse).toBeGreaterThan(0); }
   });
 });
+
+describe('data games: words, places and drill points', () => {
+  it('picks the asked number of different words, the same for the same seed', () => {
+    const a = D.wordRound(4, 3).map((w) => w.id);
+    expect(new Set(a).size).toBe(3); expect(D.wordRound(4, 3).map((w) => w.id)).toEqual(a);
+    expect(new Set(Array.from({ length: 12 }, (_, s) => D.wordRound(s, 3).map((w) => w.id).join())).size).toBeGreaterThan(1);
+  });
+  it('takes time and slips off, but never below ten', () => {
+    expect(D.drillPoints(0, 0)).toBe(100); expect(D.drillPoints(5, 0)).toBe(80); expect(D.drillPoints(0, 2)).toBe(70); expect(D.drillPoints(60, 3)).toBe(10);
+  });
+  it('accepts every place the same original word stands in the verse', () => {
+    const c = D.WORD_DATA.words.flatMap((w) => w.cases).find((x) => x.also && x.also[0] - x.at <= 7)!;
+    const w = D.windowOf(c);
+    expect(w.hits).toContain(w.at); expect(w.hits).toContain(c.also![0] - w.from);
+    for (const h of w.hits) expect(D.tryWord(w.hits, h, 0)).toEqual({ right: true, points: 3, over: true });
+  });
+  it('scores one after a miss, and gives the answer after two', () => {
+    expect(D.tryWord([2], 2, 1).points).toBe(1);
+    expect(D.tryWord([2], 0, 0)).toEqual({ right: false, points: 0, over: false }); expect(D.tryWord([2], 0, 1).over).toBe(true);
+  });
+  it('points the right way', () => {
+    const o = { lat: 31, lon: 35 };
+    expect([D.bearing(o, { lat: 33, lon: 35 }), D.bearing(o, { lat: 31, lon: 37 }), D.bearing(o, { lat: 29, lon: 33.6 })]).toEqual(['north', 'east', 'south-west']);
+  });
+  it('the list describes the four places without naming them, each one differently', () => {
+    for (let s = 0; s < 60; s++) for (const q of D.placesRound(s, 6)) {
+      const h = D.placeHints(q);
+      expect(h.map((x) => x.place)).toEqual(q.choices); expect(new Set(h.map((x) => x.text)).size, h.map((x) => x.text).join()).toBe(4);
+      for (const x of h) expect(x.text).not.toContain(q.place.name);
+    }
+  });
+});

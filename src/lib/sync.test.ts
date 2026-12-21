@@ -101,4 +101,29 @@ describe('startSync never wipes a backup', () => {
     expect(cloud.pullBackup).not.toHaveBeenCalled();
     expect(vi.mocked(cloud.pushBackup).mock.calls[0][1]).toEqual({ plans: '"edited offline"' });
   });
+  it('stays unsaved when something changes during the upload, so signing out keeps it', async () => {
+    const cloud = await import('./cloud'); const { startSync, afterSignOut } = await import('./sync');
+    const m = env({ 'verse:plans': '"one"', 'verse:sync-meta': '{"uid":"a","dirty":true,"at":5}' });
+    vi.mocked(cloud.pushBackup).mockImplementationOnce(async () => { m.set('verse:plans', '"two"'); });
+    await startSync('a');
+    expect(JSON.parse(m.get('verse:sync-meta')!).dirty).toBe(true);
+    afterSignOut();
+    expect(m.get('verse:plans')).toBe('"two"');
+  });
+  it("never backs up guests' names, and clears them when the owner signs out", async () => {
+    const cloud = await import('./cloud'); const { startSync, afterSignOut } = await import('./sync');
+    const m = env({ 'verse:games:names': '["Thabo"]', 'verse:games:people': '{"wins":{"Thabo":1}}', 'verse:plans': '"mine"', 'verse:sync-meta': '{"uid":"a","dirty":true,"at":5}' });
+    vi.mocked(cloud.pushBackup).mockClear();
+    await startSync('a');
+    expect(vi.mocked(cloud.pushBackup).mock.calls[0][1]).toEqual({ plans: '"mine"' });
+    afterSignOut();
+    expect(m.has('verse:games:names')).toBe(false); expect(m.has('verse:games:people')).toBe(false);
+  });
+  it('joins game progress on a restore instead of replacing it', async () => {
+    const cloud = await import('./cloud'); const { startSync } = await import('./sync');
+    const m = env({ 'verse:games:records': '{"plays":{"snap":4},"badges":["first"],"daily":{},"points":0}', 'verse:sync-meta': '{"uid":"a"}' });
+    vi.mocked(cloud.pullBackup).mockResolvedValueOnce({ data: { 'games:records': '{"plays":{"snap":1,"pairs":2},"badges":[],"daily":{},"points":9}' }, updatedAt: 1 });
+    await startSync('a');
+    expect(JSON.parse(m.get('verse:games:records')!)).toMatchObject({ plays: { snap: 4, pairs: 2 }, badges: ['first'], points: 9 });
+  });
 });

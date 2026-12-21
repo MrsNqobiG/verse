@@ -6,6 +6,7 @@ import { Lightbulb } from 'lucide-react';
 import { GameFrame, Players, Podium, Reveal, ScoreStrip, Kicker, useAnnounce, reduced, type Score } from './kit';
 import { notify, tap } from '../../ui/kit';
 import { play } from '../../lib/sound';
+import { startingWith } from '../../lib/games/party';
 import { newSeed } from '../../lib/games/lots';
 import { STEPS, SOLVE_BONUS, hintOf, isLetter, letterPoints, spellRound, spellState } from '../../lib/games/spell';
 import { WATER } from '../../lib/games/content/spell';
@@ -54,7 +55,7 @@ export function SpellOrSink({ onExit }: { onExit: () => void }) {
   const [say, region] = useAnnounce();
   const nextBtn = useRef<HTMLButtonElement>(null);
   const solo = players?.length === 1;
-  const w = words[round];
+  const w = words[Math.min(round, ROUNDS - 1)]; // past the last word only the scores are shown
   const st = spellState(w.answer, t.guessed, t.extra);
   const over = st.solved || st.sunk;
   useEffect(() => { if (over) nextBtn.current?.focus({ preventScroll: true }); }, [over]);
@@ -70,7 +71,7 @@ export function SpellOrSink({ onExit }: { onExit: () => void }) {
     } else { play('error'); say(`Peter sank, and Jesus caught him. The word was ${w.answer}.`); }
   };
   const guess = (g: string) => {
-    if (over || !players) return;
+    if (over || !players || round >= ROUNDS) return;
     if (t.guessed.includes(g)) { notify(`${g} is already up there.`); return; }
     tap(6);
     const next = { ...t, guessed: [...t.guessed, g] }; setT(next);
@@ -98,7 +99,7 @@ export function SpellOrSink({ onExit }: { onExit: () => void }) {
   if (!players) return frame(<Players min={2} max={8} solo="Play on my own" onStart={setPlayers} intro={<Kicker>Five words. Keep Peter above the water.</Kicker>} />);
   if (round >= ROUNDS) {
     const scores: Score[] = players.map((p) => [p || 'You', pts[p] ?? 0]);
-    return frame(<Podium game="spell" title="Spell or Sink" scores={scores} onRematch={again} unit="pts" note={<p className="muted">{solo ? 'A point for every step Peter had left.' : 'A point a tile, and three for finishing a word.'}</p>} />);
+    return frame(<Podium game="spell" title="Spell or Sink" scores={scores} onRematch={again} onRevenge={(f) => { setPlayers(startingWith(players, f)); again(); }} unit="pts" note={<p className="muted">{solo ? 'A point for every step Peter had left.' : 'A point a tile, and three for finishing a word.'}</p>} />);
   }
   const used = new Set(t.guessed);
   return frame(<section className="spell">

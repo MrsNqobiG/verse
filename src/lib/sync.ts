@@ -2,31 +2,38 @@
 // Only runs after sign-in AND the "Back up and sync" consent. Offline Bible text, audio links and device-only
 // choices (consents, pending sign-in email) never leave the device.
 import { pullBackup, pushBackup } from './cloud';
+import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
 
 const PREFIX = 'verse:';
 const DEVICE_ONLY = ['bible:', 'audio:', 'consents', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting'];
-export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
+/** Other people's names, typed into a game on this phone. They never agreed to a backup, so they stay on the device
+ *  (LEG-001, LEG-003), but they are cleared with the rest when the person signs out or someone else takes over. */
+const GUESTS = ['games:names', 'games:people'];
+const isGuest = (fullKey: string) => GUESTS.some((g) => fullKey === PREFIX + g);
+export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !isGuest(fullKey) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
 
 /** The data to back up: raw stored strings keyed without the prefix. */
 export function snapshot(store: Storage = localStorage): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const k of Object.keys(store)) if (syncable(k)) out[k.slice(PREFIX.length)] = store.getItem(k)!;
+  for (const k of Object.keys(store)) if (syncable(k)) { const key = k.slice(PREFIX.length), v = store.getItem(k)!; out[key] = key === RECORDS_KEY ? forBackup(v) : v; }
   return out;
 }
 
-/** Write a backup into this device. Returns the keys that changed. Keys only on this device are kept. */
+/** Write a backup into this device. Returns the keys that changed. Keys only on this device are kept, and game progress
+ *  is merged, so neither copy loses a streak, a badge or points. */
 export function apply(data: Record<string, string>, store: Storage = localStorage): string[] {
   const changed: string[] = [];
-  for (const [k, v] of Object.entries(data)) {
-    if (!syncable(PREFIX + k) || typeof v !== 'string') continue;
+  for (const [k, theirs] of Object.entries(data)) {
+    if (!syncable(PREFIX + k) || typeof theirs !== 'string') continue;
+    const v = k === RECORDS_KEY ? mergeRecords(store.getItem(PREFIX + k), theirs) : theirs;
     if (store.getItem(PREFIX + k) !== v) { store.setItem(PREFIX + k, v); changed.push(k); }
   }
   return changed;
 }
 
-/** Remove this device's personal data (everything that would be backed up). Device-only keys stay. */
+/** Remove this device's personal data (everything that would be backed up, and guests' names). Device-only keys stay. */
 export function clearPersonal(store: Storage = localStorage): string[] {
-  const gone = Object.keys(store).filter(syncable);
+  const gone = Object.keys(store).filter((k) => syncable(k) || isGuest(k));
   for (const k of gone) store.removeItem(k);
   return gone.map((k) => k.slice(PREFIX.length));
 }
@@ -92,9 +99,16 @@ export async function startSync(uid: string) {
   const meta = readMeta();
   if (meta.uid !== uid) return;
   let ready = !!meta.at && !!meta.dirty;
-  let timer: number | undefined;
+  let timer: number | undefined, live = true;
   const push = async () => {
-    try { if (!ready || readMeta().uid !== uid) return; await pushBackup(uid, snapshot()); writeMeta({ uid, dirty: false, at: Date.now() }); }
+    try { if (!ready || readMeta().uid !== uid) return;
+      const sent = snapshot(); await pushBackup(uid, sent);
+      if (readMeta().uid !== uid) return;
+      // Something saved during the upload is not in the backup yet: stay unsaved, and send it next.
+      const newer = JSON.stringify(snapshot()) !== JSON.stringify(sent);
+      writeMeta({ uid, dirty: newer, at: Date.now() });
+      if (newer && live) { clearTimeout(timer); timer = window.setTimeout(push, 1500); }
+    }
     catch { /* offline: stays dirty and is pushed next time */ }
   };
   const onStore = (e: Event) => {
@@ -103,7 +117,7 @@ export async function startSync(uid: string) {
     clearTimeout(timer); timer = window.setTimeout(push, 1500);
   };
   window.addEventListener('verse-store', onStore);
-  stop = () => { clearTimeout(timer); window.removeEventListener('verse-store', onStore); };
+  stop = () => { live = false; clearTimeout(timer); window.removeEventListener('verse-store', onStore); };
   if (!ready) {
     try {
       const remote = await pullBackup(uid);

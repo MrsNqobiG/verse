@@ -95,3 +95,12 @@ describe('fairness', () => {
     expect(h.some((x) => x.text === c.text)).toBe(false);
   });
 });
+
+describe('Bible Bingo codes', () => {
+  it('carry the pattern to every phone that joins', () => {
+    for (const p of ['line', 'cross', 'ark'] as const) for (const s of [0, 1, 331775, 4294967295]) {
+      const seed = G.bingoSeed(s, p);
+      expect(G.seedOf(G.codeOf(seed))).toBe(seed); expect(G.patternOf(seed)).toBe(p);
+    }
+  });
+});

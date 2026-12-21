@@ -63,6 +63,9 @@ export function refugeDraw(g0: Refuge): { g: Refuge; card: RCard } {
 }
 export type RMove = { piece: number; to: number; kind: 'out' | 'fwd' | 'back' | 'swap' | 'bump'; other?: [player: number, piece: number]; label: string };
 const onRing = (d: number) => d >= 0 && d < LANE;
+/** Ring square s as player p's progress, or null for the two squares just behind p's start. Nobody's own piece ever
+ *  walks those two, and the numbers would mean the home lane, so no swap or Make Way can put a piece there. */
+const progressAt = (p: number, s: number) => { const d = (s - startSq(p) + RING) % RING; return d < LANE ? d : null; };
 /** Who is standing on ring square s (other than player p's own pieces when skip is given). */
 function at(g: Refuge, s: number): [number, number] | null {
   for (let q = 0; q < g.pieces.length; q++) for (let i = 0; i < 4; i++) { const d = g.pieces[q][i]; if (onRing(d) && abs(q, d) === s) return [q, i]; }
@@ -81,7 +84,7 @@ export function refugeMoves(g: Refuge, card: RCard): RMove[] {
   if (card === 'overboard') return [];
   if (card === 'bump') {
     const free = mine.indexOf(-1); if (free < 0) return [];
-    g.pieces.forEach((qs, q) => { if (q !== p) qs.forEach((d, i) => { if (onRing(d) && !CITIES.includes(abs(q, d))) out.push({ piece: free, to: (abs(q, d) - startSq(p) + RING) % RING, kind: 'bump', other: [q, i], label: `Bring a piece out to ${q + 1}'s piece on square ${abs(q, d)}` }); }); });
+    g.pieces.forEach((qs, q) => { if (q !== p) qs.forEach((d, i) => { const to = onRing(d) ? progressAt(p, abs(q, d)) : null; if (to !== null && !CITIES.includes(abs(q, d))) out.push({ piece: free, to, kind: 'bump', other: [q, i], label: `Bring a piece out to ${q + 1}'s piece on square ${abs(q, d)}` }); }); });
     return out;
   }
   mine.forEach((d, i) => {
@@ -92,7 +95,7 @@ export function refugeMoves(g: Refuge, card: RCard): RMove[] {
     if (card === 4) back(4);
     else if (card === 10) { fwd(10); back(1); }
     else fwd(card);
-    if (card === 11 && onRing(d)) g.pieces.forEach((qs, q) => { if (q !== p) qs.forEach((e, k) => { if (onRing(e) && !CITIES.includes(abs(q, e))) out.push({ piece: i, to: (abs(q, e) - startSq(p) + RING) % RING, kind: 'swap', other: [q, k], label: `Piece ${i + 1} swaps with player ${q + 1}` }); }); });
+    if (card === 11 && onRing(d)) g.pieces.forEach((qs, q) => { if (q !== p) qs.forEach((e, k) => { const to = onRing(e) ? progressAt(p, abs(q, e)) : null; if (to !== null && progressAt(q, abs(p, d)) !== null && !CITIES.includes(abs(q, e))) out.push({ piece: i, to, kind: 'swap', other: [q, k], label: `Piece ${i + 1} swaps with player ${q + 1}` }); }); });
   });
   return out;
 }
@@ -110,9 +113,11 @@ export function refugePlay(g0: Refuge, card: RCard, m: RMove | null): RResult {
     const d = g.pieces[p][m.piece];
     if (onRing(d)) {
       const c = CROSSINGS.find((x) => x.from === abs(p, d) && x.owner !== p);
-      if (c) {
+      const nd = c ? d + c.len : LANE;
+      // Check the whole slide first: nobody is sent to Camp by a slide that cannot happen.
+      if (c && nd < LANE && !g.pieces[p].some((e, j) => j !== m.piece && e === nd)) {
         for (let s = 1; s <= c.len; s++) { const who = at(g, (c.from + s) % RING); if (who && who[0] !== p) { g.pieces[who[0]][who[1]] = -1; bumped.push(who); } }
-        const nd = d + c.len; if (nd < LANE && !g.pieces[p].some((e, j) => j !== m.piece && e === nd)) { g.pieces[p][m.piece] = nd; slid = c.len; }
+        g.pieces[p][m.piece] = nd; slid = c.len;
       }
     }
     if (g.pieces[p].every((x) => x === HOME)) { g.winner = p; return { g, bumped, slid }; }
@@ -196,7 +201,7 @@ export function frogsAct(g0: Frogs, cardId: number, target?: number, seed = 1): 
   const [card] = g.hands[p].splice(i, 1);
   switch (card.name) {
     case 'Pass it on': { const owed = g.owed; g.turn = nextIn(g, p); g.owed = owed + 1; return g; }
-    case 'Sabbath': endTurn(g); return g;
+    case 'Sabbath': g.turn = nextIn(g, p); g.owed = 1; return g; // the whole turn, even when two draws were owed
     case 'Peek': g.seen = g.draw.slice(0, 3); return g;
     case 'Shuffle': g.draw = new Lots(seed).shuffle(g.draw); return g;
     case 'Manna': {

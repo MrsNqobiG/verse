@@ -69,6 +69,14 @@ export function timelineRound(seed: number, n = 5): { title: string; answer: Eve
 /** How many are in the right place. */
 export const placed = <T,>(order: T[], answer: T[]) => order.filter((x, i) => answer[i] === x).length;
 
+// ---------- Verse Builder (GAM-061) ----------
+const bare = (w: string) => w.replace(/[^\w']/g, '').toLowerCase();
+/** Is `w` the word that comes next? Punctuation and capitals don't count, and either copy of a repeated word will do. */
+export const isNext = (ws: string[], at: number, w: string) => at < ws.length && bare(ws[at]) === bare(w);
+/** Five off for each slip, never below zero. */
+export const builderScore = (slips: number) => Math.max(0, 100 - slips * 5);
+export const BUILDER_LEVELS = 4;
+
 // ---------- Tiered Quiz (GAM-064) with questions generated from data (GAM-113) ----------
 export type Q = { q: string; options: string[]; answer: string; cite?: Cite; note?: string };
 const OT = 39;

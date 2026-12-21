@@ -8,6 +8,7 @@ import { tap } from '../../ui/kit';
 import { play } from '../../lib/sound';
 import { Lots, newSeed } from '../../lib/games/lots';
 import * as B from '../../lib/games/boards';
+import { startingWith } from '../../lib/games/party';
 import { CLIMBS, FALLS, VIPER, REFUGE, MANNA, STAFF } from '../../lib/games/content/cards';
 
 type Props = { onExit: () => void };
@@ -58,7 +59,7 @@ export function SerpentsLadders({ onExit }: Props) {
     <Players min={2} max={6} solo="Play the computer" onStart={start} intro={<><Kicker>Climbs and serpents</Kicker><p className="res-note">Jacob's ladder, Elijah's whirlwind and a short man in a tall tree. Mind the serpents.</p></>} />
   </GameFrame>;
   if (g.winner !== undefined) return <GameFrame title="Serpents & Ladders" gam="GAM-041" onExit={onExit} help={help}>
-    <Podium game="serpents" title="Serpents & Ladders" scores={players.map((p, i) => [p, g.pos[i]])} unit="" onRematch={() => start(names)} /></GameFrame>;
+    <Podium game="serpents" title="Serpents & Ladders" scores={players.map((p, i) => [p, g.pos[i]])} unit="" onRematch={() => start(names)} onRevenge={names.length > 1 ? (f) => start(startingWith(names, f)) : undefined} /></GameFrame>;
   const jumpAt = new Map<number, B.SerpStep['jump']>([...CLIMBS, ...FALLS].map((j) => [j.from, j]));
   const squares = Array.from({ length: 100 }, (_, i) => 100 - i);
   const mine = !solo || g.turn === 0;
@@ -141,7 +142,7 @@ export function CityOfRefuge({ onExit }: Props) {
     return () => window.clearTimeout(t);
   });
   const help = <><p>Get all four pieces from Camp to the Tabernacle. Everyone starts with one piece already on the road. Each turn, draw a card and move one piece. Only a 1 or a 2 brings another out of Camp. A 2 draws again.</p>
-    <p>A 4 goes backwards. A 10 goes forward ten or back one. An 11 goes forward eleven or swaps places with someone. <b>Make Way</b> brings a piece out onto an opponent and sends them back to Camp. <b>Overboard!</b> loses your turn (Jonah 1:15).</p>
+    <p>A 4 goes backwards. A 10 goes forward ten or back one. An 11 goes forward eleven or swaps places with someone (never onto the two squares just before the start of either of you). <b>Make Way</b> brings a piece out onto an opponent and sends them back to Camp. <b>Overboard!</b> loses your turn (Jonah 1:15).</p>
     <p>Land on someone and they go back to Camp, unless they are in a City of Refuge, the gold squares (Numbers 35:11). Land at the start of someone else's Jordan crossing and you slide across it.</p>
     <p>Once a game, <b>Seventy Times Seven</b> brings a piece straight out of Camp (Matthew 18:22).</p></>;
   if (!names || !g) return <GameFrame title="City of Refuge" gam="GAM-040" onExit={onExit} help={help}>
@@ -149,7 +150,7 @@ export function CityOfRefuge({ onExit }: Props) {
   </GameFrame>;
   const home = (i: number) => g.pieces[i].filter((d) => d === B.HOME).length;
   if (g.winner !== undefined) return <GameFrame title="City of Refuge" gam="GAM-040" onExit={onExit} help={help}>
-    <Podium game="refuge" title="City of Refuge" scores={players.map((p, i) => [p, home(i) * 10 + grace[i]])} unit="pts" onRematch={() => start(names)}
+    <Podium game="refuge" title="City of Refuge" scores={players.map((p, i) => [p, home(i) * 10 + grace[i]])} unit="pts" winners={[players[g.winner]]} onRematch={() => start(names)} onRevenge={names.length > 1 ? (f) => start(startingWith(names, f)) : undefined}
       note={<p className="res-note">Ten points for each piece home, one for every time someone was forgiven.</p>} /></GameFrame>;
   const moves = card ? B.refugeMoves(g, card) : [];
   const mine = !solo || g.turn === 0;
@@ -241,7 +242,7 @@ export function Manna({ onExit }: Props) {
       <div className="seg" role="radiogroup" aria-label="Play to">{[5000, 10000].map((t) => <button key={t} role="radio" aria-checked={target === t} onClick={() => setTarget(t)}>{t.toLocaleString('en-GB')}</button>)}</div></>} />
   </GameFrame>;
   if (winner >= 0) return <GameFrame title="Manna" gam="GAM-073" onExit={onExit} help={help}>
-    <Podium game="manna" title="Manna" scores={players.map((p, i) => [p, scores[i]])} onRematch={() => start(names)} note={<Reveal refText={MANNA.cap.ref} quote={MANNA.cap.quote}><p className="kicker">Whoever won, nobody went hungry</p></Reveal>} /></GameFrame>;
+    <Podium game="manna" title="Manna" scores={players.map((p, i) => [p, scores[i]])} onRematch={() => start(names)} onRevenge={names.length > 1 ? (f) => start(startingWith(names, f)) : undefined} note={<Reveal refText={MANNA.cap.ref} quote={MANNA.cap.quote}><p className="kicker">Whoever won, nobody went hungry</p></Reveal>} /></GameFrame>;
   const mine = !solo || turn === 0;
   return <GameFrame title="Manna" gam="GAM-073" onExit={onExit} help={help}>
     {region}
@@ -311,7 +312,7 @@ export function FrogsLocusts({ onExit }: Props) {
     <Players min={2} max={5} solo="Play the computer" onStart={start} intro={<><Kicker>Mind the plagues</Kicker><p className="res-note">Frogs in your shoes. Flies in the fellowship tea. Keep your staff close.</p></>} />
   </GameFrame>;
   if (g.winner !== undefined) return <GameFrame title="Frogs & Locusts" gam="GAM-048" onExit={onExit} help={help}>
-    <Podium game="frogs" title="Frogs & Locusts" scores={players.map((p, i) => [p, i === g.winner ? 1 : 0])} unit="" onRematch={() => start(names)} /></GameFrame>;
+    <Podium game="frogs" title="Frogs & Locusts" scores={players.map((p, i) => [p, i === g.winner ? 1 : 0])} unit="" onRematch={() => start(names)} onRevenge={names.length > 1 ? (f) => start(startingWith(names, f)) : undefined} /></GameFrame>;
   const me = g.turn, mine = !solo || me === 0;
   if (!solo && !ready) return <GameFrame title="Frogs & Locusts" gam="GAM-048" onExit={onExit} help={help}>{region}{log && <p className="res-note">{log}</p>}<Pass to={players[me]} onReady={() => setReady(true)} /></GameFrame>;
   const viewer = solo ? 0 : me;

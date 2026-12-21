@@ -1,3 +1,4 @@
+import { themeFor } from '../lib/theme';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Logo } from './Icons';
@@ -34,7 +35,7 @@ export default function Shell() {
   useEffect(() => { document.documentElement.dataset.big = String(prefs.big); }, [prefs.big]);
   // Bible reader is Cloudlight by default (mockup set-1/03); user theme overrides everywhere.
   useEffect(() => {
-    const t = prefs.theme === 'auto' ? (pathname.startsWith('/bible') ? 'light' : 'dark') : prefs.theme;
+    const t = themeFor(prefs.theme, pathname);
     document.documentElement.dataset.theme = t === 'dark' ? '' : t;
   }, [prefs.theme, pathname]);
   useEffect(() => { document.getElementById('main')?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, [pathname]);
