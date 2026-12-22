@@ -127,3 +127,12 @@ Newest first. Each one names the spec IDs it changes.
 - Group study, the study feed and live study rooms ([[STU-018]], [[STU-102]], [[STU-107]]) are left out, because they need new Firestore rules and the user's yes to deploy them.
 - Skills are suggested in order but never locked ([[STU-111]]), and there are no streaks to lose: days are counted, and rest days count ([[STU-105]], [[STU-124]]).
 - LEGAL_REVIEW: `people.json` and `books.json` are adapted from CC BY-SA 4.0 works (Theographic, Tyndale Open Study Notes), so those two files carry the same licence.
+
+## 23 Dec 2026: Study build choices for studying together (made while building, open to the user's change)
+- This replaces two lines from 22 Dec: "Nothing in Study is posted anywhere", and the one leaving out group study, the feed and live rooms. Studying alone still sends nothing. A person can now share one thing at a time, by hand, after seeing and editing exactly what goes ([[STU-032]], [[STU-102]]).
+- It uses the Partners and Circles people already have, so it is 18 and up and by invite link only, like the chat. No matching and no under-18s ([[STU-106]], decided 18 Dec).
+- Group goals count chapters between everyone. No name is stored with a chapter, so nobody can be ranked or chased ([[STU-105]]).
+- The quiet room stores who is there and until when, for two hours at most, and no minutes. COST_FLAG: Firestore reads.
+- The Prayer Wall option in Study sends no name and no country.
+- LEGAL_REVIEW: the partner chat consent now also covers what someone shares in Study together.
+- NOT LIVE: the new Firestore rules and indexes wait for the user's yes to deploy. Until then these screens say they couldn't load, and leaving a group or deleting an account works as before.

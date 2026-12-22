@@ -24,6 +24,7 @@ export default function Ways() {
       <Go icon={Play} tint="gold" label="Guided session" sub={`${last}, in 5, 15 or 30 minutes`} to={`/study/session${on}`} />
       <Go icon={CalendarCheck} label="Reading plans" sub="Bible, books, themes and challenges" to="/study/plans" />
       <Go icon={HandHeart} tint="gold" label="Hard day" sub="Something gentle instead" to="/study/gentle" />
+      <Go icon={Users} label="Study together" sub="With your Partner or Circle, live or in your own time" to="/study/together" />
     </div></section>
     <section className="stack" aria-labelledby="w-explore"><Head id="w-explore" icon={Tags} title="Explore" /><div className="group">
       <Go icon={Tags} label="Themes and topics" sub="89 themes, and thousands of topics" to="/study/topics" />

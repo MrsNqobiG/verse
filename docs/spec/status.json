@@ -129,7 +129,7 @@
   },
   "STU-032": {
     "s": "partial",
-    "note": "Private note, nine guided journals, line-by-line prayer; share one entry by hand through the phone. No voice notes (COST_FLAG) or drawing; no direct post to a Circle yet"
+    "note": "Private note, nine guided journals, line-by-line prayer. Keep private is the default; one page at a time can go to a Partner, a Circle, the Prayer Wall without a name, or out through the phone, after the person has seen and edited exactly what is sent. No voice notes (COST_FLAG) or drawing. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-033": {
     "s": "partial",
@@ -168,8 +168,8 @@
     "note": "Year, 6 months, 3 months, 30 days, books, time order and 89 themes. Speed plans labelled big picture"
   },
   "STU-103": {
-    "s": "partial",
-    "note": "Mark in 30 days, Psalms in a month, Lent, Advent; plans shared and copied by link; Your Year in the Word. Circle goals need Firestore"
+    "s": "built",
+    "note": "Mark in 30 days, Psalms in a month, Lent, Advent; plans shared and copied by link; Your Year in the Word; Circle goals: a book read between everyone, counted in chapters with no record of who read what. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-013": {
     "s": "built",
@@ -272,20 +272,20 @@
     "note": "Quiet hours 21:00 to 07:00 on by default for study reminders; habit-tied reminders; second nudge. No push yet"
   },
   "STU-100": {
-    "s": "partial",
-    "note": "Partners (2) and Circles (up to 12) by invite link, live text chat. The study feed and group goals need Firestore work"
+    "s": "built",
+    "note": "Partners (2) and Circles (up to 12) by invite link, with chat, a study feed, group study, goals and a quiet room. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-104": {
     "s": "partial",
-    "note": "Passage-linked messages; nudge a partner (three one-tap lines, once every 12 hours, shown in the chat: no push yet, needs Cloud Functions); weekly check-in question shared by the group, answers tagged. Question and nudge copy is draft (PIPE-001). Voice notes wait for pay-as-you-go. Praying from the feed waits for the study feed (STU-102)"
+    "note": "Passage-linked messages; nudge a partner (three one-tap lines, once every 12 hours, shown in the chat: no push yet, needs Cloud Functions); weekly check-in question shared by the group, answers tagged; \"I prayed\" on anything in the study feed; comments under a shared passage. Question and nudge copy is draft (PIPE-001). Voice notes wait for pay-as-you-go."
   },
   "STU-106": {
     "s": "partial",
-    "note": "Invite links only, no matching. Adults only (18+)"
+    "note": "Invite links only. No matching and no under-18s, by the user's decision of 18 Dec 2026, so those parts of the spec are deliberately not built"
   },
   "SAFE-001": {
     "s": "partial",
-    "note": "Report on every chat message with legal categories. Not yet on other content. Nobody reads reports until ADM-001 exists"
+    "note": "Report on every chat message, and on everything in Study together, with legal categories. Nobody reads reports until ADM-001 exists"
   },
   "SAFE-003": {
     "s": "partial",
@@ -828,8 +828,8 @@
     "note": "7 to 90 days or any number, Bible or time order; a theme can be pointed out inside any other plan; threads (STU-046)"
   },
   "STU-018": {
-    "s": "not built",
-    "note": "Needs a shared Firestore session, new rules and the user's yes to deploy them. Raised as a follow-up"
+    "s": "built",
+    "note": "One passage and one pace: the leader turns the page and every phone follows. Shared question log and shared map, each note and link by its own author. If the leader leaves or nothing moves for six hours, anyone in the group can take over. What people write under a step stays on their own phone. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-046": {
     "s": "built",
@@ -936,8 +936,8 @@
     "note": "Verses known, connections, maps, books and sessions"
   },
   "STU-107": {
-    "s": "not built",
-    "note": "Live sessions need Firestore presence. Raised as a follow-up"
+    "s": "built",
+    "note": "Quiet room for a Partner or Circle: shows who is there and until what time, two hours at most. No microphone, camera or minutes kept. COST_FLAG: one write per sitting, no heartbeat. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-020": {
     "s": "built",
@@ -1000,8 +1000,8 @@
     "note": "No AI companion anywhere in Study. Everything is data, templates or the person's own words"
   },
   "STU-102": {
-    "s": "not built",
-    "note": "Needs Firestore, new rules and the user's yes to deploy them. Raised as a follow-up"
+    "s": "built",
+    "note": "Feed for one Partner or Circle: Amen, comments, and insights, maps, journal pages or one line of the log shared by hand. Nothing is posted automatically. Every item can be reported, removed by staff, or deleted by its writer. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-015": {
     "s": "partial",
@@ -1026,5 +1026,9 @@
   "STU-084": {
     "s": "partial",
     "note": "One safe experiment, 'Will it float?', with a grown-up. LEGAL_REVIEW: safety wording"
+  },
+  "SUP-002": {
+    "s": "partial",
+    "note": "Only the study-together part: the quiet room for a Partner or Circle (STU-107). The rest is not built"
   }
 }

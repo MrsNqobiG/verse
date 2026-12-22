@@ -1,0 +1,145 @@
+// Study together on Firestore (free Spark plan, no Cloud Functions). firestore.rules enforce everything here.
+// COST_FLAG: Firestore reads, 50,000 a day free. The feed listens to the newest 30 shares; comments load only when opened;
+// a study listens to its own items; a quiet room costs one write and one read per person, with no heartbeat.
+import { cloud } from '../cloud';
+import { token } from '../chat';
+import type { Chair, Goal, GroupStudy, Share, Shared } from './together';
+import type { Length, Level } from './session';
+
+const fs = () => Promise.all([cloud(), import('firebase/firestore')]);
+const ms = (t: unknown) => (t as { toMillis?: () => number })?.toMillis?.() ?? Date.now();
+const EST = { serverTimestamps: 'estimate' } as const;
+type Snap = { id: string; data: (o?: typeof EST) => Record<string, unknown> };
+const toShared = (d: Snap) => { const x = d.data(EST); return { ...x, id: d.id, at: ms(x.at), ...(x.kind === 'share' ? { amens: x.amens ?? [], prayed: x.prayed ?? [] } : {}) } as unknown as Shared; };
+const toStudy = (d: Snap) => { const x = d.data(EST); return { ...x, id: d.id, at: ms(x.at) } as unknown as GroupStudy; };
+type Off = () => void;
+
+// ---- Feed (STU-102) and everything written on a share or a study
+export async function watchFeed(gid: string, cb: (s: Share[]) => void, fail: Off): Promise<Off> {
+  const [{ db }, f] = await fs();
+  return f.onSnapshot(f.query(f.collection(db, 'groups', gid, 'shared'), f.where('kind', '==', 'share'), f.orderBy('at', 'desc'), f.limit(30)), (s) => cb(s.docs.map(toShared) as Share[]), fail);
+}
+/** Comments on one share, or the questions, notes and links of one study. Oldest first. */
+export async function watchOn(gid: string, on: string, cb: (s: Shared[]) => void, fail: Off): Promise<Off> {
+  const [{ db }, f] = await fs();
+  return f.onSnapshot(f.query(f.collection(db, 'groups', gid, 'shared'), f.where('on', '==', on), f.limit(300)), (s) => cb(s.docs.map(toShared).sort((a, b) => a.at - b.at)), fail);
+}
+type New = { kind: 'share'; what: Share['what']; ref?: string; text: string } | { kind: 'comment' | 'question'; on: string; text: string } | { kind: 'note'; on: string; icon: string; text: string } | { kind: 'link'; on: string; a: string; b: string; text: string };
+export async function put(gid: string, uid: string, item: New): Promise<string> {
+  const [{ db }, f] = await fs();
+  const id = token(20), { ref, ...rest } = item as New & { ref?: string };
+  await f.setDoc(f.doc(db, 'groups', gid, 'shared', id), { ...rest, ...(ref ? { ref } : {}), text: item.text.trim(), from: uid, at: f.serverTimestamp() });
+  return id;
+}
+/** "Amen" (STU-102) and "I prayed" (STU-104), and taking either back. */
+export async function mark(gid: string, id: string, uid: string, what: 'amens' | 'prayed', on: boolean) {
+  const [{ db }, f] = await fs();
+  await f.updateDoc(f.doc(db, 'groups', gid, 'shared', id), { [what]: on ? f.arrayUnion(uid) : f.arrayRemove(uid) });
+}
+/** Take something back. A share takes the comments under it along. */
+export async function takeBack(gid: string, item: Pick<Shared, 'id' | 'kind'>) {
+  const [{ db }, f] = await fs();
+  const all = f.collection(db, 'groups', gid, 'shared');
+  // Someone who has left the group can't see the comments any more, but can still delete their own share.
+  const under = item.kind === 'share' ? await f.getDocs(f.query(all, f.where('on', '==', item.id))).then((s) => s.docs).catch((e) => { if (denied(e)) return []; throw e; }) : [];
+  for (let i = 0; i < under.length; i += 10) { const b = f.writeBatch(db); under.slice(i, i + 10).forEach((d) => b.delete(d.ref)); await b.commit(); }
+  await f.deleteDoc(f.doc(all, item.id));
+}
+
+// ---- Group study (STU-018)
+export async function watchStudies(gid: string, cb: (s: GroupStudy[]) => void, fail: Off): Promise<Off> {
+  const [{ db }, f] = await fs();
+  return f.onSnapshot(f.query(f.collection(db, 'groups', gid, 'studies'), f.orderBy('at', 'desc'), f.limit(12)), (s) => cb(s.docs.map(toStudy)), fail);
+}
+export async function watchStudy(gid: string, sid: string, cb: (s: GroupStudy | null) => void, fail: Off): Promise<Off> {
+  const [{ db }, f] = await fs();
+  return f.onSnapshot(f.doc(db, 'groups', gid, 'studies', sid), (d) => cb(d.exists() ? toStudy(d) : null), fail);
+}
+export async function startStudy(gid: string, uid: string, o: { ref: string; length: Length; level: Level }) {
+  const [{ db }, f] = await fs();
+  const id = token(20);
+  await f.setDoc(f.doc(db, 'groups', gid, 'studies', id), { ...o, leader: uid, step: 0, at: f.serverTimestamp() });
+  return id;
+}
+/** The leader turns the page, or marks the note that holds the map up. */
+export async function lead(gid: string, sid: string, change: { step?: number; key?: string }) {
+  const [{ db }, f] = await fs();
+  await f.updateDoc(f.doc(db, 'groups', gid, 'studies', sid), { ...change, at: f.serverTimestamp() });
+}
+export async function endStudy(gid: string, sid: string) {
+  const [{ db }, f] = await fs();
+  await f.updateDoc(f.doc(db, 'groups', gid, 'studies', sid), { leader: '' });
+}
+/** Pick up a study its leader has left (`uid`), or end it (''). */
+export async function takeOver(gid: string, sid: string, uid: string) {
+  const [{ db }, f] = await fs();
+  await f.updateDoc(f.doc(db, 'groups', gid, 'studies', sid), { leader: uid, at: f.serverTimestamp() });
+}
+
+// ---- Group goals (STU-103)
+export async function watchGoals(gid: string, cb: (g: Goal[]) => void, fail: Off): Promise<Off> {
+  const [{ db }, f] = await fs();
+  return f.onSnapshot(f.query(f.collection(db, 'groups', gid, 'goals'), f.limit(66)), (s) => cb(s.docs.map((d) => { const x = d.data(EST); return { book: x.book, total: x.total, read: x.read, at: ms(x.at) }; }).sort((a, b) => b.at - a.at)), fail);
+}
+/** Starting a book that is already going changes nothing, even from two phones at once: progress is never wiped. */
+export async function startGoal(gid: string, book: string, total: number) {
+  const [{ db }, f] = await fs();
+  const ref = f.doc(db, 'groups', gid, 'goals', book);
+  await f.runTransaction(db, async (t) => { if (!(await t.get(ref)).exists()) t.set(ref, { book, total, read: [], at: f.serverTimestamp() }); });
+}
+export async function tickGoal(gid: string, book: string, chapter: number, read: boolean) {
+  const [{ db }, f] = await fs();
+  await f.updateDoc(f.doc(db, 'groups', gid, 'goals', book), { read: read ? f.arrayUnion(chapter) : f.arrayRemove(chapter) });
+}
+export async function dropGoal(gid: string, book: string) {
+  const [{ db }, f] = await fs();
+  await f.deleteDoc(f.doc(db, 'groups', gid, 'goals', book));
+}
+
+// ---- The quiet room (STU-107)
+export async function watchQuiet(gid: string, cb: (c: Chair[]) => void, fail: Off): Promise<Off> {
+  const [{ db }, f] = await fs();
+  return f.onSnapshot(f.collection(db, 'groups', gid, 'quiet'), (s) => cb(s.docs.map((d) => ({ uid: d.id, until: ms(d.data().until) }))), fail);
+}
+export async function sitDown(gid: string, uid: string, mins: number) {
+  const [{ db }, f] = await fs();
+  const until = Date.now() + mins * 60_000;
+  await f.setDoc(f.doc(db, 'groups', gid, 'quiet', uid), { at: f.serverTimestamp(), until: f.Timestamp.fromMillis(until) });
+  return until;
+}
+/** Get up. Also clears a chair whose time has passed. */
+export async function getUp(gid: string, uid: string) {
+  const [{ db }, f] = await fs();
+  await f.deleteDoc(f.doc(db, 'groups', gid, 'quiet', uid));
+}
+
+// ---- Leaving, exporting and deleting (LEG-005, POPIA s.23 and s.24)
+/** Until these rules are deployed the live project refuses these paths. Nothing can have been written there either, so a
+ *  refusal means "nothing here", and must never stop someone leaving a group or deleting their account. Any other
+ *  failure (no signal, a missing index) is still an error, because then there may be something left. */
+const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
+const orNone = async <T,>(q: Promise<T[]>): Promise<T[]> => { try { return await q; } catch (e) { if (denied(e)) return []; throw e; } };
+
+/** Before leaving a group: hand back the studies I lead. True if I have a chair in the quiet room, which the leave itself must clear. */
+export async function beforeLeaving(gid: string, uid: string): Promise<boolean> {
+  const [{ db }, f] = await fs();
+  for (const d of await orNone(f.getDocs(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await f.updateDoc(d.ref, { leader: '' });
+  return (await orNone(f.getDoc(f.doc(db, 'groups', gid, 'quiet', uid)).then((s) => [s.exists()])))[0] ?? false;
+}
+export async function exportTogether(uid: string) {
+  const [{ db }, f] = await fs();
+  const all = f.collectionGroup(db, 'shared');
+  const find = (q: import('firebase/firestore').Query) => orNone(f.getDocs(q).then((s) => s.docs));
+  const [mine, amens, prayed] = await Promise.all([find(f.query(all, f.where('from', '==', uid))), find(f.query(all, f.where('amens', 'array-contains', uid))), find(f.query(all, f.where('prayed', 'array-contains', uid)))]);
+  // My own words in full. For Amen and prayers only which share it was: the words in it are someone else's.
+  return { shared: mine.map((d) => ({ group: d.ref.parent.parent?.id, kind: d.data().kind, text: d.data().text, ref: d.data().ref })), amens: amens.map((d) => d.ref.path), prayedFor: prayed.map((d) => d.ref.path) };
+}
+/** Everything this person put in Study together, in every group, including ones they have left. */
+export async function deleteTogether(uid: string) {
+  const [{ db }, f] = await fs();
+  const all = f.collectionGroup(db, 'shared');
+  const find = (q: import('firebase/firestore').Query) => orNone(f.getDocs(q).then((s) => s.docs));
+  for (const what of ['amens', 'prayed'] as const) for (const d of await find(f.query(all, f.where(what, 'array-contains', uid)))) await f.updateDoc(d.ref, { [what]: f.arrayRemove(uid) });
+  for (const d of await find(f.query(all, f.where('from', '==', uid)))) await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind });
+  for (const d of await find(f.query(f.collectionGroup(db, 'studies'), f.where('leader', '==', uid)))) await f.updateDoc(d.ref, { leader: '' });
+}

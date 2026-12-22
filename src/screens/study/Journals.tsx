@@ -4,7 +4,9 @@ import { BookHeart, ExternalLink, NotebookPen, PenLine, Trash2 } from 'lucide-re
 import { usePersist } from '../../lib/store';
 import { HELP, JOURNALS, LIFE, SERIES, journal, type Journal } from '../../lib/study/journals';
 import { Head, notify, tap } from '../../ui/kit';
-import { Draft, Go, Page, Passage, shareText, useLog, useMinutes, usePassage, Waiting } from './bits';
+import { journalDraft, sealed as isSealed, type Draft as ToShare } from '../../lib/study/together';
+import ShareSheet from './ShareSheet';
+import { Draft, Go, Page, Passage, useLog, useMinutes, usePassage, Waiting } from './bits';
 
 export type Entry = { id: string; kind: string; ref: string; at: number; lines: { q: string; a: string }[]; openOn?: string };
 const when = (n: number) => new Date(n).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -17,16 +19,18 @@ export default function Journals() {
   const ref = params.get('ref') ?? last, j = journal(params.get('j')), series = SERIES.find((s) => s.id === params.get('s'));
   const old = entries.find((e) => e.id === params.get('e'));
   const today = new Date().toISOString().slice(0, 10);
+  const [sharing, setSharing] = useState<ToShare | null>(null);
   const keep = (e: Entry) => { setEntries((l) => [e, ...l]); setParams({}); };
-  if (old) { const sealed = old.openOn && old.openOn > today;
+  if (old) { const sealed = isSealed(old, today);
     return <Page title={sealed ? 'Sealed letter' : journal(old.kind)?.title ?? SERIES.find((s) => s.id === old.kind)?.title ?? 'Journal'} hint={`${old.ref ? `${old.ref} · ` : ''}${when(old.at)}`} back={() => setParams({})}>
       {sealed ? <p className="note-card">You asked for this one to stay shut until {when(Date.parse(old.openOn!))}. No peeking.</p> : <dl className="facts">{old.lines.filter((l) => l.a.trim()).map((l) => <div key={l.q}><dt>{l.q}</dt><dd>{l.a}</dd></div>)}</dl>}
-      <div className="btn-row">{!sealed && <button className="btn quiet" onClick={() => void shareText(old.ref, old.lines.filter((l) => l.a.trim()).map((l) => l.a).join('\n\n') + (old.ref ? `\n\n${old.ref}` : ''))}>Share this one</button>}<button className="btn quiet" onClick={() => { if (window.confirm("Delete this entry? This can't be undone.")) { setEntries((l) => l.filter((e) => e.id !== old.id)); setParams({}); } }}><Trash2 size={16} aria-hidden="true" />Delete</button></div></Page>; }
+      <div className="btn-row">{!sealed && <button className="btn quiet" onClick={() => { tap(); setSharing(journalDraft(old)); }}>Share this one</button>}<button className="btn quiet" onClick={() => { if (window.confirm("Delete this entry? This can't be undone.")) { setEntries((l) => l.filter((e) => e.id !== old.id)); setParams({}); } }}><Trash2 size={16} aria-hidden="true" />Delete</button></div>
+      <ShareSheet draft={sharing} wall onClose={() => setSharing(null)} /></Page>; }
   if (j) return <Write key={j.id} j={j} at={j.ref ?? ref} keep={keep} back={() => setParams({})} />;
   if (series) { const stop = series.stops[Number(params.get('n') ?? -1)];
     if (stop) return <Write key={stop.ref} j={{ id: 'series', title: stop.title, blurb: series.title, prompts: ['What does the text say? Just the facts.', stop.ask, 'What does this stir up in you?'] }} kind={series.id} at={stop.ref} keep={keep} back={() => setParams({ s: series.id })} />;
     return <Page title={series.title} hint={series.blurb} back={() => setParams({})}><div className="group">{series.stops.map((x, i) => <Go key={x.ref} icon={PenLine} label={x.title} sub={`${x.ref}${entries.some((e) => e.ref === x.ref && e.kind === series.id) ? ' · written' : ''}`} onClick={() => setParams({ s: series.id, n: String(i) })} />)}</div><Draft /></Page>; }
-  return <Page title="Journals" hint="Private. They stay on this phone, and in your backup if you turned that on.">
+  return <Page title="Journals" hint="Private. They stay on this phone, and in your backup if you turned that on. You can share one page at a time, by hand.">
     <section className="stack"><Head icon={NotebookPen} title="Write" /><div className="group">{JOURNALS.map((x) => <Go key={x.id} icon={PenLine} label={x.title} sub={x.blurb} onClick={() => setParams({ j: x.id, ref })} />)}</div></section>
     <section className="stack"><Head icon={BookHeart} title="Series" /><div className="group">{SERIES.map((x) => <Go key={x.id} icon={BookHeart} tint="gold" label={x.title} sub={`${x.blurb} ${x.stops.length} pages`} onClick={() => setParams({ s: x.id })} />)}</div></section>
     {entries.length > 0 && <section className="stack"><Head icon={NotebookPen} title="Your pages" /><div className="group">{entries.map((e) => <button key={e.id} className="row" onClick={() => { tap(); setParams({ e: e.id }); }}><span className="row-label">{journal(e.kind)?.title ?? SERIES.find((s) => s.id === e.kind)?.title}<small className="row-sub">{e.ref ? `${e.ref} · ` : ''}{when(e.at)}{e.openOn && e.openOn > today ? ' · sealed' : ''}</small></span></button>)}</div></section>}
