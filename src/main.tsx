@@ -23,6 +23,7 @@ import '@fontsource-variable/playfair-display/wght.css';
 import '@fontsource-variable/playfair-display/wght-italic.css';
 import './styles/stellara.css';
 import './styles/scenes.css';
+import './styles/bible.css';
 import './styles/motion.css';
 
 createRoot(document.getElementById('root')!).render(<StrictMode><MovingRouter><App /></MovingRouter></StrictMode>);

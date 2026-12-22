@@ -12,5 +12,9 @@ const emulatorCsp = (): Plugin => ({
 
 export default defineConfig({
   plugins: [react(), emulatorCsp()],
+  // The search worker loads its model library only when asked, which needs a module worker. Naming the library here stops the
+  // dev server reloading the page the first time a worker asks for it.
+  worker: { format: 'es' },
+  optimizeDeps: { include: ['@huggingface/transformers'] },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 } as any);

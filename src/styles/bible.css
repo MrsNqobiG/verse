@@ -1,0 +1,148 @@
+/* Bible reader (spec section 5). Light by default, as in the approved mockup; sepia and dark change these values only. */
+.bible, .sheet {
+  --rd-paper: #FBF8FD; --rd-ink: #15153A; --rd-soft: #5B5680; --rd-line: rgba(75, 46, 131, .16); --rd-accent: #4B2E83; --rd-on-accent: #FFFFFF;
+  --rd-warm: #9A5220; --rd-brand: #B8692A; --rd-glass: rgba(255, 255, 255, .78); --rd-edge: rgba(255, 255, 255, .95); --rd-fill: rgba(75, 46, 131, .06); --rd-red: #A81E1E; --rd-lit: 42%;
+}
+[data-theme=sepia] :is(.bible, .sheet) {
+  --rd-paper: #F3ECE0; --rd-ink: #261F18; --rd-soft: #5A4E42; --rd-line: rgba(90, 78, 66, .22); --rd-accent: #7A4300; --rd-warm: #7F4600; --rd-brand: #8A4F14;
+  --rd-glass: rgba(255, 251, 243, .82); --rd-edge: rgba(255, 252, 245, .9); --rd-fill: rgba(90, 78, 66, .08); --rd-red: #9B1C1C;
+}
+:root:not([data-theme=light], [data-theme=sepia]) :is(.bible, .sheet) {
+  --rd-paper: #0B1026; --rd-ink: #F1EFFA; --rd-soft: #B9B5D3; --rd-line: rgba(250, 248, 255, .16); --rd-accent: #D9C8FF; --rd-on-accent: #1B1240;
+  --rd-warm: #F7C08A; --rd-brand: #F7B267; --rd-glass: rgba(40, 38, 84, .82); --rd-edge: rgba(250, 248, 255, .2); --rd-fill: rgba(250, 248, 255, .07); --rd-red: #FF9C95; --rd-lit: 34%;
+}
+.bible.frame { background: var(--rd-paper); color: var(--rd-ink); }
+[data-theme=sepia] .bible > .art { opacity: .45; filter: sepia(.8); }
+:root:not([data-theme=light], [data-theme=sepia]) .bible > .art { display: none; }
+.bible .grow { flex: 1; }
+.bible .pick, .bible .round { background: var(--rd-glass); border-color: var(--rd-edge); color: var(--rd-ink); position: relative; }
+/* The pills keep the mockup's size; the area that answers a finger is 44px tall. */
+.bible .pick::after { content: ''; position: absolute; inset: -5px -2px; }
+.bible .round[aria-pressed=true] { color: var(--rd-accent); box-shadow: 0 0 0 2px var(--rd-accent); }
+.bible .search { background: var(--rd-glass); border-color: var(--rd-line); }
+.bible .search input { color: var(--rd-ink); min-width: 0; } .bible .search input::placeholder { color: var(--rd-soft); opacity: 1; }
+.bible .search svg, .bible .search .mic svg { color: var(--rd-soft); } .bible .search .mic { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.bible .search .mic[aria-pressed=true] svg { color: var(--rd-warm); }
+.quick, .maybe { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 12px 0 0; padding: 2px; }
+.maybe { flex-wrap: wrap; }
+.bible .quick .chip2, .bible .maybe .chip2, .bible .cmp-chips .chip2 { flex: none; height: auto; min-height: 44px; padding: 6px 14px; border: 1px solid var(--rd-line); background: var(--rd-fill); color: var(--rd-ink); font-weight: 600; font-size: calc(13px * var(--type-scale, 1)); max-width: 100%; white-space: normal; text-align: left; }
+.bible .cmp-chips .chip2[aria-pressed=true] { background: var(--rd-accent); border-color: var(--rd-accent); color: var(--rd-on-accent); }
+.cmp-tools { margin-top: 16px; }
+.focus-read .quick { display: none; }
+
+/* The words */
+.bible.font-sans { --rd-face: var(--font-body); } .bible.font-serif { --rd-face: var(--font-scripture-serif); } .bible.font-easy { --rd-face: 'Atkinson Hyperlegible Next Variable', var(--font-body); }
+.bible .verses { margin-inline: var(--rd-margin); color: var(--rd-ink); }
+.bible .verses .lines { display: flex; flex-direction: column; gap: inherit; }
+.bible .v { cursor: pointer; font-family: var(--rd-face); color: var(--rd-ink); font-size: calc(17px * var(--type-scale) * var(--rd-size)); line-height: calc(1.5 * var(--rd-line)); -webkit-touch-callout: none; }
+.bible .verse .v { display: block; }
+.bible .v > span { white-space: pre-line; }
+.bible .v sup { color: var(--rd-soft); }
+.bible .v.lit { background: color-mix(in srgb, var(--mk) var(--rd-lit), transparent); }
+.bible .v.reading { background: color-mix(in srgb, var(--rd-brand) 18%, transparent); box-shadow: inset 3px 0 0 var(--rd-brand); }
+.bible .v:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 2px; }
+.bible.red .jesus { color: var(--rd-red); }
+.bible.no-nums .v sup { display: none; }
+.bible .paragraph { display: block; }
+.bible .paragraph .para { margin: 0 0 1em; line-height: calc(1.7 * var(--rd-line)); font-size: calc(17px * var(--type-scale) * var(--rd-size)); }
+.bible .paragraph .v { display: inline; padding: 1px 0; margin: 0; border-radius: 4px; line-height: inherit; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.bible .paragraph .v.reading { box-shadow: 0 2px 0 var(--rd-brand); }
+.bible .sec-head { margin: 8px 0 0; font: 600 calc(17px * var(--type-scale) * var(--rd-size))/1.35 var(--font-body); color: var(--rd-accent); break-after: avoid; }
+.bible .paragraph .sec-head { margin: 1.2em 0 .5em; }
+.bible .psalm-title { margin: 0; font: italic 400 calc(15px * var(--type-scale) * var(--rd-size))/1.5 var(--font-scripture-serif); color: var(--rd-soft); }
+.bible .status-msg { color: var(--rd-soft); } .bible .status-msg .pace { margin-top: 10px; color: var(--rd-accent); border: 1px solid var(--rd-line); }
+.bible .reader-foot button { color: var(--rd-ink); border-color: var(--rd-line); min-height: 44px; }
+.notices { margin-top: 18px; text-align: center; font: 400 13px/1.5 var(--font-body); color: var(--rd-soft); } .notices p { margin: 0; overflow-wrap: anywhere; }
+
+/* Page turning */
+.pages { margin-top: 18px; }
+.bible .pages-box { height: max(230px, calc(100dvh - 426px)); overflow: hidden; column-width: 100vw; column-fill: auto; touch-action: pan-y; }
+.bible .pages-box > .verses { margin-block: 0; display: block; }
+.bible .pages-box .lines { display: block; } .bible .pages-box .verse .v { margin: 0 0 12px; padding: 2px 4px; border-radius: 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.pages-box:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 4px; }
+.pages-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font: 600 14px var(--font-body); color: var(--rd-soft); }
+
+/* Compare */
+.bible .v-stack { border-bottom-color: var(--rd-line); }
+.bible .v-stack .vlab, .bible .v-alt .vlab { color: var(--rd-warm); }
+.bible .v-alt { color: var(--rd-ink); font-family: var(--rd-face); font-size: calc(16px * var(--type-scale) * var(--rd-size)); }
+.bible .v-alt em, .gap { color: var(--rd-soft); font-style: italic; }
+.moved { display: inline-block; margin-inline-end: 6px; font: 700 11.5px/1 var(--font-body); color: var(--rd-warm); vertical-align: .25em; }
+.bible .cmp-head { background: var(--rd-paper); } .bible .cmp-head h3 { color: var(--rd-accent); } .bible .cmp-row { border-bottom-color: var(--rd-line); }
+.bible .cmp-grid .v { font-size: calc(16px * var(--type-scale) * var(--rd-size)); }
+.sheet .cmp-list li { background: var(--rd-fill); color: var(--text-primary); overflow-wrap: anywhere; } .sheet .cmp-list li b { color: var(--rd-warm); }
+.sheet .cmp-order li { grid-template-columns: 44px 1fr 48px 48px; background: var(--rd-fill); color: var(--text-primary); } .sheet .cmp-order .grip { color: var(--rd-accent); } .sheet .cmp-order .set-hint { color: var(--rd-soft); }
+.sheet .cmp-order li.dragging { background: var(--rd-paper); } .sheet .cmp-order input { accent-color: var(--rd-accent); }
+
+/* Search */
+.bible .found { margin: 16px 0 8px; background: var(--rd-glass); border-color: var(--rd-edge); color: var(--rd-ink); }
+.found-head { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; } .found-head h2 { margin: 0; font: 600 18px/1.35 var(--font-body); overflow-wrap: anywhere; min-width: 0; }
+.bible .found-close { flex: none; margin: 0; min-height: 44px; color: var(--rd-accent); }
+.find-part { padding-top: 14px; margin-top: 10px; border-top: 1px solid var(--rd-line); } .find-part h3 { margin: 0 0 6px; font: 700 15px var(--font-body); color: var(--rd-accent); }
+.bible .found ol { max-height: none; overflow: visible; margin: 0; padding: 0; } .bible .found li + li { border-top-color: var(--rd-line); } .bible .found li b { color: var(--rd-warm); }
+.bible .found .hit { min-height: 44px; } .hit-v { font: 600 11.5px var(--font-body); padding: 1px 6px; border: 1px solid currentColor; border-radius: 6px; margin-inline-start: 4px; } .hit-t { display: block; font: 600 16px/1.4 var(--font-body); color: var(--rd-ink); }
+.bible .found .around { display: inline-block; width: auto; min-height: 44px; padding: 4px; font: 600 14px var(--font-body); color: var(--rd-accent); text-align: left; }
+.context { padding: 4px 10px 10px; border-inline-start: 3px solid var(--rd-line); font: 400 15px/1.5 var(--font-body); } .context p { margin: 0 0 4px; color: var(--rd-soft); } .context .here { color: var(--rd-ink); } .context sup, .account sup { margin-inline-end: 5px; font-size: 11px; color: var(--rd-soft); }
+.theme summary, .exact summary { min-height: 44px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; cursor: pointer; font: 600 15px/1.4 var(--font-body); } .theme summary small { font-weight: 400; color: var(--rd-soft); }
+.src { margin: 8px 0 0; font: 400 13px/1.45 var(--font-body); color: var(--rd-soft); }
+
+/* Sheets */
+.sheet :is(.book-pick, .ver-group, .read-opts, .parallel) h3 { font: 600 14px var(--font-body); letter-spacing: 0; color: var(--rd-soft); margin: 16px 2px 8px; }
+.sheet .book-grid button, .sheet .ch-grid button { background: var(--rd-fill); border-color: var(--rd-line); min-width: 0; overflow-wrap: anywhere; } .sheet .book-grid small { display: block; margin-top: 2px; font-size: 12px; color: var(--rd-soft); }
+.sheet .set-hint { color: var(--rd-soft); } .sheet-note { padding: 12px 18px 22px; } .btn-sunset.wide { width: 100%; min-height: 48px; margin-top: 12px; }
+.sheet .book-grid button[aria-current], .sheet .ch-grid button[aria-current] { background: linear-gradient(140deg, #F7B267, #D9853F); color: #2A1606; }
+.canon { display: grid; gap: 8px; } .canon.sleep { padding: 4px 18px 22px; }
+.canon button { min-height: 48px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--rd-line); background: var(--rd-fill); color: inherit; text-align: left; display: grid; gap: 2px; font: 400 14px/1.4 var(--font-body); } .canon b { font-weight: 600; font-size: 16px; } .canon span { color: var(--rd-soft); } .canon button[aria-checked=true] { border-color: var(--rd-accent); box-shadow: inset 0 0 0 1px var(--rd-accent); }
+.ver-group { padding: 0 14px; } .ver-group ul { list-style: none; margin: 0; padding: 0; } .ver-group li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--rd-line); }
+.ver { flex: 1; min-width: 0; min-height: 56px; padding: 8px 4px; display: flex; align-items: center; gap: 12px; text-align: left; color: inherit; font-family: var(--font-body); } .ver:disabled .ver-name b { color: var(--rd-soft); } .ver-short { flex: none; width: 48px; font-weight: 700; font-size: 14px; color: var(--rd-warm); }
+.ver-name { flex: 1; min-width: 0; } .ver-name b { display: block; font-weight: 600; font-size: 16px; line-height: 1.3; } .ver-name small { font-size: 13px; line-height: 1.35; color: var(--rd-soft); overflow-wrap: anywhere; } .ver > svg { flex: none; color: var(--rd-accent); } .ver-busy { width: 48px; text-align: center; font: 600 13px var(--font-body); }
+.sheet .icon-btn { flex: none; min-width: 44px; min-height: 44px; display: grid; place-items: center; color: inherit; } .sheet .icon-btn:disabled { opacity: .4; }
+.sheet-foot { padding: 14px 18px 22px; } .sheet-foot > * { min-height: 48px; padding: 0 20px; } .sheet .pace { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: var(--rd-accent); font: 600 15px var(--font-body); }
+.read-opts { padding: 0 18px 16px; } .read-opts .seg2 button { padding-inline: 4px; } .size-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; font: 600 15px var(--font-body); } .size-row span { flex: 1; } .size-row output { min-width: 52px; text-align: center; }
+.sheet .hues { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); padding: 0 14px 10px; } .sheet .hue { color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; } .sheet .hue > span.none { background: var(--rd-fill); color: inherit; }
+.hue-new { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 0 18px 14px; font: 600 14px var(--font-body); } .hue-new label { display: grid; gap: 6px; } .hue-new .grow { flex: 1; min-width: 150px; } .hue-new input[type=color] { width: 56px; height: 48px; padding: 2px; border: 1px solid var(--rd-line); border-radius: 12px; background: none; } .hue-new .btn-sunset { min-height: 48px; padding: 0 18px; } .hue-own { list-style: none; width: 100%; margin: 0; padding: 0; } .hue-own li { display: flex; align-items: center; justify-content: space-between; }
+.sheet .saved-list button { background: var(--rd-fill); border-color: var(--rd-line); } .sheet .saved-list button span { opacity: 1; color: var(--rd-soft); } .sheet .saved-empty { opacity: 1; color: var(--rd-soft); }
+.sheet .note-edit textarea { background: var(--rd-fill); border-color: var(--rd-line); } .sheet .note-peek { opacity: 1; color: var(--rd-soft); }
+.live, .parallel, .card-make, .mic-ask { padding: 4px 18px 24px; display: flex; flex-direction: column; gap: 14px; font: 400 16px/1.5 var(--font-body); } .live p, .mic-ask p { margin: 0; } .parallel .saved-list { padding: 0; }
+:is(.live, .card-make, .mic-ask) > .btn-sunset { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; } .btn-pair { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.live .theme { border-bottom: 1px solid var(--rd-line); } .live .btn-ghost { min-height: 44px; padding: 0 16px; border-radius: 14px; }
+.live-on { display: flex; align-items: center; gap: 8px; font-weight: 600; } .live-dot { width: 10px; height: 10px; border-radius: 50%; background: #D9534F; } @media (prefers-reduced-motion: no-preference) { .live-dot { animation: pulse 1.8s infinite; } }
+.heard { list-style: none; margin: 0; padding: 0; } .heard button { width: 100%; min-height: 52px; display: grid; grid-template-columns: 58px 1fr auto; gap: 8px; align-items: center; text-align: left; color: inherit; border-bottom: 1px solid var(--rd-line); font: 400 16px/1.3 var(--font-body); } .heard time { font-variant-numeric: tabular-nums; color: var(--rd-soft); } .heard small { font-size: 13px; color: var(--rd-soft); }
+.accounts { display: grid; gap: 18px; } .accounts.cols { grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 8px; } .account { scroll-snap-align: start; min-width: 0; } .account h4 { margin: 0; } .account h4 button { min-height: 44px; text-align: left; font: 700 15px/1.3 var(--font-body); color: var(--rd-warm); } .account p { margin: 0 0 8px; } .accounts:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 3px; }
+.card-view { display: grid; place-items: center; } .card-view img { width: 100%; max-width: 340px; border-radius: 18px; border: 1px solid var(--rd-line); } .card-view.tall img { max-width: 210px; }
+.card-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; } .card-styles button { display: grid; justify-items: center; gap: 6px; padding: 8px 2px; border-radius: 14px; border: 1px solid transparent; font: 600 13px var(--font-body); color: inherit; } .card-styles button > span { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--rd-line); } .card-styles button[aria-checked=true] { border-color: var(--rd-accent); }
+.listen-bar { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 20px); width: max-content; border-radius: 28px; } .listen-bar .pace { display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; } .listen-bar .stop { color: #8A4A16; }
+@media (max-width: 1023px) {
+  .bible .page-inner { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+}
+
+/* Chapter by chapter on a phone: one whole chapter, the other versions a tap away */
+.ver-tabs { display: flex; gap: 4px; margin-top: 12px; border-bottom: 1px solid var(--rd-line); }
+.ver-tabs button { flex: 1; min-width: 0; min-height: 44px; font: 600 14px var(--font-body); color: var(--rd-soft); border-bottom: 3px solid transparent; }
+.ver-tabs button[aria-pressed=true] { color: var(--rd-accent); border-bottom-color: var(--rd-accent); }
+
+/* The verse page */
+.vp-jump { position: sticky; top: -6px; z-index: 2; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 8px 14px; background: var(--sheet-bg, var(--rd-paper)); }
+.verse-page .chip2 { flex: none; height: auto; min-height: 44px; padding: 6px 14px; border: 1px solid var(--rd-line); background: var(--rd-fill); color: inherit; font: 600 14px var(--font-body); }
+.verse-page .chip2[aria-pressed=true] { background: var(--rd-accent); color: var(--rd-on-accent); }
+.verse-page h3 { scroll-margin-top: 64px; outline: none; } .verse-page h4 { margin: 12px 2px 6px; font: 600 14px var(--font-body); color: var(--rd-soft); }
+.verse-page #vp-versions { margin: 6px 0 0; font: 700 15px var(--font-body); color: var(--rd-accent); }
+.ver-open { display: block; width: 100%; min-height: 44px; text-align: left; font: 400 14px/1.35 var(--font-body); color: var(--rd-soft); }
+.verse-page .found-in ol { list-style: none; margin: 0; padding: 0; } .verse-page .cmp-list .found-in li { display: block; padding: 0; background: none; border-radius: 0; border-top: 1px solid var(--rd-line); }
+.verse-page .hit { display: block; width: 100%; padding: 10px 4px 4px; text-align: left; color: inherit; font: 400 16px/1.5 var(--font-body); } .verse-page .hit > span { display: block; } .verse-page .hit-t { display: inline; margin-inline-start: 8px; font-weight: 400; color: var(--rd-soft); }
+.verse-page .around { min-height: 44px; padding: 4px; font: 600 14px var(--font-body); color: var(--rd-accent); }
+.vp-words, .vp-themes { display: flex; flex-wrap: wrap; gap: 8px; } .vp-words button { display: grid; justify-items: center; gap: 2px; min-width: 56px; min-height: 64px; max-width: 100%; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--rd-line); background: var(--rd-fill); color: inherit; font: 400 14px/1.35 var(--font-body); }
+.vp-words b { font-weight: 500; font-size: 20px; } .vp-words i { color: var(--rd-soft); font-size: 13px; } .vp-words button[aria-pressed=true] { border-color: var(--rd-accent); box-shadow: inset 0 0 0 1px var(--rd-accent); }
+.vp-word { margin-top: 10px; padding: 10px 12px; border-inline-start: 3px solid var(--rd-accent); font: 400 15px/1.55 var(--font-body); }
+.sheet .verse-page .cmp-list { padding-inline: 0; } .sheet .verse-page .cmp-list > ul > li { display: block; }
+[data-theme=light] .vp-jump { background: #FBFAFF; } [data-theme=sepia] .vp-jump { background: var(--bg-surface); } :root:not([data-theme=light], [data-theme=sepia]) .vp-jump { background: #1B1747; }
+
+/* A tall sheet scrolls; its parts never squash to fit. */
+.sheet-body > *, .read-opts, .sheet .group { flex-shrink: 0; }
+/* A message never sits on top of the listening controls. */
+@media (max-width: 1023px) { body:has(.listen-bar) .toaster { bottom: calc(env(safe-area-inset-bottom) + 216px); } }
+@media (min-width: 1024px) { body:has(.listen-bar) .toaster { bottom: 216px; } }
+/* "Compare" is the longest label, so it gets more of the row and doesn't spill out of its button. */
+@media (max-width: 1023px) { .bible .pickers .round { padding: 0; gap: 5px; } .bible .pickers .round[data-label=Compare] { flex-grow: 1.35; } }
+/* Verse numbers follow the reader's theme; the shared rule is a light-paper colour. */
+.bible .v sup { color: var(--rd-soft) !important; }

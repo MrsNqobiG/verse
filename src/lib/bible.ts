@@ -1,7 +1,8 @@
 // Scripture comes ONLY from the corpus (brief §2.2). Text is served free, no key, by the Free Use Bible API
 // (bible.helloao.org, 1,500+ translations, MIT; each translation's own licence is listed in VERSIONS) and cached
 // on device so reading works offline. bible-api.com stays as a fallback for the original six versions.
-import { loadTranslation } from './offlineBible';
+import { loadChapter } from './offlineBible';
+import { aoSegs, bibleApi, freeUse, readThrough, segText, type AoPiece, type ChapterText } from './scripture/provider';
 export const BOOKS: [string, number][] = [
   ['Genesis', 50], ['Exodus', 40], ['Leviticus', 27], ['Numbers', 36], ['Deuteronomy', 34], ['Joshua', 24], ['Judges', 21], ['Ruth', 4],
   ['1 Samuel', 31], ['2 Samuel', 24], ['1 Kings', 22], ['2 Kings', 25], ['1 Chronicles', 29], ['2 Chronicles', 36], ['Ezra', 10], ['Nehemiah', 13],
@@ -23,13 +24,37 @@ export const VERSIONS = [
   ['ylt', 'YLT', "Young's Literal Translation", 'eng_ylt', 'ylt', 'Public domain'],
   ['dra', 'DRA', 'Douay-Rheims', 'eng_dra', 'dra', 'Public domain'],
   ['darby', 'DBY', 'Darby', 'eng_dby', 'darby', 'Public domain'],
-  ['lsv', 'LSV', 'Literal Standard Version', 'eng_lsv', '', 'CC BY-SA 4.0, Covenant Press'],
-  ['fbv', 'FBV', 'Free Bible Version', 'eng_fbv', '', 'CC BY-SA 4.0, Free Bible Version'],
-  ['tsn', 'TSN', 'Setswana: Open Tswana Living New Testament', 'tsn_bib', '', 'CC BY-SA 4.0. New Testament only'],
+  ['lsv', 'LSV', 'Literal Standard Version', 'eng_lsv', '', '\u00a9 2020 Covenant Press, CC BY-SA 4.0'],
+  ['fbv', 'FBV', 'Free Bible Version', 'eng_fbv', '', '\u00a9 2018 Dr. Jonathan Gallagher, CC BY-SA 4.0'],
+  ['tsn', 'TSN', 'Setswana: Open Tswana Living New Testament', 'tsn_bib', '', '\u00a9 1993 Biblica, Inc., CC BY-SA 4.0. New Testament only'],
+  ['gnv', 'GNV', 'Geneva Bible, 1599', 'eng_gnv', '', 'Public domain'],
+  ['tnt', 'TYN', 'Tyndale New Testament, 1534', 'eng_tnt', '', 'Public domain. New Testament only'],
+  ['webu', 'WEB+', 'World English Bible with the Deuterocanon', 'eng_webu', '', 'Public domain'],
+  ['kja', 'KJV+', 'King James Version with the Apocrypha', 'eng_kja', '', 'Public domain'],
+  ['wlc', 'WLC', 'Hebrew: Westminster Leningrad Codex', 'hbo_wlc', '', 'Public domain. Old Testament only'],
+  ['byz', 'BYZ', 'Greek: Byzantine Text', 'grc_byz', '', 'Public domain. New Testament only'],
+  ['lsg', 'LSG', 'Louis Segond 1910', 'fra_lsg', '', 'Public domain'],
+  ['vbl', 'VBL', 'Versión Biblia Libre', 'spa_vbl', '', '© 2025 Jonathan Gallagher, CC BY-SA 4.0'],
+  ['blj', 'BLJ', 'B\u00edblia Livre', 'por_blj', '', '\u00a9 2018 Diego Santos, Mario S\u00e9rgio and Marco Teles, CC BY'],
+  ['l12', 'LUT', 'Luther 1912', 'deu_l12', '', 'Public domain'],
+  ['swh', 'SWA', 'Biblia Takatifu, Unlocked Literal Bible', 'swh_ulb', '', '\u00a9 2019 Door43 World Missions Community, CC BY-SA 4.0'],
+  ['sna', 'SHO', 'Biblica Open Shona Contemporary Bible', 'sna_bib', '', '\u00a9 2005, 2018 Biblica, Inc., CC BY-SA 4.0'],
+  ['nya', 'CHI', 'Biblica Open Chichewa Contemporary Bible', 'nya_bib', '', '\u00a9 2002, 2016 Biblica, Inc., CC BY-SA 4.0'],
+  ['nde', 'NDE', 'Biblica Open Ndebele Contemporary Bible', 'nde_bib', '', '\u00a9 2003, 2006, 2022 Biblica, Inc., CC BY-SA 4.0'],
+  ['vdv', 'AVD', 'Van Dyck', 'arb_vdv', '', 'Public domain'],
+  ['syn', 'SYN', 'Russian Synodal Bible', 'rus_syn', '', 'Public domain'],
 ] as const;
+/** Books some traditions read beside the 66 (BIB-005), with their USFM codes. Which ones show is the reader's choice: scripture/catalog.ts. */
+export const EXTRA_BOOKS: [string, string][] = [
+  ['Tobit', 'TOB'], ['Judith', 'JDT'], ['Esther (Greek)', 'ESG'], ['Wisdom of Solomon', 'WIS'], ['Sirach', 'SIR'], ['Baruch', 'BAR'],
+  ['Prayer of Azariah', 'S3Y'], ['Susanna', 'SUS'], ['Bel and the Dragon', 'BEL'], ['Daniel (Greek)', 'DAG'], ['1 Maccabees', '1MA'], ['2 Maccabees', '2MA'],
+  ['3 Maccabees', '3MA'], ['4 Maccabees', '4MA'], ['1 Esdras', '1ES'], ['2 Esdras', '2ES'], ['Prayer of Manasseh', 'MAN'], ['Psalm 151', 'PS2'],
+];
 // USFM book codes, same order as BOOKS.
 const USFM = 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
-export const usfm = (book: string) => USFM[BOOKS.findIndex(([b]) => b === book)];
+export const usfm = (book: string) => USFM[BOOKS.findIndex(([b]) => b === book)] ?? EXTRA_BOOKS.find(([b]) => b === book)?.[1] ?? '';
+/** The book a USFM code stands for. */
+export const bookOf = (code: string): string | undefined => BOOKS[USFM.indexOf(code)]?.[0] ?? EXTRA_BOOKS.find(([, c]) => c === code)?.[0];
 export type VersionId = (typeof VERSIONS)[number][0];
 
 const EXTRA: Record<string, string> = {
@@ -54,54 +79,46 @@ export function matchBook(raw: string): string[] {
 }
 
 export type Ref = { book: string; chapter: number; verse?: number; verseEnd?: number };
-/** "John 3:16", "jn3 16", "Jn 3 16", "1 cor 13:4-7", "Psalm 23" → candidate references, best first. */
-export function parseRef(input: string): Ref[] {
+/** "John 3:16", "jn3 16", "Jn 3 16", "1 cor 13:4-7", "Psalm 23" → candidate references, best first. `extra` adds the books
+ *  a reader's tradition has beside the 66, with their chapter counts. */
+export function parseRef(input: string, extra: [string, number][] = []): Ref[] {
   const m = input.trim().match(/^((?:[123]|i{1,3}|first|second|third)?\s*[a-z][a-z .]*?)\s*(\d+)(?:\s*[:.\s]\s*(\d+)(?:\s*[-–]\s*(\d+))?)?\s*$/i);
   if (!m) return [];
   const chapter = +m[2], verse = m[3] ? +m[3] : undefined, verseEnd = m[4] ? +m[4] : undefined;
-  return matchBook(m[1]).filter((b) => chapter >= 1 && chapter <= BOOKS.find(([n]) => n === b)![1]).map((book) => ({ book, chapter, verse, verseEnd }));
+  const typed = norm(m[1]);
+  const found = [...matchBook(m[1]).map((b) => [b, BOOKS.find(([n]) => n === b)![1]] as [string, number]), ...extra.filter(([b]) => typed.length > 1 && norm(b).startsWith(typed))];
+  return found.filter(([, n]) => chapter >= 1 && chapter <= n).map(([book]) => ({ book, chapter, verse, verseEnd }));
 }
 export const refLabel = (r: Ref) => `${r.book === 'Psalms' && r.chapter ? 'Psalm' : r.book} ${r.chapter}${r.verse ? ':' + r.verse + (r.verseEnd ? '–' + r.verseEnd : '') : ''}`;
 
 export type Verse = { verse: number; text: string };
-const mem = new Map<string, Promise<Verse[]>>();
-export function getChapter(book: string, chapter: number, v: VersionId = 'kjv'): Promise<Verse[]> {
-  const key = `verse:bible:${v}:${book}:${chapter}`;
+const mem = new Map<string, Promise<ChapterText>>();
+/** A chapter with its headings, paragraphs and red letters, in this version's own numbering. The phone's copy answers first. */
+export function getChapterText(book: string, chapter: number, v: VersionId = 'kjv'): Promise<ChapterText> {
+  const key = `${v}:${book}:${chapter}`;
   if (mem.has(key)) return mem.get(key)!;
-  const cached = localStorage.getItem(key);
-  if (cached) { const p = Promise.resolve(JSON.parse(cached) as Verse[]); mem.set(key, p); return p; }
-    const ver = VERSIONS.find(([id]) => id === v) ?? VERSIONS[0];
-  const online = () => fetchAo(ver[3], book, chapter).catch((e) => (ver[4] ? fetchOld(ver[4], book, chapter) : Promise.reject(e)))
-    .then((out) => { try { localStorage.setItem(key, JSON.stringify(out)); } catch { /* storage full: still works online */ } return out; });
-  // A downloaded translation answers first, with no network at all.
-  const p = loadTranslation(v).then((d) => {
-    const vs = d?.[book]?.[chapter - 1]?.map((text, i) => ({ verse: i + 1, text })).filter((x) => x.text);
-    return vs?.length ? vs : online();
+  const ver = VERSIONS.find(([id]) => id === v) ?? VERSIONS[0], code = usfm(book);
+  const p = loadChapter(v, book, chapter).then((kept) => kept ?? readThrough(`${v}/${code}/${chapter}`, [
+    { provider: freeUse, source: { ref: ver[3], usfm: code, chapter } },
+    ...(ver[4] ? [{ provider: bibleApi(book), source: { ref: ver[4], usfm: code, chapter } }] : []),
+  ])).catch((e): ChapterText => {
+    // A chapter kept by an older build, before headings were stored: still readable with no signal.
+    const old = localStorage.getItem(`verse:bible:${v}:${book}:${chapter}`); if (!old) throw e;
+    return { blocks: (JSON.parse(old) as Verse[]).map((x) => ({ k: 'v' as const, n: x.verse, segs: [{ t: x.text }] })) };
+  }).then((t) => {
+    if (t.audio && Object.keys(t.audio).length) try { localStorage.setItem(`verse:audio:${ver[3]}:${book}:${chapter}`, JSON.stringify(t.audio)); } catch { /* optional */ }
+    return t;
   });
   p.catch(() => mem.delete(key));
   mem.set(key, p);
   return p;
 }
+export const versesOf = (t: ChapterText): Verse[] => t.blocks.flatMap((b) => (b.k === 'v' ? [{ verse: b.n, text: segText(b.segs) }] : []));
+/** Just the verses. */
+export const getChapter = (book: string, chapter: number, v: VersionId = 'kjv'): Promise<Verse[]> => getChapterText(book, chapter, v).then(versesOf);
 
-type AoPiece = string | { text?: string; noteId?: number; lineBreak?: boolean };
 /** Flatten one Free Use Bible API verse: keep text, drop footnote markers. */
-export const aoText = (content: AoPiece[]) => content.map((c) => (typeof c === 'string' ? c : c.text ?? (c.lineBreak ? '\n' : ''))).join(' ').replace(/\s+([,.;:!?”’])/g, '$1').replace(/([“‘])\s+/g, '$1').replace(/[ \t]+/g, ' ').trim();
-function fetchAo(id: string, book: string, chapter: number): Promise<Verse[]> {
-  return fetch(`https://bible.helloao.org/api/${id}/${usfm(book)}/${chapter}.json`)
-    .then((r) => { if (!r.ok) throw new Error(r.status === 429 ? 'busy' : 'missing'); return r.json(); })
-    .then((d: { chapter: { content: { type: string; number?: number; content?: AoPiece[] }[] }; thisChapterAudioLinks?: Record<string, string> }) => {
-      const vs = d.chapter.content.filter((c) => c.type === 'verse').map((c) => ({ verse: c.number!, text: aoText(c.content ?? []) }));
-      if (!vs.length) throw new Error('missing');
-      const links = d.thisChapterAudioLinks;
-      if (links && Object.keys(links).length) try { localStorage.setItem(`verse:audio:${id}:${book}:${chapter}`, JSON.stringify(links)); } catch { /* optional */ }
-      return vs;
-    });
-}
-function fetchOld(id: string, book: string, chapter: number): Promise<Verse[]> {
-  return fetch(`https://bible-api.com/${encodeURIComponent(`${book} ${chapter}`)}?translation=${id}`)
-    .then((r) => { if (!r.ok) throw new Error(r.status === 429 ? 'busy' : 'missing'); return r.json(); })
-    .then((d: { verses: { verse: number; text: string }[] }) => d.verses.map((x) => ({ verse: x.verse, text: x.text.replace(/s+$/, '') })));
-}
+export const aoText = (content: AoPiece[]) => segText(aoSegs(content));
 /** Human narrators of the Berean Standard Bible recordings (public domain), in the order Verse prefers them. */
 export const NARRATORS = [['souer', 'Bob Souer', 'Warm and unhurried'], ['hays', 'Barry Hays', 'Deep and steady'], ['david', 'David', 'Clear and bright']] as const;
 /** Recorded human narration for a chapter, when the translation has it (KJV and BSB do). Known once the chapter has loaded. */
