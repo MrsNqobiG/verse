@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Church as ChurchIcon, Clapperboard, ExternalLink, Music2, Palette, Radio, Search } from 'lucide-react';
-import { Icon, Mark } from '../components/Icons';
-import { Avatar } from '../components/Avatar';
+import { Icon } from '../components/Icons';
+import TopActions from '../components/TopActions';
 import { Sheet, tap } from '../ui/kit';
 import { usePersist } from '../lib/store';
+import { morph } from '../lib/motion';
 import { useAccount } from '../lib/useAccount';
 import { PAINTINGS, VIDEOS, img, thumb, type Painting } from '../lib/media';
 import { GENRES, SEED, listMedia, matches, type Item } from '../lib/content/catalog';
@@ -20,12 +21,14 @@ import { Podcasts } from './content/Podcasts';
 // - Spotify's own playlists, Apple's podcast chart, and public-domain paintings of the Gospel stories.
 const TABS = ['FOR YOU', 'WATCH', 'MUSIC', 'PODCASTS', 'ART'] as const;
 type Tab = (typeof TABS)[number];
+const TAB_LABEL: Record<Tab, string> = { 'FOR YOU': 'For you', WATCH: 'Watch', MUSIC: 'Music', PODCASTS: 'Podcasts', ART: 'Art' };
 type Place = { cc: string; discreet: boolean };
 
 export default function Content() {
   const go = useNavigate();
   const user = useAccount();
-  const [saved, setTab] = usePersist<Tab>('content-tab', 'FOR YOU');
+  const [saved, keepTab] = usePersist<Tab>('content-tab', 'FOR YOU');
+  const setTab = (t: Tab) => { if (t !== tab) morph(() => keepTab(t), TABS.indexOf(t) > TABS.indexOf(tab) ? 'right' : 'left'); };
   const tab: Tab = TABS.includes(saved) ? saved : 'FOR YOU';
   const [place] = usePersist<Place>('connect-place', { cc: '', discreet: false });
   const [playing, setPlaying] = useState<Playing | null>(null);
@@ -52,14 +55,12 @@ export default function Content() {
     <div className="page px frame bg-twilight hub" style={{ minHeight: '100dvh' }}>
       <div className="art" aria-hidden="true" />
       <div className="page-inner">
-        <header className="top content-top">
-          <span className="hub-mark"><Mark w={28} /></span>
-          <h1 className="title-xl">CONTENT</h1>
-          <button className="icon-btn" aria-label="Search Verse" onClick={() => go('/search')}><Icon n="search" /></button>
-          <button className="avatar-btn" aria-label="You: profile and settings" onClick={() => go('/you')}><Avatar size={52} /></button>
+        <header className="hdr3">
+          <h1>Content</h1>
+          <div className="right"><TopActions /></div>
         </header>
         <div className="seg-tabs" role="tablist" aria-label="Content type">
-          {TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>)}
+          {TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{TAB_LABEL[t]}</button>)}
         </div>
         <div className="content-grid">
           {show('WATCH') && <article className="hero-card real" style={{ backgroundImage: `url(${thumb(hero)})` }}>

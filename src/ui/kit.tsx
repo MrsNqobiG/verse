@@ -1,8 +1,9 @@
 // Verse UI kit: the few pieces every screen shares. Visual-first, details on demand, phone-native gestures.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Drawer } from 'vaul';
-import { ChevronRight, Info, X, type LucideIcon } from 'lucide-react';
+import { ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { haptic } from '../lib/sound';
+import { Tip } from './Tip';
 
 /** A light tap on the phone's motor (Android now; iPhone once packaged). Respects the Sounds switch. */
 export const tap = (ms: number | number[] = 8) => haptic(ms);
@@ -47,19 +48,16 @@ export function Sheet({ open, onClose, title, icon: Ico, children, tall }: { ope
 }
 
 /** Section heading: icon + short title, an optional info tap that reveals one explanation, and an optional action. */
-export function Head({ id: hid, icon: Ico, title, info, action, as: H = 'h2' }: { id?: string; icon: LucideIcon; title: string; info?: ReactNode; action?: { label: string; onClick: () => void }; as?: 'h2' | 'h3' }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
+export function Head({ id: hid, icon: Ico, title, info, action, as: H = 'h2' }: { id?: string; icon: LucideIcon; title: string; info?: string; action?: { label: string; onClick: () => void }; as?: 'h2' | 'h3' }) {
   return (
     <div className="head">
       <div className="head-row">
         <Ico className="head-ic" size={19} strokeWidth={1.75} aria-hidden="true" />
         <H id={hid} className="head-title">{title}</H>
-        {info && <button className="ibtn info" aria-label={`About ${title}`} aria-expanded={open} aria-controls={id} onClick={() => { tap(); setOpen(!open); }}><Info size={17} /></button>}
+        {info && <Tip about={title} text={info} />}
         <span className="grow" />
         {action && <button className="link" onClick={action.onClick}>{action.label}<ChevronRight size={16} /></button>}
       </div>
-      {info && <div id={id} className="reveal" data-open={open}><div><p className="info-note">{info}</p></div></div>}
     </div>
   );
 }
@@ -136,6 +134,6 @@ export function useSwipe(onLeft?: () => void, onRight?: () => void, threshold = 
 }
 
 /** Screen header: large title, optional back button and trailing icon buttons. */
-export function TitleBar({ title, lead, trail }: { title: string; lead?: ReactNode; trail?: ReactNode }) {
-  return <header className="titlebar">{lead}<h1 className="title">{title}</h1><span className="grow" />{trail}</header>;
+export function TitleBar({ title, info, lead, trail }: { title: string; info?: string; lead?: ReactNode; trail?: ReactNode }) {
+  return <header className="titlebar">{lead}<h1 className="title">{title}</h1>{info && <Tip about={title} text={info} />}<span className="grow" />{trail}</header>;
 }

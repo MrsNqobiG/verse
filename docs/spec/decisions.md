@@ -90,3 +90,21 @@ Newest first. Each one names the spec IDs it changes.
 - Podcasts: a Cloudflare Worker is fine ("coolio"). It fetches only feeds found through Apple's directory by id, never an arbitrary address. Which shows appear is Apple's Christianity chart for the person's country, plus Apple's search. LEGAL_REVIEW: Apple's terms for directory data.
 - Watch: verified Church Finder streams "and YouTube videos that are already on Youtube", chosen by staff.
 
+
+## 22 Dec 2026: the whole app gets the Stellara look (ACC-016, ACC-018)
+- The user: "push the ui, ux, graphics, gui, design, visual design and graphic design to perfect mastery of the latest state of the art". Shown Welcome, Today and Connect first, they answered "Yes, roll it out".
+- The live 3D Milky Way (from 21st.dev, chosen earlier by the user) is gone, and three.js with it. It drew an almost empty sky even on a good graphics card. In its place: a galaxy and star field we render ourselves (`scripts/render-sky.mjs`).
+- The user: "more galaxy photos with the same colour composition as our current one". Each part of the app looks out on a real galaxy, recoloured to match ours (`scripts/grade-sky-photos.mjs`): Study has Messier 81, Content NGC 1300, Connect Messier 83, Play Messier 106, and Search, Notifications and You the Sombrero. Only colour, background and edges are changed.
+- The user: "new earth photo". The Prayer Wall shows Earth at night instead of the old prayer map: NASA Earth Observatory image by Robert Simmon, using Suomi NPP VIIRS data from Chris Elvidge (NOAA NGDC). NASA Image Library id GSFC_20171208_Archive_e001591.
+- Galaxy photo ids: PIA09579, GSFC_20171208_Archive_e002154, GSFC_20171208_Archive_e001262, GSFC_20171208_Archive_e001558, PIA15226. Credits are in You, About. LEGAL_REVIEW: NASA's image guidelines, for photos credited to partners outside NASA (R. Gendler on Messier 106).
+- The sky setting in You is now Moving or Still.
+- One header everywhere: the title on the left, actions on the right, text tabs underneath. Violet to blue marks what is chosen; gold marks places and progress. The Bible keeps its paper, and its passage is the title.
+- Study, Bible, Play, Quiz and Partners changed through styles only, so some capital-letter labels written into those screens remain.
+
+## 22 Dec 2026: the Earth turns, things move as one, and the app shows before it tells (CON-001, CON-004, ACC-016, BIB-033, BIB-035)
+- The user: "I want it to like actually rotate", with "pulsating lights" for every place with a prayer request and the brightest for the one brought to you, and "the globe needs to be must more high res". The Prayer Wall Earth is now live: 4096-pixel map, drawn by one small shader with no 3D library. Lights are real open requests, by country only. Cast Lots turns the Earth to the request's country, that light outshines the rest, then the request appears. Phones that can't keep up draw fewer frames first, then fewer pixels.
+- Its maps are Solar System Scope's day and night Earth (CC BY 4.0, based on NASA imagery), with Natural Earth coastlines and country positions (public domain). `scripts/build-earth.mjs` rebuilds them. No borders are drawn, because some are disputed. Credits are in You, About.
+- The user: "show, don't tell". Explanations moved behind one ⓘ (`src/ui/Tip.tsx`) that opens on hover, keyboard focus or a tap; steps are pictures (`Steps`). Consent, age, safety and money wording stays in plain sight.
+- The user: "I want the Bible version selection to kind of behave like the chapter selection by popping up at the bottom." Both are matching buttons now and open the same sheet.
+- Speech to text uses the browser's own recogniser (free). `src/lib/spoken.ts` reads how people say verses, `src/lib/hearing.ts` shares the microphone. LEGAL_REVIEW: Chrome and Safari may send the sound to Google or Apple; the app says so on first use and beside Voice control.
+- Screens and tabs change with the browser's View Transitions where it has them. Reduced motion gets none of it.
