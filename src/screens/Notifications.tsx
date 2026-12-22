@@ -11,9 +11,9 @@ export default function Notifications() {
   const [items] = usePersist<Note[]>('inbox', []);
   const [, setUnread] = usePersist<number>('unread', 0);
   useEffect(() => setUnread(0), []);
-  return <div className="page bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner">
-    <SubHeader title="NOTIFICATIONS" />
-    {items.length === 0 ? <section className="glass set-card empty">
+  return <div className="page px bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner">
+    <SubHeader title="Notifications" />
+    {items.length === 0 ? <section className="empty">
       <h2>All quiet</h2>
       <p className="set-hint">Reminders you turn on in You will land here, and nothing else will.</p>
       <div className="set-actions"><button className="btn-ghost" onClick={() => go('/you')}>Reminder settings</button></div>

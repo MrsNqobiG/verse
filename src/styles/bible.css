@@ -17,7 +17,7 @@
 .bible .grow { flex: 1; }
 .bible .pick, .bible .round { background: var(--rd-glass); border-color: var(--rd-edge); color: var(--rd-ink); position: relative; }
 /* The pills keep the mockup's size; the area that answers a finger is 44px tall. */
-.bible .pick::after, .bible .round::after { content: ''; position: absolute; inset: -5px -2px; }
+.bible .pick::after { content: ''; position: absolute; inset: -5px -2px; }
 .bible .round[aria-pressed=true] { color: var(--rd-accent); box-shadow: 0 0 0 2px var(--rd-accent); }
 .bible .search { background: var(--rd-glass); border-color: var(--rd-line); }
 .bible .search input { color: var(--rd-ink); min-width: 0; } .bible .search input::placeholder { color: var(--rd-soft); opacity: 1; }
@@ -56,7 +56,7 @@
 
 /* Page turning */
 .pages { margin-top: 18px; }
-.bible .pages-box { height: max(300px, calc(100dvh - 426px)); overflow: hidden; column-width: 100vw; column-fill: auto; touch-action: pan-y; }
+.bible .pages-box { height: max(230px, calc(100dvh - 426px)); overflow: hidden; column-width: 100vw; column-fill: auto; touch-action: pan-y; }
 .bible .pages-box > .verses { margin-block: 0; display: block; }
 .bible .pages-box .lines { display: block; } .bible .pages-box .verse .v { margin: 0 0 12px; padding: 2px 4px; border-radius: 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .pages-box:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 4px; }
@@ -114,8 +114,6 @@
 .listen-bar { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 20px); width: max-content; border-radius: 28px; } .listen-bar .pace { display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; } .listen-bar .stop { color: #8A4A16; }
 @media (max-width: 1023px) {
   .bible .page-inner { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
-  .bible .pick.pick-ver { width: 17cqw; padding: 0 2.2cqw 0 2.8cqw; }
-  .bible .pick.pick-ver > :first-child { overflow: hidden; }
 }
 
 /* Chapter by chapter on a phone: one whole chapter, the other versions a tap away */
@@ -144,3 +142,7 @@
 /* A message never sits on top of the listening controls. */
 @media (max-width: 1023px) { body:has(.listen-bar) .toaster { bottom: calc(env(safe-area-inset-bottom) + 216px); } }
 @media (min-width: 1024px) { body:has(.listen-bar) .toaster { bottom: 216px; } }
+/* "Compare" is the longest label, so it gets more of the row and doesn't spill out of its button. */
+@media (max-width: 1023px) { .bible .pickers .round { padding: 0; gap: 5px; } .bible .pickers .round[data-label=Compare] { flex-grow: 1.35; } }
+/* Verse numbers follow the reader's theme; the shared rule is a light-paper colour. */
+.bible .v sup { color: var(--rd-soft) !important; }

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AudioLines, Bookmark, BookmarkCheck, BookOpen, ChevronLeft, Columns3, Copy, Gauge, Headphones, Highlighter, ImageIcon, Languages, Library, Moon, NotebookPen, Eraser, Share2, Type } from 'lucide-react';
+import { AudioLines, Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronLeft, Columns3, Copy, Gauge, Headphones, Highlighter, ImageIcon, Languages, Library, Moon, NotebookPen, Eraser, Share2, Type } from 'lucide-react';
 import { Icon, Logo } from '../components/Icons';
 import { BOOKS, VERSIONS, getChapterText, parseRef, refLabel, chapterAudio, versesOf, type Ref, type Verse, type VersionId } from '../lib/bible';
-import { canHear, hearOnce, speakVerses, stopSpeaking } from '../lib/a11y';
+import { speakVerses, stopSpeaking } from '../lib/a11y';
+import { canHear, hearOnce, TROUBLE } from '../lib/hearing';
 import { naturalOn, naturalReady, preferHuman, prepareNatural } from '../lib/naturalVoice';
 import { play } from '../lib/sound';
 import { usePersist } from '../lib/store';
@@ -129,7 +130,12 @@ export default function Bible() {
   // The mic: say "Romans 8 28", or a verse as you remember it, and it searches as if you'd typed it.
   const [speechOk, setSpeechOk] = usePersist('speech-ok', false);
   const [hearing, setHearing] = useState(false), stopHear = useRef<(() => void) | null>(null);
-  const hear = () => { tap(); setHearing(true); stopHear.current = hearOnce((said) => { setQ(said); runSearch(said); }, () => { setHearing(false); stopHear.current = null; }); if (!stopHear.current) setHearing(false); };
+  const hear = () => {
+    tap(); setHearing(true);
+    stopHear.current = hearOnce({ onPartial: setQ, onText: (said) => { tap(); setQ(said); runSearch(said); },
+      onEnd: (t) => { setHearing(false); stopHear.current = null; if (t) { setQ(''); notify(TROUBLE[t]); } } });
+    if (!stopHear.current) setHearing(false);
+  };
   const ask = () => { if (hearing) stopHear.current?.(); else if (speechOk) hear(); else setOpen('mic'); };
 
   // ── Place on the page
@@ -153,7 +159,7 @@ export default function Bible() {
   const audioRef = useRef<HTMLAudioElement | null>(null), carryOn = useRef(false);
   const [sleep, setSleep] = useState(0), sleepAt = useRef(0);
   const stopAll = () => { stopSpeaking(); audioRef.current?.pause(); audioRef.current = null; setReading(null); setListening(false); };
-  useEffect(() => () => { stopSpeaking(); audioRef.current?.pause(); }, []);
+  useEffect(() => () => { stopSpeaking(); stopHear.current?.(); audioRef.current?.pause(); }, []);
   useEffect(() => { stopAll(); }, [here]);
   // The sleep timer: reading runs on through the chapters until the time is up, then stops.
   useEffect(() => { if (!sleep) { sleepAt.current = 0; return; } sleepAt.current = Date.now() + sleep * 60_000; const t = setTimeout(() => { carryOn.current = false; stopAll(); setSleep(0); notify('Sleep timer done. Rest well.'); }, sleep * 60_000); return () => clearTimeout(t); }, [sleep]);
@@ -229,15 +235,15 @@ export default function Bible() {
         <h1 className="sr-only">{refLabel(pos)}, {versionName(version)[2]}</h1>
         <div className="brand-row"><Logo size={44} color="var(--rd-brand)" markStroke="var(--rd-brand)" /></div>
         <div className="pickers">
-          <button className="pick pick-btn" aria-haspopup="dialog" aria-label={`Book and chapter: ${refLabel(pos)}. Choose another`} onClick={() => { tap(); setOpen('books'); }}><span>{refLabel(pos)}</span><span aria-hidden="true">▾</span></button>
-          <button className="pick pick-ver" aria-haspopup="dialog" aria-label={`Version: ${versionName(version)[2]}. Choose another`} onClick={() => { tap(); setOpen('versions'); }}><span>{label}</span><span aria-hidden="true">▾</span></button>
-          <span className="grow" />
-          <button className="round" aria-pressed={compare} aria-label="Compare versions" onClick={() => setCompare(!compare)}><Icon n="compare" /></button>
-          <button className="round" aria-haspopup="dialog" aria-label="Reading options" onClick={() => { tap(); setOpen('options'); }}><Type size={21} /></button>
-          <button className="round" aria-haspopup="dialog" aria-label="Saved: highlights, notes and bookmarks" onClick={() => { tap(); setOpen('saved'); }}><Library size={21} /></button>
-          <button className="round" aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Listen to this chapter'} onClick={listen}><Icon n="headphones" /></button>
+          <button className="pick pick-btn" aria-haspopup="dialog" aria-label={`Book and chapter: ${refLabel(pos)}. Choose another`} onClick={() => { tap(); setOpen('books'); }}><BookOpen size={19} aria-hidden="true" /><span>{refLabel(pos)}</span><ChevronDown size={18} aria-hidden="true" /></button>
+          <button className="pick pick-btn pick-v" aria-haspopup="dialog" aria-label={`Version: ${versionName(version)[2]}. Choose another`} onClick={() => { tap(); setOpen('versions'); }}><span>{label}</span><ChevronDown size={18} aria-hidden="true" /></button>
+          <span className="pickers-gap" />
+          <button className="round" data-label="Compare" aria-pressed={compare} aria-label="Compare versions" onClick={() => setCompare(!compare)}><Icon n="compare" /></button>
+          <button className="round" data-label="Text" aria-haspopup="dialog" aria-label="Text and reading options" onClick={() => { tap(); setOpen('options'); }}><Type size={21} /></button>
+          <button className="round" data-label="Saved" aria-haspopup="dialog" aria-label="Saved: highlights, notes and bookmarks" onClick={() => { tap(); setOpen('saved'); }}><Library size={21} /></button>
+          <button className="round" data-label="Listen" aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Listen to this chapter'} onClick={listen}><Icon n="headphones" /></button>
         </div>
-        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); runSearch(q); }}>
+        <form className="search" role="search" data-hearing={hearing} onSubmit={(e) => { e.preventDefault(); runSearch(q); }}>
           <Icon n="search" />
           <label className="sr-only" htmlFor="q">Search the Bible: a reference, words you remember, a theme or a story</label>
           <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="A verse, a theme, a story…" autoComplete="off" enterKeyHint="search" />

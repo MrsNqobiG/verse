@@ -18,77 +18,14 @@
   [data-theme=light] .tab[aria-current=page] { color: #4B2E83; }
 
   /* ----- Splash (set-1/01) ----- */
-  .splash.frame { background: #0e1030; display: block; }
-  .splash .art { background-image: url(/img/bg-splash.webp); }
-  .splash .continue { position: absolute; left: 15.9cqw; top: 140.8cqw; width: 68cqw; height: 12.3cqw; border-radius: 99px; margin: 0;
-    background: linear-gradient(90deg, #F2C9C0 0%, #F3C1A6 45%, #F5B572 100%); color: #14102e; font: 600 4.4cqw var(--font-brand);
-    box-shadow: 0 0 6cqw rgba(247, 178, 103, .45), 0 0 0 1px rgba(255, 240, 225, .7) inset, 0 1cqw 2cqw rgba(255,255,255,.35) inset; }
-  .splash .signin { position: absolute; left: 50%; transform: translateX(-50%); top: 157.5cqw; font: 400 4.1cqw var(--font-brand); color: #E8E6F8; min-height: 11cqw; padding: 0 5cqw; }
 
   /* ----- Today (set-2/01) ----- */
-  .today .sky.frame { padding: 0; min-height: 100svh; background: #0f1331; }
-  .today .art { background-image: url(/img/bg-today.webp); }
-  .today .clouds, .greet .mark-svg, .today .dial svg.hz-desk { display: none; }
-  .today .greet-row { position: absolute; inset: 0 0 auto 0; margin: 0; }
-  .greet { position: absolute; left: 17.2cqw; top: 15.8cqw; font: 300 5.6cqw/1.2 var(--font-display); letter-spacing: .005em; }
-  .today .avatar-wrap { position: absolute; left: 84.4cqw; top: 15.1cqw; width: 10.5cqw; height: 10.5cqw; border-radius: 50%; display: grid; place-items: center;
-    border: .55cqw solid #E7B9B0; box-shadow: 0 0 2.6cqw rgba(233, 185, 174, .55); }
-  .today .avatar { width: 8.4cqw; height: 8.4cqw; box-shadow: none; }
-  .verse-hero { position: absolute; left: 0; right: 0; top: 42.7cqw; margin: 0; }
-  .verse-hero .kicker { font: 500 3cqw/1 var(--font-brand) !important; letter-spacing: .15em !important; color: #F0C3AE; }
-  .verse-hero blockquote { margin: 4.8cqw 0 0; font: 300 8.4cqw/10.3cqw var(--font-display); white-space: pre-line; text-wrap: initial; letter-spacing: .005em; }
-  .listen { position: absolute; left: 22.8cqw; top: 34.6cqw; width: 54.4cqw; height: 8.5cqw; padding: 0 0 0 4.4cqw; gap: 2.3cqw; font: 600 3.4cqw var(--font-body);
-    background: rgba(250, 248, 255, .2); border: 1px solid rgba(250, 248, 255, .38); backdrop-filter: blur(8px); }
-  .verse-hero .listen { top: auto; margin-top: 4.85cqw; position: relative; left: auto; }
-  .listen svg { width: 3cqw; height: 3cqw; fill: currentColor; }
-  .listen .muted { font-weight: 400; color: rgba(250, 248, 255, .72); }
-  .listen .wave { height: 5cqw; gap: .55cqw; margin-left: 1.5cqw; }
-  .listen .wave i { width: .3cqw; }
-  .checkin { position: absolute; left: 0; right: 0; top: 103.3cqw; margin: 0; }
-  .checkin .kicker { font: 500 3.1cqw/1 var(--font-brand) !important; letter-spacing: .2em; color: #E9BBA6; }
-  .dial { position: absolute; left: 0; right: 0; top: 0; height: 30cqw; margin: 0; }
-  .dial svg.hz { display: block; position: absolute; left: 0; top: 6.9cqw; width: 100cqw; height: 10.26cqw; overflow: visible; }
-  .dial .knob { width: 2.6cqw; height: 2.6cqw; background: #F6CDB6; box-shadow: 0 0 2cqw #F7C8A0, 0 0 .6cqw #fff; }
-  .dial button { font: 400 3.7cqw/1 var(--font-body); color: rgba(226, 223, 242, .66); min-height: 0; padding: 1cqw 1.5cqw; transform: translate(-50%, -50%); }
-  .dial button[aria-checked=true] { color: #F2C4A8; font-weight: 500; }
-  .side-col { position: absolute; left: 5.4cqw; right: 5.4cqw; top: 134.6cqw; }
-  .resume { margin: 0 !important; height: 17.4cqw; padding: 0 2.3cqw 0 3.8cqw; gap: 3cqw; border-radius: 4.9cqw; background: rgba(32, 32, 62, .62);
-    border: 1px solid rgba(250, 248, 255, .16); box-shadow: 0 2cqw 6cqw rgba(4, 7, 28, .5); backdrop-filter: blur(14px); }
-  .resume .t1 { font: 600 4cqw/1 var(--font-body) !important; }
-  .resume .t1 span { color: rgba(240, 238, 252, .75); }
-  .resume .bar { height: 1cqw; margin: 2.6cqw 0 2.4cqw; width: 55.4cqw; background: rgba(250,248,255,.16); }
-  .resume .bar i::after { width: 2.6cqw; height: 2.6cqw; top: -.8cqw; right: -1.3cqw; }
-  .resume .t2 { font: 400 3.4cqw/1 var(--font-body) !important; color: rgba(230, 228, 245, .75) !important; }
-  .play-btn { height: 11cqw; min-width: 0; width: 22.6cqw; border-radius: 3.6cqw; gap: 2cqw; font: 700 4.5cqw var(--font-body);
-    background: linear-gradient(115deg, #7F6CD3 0%, #C987C8 45%, #EDA9A0 75%, #F6C489 100%); border: 1px solid rgba(255,255,255,.35);
-    box-shadow: 0 1.5cqw 5cqw rgba(217, 129, 183, .45); }
-  .play-btn svg { width: 4.4cqw; height: 4.4cqw; fill: #fff; }
 }
 @media (max-width: 1023px) {
-  .today .art, .splash .art { display: block; }
-  .dial .knob, .dial button { top: calc(var(--ty) * 1cqw); }
-  .dial .knob { transform: translate(-50%, -50%); }
-  .today .wrap { position: absolute; inset: 0; max-width: none; }
-}
-@media (max-width: 1023px) {
-  .splash .horizon, .splash .mark { display: none; }
-  .splash .actions { position: static; margin: 0; }
-}
-@media (max-width: 1023px) {
-  .greet { top: 16.6cqw; font-size: 5.3cqw; }
-  .resume .t1 { font-size: 3.6cqw !important; }
-  .resume .t2 { font-size: 3.15cqw !important; }
-  .resume .bar { margin: 2.3cqw 0 2cqw; }
-  .play-btn { font-size: 4.1cqw; }
   .tab { font-size: 2.75vw; font-weight: 400; }
-  .dial button { font-size: 3.45cqw; }
-  .listen { font-size: 3.2cqw; }
 }
 @media (max-width: 1023px) {
-  .splash .signin { top: 155.6cqw; }
   .tab { font-size: 2.5vw; }
-  .resume .t1 { font-size: 3.45cqw !important; }
-  .resume .bar { margin: 2.1cqw 0 1.6cqw; }
 }
 
 /* ----- Bible reader, Cloudlight (set-1/03) ----- */
@@ -254,21 +191,10 @@
 
 /* ----- Connect header, Play hub (set-2/04) and Prayer Wall (set-1/04) ----- */
 @media (max-width: 1023px) {
-  .playpg.frame, .wall.frame { padding: 0; background: transparent; }
-  .playpg > .backdrop, .wall > .backdrop { position: absolute; inset: 0 0 auto 0; aspect-ratio: 1530 / 2720; background: 0 0 / 100% auto no-repeat; z-index: 0; }
+  .playpg.frame { padding: 0; background: transparent; }
+  .playpg > .backdrop { position: absolute; inset: 0 0 auto 0; aspect-ratio: 1530 / 2720; background: 0 0 / 100% auto no-repeat; z-index: 0; }
   .playpg > .backdrop { background-image: url(/img/bg-play.webp); }
-  .wall > .backdrop { background-image: url(/img/bg-connect.webp); }
-  .playpg .page-inner, .wall .page-inner { position: relative; z-index: 1; max-width: none; padding: 12.5cqw 4.6cqw 40cqw; }
-  .wall .page-inner { padding: 13cqw 4.8cqw 40cqw; }
-  .playpg .hdr3, .wall .hdr3 { position: relative; display: block; height: 8cqw; margin: 0; }
-  .playpg .hdr-logo, .wall .hdr-logo { visibility: hidden; }
-  .playpg .hdr3 .title-xl, .wall .hdr3 .title-xl { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding-left: .2em;
-    font: 300 4.85cqw/1 var(--font-display); letter-spacing: .2em; color: #F3F0FC; }
-  .playpg .hdr3 .right, .wall .hdr3 .right { position: absolute; inset: 0; display: block; }
-  .playpg .hdr3 .right .icon-btn, .wall .hdr3 .right .icon-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 6.6cqw; height: 8cqw; min-width: 0; padding: 0; background: none; border: 0; color: #E6E3F4; }
-  .playpg .hdr3 .right .icon-btn:first-child, .wall .hdr3 .right .icon-btn:first-child { left: 76.1cqw; }
-  .playpg .hdr3 .right .icon-btn:last-child, .wall .hdr3 .right .icon-btn:last-child { left: 84.9cqw; }
-  .playpg .hdr3 .right svg, .wall .hdr3 .right svg { width: 5.9cqw; height: 5.9cqw; }
+  .playpg .page-inner { position: relative; z-index: 1; max-width: none; padding: 12.5cqw 4.6cqw 40cqw; }
   .playpg .chips:not([role]) { display: none; }
 
   /* Play */
@@ -305,72 +231,20 @@
   .playpg .games2 p { font: 400 2.4cqw/3.2cqw var(--font-body); color: rgba(225,222,240,.75); }
 
   /* Prayer Wall */
-  .wall .chips { margin: 5.4cqw 0 0; gap: 2.6cqw; padding: 0; overflow: visible; }
-  .wall .hdr3 + .chips .chip { min-height: 0 !important; height: 6.55cqw; padding: 0 3cqw !important; font: 500 3.1cqw/1 var(--font-body) !important; color: #E3E1EF;
-    background: rgba(41,52,80,.55); border: .3cqw solid rgba(120,135,170,.35); box-shadow: none; }
-  .wall .hdr3 + .chips .chip[aria-pressed=true] { color: #fff; background: linear-gradient(90deg, rgba(136,108,107,.9), rgba(110,86,140,.9)) padding-box,
-    linear-gradient(90deg, #F2C08E, #B79BE6) border-box; border: .4cqw solid transparent; box-shadow: 0 0 3cqw rgba(242,192,142,.35); }
-  .wall .connect-grid { display: block; }
-  .wall .map-card { position: relative; height: 65.6cqw; margin-top: 4.05cqw; padding: 0; border: 0; border-radius: 3.4cqw; background: url(/img/card-map.webp) center / 100% 100%; backdrop-filter: none; box-shadow: none; }
-  .wall .map-card .map-img { display: none; }
-  .wall .map-card .live { position: absolute; left: 3.3cqw; top: 2.6cqw; display: flex; gap: 1.6cqw; align-items: flex-start; }
-  .wall .map-card .live .dot { width: 2.3cqw; height: 2.3cqw; margin-top: 1.25cqw; }
-  .wall .map-card h2 { font: 600 3.15cqw/4.2cqw var(--font-body); color: #fff; white-space: nowrap; }
-  .wall .map-card p { font: 400 2.55cqw/3.4cqw var(--font-body); color: rgba(228,226,240,.82); }
-  .wall .map-card .cast { position: absolute; left: 3cqw; top: 54.75cqw; width: 84.3cqw; height: 8cqw; min-height: 0; margin: 0; padding: 0; border-radius: 999px; gap: 1.8cqw;
-    font: 600 3.25cqw/1 var(--font-body); color: #fff; background: linear-gradient(90deg, #F0B780 0%, #E79AA8 45%, #826BC3 100%); box-shadow: 0 1.5cqw 4cqw rgba(200,140,180,.3); }
-  .wall .map-card .cast svg { width: 3.6cqw; height: 3.6cqw; }
-  .wall .connect-grid > div > .chips { margin: 3.3cqw 0 0; gap: 2.1cqw; }
-  .wall .connect-grid > div > .chips .chip { min-height: 0 !important; height: 5.9cqw; padding: 0 2.5cqw; font: 400 2.95cqw/1 var(--font-body) !important; color: #D6D4E4;
-    background: rgba(36,43,71,.6); border: .3cqw solid rgba(120,130,165,.35); }
-  .wall .connect-grid > div > .chips .chip[aria-pressed=true] { color: #F7C99B; background: rgba(74,70,71,.75); border-color: rgba(240,190,140,.6); }
-  .wall .connect-grid > div > .chips .chip svg { width: 3.4cqw; height: 3.4cqw; }
-  .wall .req { margin: 3.3cqw 0 0; padding: 2.9cqw 3.3cqw; border-radius: 3.4cqw; background: rgba(38,42,71,.82); border: .3cqw solid rgba(110,125,165,.28); backdrop-filter: none; }
-  .wall .req .meta { font: 400 2.65cqw/3.4cqw var(--font-body); color: rgba(220,218,234,.78); }
-  .wall .req .body { margin: 1.54cqw 0 0; font: 400 calc(3.2cqw * var(--type-scale)) / calc(3.92cqw * var(--type-scale)) var(--font-body); color: #F4F2FB; }
-  .wall .req .acts { margin-top: 2.6cqw; gap: 2.5cqw; height: 5.6cqw; }
-  .wall .req .prayed, .wall .req .reply { height: 5.6cqw; min-height: 0; padding: 0 2.6cqw; border-radius: 999px; font: 500 2.95cqw/1 var(--font-body); gap: 1.2cqw; }
-  .wall .req .prayed { background: #413f67; border: .3cqw solid rgba(140,130,210,.55); color: #E6E1FF; }
-  .wall .req .reply { background: #414560; border: .3cqw solid rgba(140,150,185,.35); color: #fff; }
-  .wall .req .prayed svg { width: 3cqw; height: 3cqw; }
-  .wall .req .acts .icon-btn { width: 6cqw; height: 5.6cqw; min-width: 0; padding: 0; background: none; border: 0; color: #C9C7DA; }
-  .wall .req .acts .icon-btn svg { width: 4.2cqw; height: 4.2cqw; }
-  .wall .req.gn { padding: 2.5cqw 3.3cqw; gap: 2cqw !important; }
-  .wall .req.gn h2 { font: 600 3.25cqw/4.2cqw var(--font-body) !important; }
-  .wall .req.gn p { font: 400 2.75cqw/3.6cqw var(--font-body) !important; }
-  .wall .req.gn .reply { height: 5.9cqw; padding: 0 3cqw; background: #4c4360; }
 }
 @media (max-width: 1023px) {
   .playpg .game-wide h3 { width: 46cqw; font-size: 4.45cqw; }
   .playpg .room .btn-ghost svg { width: 3.8cqw; height: 3.8cqw; }
-  .wall .connect-grid > div > .chips { margin-top: 5.4cqw; }
-  .wall .req .body { font-size: calc(3.12cqw * var(--type-scale)); letter-spacing: -.005em; }
 }
 
 /* ----- Open-lips logo (2026-12-12): drawn live where the sunrise was erased from the artwork ----- */
 @media (max-width: 1023px) {
-  .splash .lips { display: block; position: absolute; left: 30cqw; top: 27cqw; width: 40cqw; z-index: 1; filter: drop-shadow(0 0 1.6cqw rgba(247,178,103,.5)); }
-  .splash .lips svg { width: 100%; height: auto; }
-  .greet .mark-svg { display: block; position: absolute; left: -12cqw; top: .9cqw; width: 8.6cqw; line-height: 0; }
-  .greet .mark-svg svg { width: 100%; height: auto; }
   .bible .brand-row { display: block; position: absolute; left: 5.4cqw; top: 15.6cqw; margin: 0; z-index: 2; }
   .bible .brand-row .logo { gap: 3cqw; }
   .bible .brand-row .logo > svg:first-child { width: 11.5cqw; height: auto; }
   .bible .brand-row .logo > svg:last-child { height: 4.5cqw; width: auto; }
   .hub .hub-mark { display: block; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 7cqw; line-height: 0; }
   .hub .hub-mark svg { width: 100%; height: auto; }
-  .playpg .hdr-logo, .wall .hdr-logo { visibility: visible; position: absolute; left: 0; top: 50%; transform: translateY(-50%); line-height: 0; }
-  .playpg .hdr-logo .logo { gap: 2.6cqw; }
-  .playpg .hdr-logo .logo > svg:first-child { width: 7.4cqw; height: auto; }
-  .playpg .hdr-logo .logo > svg:last-child { height: 3.4cqw; width: auto; }
-  .wall .hdr-logo .logo { gap: 1.1cqw; align-items: center; }
-  .wall .hdr-logo .logo > svg:first-child { width: 10.5cqw; height: auto; }
-  .wall .hdr-logo .logo > svg:last-child { height: 2.3cqw; width: auto; }
-}
-@media (max-width: 1023px) {
-  .splash .name { display: block; position: absolute; left: 16.5cqw; top: 57cqw; width: 67cqw; z-index: 1; line-height: 0; }
-  .splash .name svg { width: 100%; height: auto; }
-  .splash .tagline { display: block; position: absolute; left: 0; right: 0; top: 76.6cqw; margin: 0; text-align: center; z-index: 1; font: 500 2.9cqw var(--font-brand); letter-spacing: .14em; color: #E6E3F7; }
 }
 
 @media (max-width: 1023px) {

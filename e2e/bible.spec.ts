@@ -19,7 +19,7 @@ for (const theme of ['light', 'sepia', 'dark']) test(`the reader and its sheets 
   test.setTimeout(90_000);
   await start(page, '/bible?ref=John%203', { a11y: { dwell: false, big: false, theme }, highlights: { 'John 3:2': 'gold', 'John 3:3': 'violet' }, notes: { 'John 3:4': 'Born again' }, 'reader-options': { red: true } });
   await settle(page); await fits(page, 'reader'); expect(await serious(page)).toEqual([]);
-  for (const [name, title] of [[/^Book and chapter/, 'Choose a book'], [/^Version:/, 'Choose a version'], ['Reading options', 'Reading options'], [/^Saved:/, 'Saved'], [/Listen for verses/, 'Listen for verses'], [/Told elsewhere|Same event/, 'Same event, different books']] as const) {
+  for (const [name, title] of [[/^Book and chapter/, 'Choose a book'], [/^Version:/, 'Choose a version'], ['Text and reading options', 'Reading options'], [/^Saved:/, 'Saved'], [/Listen for verses/, 'Listen for verses'], [/Told elsewhere|Same event/, 'Same event, different books']] as const) {
     await button(page, name).first().click(); await expect(page.getByRole('dialog', { name: title })).toBeVisible(); await settle(page);
     await inside(page, title); expect(await serious(page), title).toEqual([]);
     await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -44,7 +44,7 @@ test('reading options change the page and stay (BIB-011)', async ({ page }) => {
   await expect(page.locator('.sec-head')).toHaveCount(0); // the KJV has no section headings
   await button(page, /^Version:/).click(); await page.getByRole('button', { name: /Berean Standard Bible/ }).first().click(); await expect(page.locator('.sec-head').first()).toBeVisible();
   const size = () => page.locator('#v3').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)); const before = await size();
-  await button(page, 'Reading options').click(); await button(page, 'Bigger text').click(); await page.getByRole('tab', { name: 'Paragraphs' }).click(); await page.getByRole('switch', { name: 'Verse numbers' }).click(); await page.getByRole('switch', { name: 'Section headings' }).click();
+  await button(page, 'Text and reading options').click(); await button(page, 'Bigger text').click(); await page.getByRole('tab', { name: 'Paragraphs' }).click(); await page.getByRole('switch', { name: 'Verse numbers' }).click(); await page.getByRole('switch', { name: 'Section headings' }).click();
   await page.getByRole('tab', { name: 'Sepia' }).click(); await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia'); await page.getByRole('tab', { name: 'Bookish' }).click(); await page.keyboard.press('Escape');
   await expect(page.locator('.para').first()).toBeVisible(); await expect(page.locator('.sec-head')).toHaveCount(0); await expect(page.locator('#v3 sup')).toBeHidden(); expect(await size()).toBeGreaterThan(before);
   await fits(page, 'paragraphs'); expect(await serious(page)).toEqual([]);

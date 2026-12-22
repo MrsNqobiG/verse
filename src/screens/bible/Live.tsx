@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, Share2, Square } from 'lucide-react';
 import { refLabel, type Ref, type VersionId } from '../../lib/bible';
-import { canHear } from '../../lib/a11y';
+import { canHear } from '../../lib/hearing';
 import { downloadTranslation } from '../../lib/offlineBible';
 import { mayMatch, short } from '../../lib/scripture/catalog';
 import { findWords, matchable } from '../../lib/scripture/find';

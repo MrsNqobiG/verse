@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { useNavigate } from 'react-router-dom';
-import { Icon, Mark } from '../components/Icons';
+import { Icon } from '../components/Icons';
 import { getChapter, quoteMatches, refLabel } from '../lib/bible';
 import { speak, stopSpeaking } from '../lib/a11y';
 import { chosenVoice } from '../lib/naturalVoice';
@@ -72,50 +72,37 @@ export default function Today() {
     if (!slots.includes(next)) setWin(e.key === 'ArrowRight' ? (next - 3 + N) % N : next);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-mood="${next}"]`)?.focus());
   };
-  // Dial geometry measured from mockup set-2/01. x: % of width. Phone y in cqw (relative to the CHECK IN line), laptop y in px.
-  const DIAL = [{ x: 16.7, knob: 11.1, label: 17.2, dk: 36, dl: 64 }, { x: 38.7, knob: 8.08, label: 14.36, dk: 18, dl: 46 },
-    { x: 61, knob: 8.08, label: 14.36, dk: 18, dl: 46 }, { x: 83.3, knob: 11.1, label: 17.2, dk: 36, dl: 64 }];
-  const at = (x: number, ty: number, dy: number) => ({ left: `${x}%`, ['--ty' as string]: ty, ['--dy' as string]: dy });
+  // Where the four words sit on the world's edge. x: % of the dial's width, knob and label: down from its top, in cqw.
+  const DIAL = [{ x: 14, knob: 11.7, label: 14.6 }, { x: 38, knob: 8.25, label: 11.2 }, { x: 62, knob: 8.25, label: 11.2 }, { x: 86, knob: 11.7, label: 14.6 }];
+  const at = (x: number, ty: number) => ({ left: `${x}%`, ['--ty' as string]: ty });
   return (
     <div className="today">
       <section className="sky frame">
-        <div className="art" aria-hidden="true" />
-        <div className="clouds" aria-hidden="true" />
         <div className="wrap">
           <div className="greet-row top">
-            <h1 className="greet"><span className="mark-svg"><Mark w={34} /></span><span>{hello()}{typeof name === 'string' && name.trim() ? `, ${name.trim().split(/\s+/)[0]}` : ''}</span></h1>
-            <button className="avatar-wrap avatar-btn" aria-label="You: profile and settings" onClick={() => go('/you')}><Avatar size={52} /></button>
+            <h1 className="greet">{hello()}{typeof name === 'string' && name.trim() ? `, ${name.trim().split(/\s+/)[0]}` : ''}</h1>
+            <button className="avatar-wrap avatar-btn" aria-label="You: profile and settings" onClick={() => go('/you')}><Avatar size={44} /></button>
           </div>
-          <div>
+          <div className="main-col">
             <div className="verse-hero">
-              <div className="kicker">A verse for today · {d.label}</div>
               {ok === false ? <p className="muted" style={{ margin: '30px 0' }}>Today's verse is getting a quick double-check. Back shortly.</p> :
                 <blockquote>“{d.quote.replace(/.$/, '')}.”</blockquote>}
+              <p className="cite">A verse for today, {d.label}</p>
               <button className="listen" onClick={listen} aria-pressed={playing}>
                 <Icon n="play" /><span>{playing ? 'Pause' : 'Listen'} <span className="muted">· 0:{String(secs ?? 5).padStart(2, '0')}</span></span>
                 <span className="wave" aria-hidden="true">{BARS.map((h, i) => <i key={i} style={{ height: `${h * 3.5}%` }} />)}</span>
               </button>
             </div>
             <div className="checkin">
-              <div className="kicker" id="ci">Check in</div>
+              <h2 id="ci">How are you today?</h2>
               <div className="dial bezel" role="radiogroup" aria-labelledby="ci" aria-describedby="ci-hint" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
                 <span id="ci-hint" className="sr-only">Arrow keys move through all {N} words. On touch, slide along the line for more.</span>
-                <svg className="hz-desk" viewBox="0 0 400 150" preserveAspectRatio="none" aria-hidden="true">
-                  <path d="M0 62 Q200 -10 400 62" fill="none" stroke="url(#hz)" strokeWidth="2" />
-                </svg>
-                <svg className="hz" viewBox="0 0 390 40" preserveAspectRatio="none" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="hz" x1="0" x2="1"><stop offset="0" stopColor="#E9B9AE" stopOpacity=".25" /><stop offset=".5" stopColor="#FFE6D2" /><stop offset="1" stopColor="#E9B9AE" stopOpacity=".25" /></linearGradient>
-                    <filter id="hzg" x="-10%" y="-200%" width="120%" height="500%"><feGaussianBlur stdDeviation="3" /></filter>
-                  </defs>
-                  <path d="M0 36 Q195 -24 390 36" fill="none" stroke="url(#hz)" strokeWidth="4" filter="url(#hzg)" opacity=".8" />
-                  <path d="M0 36 Q195 -24 390 36" fill="none" stroke="url(#hz)" strokeWidth="1.3" />
-                </svg>
-                {mood !== null && slots.includes(mood) && <span className="knob" style={at(DIAL[slots.indexOf(mood)].x, DIAL[slots.indexOf(mood)].knob, DIAL[slots.indexOf(mood)].dk)} />}
+                <span className="limb" aria-hidden="true" />
+                {mood !== null && slots.includes(mood) && <span className="knob" style={at(DIAL[slots.indexOf(mood)].x, DIAL[slots.indexOf(mood)].knob)} />}
                 {slots.map((i, k) => (
                   <button key={`${k}-${i}`} className="bezel-word" role="radio" aria-checked={mood === i} data-mood={i} onKeyDown={onKey}
                     tabIndex={mood === i || (!slots.includes(mood ?? -1) && k === 0) ? 0 : -1}
-                    style={at(DIAL[k].x, DIAL[k].label, DIAL[k].dl)} data-sound="none"
+                    style={at(DIAL[k].x, DIAL[k].label)} data-sound="none"
                     onClick={() => { if (drag.current?.moved) return; play('success'); haptic(12); setMood(i); }}>{MOODS[i]}</button>
                 ))}
                 <span className="bezel-ticks" aria-hidden="true">{MOODS.map((m, i) => <i key={m} className={slots.includes(i) ? 'on' : ''} />)}</span>
@@ -131,9 +118,9 @@ export default function Today() {
               </div>
               <button className="play-btn" onClick={goRead}><Icon n="play" />Read</button>
             </div>
-            <button className="glass resume quiz-week" style={{ textAlign: 'left' }} onClick={() => go(`/connect/play?quiz=${QUIZ_OF_THE_WEEK}`)}><div style={{ flex: 1 }}><div className="t1">{QUIZ_CARD[QUIZ_OF_THE_WEEK]} <span>· {QUIZZES[QUIZ_OF_THE_WEEK].minutes} min</span></div><div className="t2">Quiz of the week · solo or with friends</div></div><Icon n="arrow" size={22} /></button>
+            <button className="resume plain" style={{ textAlign: 'left' }} onClick={() => go(`/connect/play?quiz=${QUIZ_OF_THE_WEEK}`)}><div style={{ flex: 1 }}><div className="t1">{QUIZ_CARD[QUIZ_OF_THE_WEEK]} <span>· {QUIZZES[QUIZ_OF_THE_WEEK].minutes} min</span></div><div className="t2">Quiz of the week · solo or with friends</div></div><Icon n="arrow" size={22} /></button>
             <div className="side-cards">
-              <button className="glass resume" style={{ textAlign: 'left' }} onClick={() => go('/connect/play')}><div style={{ flex: 1 }}><div style={{ font: '600 20px var(--font-body)' }}>Game night, one phone</div><div style={{ color: 'rgba(250,248,255,.7)' }}>Add names, pass it round</div></div><Icon n="arrow" size={26} /></button>
+              <button className="resume plain" style={{ textAlign: 'left' }} onClick={() => go('/connect/play')}><div style={{ flex: 1 }}><div className="t1">Game night, one phone</div><div className="t2">Add names, pass it round</div></div><Icon n="arrow" size={22} /></button>
             </div>
           </div>
         </div>

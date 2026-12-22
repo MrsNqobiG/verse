@@ -10,7 +10,7 @@ export default function TopActions({ search = true, bell = true, avatar = true }
   return <div className="top-actions">
     {search && <button className="icon-btn" aria-label="Search Verse" onClick={() => go('/search')}><Icon n="search" /></button>}
     {bell && <button className="icon-btn bell" aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'} onClick={() => go('/notifications')}><Icon n="bell" />{unread > 0 && <span className="dot" aria-hidden="true" />}</button>}
-    {avatar && <button className="avatar-btn" aria-label="You: profile and settings" onClick={() => go('/you')}><Avatar size={52} /></button>}
+    {avatar && <button className="avatar-btn" aria-label="You: profile and settings" onClick={() => go('/you')}><Avatar size={40} /></button>}
   </div>;
 }
 
