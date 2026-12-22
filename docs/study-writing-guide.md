@@ -21,11 +21,19 @@ Hand-written notes in `src/lib/study/passages.ts` add the rest. Luke 19 and Gene
 4. **Meanwhile.** Check that the chapter's range in `SET` (world.ts) is right.
    - Where scholars disagree, widen the range and say so in the note.
    - New rulers or events go in `LANES`, with years and a one-line note.
-5. **Inside the story (Human lens).** One perspective per person, plus the family or crowd where it helps.
-   - `textSays`: what the text records, in plain words. No feelings that aren't on the page.
-   - `imagine`: two or three short paragraphs on what it might have done to them, mentally, emotionally and socially. Write it as a possibility ("Picture…", "Maybe…", "might have"), never as fact.
-   - `otherWay`: a second honest reading where one exists.
+5. **Empathy.** Stories live in `src/lib/study/empathy/`. Genesis 27 is the worked example. The people in the Bible were human beings, so stand in the room with each of them, not only the hero: the one who was tricked, the one who did it, the one who found out last.
+   For each person:
+   - `told`: what the text records, in plain words, each with its verses. No feelings that aren't on the page.
+   - `shaped`: what had already happened to them that might be behind this (their parents, a promise, a loss, an old favourite). Verses again.
+   - `imagine`: what it might have felt like, mentally, emotionally and socially. Always a possibility ("Picture…", "Maybe…", "might have"), never a fact.
+   - `otherWay`: a second honest reading, where there is one.
+   - `cost`: what it cost them afterwards, from the text.
+
+   Then `chain`: how one choice led to the next, over years if the text follows it that far. End on a question that is hard to answer quickly.
+   - Check the popular version against the chapter. Genesis 3 never says Eve deceived Adam: he was "with her" (3:6).
    - Never put words in God's mouth, and never decide who was right.
+   - A quotation must match the KJV exactly. `empathy.test.ts` checks every quote and reference against `kjv-cited.json` (rebuild it with `npm run data:empathy`).
+   - If a story has violence or abuse in it, add the chapter to `headsup.ts`.
 6. **Family.** Add anyone named in the chapter who is missing from `PEOPLE`.
    - Add only relationships the text states, and give each person a reference.
    - Give common names an `only` list of chapters, so "Judas" in Matthew 26 isn't read as Jesus' brother.
@@ -47,5 +55,5 @@ Wherever a lens has nothing yet, the app shows an honest empty state. Never pad.
 
 - Every block carries a `sources` line naming what a reviewer must check.
 - Everything starts as `draft`, and drafts show a visible badge.
-- Content is only marked `live` after expert review (PIPE-001, PIPE-003): theology for the text and customs, and psychology as well for Inside the story.
+- Content is only marked `live` after expert review (PIPE-001, PIPE-003): theology for the text and customs, and psychology as well for Empathy.
 - Production builds must leave drafts out.

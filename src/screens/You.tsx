@@ -113,6 +113,7 @@ export default function You() {
     a.click(); URL.revokeObjectURL(url); notify('Your data is downloading. All yours, as it should be.');
   };
   const erase = async () => {
+    stopVoice();
     if (user) {
       try { await deleteCloudAccount(); }
       catch (e) {

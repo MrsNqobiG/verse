@@ -112,36 +112,36 @@
     "note": "Feeling choice"
   },
   "STU-010": {
-    "s": "partial",
-    "note": "Study session with Before / Through / After steps"
+    "s": "built",
+    "note": "/study/session: 5, 15, 30 minutes or Deep Dive, Before to Through to After"
   },
   "STU-011": {
-    "s": "partial",
-    "note": "Bible in a year, Proverbs a day, book ranges via build-your-own. Topical, chronological and theme-lens plans need sourced data (STU-060)"
+    "s": "built",
+    "note": "Book by book, time order (Theographic dates, CC BY-SA 4.0), Bible in a Year, Proverbs a day, 89 theme plans (STU-060)"
   },
   "STU-030": {
     "s": "partial",
-    "note": "Before step shows the timeline note"
+    "note": "Era, who, when and why before the text, read or listen; book facts from Tyndale; world timeline. The era lines are in-house drafts (PIPE-001)"
   },
   "STU-031": {
     "s": "partial",
-    "note": "Focus verse, tap word to Language lens; no sections or digest pauses yet"
+    "note": "Short sections by BSB heading, digest pauses, But God cards on miracles, one lens per session. Tapping a person goes through the lenses, not from the word itself"
   },
   "STU-032": {
     "s": "partial",
-    "note": "Journal with share choices: private, partner, Circle, anonymous"
+    "note": "Private note, nine guided journals, line-by-line prayer; share one entry by hand through the phone. No voice notes (COST_FLAG) or drawing; no direct post to a Circle yet"
   },
   "STU-033": {
     "s": "partial",
-    "note": "Progress dots; steps skippable"
+    "note": "Every step skippable, progress dots, resumes where it stopped. No background audio during a session yet"
   },
   "STU-040": {
-    "s": "partial",
-    "note": "Text first"
+    "s": "built",
+    "note": "The passage comes first in Study and in every session; lenses sit under it"
   },
   "STU-041": {
     "s": "partial",
-    "note": "History lens: points, culture and customs, Meanwhile in the world for every dated chapter (draft)"
+    "note": "Book facts, Meanwhile in the world, five credited public domain commentators, places per chapter with a sketch map, culture notes where written (drafts). Josephus, the Church Fathers and Eusebius not loaded"
   },
   "STU-042": {
     "s": "partial",
@@ -149,31 +149,31 @@
   },
   "STU-043": {
     "s": "overridden",
-    "note": "Replaced by imagined perspectives (Decisions, 18 Dec): \"Inside the story\" tab"
+    "note": "Now the Empathy lens (Decisions, 22 Dec): 16 stories told from every side, with what the text says kept apart from what is imagined. Draft until theology and psychology review"
   },
   "STU-044": {
     "s": "partial",
-    "note": "Timeline bar with 6 eras; spec lists 9 (Patriarchs to Early Church)"
+    "note": "Nine eras; tap one for what else was happening. Genesis 1 to 11, Job and 1 Chronicles 1 to 9 honestly say nobody knows. Era lines and the world timeline are drafts (PIPE-001)"
   },
   "STU-070": {
     "s": "overridden",
-    "note": "Step In journal not built; Human lens uses imagined perspectives (Decisions, 18 Dec)"
+    "note": "Empathy keeps two zones, 'The text says' and 'Imagined', plus a page of the person's own (Decisions, 22 Dec). 'In their sandals' journal asks the open questions"
   },
   "STU-063": {
-    "s": "partial",
-    "note": "No symbols tab, per Decisions 18 Dec"
+    "s": "built",
+    "note": "Symbols (water, bread, light, numbers) list where they appear and nothing more"
   },
   "STU-090": {
-    "s": "partial",
-    "note": "Year, 6 months, 3 months, 30 days, Proverbs a day; split by KJV word counts; 3 months and 30 days labelled big picture read-through. Books via build-your-own; topic plans wait for sourced theme data"
+    "s": "built",
+    "note": "Year, 6 months, 3 months, 30 days, books, time order and 89 themes. Speed plans labelled big picture"
   },
   "STU-103": {
     "s": "partial",
-    "note": "Psalms in a month challenge. Mark in 30 days needs verse-range readings; Lent, Advent, shared plans, Circle goals and Year in the Word not built"
+    "note": "Mark in 30 days, Psalms in a month, Lent, Advent; plans shared and copied by link; Your Year in the Word. Circle goals need Firestore"
   },
   "STU-013": {
-    "s": "partial",
-    "note": "Family tab (family tree for people named in a chapter); full Character Study not built"
+    "s": "built",
+    "note": "381 people (Theographic, CC BY-SA 4.0): story in order, key chapters, family, compare two. LEGAL_REVIEW: share-alike on the reshaped file"
   },
   "GAM-100": {
     "s": "partial",
@@ -233,11 +233,11 @@
   },
   "STU-091": {
     "s": "partial",
-    "note": "Goal (Bible, OT, NT, book range), minutes a day, days off, name; reorder with up/down (tap alternative to drag); pause. No format mix (read/listen) yet"
+    "note": "Goal, minutes, days off, read, listen or take turns, name; reorder with buttons; pause. Swapping one reading for another isn't built"
   },
   "STU-092": {
     "s": "partial",
-    "note": "Estimates from KJV words per chapter (scripts/word-counts.mjs) at a chosen pace (160/215/270 wpm). No per-version counts, Bible Brain audio durations or measured pace yet"
+    "note": "KJV word counts at a chosen pace, or the person's own measured pace if they switch it on (kept on the phone). No per-version counts or audio durations"
   },
   "STU-097": {
     "s": "built",
@@ -273,7 +273,7 @@
   },
   "STU-100": {
     "s": "partial",
-    "note": "Partners (2) and Circles (up to 12) by invite link, live text chat. No study feed or group goals yet"
+    "note": "Partners (2) and Circles (up to 12) by invite link, live text chat. The study feed and group goals need Firestore work"
   },
   "STU-104": {
     "s": "partial",
@@ -815,9 +815,217 @@
     "s": "partial",
     "note": "Browser speech recognition in lib/hearing.ts, shared by the Bible mic and voice control; device text to speech"
   },
-  "STU-105": {
+  "STU-007": {
+    "s": "built",
+    "note": "Maps: the person groups, joins and marks the key verse first; only then can they compare their links with OpenBible.info. Unbacked links read 'your idea, so explain it', never wrong"
+  },
+  "STU-124": {
+    "s": "built",
+    "note": "Rest is a logged activity and counts"
+  },
+  "STU-061": {
+    "s": "built",
+    "note": "7 to 90 days or any number, Bible or time order; a theme can be pointed out inside any other plan; threads (STU-046)"
+  },
+  "STU-018": {
+    "s": "not built",
+    "note": "Needs a shared Firestore session, new rules and the user's yes to deploy them. Raised as a follow-up"
+  },
+  "STU-046": {
+    "s": "built",
+    "note": "Connections lens: 'Follow this thread as a plan'. A map's verses can become a plan too"
+  },
+  "STU-073": {
+    "s": "built",
+    "note": "Four steps, no timer"
+  },
+  "STU-082": {
     "s": "partial",
-    "note": "Public view is country totals only, never a person's minutes. Focus sessions send their minutes once the study branch merges (event verse-study-done)"
+    "note": "Physics, chemistry, biology and by the numbers, 11 cards. Drafts until a science reviewer signs off"
+  },
+  "STU-075": {
+    "s": "built",
+    "note": "To anyone; a letter can be sealed for a year"
+  },
+  "STU-105": {
+    "s": "built",
+    "note": "No personal leaderboards and no streaks to lose: days are counted and rest days count. Finished focus rounds add minutes to country totals only, for people with a player card who leave that switch on; a person's own minutes are never shown"
+  },
+  "STU-078": {
+    "s": "built",
+    "note": "What you heard, what challenged you, what you will do"
+  },
+  "STU-076": {
+    "s": "partial",
+    "note": "16 feelings matched to a person and passage. Mapping is a draft until reviewed; it doesn't read the Today check-in yet"
+  },
+  "STU-121": {
+    "s": "built",
+    "note": "/study/gentle: psalm read aloud, short comfort, one verse, or a rest day"
+  },
+  "STU-002": {
+    "s": "partial",
+    "note": "Every level gets grouping, comparing, connecting and judging questions; lower levels ask them about simpler things. The questions are in-house drafts (PIPE-001)"
+  },
+  "STU-012": {
+    "s": "built",
+    "note": "5,319 topics from Nave's Topical Bible (public domain, BibleData CC BY 4.0), searchable, every reference a link"
+  },
+  "STU-123": {
+    "s": "built",
+    "note": "Five long days in a week plus two heavy check-ins brings one gentle line. Worked out on the phone"
+  },
+  "STU-110": {
+    "s": "partial",
+    "note": "Five levels, with one per book if wanted, change the questions, lenses and default length. The questions are in-house drafts (PIPE-001)"
+  },
+  "STU-081": {
+    "s": "built",
+    "note": "Framing line on the page; a test keeps out the wording the spec bans"
+  },
+  "STU-116": {
+    "s": "partial",
+    "note": "Session plan from the passage's own sections, questions to pick, the leader's own log, timings, shared as text. Questions are in-house"
+  },
+  "STU-022": {
+    "s": "partial",
+    "note": "Group, join with a reason, mark the key verse, six icons, buttons for every move, an outline in words with read aloud. No voice control for making a map"
+  },
+  "STU-079": {
+    "s": "partial",
+    "note": "Eleven series, including nine people, a day in their life and shared experiences. Prompts are drafts. No group journals (needs Firestore) or drawing"
+  },
+  "STU-080": {
+    "s": "partial",
+    "note": "Flip cards in sessions, at most weekly, each fact with a named source. Facts wait for a reviewer with a science background (STU-083)"
+  },
+  "STU-005": {
+    "s": "built",
+    "note": "5 minute sessions, one section at a time with a digest pause after each; lessons are 3 to 5 minutes"
+  },
+  "STU-113": {
+    "s": "built",
+    "note": "Suggests a skill that hasn't been used for a while"
+  },
+  "STU-071": {
+    "s": "built",
+    "note": "/study/journals"
+  },
+  "STU-001": {
+    "s": "built",
+    "note": "Study's lessons, sessions, cards and maps follow Dr Justin Sung's methods; credited on /study/method with a line saying the app isn't endorsed. Nothing of it is in Games"
+  },
+  "STU-016": {
+    "s": "built",
+    "note": "Growing gaps; three right offers a join with a question the person writes (cards other readers link come first); three misses offers a deeper look or letting go; after 60 reviews in a week, suggests reading instead"
+  },
+  "STU-101": {
+    "s": "built",
+    "note": "The log says what was done: connections, questions, cards and minutes together"
+  },
+  "STU-112": {
+    "s": "built",
+    "note": "Two questions a week on /study/growth"
+  },
+  "STU-004": {
+    "s": "partial",
+    "note": "'What to do with what' maps each kind of material to a tool: verses to cards, stories to use, themes to maps. Parallel passages go to Compare. In-house wording, draft (PIPE-001)"
+  },
+  "STU-114": {
+    "s": "built",
+    "note": "Verses known, connections, maps, books and sessions"
+  },
+  "STU-107": {
+    "s": "not built",
+    "note": "Live sessions need Firestore presence. Raised as a follow-up"
+  },
+  "STU-020": {
+    "s": "built",
+    "note": "Two passages at /study/compare, two people at /study/people. The person writes what's alike and different first"
+  },
+  "STU-019": {
+    "s": "partial",
+    "note": "TXT, Markdown, HTML, Word and pasted text, read on the phone and never uploaded. Written references plus exact and close KJV quotes, all candidates shown; list, compare, share, or make a plan. PDF and photo OCR not built: paste the words instead"
+  },
+  "STU-017": {
+    "s": "partial",
+    "note": "Listen-first notes with a silent prompt every 5 or 10 minutes; references typed become links. Live Shazam waits for BIB-036"
+  },
+  "STU-120": {
+    "s": "built",
+    "note": "No line in Study mentions a broken streak or a missed day as failure"
+  },
+  "STU-006": {
+    "s": "partial",
+    "note": "Seven short lessons at /study/method. In-house wording, draft until reviewed (PIPE-001)"
+  },
+  "STU-115": {
+    "s": "partial",
+    "note": "/study/kids: eight stories read aloud with one question and a feeling, for a grown-up and child on one phone. No child account or pictures. LEGAL_REVIEW"
+  },
+  "STU-047": {
+    "s": "built",
+    "note": "The app states no position. Readings of a passage appear only as named, dated commentators, with a note that all five are European and Protestant"
+  },
+  "STU-077": {
+    "s": "built",
+    "note": "Three small things with Psalm 103"
+  },
+  "STU-021": {
+    "s": "built",
+    "note": "Question log with why and how questions first; add from any session step; share the open ones with a group"
+  },
+  "STU-003": {
+    "s": "built",
+    "note": "Guided session at /study/session: preview, read in sections, digest, lens, map, review"
+  },
+  "STU-074": {
+    "s": "partial",
+    "note": "Built, with a helpline finder. Wording is a draft until a pastor and a psychologist have read it (PIPE-001)"
+  },
+  "STU-060": {
+    "s": "built",
+    "note": "Each passage is labelled: the word is here, named in the text, or in the index. Every plan has a 'How this plan was built' note"
+  },
+  "STU-085": {
+    "s": "built",
+    "note": "Thirty days of impossible, on the But God page"
+  },
+  "STU-062": {
+    "s": "built",
+    "note": "89 themes in the catalogue"
+  },
+  "STU-008": {
+    "s": "built",
+    "note": "No AI companion anywhere in Study. Everything is data, templates or the person's own words"
+  },
+  "STU-102": {
+    "s": "not built",
+    "note": "Needs Firestore, new rules and the user's yes to deploy them. Raised as a follow-up"
+  },
+  "STU-015": {
+    "s": "partial",
+    "note": "Purpose, author, date and setting for all 66 books (Tyndale Open Study Notes, CC BY-SA 4.0); layout from the BSB's own headings. Who each book was written to has no field of its own yet. LEGAL_REVIEW: share-alike"
+  },
+  "STU-083": {
+    "s": "partial",
+    "note": "None of the excluded arguments are used, checked by test. The science review itself hasn't happened"
+  },
+  "STU-111": {
+    "s": "partial",
+    "note": "Four skills suggested in order from the log; none is locked. Practice isn't sorted by genre yet"
+  },
+  "STU-072": {
+    "s": "built",
+    "note": "One box under each line of the passage"
+  },
+  "STU-122": {
+    "s": "partial",
+    "note": "Heads-ups on a list of hard chapters, off with one switch. The list is a draft that needs a reviewer"
+  },
+  "STU-084": {
+    "s": "partial",
+    "note": "One safe experiment, 'Will it float?', with a grown-up. LEGAL_REVIEW: safety wording"
   },
   "ARC-012": {
     "s": "partial",

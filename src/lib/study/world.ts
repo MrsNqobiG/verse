@@ -119,6 +119,11 @@ export function meanwhileFor(book: string, chapter: number): Meanwhile | { none:
   const s = [...SET].reverse().find(([b, c1, c2]) => b === book && chapter >= c1 && chapter <= c2);
   if (!s) return { none: UNDATED[book] ?? 'No date has been set for this chapter yet.' };
   const [, , , from, to, note] = s;
+  const gospel = ['Matthew', 'Mark', 'Luke', 'John'].includes(book) && from === 27;
+  return worldAt(from, to, note ?? (gospel ? SAME : `Set roughly ${from === to ? yr(from) : `${yr(from)} to ${yr(to)}`}.`));
+}
+/** The same picture for any stretch of years (the eras in STU-044 use it). */
+export function worldAt(from: number, to: number, note: string): Meanwhile {
   const pad = Math.max(25, Math.round((to - from) * 0.6));
   const window: [number, number] = [from - pad, to + pad];
   const lanes = LANES.map((l) => ({ ...l, bands: l.bands.filter((b) => b.to > window[0] && b.from < window[1]) })).filter((l) => l.bands.length);
@@ -127,8 +132,7 @@ export function meanwhileFor(book: string, chapter: number): Meanwhile | { none:
   const anchors = ANCHORS.filter(([y]) => y < from - 10 || y > to + 10)
     .sort((a, b) => Math.abs(a[0] - mid) - Math.abs(b[0] - mid)).slice(0, 4).sort((a, b) => a[0] - b[0])
     .map(([y, t]) => ({ years: round(y - mid), text: `${t} in ${yr(y)}.` }));
-  const gospel = ['Matthew', 'Mark', 'Luke', 'John'].includes(book) && from === 27;
-  return { here: [from, to], window, lanes, anchors, note: note ?? (gospel ? SAME : `Set roughly ${from === to ? yr(from) : `${yr(from)} to ${yr(to)}`}.`) };
+  return { here: [from, to], window, lanes, anchors, note };
 }
 
 export const pct = (year: number, [a, b]: [number, number]) => Math.max(0, Math.min(100, ((year - a) / (b - a)) * 100));
