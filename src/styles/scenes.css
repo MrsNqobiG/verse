@@ -130,8 +130,15 @@ body { background: var(--st-space); }
 .map-card { position: relative; margin: 0 0 18px; }
 .map-card h2 { font: 500 calc(25px * var(--type-scale))/1.2 var(--font-display); color: #fff; text-wrap: balance; }
 .map-card .live p { margin: 6px 0 0; font: 400 var(--fs-md)/1.45 var(--font-body); color: var(--ink-soft); }
-/* Earth at night, by the people awake on it. NASA Earth Observatory / NOAA NGDC (credited in You, About). */
-.map-img { width: min(80vw, 330px); aspect-ratio: 1; margin: 14px auto -46px; border-radius: 50%; background: #000 url(/img/earth-night.webp) center / cover; box-shadow: -14px 6px 60px -8px rgba(255,214,170,.34), 0 0 90px rgba(90,110,220,.3); }
+/* The Earth, lit where people are asking for prayer. Behind it, the still photo for browsers without WebGL. */
+.earth { position: relative; width: min(94vw, 390px); aspect-ratio: 1; margin: -4px auto -52px; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.earth:active { cursor: grabbing; }
+.earth canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s ease-out; }
+.earth[data-on=true] canvas { opacity: 1; }
+.earth[data-flat=true]::before { content: ""; position: absolute; inset: 7%; border-radius: 50%; background: #000 url(/img/earth-night.webp) center / cover; box-shadow: 0 0 90px rgba(90,110,220,.3); }
+.earth[data-flat=true] canvas { display: none; }
+.lot-from { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font: 600 var(--fs-sm)/1.3 var(--font-brand); color: var(--st-champagne); }
+.lot-from i { width: 10px; height: 10px; border-radius: 50%; background: #FFF3DC; box-shadow: 0 0 6px 2px rgba(255,206,140,.9), 0 0 22px 8px rgba(247,160,90,.45); }
 .cast { position: relative; width: 100%; min-height: 56px; padding: 0 20px; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--st-pill); color: #fff; box-shadow: var(--st-pill-glow); font: 600 var(--fs-md)/1.2 var(--font-brand); }
 .cast.ghost { background: rgba(5,10,26,.45); border: 1px solid rgba(230,232,255,.28); box-shadow: none; }
 .con-nation { display: flex; gap: 14px; align-items: center; width: 100%; padding: 12px 0; color: var(--ink-soft); text-align: left; font: 400 var(--fs-sm)/1.45 var(--font-body); }

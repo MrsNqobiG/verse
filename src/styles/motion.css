@@ -1,0 +1,70 @@
+/* How things move (ACC-016). Three speeds: a tap answers in 120ms, a part settles in 260ms, a screen in 380ms.
+   One curve in, one out. Everything here is inside no-preference, so reduced motion gets none of it. */
+:root { --ease-out: cubic-bezier(.2,.8,.2,1); --ease-in: cubic-bezier(.4,0,1,1); --ease-spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067, 1.099 24.4%, 1.108 26%, 1.1 30.1%, 1.037 38.5%, 1.004 47.1%, .994 55%, 1); }
+::view-transition { pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The bar, the desktop rail and the page's own marker keep their place while the screen moves. */
+  .dock { view-transition-name: dock; }
+  .rail { view-transition-name: rail; }
+  .cosmos { view-transition-name: cosmos; }
+  .toaster { view-transition-name: toaster; }
+  .con-nav button[aria-current=page]::after, .content-tabs [aria-selected=true]::after { view-transition-name: marker; }
+  .hdr3 h1 { view-transition-name: title; width: fit-content; }
+  .hdr3 .right { view-transition-name: actions; }
+  ::view-transition-group(*) { animation-duration: 380ms; animation-timing-function: var(--ease-out); }
+  ::view-transition-group(dock), ::view-transition-group(rail), ::view-transition-group(toaster) { z-index: 5; }
+  ::view-transition-group(cosmos) { z-index: -1; }
+  ::view-transition-old(dock), ::view-transition-old(rail) { display: none; }
+  ::view-transition-new(dock), ::view-transition-new(rail) { animation: none; }
+  ::view-transition-old(cosmos) { animation: 520ms linear both vt-out; }
+  ::view-transition-new(cosmos) { animation: 520ms linear both vt-in; }
+  ::view-transition-old(title), ::view-transition-new(title) { width: auto; height: 100%; }
+
+  /* The old screen leaves quickly, the new one follows it in: they never sit on top of each other. */
+  ::view-transition-old(root) { animation: 130ms var(--ease-in) both vt-out; }
+  ::view-transition-new(root) { animation: 340ms var(--ease-out) 60ms both vt-in; }
+  [data-move=right]::view-transition-old(root) { animation-name: vt-out-left; }
+  [data-move=right]::view-transition-new(root) { animation-name: vt-in-right; }
+  [data-move=left]::view-transition-old(root) { animation-name: vt-out-right; }
+  [data-move=left]::view-transition-new(root) { animation-name: vt-in-left; }
+  [data-move=forward]::view-transition-old(root) { animation-name: vt-sink; }
+  [data-move=forward]::view-transition-new(root) { animation-name: vt-rise; }
+  [data-move=back]::view-transition-old(root) { animation-name: vt-drop; }
+  [data-move=back]::view-transition-new(root) { animation-name: vt-surface; }
+  @keyframes vt-out { to { opacity: 0; } }
+  @keyframes vt-in { from { opacity: 0; } }
+  @keyframes vt-out-left { to { opacity: 0; transform: translateX(-18px); } }
+  @keyframes vt-in-right { from { opacity: 0; transform: translateX(34px); } }
+  @keyframes vt-out-right { to { opacity: 0; transform: translateX(18px); } }
+  @keyframes vt-in-left { from { opacity: 0; transform: translateX(-34px); } }
+  @keyframes vt-sink { to { opacity: 0; transform: scale(.985); } }
+  @keyframes vt-rise { from { opacity: 0; transform: translateY(30px); } }
+  @keyframes vt-drop { to { opacity: 0; transform: translateY(24px); } }
+  @keyframes vt-surface { from { opacity: 0; transform: scale(.985); } }
+
+  /* Taps answer at once, and let go with a little spring. */
+  :is(button, .btn, .row, .chip, .icon-btn, a.tab):not(:disabled) { transition: transform 420ms var(--ease-spring), background-color 200ms, border-color 200ms, color 200ms, box-shadow 260ms, opacity 200ms; }
+  :is(.btn, .btn-sunset, .btn-ghost, .cast, .chip, .chip2, .icon-btn, .ibtn, .round, .prayed, .reply, .pod-row, .vid, .film, .con-links button):not(:disabled):active { transform: scale(.955); transition-duration: 90ms; }
+  .tab svg { transition: transform 460ms var(--ease-spring); }
+  .tab[aria-current=page] svg { transform: translateY(-2px) scale(1.08); }
+  .tab:active svg { transform: scale(.86); transition-duration: 90ms; }
+
+  /* Lists arrive once, top to bottom, and only the part you can see: from the ninth on they are simply there. */
+  .wall .req, .pod-list > *, .staff-row, .notice { animation: settle 420ms var(--ease-out) both; animation-delay: calc(var(--n, 0) * 42ms); }
+  :is(.wall .req, .pod-list > *, .staff-row, .notice):nth-child(2) { --n: 1; } :is(.wall .req, .pod-list > *, .staff-row, .notice):nth-child(3) { --n: 2; }
+  :is(.wall .req, .pod-list > *, .staff-row, .notice):nth-child(4) { --n: 3; } :is(.wall .req, .pod-list > *, .staff-row, .notice):nth-child(5) { --n: 4; }
+  :is(.wall .req, .pod-list > *, .staff-row, .notice):nth-child(6) { --n: 5; } :is(.wall .req, .pod-list > *, .staff-row, .notice):nth-child(7) { --n: 6; }
+  :is(.wall .req, .pod-list > *, .staff-row, .notice):nth-child(n+9) { animation: none; }
+  @keyframes settle { from { opacity: 0; transform: translateY(14px); } }
+
+  /* The request brought to you rises out of the Earth once it has turned to face you. */
+  .lot { animation: lot-in 620ms var(--ease-out) both; }
+  .lot > * { animation: settle 460ms var(--ease-out) both; }
+  .lot > :nth-child(1) { animation-delay: 140ms; } .lot > :nth-child(2) { animation-delay: 210ms; } .lot > :nth-child(3) { animation-delay: 280ms; } .lot > :nth-child(n+4) { animation-delay: 340ms; }
+  @keyframes lot-in { from { opacity: 0; transform: translate(-50%, 46px) scale(.94); } }
+  .cast[data-busy=true] svg { animation: toss 520ms ease-in-out infinite; }
+  @keyframes toss { 30% { transform: translateY(-5px) rotate(-14deg); } 70% { transform: translateY(1px) rotate(12deg); } }
+  .prayed[aria-pressed=true] svg { animation: amen 640ms var(--ease-spring); }
+  @keyframes amen { 0% { transform: scale(.6); } }
+}
