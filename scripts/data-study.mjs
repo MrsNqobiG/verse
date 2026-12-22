@@ -54,7 +54,7 @@ const save = (n, d) => { fs.writeFileSync(path.join(out, n), JSON.stringify(d));
 /** "EXO 6:16-20; JOS 21:4,10; NUM 17" → [from, to] pairs. */
 function naveRefs(entry) {
   const res = [];
-  for (const line of entry.split('\n')) for (const m of line.matchAll(/\b([1-3]?[A-Z]{2,3}) (\d[\d:,\-; ]*)/g)) {
+  for (const line of entry.split('\n')) for (const m of line.matchAll(/\b([1-3]?[A-Z]{2,3}) (\d(?:[\d:,\-; ](?![A-Z]))*)/g)) {
     const b = USFM.indexOf(m[1]); if (b < 0) continue;
     let ch = 0;
     for (const semi of m[2].split(';')) for (const [i, raw] of semi.split(',').entries()) {

@@ -43,6 +43,13 @@
 .file-pick { position: relative; cursor: pointer; }
 .file-pick:focus-within { outline: 3px solid var(--accent-primary); outline-offset: 2px; }
 
+.st .srcs, .st .but-god .srcs { font: 400 13px/1.5 var(--font-body); color: var(--text-secondary); }
+.st .note-card { display: block; }
+.st .note-card .link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
+.st legend.field-label, .st .stack > .field-label { margin-bottom: 8px; padding: 0; }
+.pass-two .btn-row, .two .card .btn-row { flex-wrap: wrap; }
+.pass-two .chip { padding-inline: 10px; font-size: 14px; white-space: normal; text-align: left; max-width: 100%; }
+
 /* session */
 .session { min-height: calc(100dvh - 180px); }
 .ses-top { display: flex; align-items: center; gap: 12px; }

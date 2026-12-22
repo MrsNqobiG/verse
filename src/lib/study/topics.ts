@@ -25,7 +25,8 @@ export function topicLines(entry: string): Line[] {
     const depth = Math.min(2, Math.floor((/^ */.exec(raw)?.[0].length ?? 0) / 5));
     const line = raw.replace(/^\s*-?\s*/, '').trim(), refs: Line['refs'] = [];
     const see = /^See\s+([A-Z][A-Z' ()-]{2,})/.exec(line)?.[1].trim();
-    const text = line.replace(/\b([1-3]?[A-Z]{2,3}) (\d[\d:,\-; ]*)/g, (all, code: string, list: string) => {
+    // The list stops before a digit that starts the next book: "JOS 21:4; 1CH 6:2" is Joshua, then 1 Chronicles.
+    const text = line.replace(/\b([1-3]?[A-Z]{2,3}) (\d(?:[\d:,\-; ](?![A-Z]))*)/g, (all, code: string, list: string) => {
       const book = NAME.get(code); if (!book) return all;
       let ch = '';
       for (const semi of list.split(';')) semi.split(',').forEach((r, i) => {

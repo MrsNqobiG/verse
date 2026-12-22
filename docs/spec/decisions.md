@@ -90,3 +90,15 @@ Newest first. Each one names the spec IDs it changes.
 - Podcasts: a Cloudflare Worker is fine ("coolio"). It fetches only feeds found through Apple's directory by id, never an arbitrary address. Which shows appear is Apple's Christianity chart for the person's country, plus Apple's search. LEGAL_REVIEW: Apple's terms for directory data.
 - Watch: verified Church Finder streams "and YouTube videos that are already on Youtube", chosen by staff.
 
+
+## 22 Dec 2026: Inside the story becomes Empathy (STU-043, STU-070)
+- The user: "I think the humanity section should be the empathy section." The lens is now called Empathy everywhere in the app.
+- The user asked for depth: how Isaac must have felt, deceived by his son and his wife; how Esau felt, betrayed by his brother and his mother; what influenced Rebekah and what it cost; Adam and Eve after the serpent; and "so many Bible stories we can think about as like just human beings."
+- So each story is told from every side. For each person: what the text says, what had shaped them, what it might have felt like, another way to see it, and what it cost. Then how one choice led to the next, and a page for the reader's own thoughts.
+- What the text says and what is imagined always sit in separate, labelled places. This replaces the 18 Dec "Inside the story" tab. All stories stay drafts until theology and psychology review (PIPE-001, PIPE-003).
+
+## 22 Dec 2026: Study build choices (made while building, open to the user's change)
+- Study notes, journals, cards, maps and logs live on the phone, and in the person's own backup if they turned it on. Nothing in Study is posted anywhere.
+- Group study, the study feed and live study rooms (STU-018, STU-102, STU-107) are left out, because they need new Firestore rules and the user's yes to deploy them.
+- Skills are suggested in order but never locked (STU-111), and there are no streaks to lose: days are counted, and rest days count (STU-105, STU-124).
+- LEGAL_REVIEW: `people.json` and `books.json` are adapted from CC BY-SA 4.0 works (Theographic, Tyndale Open Study Notes), so those two files carry the same licence.
