@@ -1,3 +1,5 @@
+import { forgetTranslations } from './offlineBible';
+import { forgetChapters } from './scripture/provider';
 // POPIA: everything optional starts OFF (s.11 consent, s.10 minimality). Data stays on this device unless the person turns sync on.
 export type Consents = { sync: boolean; crashReports: boolean; reminders: boolean; personalised: boolean; chat: boolean; community: boolean };
 export const CONSENT_DEFAULTS: Consents = { sync: false, crashReports: false, reminders: false, personalised: false, chat: false, community: false };
@@ -22,7 +24,8 @@ export function exportData(): string {
 
 /** Erase everything Verse stored on this device (POPIA s.24 deletion). Offline Bible text is kept unless `all`. */
 export function eraseData(all = true) {
-  for (const k of keys()) if (all || !k.startsWith(PREFIX + 'bible:')) localStorage.removeItem(k);
+  for (const k of keys()) if (all || !(k.startsWith(PREFIX + 'bible:') || k.startsWith(PREFIX + 'offline:'))) localStorage.removeItem(k);
+  if (all) { void forgetTranslations(); void forgetChapters(); }
 }
 
 /** Rough size of what's stored, for the privacy page. */

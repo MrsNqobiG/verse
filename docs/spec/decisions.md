@@ -128,6 +128,12 @@ Newest first. Each one names the spec IDs it changes.
 - Skills are suggested in order but never locked (STU-111), and there are no streaks to lose: days are counted, and rest days count (STU-105, STU-124).
 - LEGAL_REVIEW: `people.json` and `books.json` are adapted from CC BY-SA 4.0 works (Theographic, Tyndale Open Study Notes), so those two files carry the same licence.
 
+## 22 Dec 2026: Compare is verse by verse and chapter by chapter (BIB-020 to BIB-023)
+- The user: "Bible Hub has the verse by verse comparison that I want us to model after", with its cross references and "anything from Bible Hub that will help us", adapted to our look and purpose, not copied. "Blue Letter Bible is the chapter by chapter. Don't say side by side, say chapter by chapter, like a normal Bible app."
+- Verse by verse: each verse has one page with every version by full name, the verses around it, cross references with their words written out, the same event elsewhere, the original words and its themes. The layout idea is Bible Hub's. The texts and data are ours, from the open sources named on the page.
+- Chapter by chapter, confirmed by the user on 23 Dec 2026 ("Yes, version tabs"): on a phone, the whole chapter in one version, with the compared versions one tap away at the same place, instead of BIB-022's two columns. Screens of 1024px and wider still show the chapters next to each other, lined up by verse (BIB-023).
+- The app never says "side by side" for comparing versions.
+
 ## 23 Dec 2026: Study build choices for studying together (made while building, open to the user's change)
 - This replaces two lines from 22 Dec: "Nothing in Study is posted anywhere", and the one leaving out group study, the feed and live rooms. Studying alone still sends nothing. A person can now share one thing at a time, by hand, after seeing and editing exactly what goes (STU-032, STU-102).
 - It uses the Partners and Circles people already have, so it is 18 and up and by invite link only, like the chat. No matching and no under-18s (STU-106, decided 18 Dec).
