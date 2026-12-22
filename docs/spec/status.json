@@ -89,7 +89,7 @@
   },
   "BIB-035": {
     "s": "partial",
-    "note": "Book and chapter browse"
+    "note": "Book and chapter browse. Book, chapter and version pickers open from the bottom"
   },
   "TOD-001": {
     "s": "partial",
@@ -213,7 +213,7 @@
   },
   "CON-004": {
     "s": "built",
-    "note": "Cast Lots on the shared wall and the private list, weighted to the fewest prayers, skips own and already-prayed requests; Proverbs 16:33 on first use"
+    "note": "Cast Lots on the shared wall and the private list, weighted to the fewest prayers, skips own and already-prayed requests; Proverbs 16:33 on first use. The Earth turns to the request's country and its light flares before the request appears"
   },
   "CON-005": {
     "s": "built",
@@ -806,5 +806,13 @@
   "MED-030": {
     "s": "partial",
     "note": "Apple's Christianity chart for your country, Apple search, follows on this device, episodes from each show's feed through the verse-feeds Worker (workers/feeds), audio straight from the publisher. Queue, share and chapters not built. The Worker was deployed on 21 Dec 2026; the live site needs a build with VITE_FEEDS_URL to use it"
+  },
+  "BIB-033": {
+    "s": "partial",
+    "note": "Say a reference in natural speech (number words, run-together numbers, misheard book names) and it opens; other words go to word search. No fuzzy or semantic matching of half-remembered verses yet"
+  },
+  "ARC-008": {
+    "s": "partial",
+    "note": "Browser speech recognition in lib/hearing.ts, shared by the Bible mic and voice control; device text to speech"
   }
 }

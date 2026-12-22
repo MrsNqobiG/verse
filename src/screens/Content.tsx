@@ -5,6 +5,7 @@ import { Icon } from '../components/Icons';
 import TopActions from '../components/TopActions';
 import { Sheet, tap } from '../ui/kit';
 import { usePersist } from '../lib/store';
+import { morph } from '../lib/motion';
 import { useAccount } from '../lib/useAccount';
 import { PAINTINGS, VIDEOS, img, thumb, type Painting } from '../lib/media';
 import { GENRES, SEED, listMedia, matches, type Item } from '../lib/content/catalog';
@@ -26,7 +27,8 @@ type Place = { cc: string; discreet: boolean };
 export default function Content() {
   const go = useNavigate();
   const user = useAccount();
-  const [saved, setTab] = usePersist<Tab>('content-tab', 'FOR YOU');
+  const [saved, keepTab] = usePersist<Tab>('content-tab', 'FOR YOU');
+  const setTab = (t: Tab) => { if (t !== tab) morph(() => keepTab(t), TABS.indexOf(t) > TABS.indexOf(tab) ? 'right' : 'left'); };
   const tab: Tab = TABS.includes(saved) ? saved : 'FOR YOU';
   const [place] = usePersist<Place>('connect-place', { cc: '', discreet: false });
   const [playing, setPlaying] = useState<Playing | null>(null);
@@ -64,7 +66,6 @@ export default function Content() {
         </div>
         <div className="content-grid">
           {show('WATCH') && <article className="hero-card real" style={{ backgroundImage: `url(${thumb(hero)})` }}>
-            <span className="pill">{hero.note.toUpperCase()} · {hero.by.toUpperCase()}</span>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
               <div style={{ flex: 1 }}><h2>{hero.title}</h2><p>Captions on · {hero.by}</p></div>
               <button className="playcirc" aria-label={`Play ${hero.title}`} onClick={() => play({ platform: 'youtube', kind: 'video', id: hero.id }, hero.title, hero.by, filmQueue)}><Icon n="play" size={34} /></button>

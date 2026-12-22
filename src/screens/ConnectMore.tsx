@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, Building2, Church as ChurchIcon, Clock, HandHeart, Handshake, MapPin, Share2 } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Building2, Church as ChurchIcon, Clock, HandHeart, Handshake, MapPin, Share2, Gift, ChartPie, Store, FileText, SearchCheck } from 'lucide-react';
+import { Steps, Tip } from '../ui/Tip';
 import { Head, Row, Seg, notify, TitleBar } from '../ui/kit';
 import { countryName, countriesByName } from '../lib/connect/countries';
 import { AGREEMENT, KIND_LABEL, appProblem, deleteChurch, km, listChurches, listOrgs, myApp, needsMin, regionUnlock, safeLink, saveChurch, sortChurches, withdrawApp, apply,
@@ -24,7 +25,7 @@ export default function ConnectMore() {
     <div className="page-inner">
       <ConnectHeader title="CONNECT" active="More" />
       <div className="stack" style={{ maxWidth: 720 }}>
-        <div className="group">
+        <div className="group tiles">
           <Row icon={ChurchIcon} label="Church Finder" value="Listed, not endorsed" onClick={() => go('/connect/churches')} />
           <Row icon={Clock} label="Prayer Room" value="Take an hour" onClick={() => go('/connect/room')} />
           <Row icon={HandHeart} label="Needs" value="Opening region by region" onClick={() => go('/connect/needs')} />
@@ -32,7 +33,10 @@ export default function ConnectMore() {
         </div>
         <section className="glass set-card">
           <h2 className="set-label">Coming later</h2>
-          <p className="set-hint">Giving to verified needs waits until Verse has a licensed payment provider, so money goes straight to a school, clinic or shop, never through us. State of the Church needs a private counting service first, so nobody can ever be picked out of the numbers. We'd rather wait than guess.</p>
+          <ul className="later-list">
+            <li><Gift size={20} aria-hidden="true" /><span>Giving to verified needs</span><Tip about="giving" text="This waits until Verse has a licensed payment provider, so money goes straight to a school, clinic or shop, never through us." /></li>
+            <li><ChartPie size={20} aria-hidden="true" /><span>State of the Church</span><Tip about="State of the Church" text="This needs a private counting service first, so nobody can ever be picked out of the numbers. We'd rather wait than guess." /></li>
+          </ul>
         </section>
         {/* P-10; CON-052. LEGAL_REVIEW: own-risk wording belongs in the Terms (LEG-033). */}
         <p className="set-hint">Verse never organises in-person meetups or events. Community spaces are used at your own risk, as the Terms explain.</p>
@@ -140,14 +144,9 @@ export function PartnerNetwork() {
   if (form && ready) return <Apply init={form} uid={ready.uid} done={(a) => { setForm(null); if (a) setMine(a); }} />;
   const active = (orgs ?? []).filter((o) => o.status === 'active');
   return <div className="scr"><div className="scr-in">
-    <TitleBar title="Partner Network" lead={back(go)} />
-    <p className="lede">Churches, NPOs and NGOs who check that needs are real before anyone gives a cent.</p>
-    <ul className="plain-list">
-      <li>Apply with your registration details (in South Africa, your NPO or PBO number) and references.</li>
-      <li>Accept the partner agreement: code of conduct, safeguarding and looking after people's data.</li>
-      <li>The Verse team checks you, then you get the Verified Partner badge.</li>
-      <li>Founding Partners who join before Needs opens help decide where it opens first.</li>
-    </ul>
+    <TitleBar title="Partner Network" info="Churches, NPOs and NGOs who check that needs are real before anyone gives a cent. Founding Partners who join before Needs opens help decide where it opens first." lead={back(go)} />
+    <Steps label="How joining works" items={[[FileText, 'Apply'], [Handshake, 'Accept the agreement'], [SearchCheck, 'We check you'], [BadgeCheck, 'Verified Partner']]} />
+    <p className="set-hint">You'll need your registration details (in South Africa, your NPO or PBO number) and references. The agreement covers conduct, safeguarding and looking after people's data.</p>
     {!ready ? <CommunityGate c={c} what="the Partner Network" /> : <>
       {mine === undefined ? <p className="hint" role="status">Loading…</p> : mine ? <section className="glass set-card stack">
         <b>{mine.name}</b>
@@ -224,7 +223,7 @@ export function Needs() {
   const where = [place.region, countryName(place.cc)].filter(Boolean).join(', ');
   return <div className="scr"><div className="scr-in">
     <TitleBar title="Needs" lead={back(go)} />
-    <p className="lede">Real needs, checked by a local church or non-profit, met by paying the school, clinic or shop directly. Never cash to anyone.</p>
+    <Steps label="How Needs works" items={[[ChurchIcon, 'A church checks it\'s real'], [Store, 'The school, clinic or shop is paid'], [HandHeart, 'Need met. Never cash']]} />
     {!ready ? <CommunityGate c={c} what="Needs" /> : !u ? <p className="hint" role="status">Loading…</p> : <>
       <section className="glass set-card stack" aria-live="polite">
         <b><MapPin size={16} aria-hidden="true" /> {!place.cc || place.discreet ? 'Where are you?' : u.open ? `Needs can open in ${where}` : `Needs is coming to ${where || 'your area'}`}</b>

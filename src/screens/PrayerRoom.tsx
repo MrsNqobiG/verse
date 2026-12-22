@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { Tip } from '../ui/Tip';
 import { usePersist } from '../lib/store';
 import { play } from '../lib/sound';
 import { notify, TitleBar } from '../ui/kit';
@@ -34,10 +35,10 @@ export default function PrayerRoom() {
     } catch { notify(OFFLINE); } finally { setBusy(''); }
   };
   return <div className="scr"><div className="scr-in">
-    <TitleBar title="Prayer Room" lead={<button className="ibtn" aria-label="Back" onClick={() => go('/connect')}><ArrowLeft size={20} /></button>} />
-    <p className="lede">Take an hour. Somebody in another time zone has the next one. Between us, the room is never empty.</p>
+    <TitleBar title="Prayer Room" info="Take an hour. Somebody in another time zone has the next one. Between us, the room is never empty." lead={<button className="ibtn" aria-label="Back" onClick={() => go('/connect')}><ArrowLeft size={20} /></button>} />
     {!ready ? <CommunityGate c={c} what="the Prayer Room" /> : counts === null ? <p className="hint" role="status">Loading…</p> : <>
-      <p className="hint">{empty ? `${empty} of the next 24 hours ${empty === 1 ? 'has' : 'have'} nobody yet.` : 'Every hour of the next day is covered. Join anyway, the more the merrier.'} Times are in your time zone. Only counts are shown, never names.</p>
+      <div className="day-lights" role="img" aria-label={`${ids.length - empty} of the next ${ids.length} hours have someone praying.`}>{ids.map((id) => <i key={id} data-on={(counts[id] ?? 0) > 0} data-mine={mine.includes(id)} />)}</div>
+      <div className="day-ends"><span>Now</span><span>{empty ? `${empty} hour${empty === 1 ? '' : 's'} still dark` : 'Every hour is lit'} <Tip about="these hours" text="A lit hour has someone praying in it, and a white one is yours. Times are in your time zone. Only counts are shown, never names." /></span><span>+24 h</span></div>
       <ul className="slot-list">{ids.map((id) => {
         const on = mine.includes(id), n = counts[id] ?? 0, now = slotStart(id) <= Date.now();
         return <li key={id} className={`slot${on ? ' mine' : ''}`}>
