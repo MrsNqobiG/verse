@@ -86,7 +86,7 @@ Newest first. Each one names the spec IDs it changes.
 
 ## 21 Dec 2026: Content sources ([[MED-001]], [[MED-020]], [[MED-030]], [[ARC-005]])
 - Uploads: the user asked for "a free alternative" to paid Firebase Storage (Storage now needs the Blaze plan). The proposal is Cloudinary's free plan behind a Worker that signs uploads. It is not built yet: it needs the user to create the account.
-- Music: "Spotify and Youtube music". Only official embeds, which load when someone taps play. Staff list playlists in Admin > Content; titles come from each platform's oEmbed. Spotify's own Top Christian & Gospel playlist is the only built-in pick.
+- Music: "Spotify and Youtube music". Only official embeds, which load when someone taps play. Staff list playlists in Admin > Content; titles come from each platform's oEmbed. Spotify's own Top Christian & Gospel playlist is the only built-in pick. Replaced on 22 Dec 2026, below: YouTube only.
 - Podcasts: a Cloudflare Worker is fine ("coolio"). It fetches only feeds found through Apple's directory by id, never an arbitrary address. Which shows appear is Apple's Christianity chart for the person's country, plus Apple's search. LEGAL_REVIEW: Apple's terms for directory data.
 - Watch: verified Church Finder streams "and YouTube videos that are already on Youtube", chosen by staff.
 
@@ -100,6 +100,14 @@ Newest first. Each one names the spec IDs it changes.
 - The sky setting in You is now Moving or Still.
 - One header everywhere: the title on the left, actions on the right, text tabs underneath. Violet to blue marks what is chosen; gold marks places and progress. The Bible keeps its paper, and its passage is the title.
 - Study, Bible, Play, Quiz and Partners changed through styles only, so some capital-letter labels written into those screens remain.
+
+## 22 Dec 2026: music and videos play inside the app, on YouTube only ([[MED-001]], [[MED-020]], [[MED-021]])
+- The user: "use youtube". Songs and videos play in full inside the app and nothing of ours sends people out to YouTube. Spotify is gone: its embed plays previews only without a login. Accepted for now: YouTube may show ads. Its own controls, branding and ads are left alone, as its terms require. LEGAL_REVIEW: the line under the player, against the POPIA notice.
+- Starter music is six videos from the artists' own or verified channels (CeCe Winans, Joyous Celebration, Elevation Worship, Soweto Gospel Choir, Lecrae, Fountainview Academy). Each was played in the app's player on 22 Dec 2026. A draft until the team reviews it ([[PIPE-001]]).
+- Staff can add a video or playlist only after it has played in the form, so nobody lists something its owner keeps off other apps.
+- Play, pause, seek and position sit behind one interface, `src/lib/content/player.ts`. Watch and listen parties ([[MED-060]], [[MED-061]]) will use it. They are not built.
+- The `media` rules accept YouTube only. LIVE: not deployed yet, it needs the user's yes. Until then the app simply ignores any Spotify item already listed.
+- Podcasts are unchanged. A verified church's stream that isn't on YouTube still opens on the church's own page.
 
 ## 22 Dec 2026: the Earth turns, things move as one, and the app shows before it tells ([[CON-001]], [[CON-004]], [[ACC-016]], [[BIB-033]], [[BIB-035]])
 - The user: "I want it to like actually rotate", with "pulsating lights" for every place with a prayer request and the brightest for the one brought to you, and "the globe needs to be must more high res". The Prayer Wall Earth is now live: 4096-pixel map, drawn by one small shader with no 3D library. Lights are real open requests, by country only. Cast Lots turns the Earth to the request's country, that light outshines the rest, then the request appears. Phones that can't keep up draw fewer frames first, then fewer pixels.

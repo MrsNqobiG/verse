@@ -9,16 +9,16 @@ import { morph } from '../lib/motion';
 import { useAccount } from '../lib/useAccount';
 import { PAINTINGS, VIDEOS, img, thumb, type Painting } from '../lib/media';
 import { GENRES, SEED, listMedia, matches, type Item } from '../lib/content/catalog';
-import { parseLink, thumbUrl, PLATFORM_NAME, type Embed } from '../lib/content/embeds';
+import { parseLink, thumbUrl, type Embed } from '../lib/content/embeds';
 import { listChurches, safeLink, type Church } from '../lib/connect/network';
 import { countryName } from '../lib/connect/countries';
-import { PlayerSheet, type Playing } from './content/Player';
+import { PlayerSheet, Thumb, type Playing, type Track } from './content/Player';
 import { Podcasts } from './content/Podcasts';
 
 // Mockup set-2/03, filled with real things only (MED-001, MED-020, MED-030):
-// - BibleProject films, and videos and playlists the Verse team lists in Admin. Titles come from the platforms.
+// - BibleProject films, and videos and playlists the Verse team lists in Admin. Titles come from YouTube.
 // - Live services from verified Church Finder listings.
-// - Spotify's own playlists, Apple's podcast chart, and public-domain paintings of the Gospel stories.
+// - Music on the artists' own YouTube channels, Apple's podcast chart, and public-domain paintings of the Gospel stories.
 const TABS = ['FOR YOU', 'WATCH', 'MUSIC', 'PODCASTS', 'ART'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = { 'FOR YOU': 'For you', WATCH: 'Watch', MUSIC: 'Music', PODCASTS: 'Podcasts', ART: 'Art' };
@@ -41,13 +41,15 @@ export default function Content() {
   useEffect(() => { if (user) listChurches(user.uid).then((c) => setChurches(c.filter((x) => x.verified && safeLink(x.stream)))).catch(() => {}); }, [user?.uid]);
 
   const show = (t: Tab) => tab === 'FOR YOU' || tab === t;
-  const play = (embed: Embed, title: string, by: string) => { tap(); setPlaying({ embed, title, by }); };
+  const play = (embed: Embed, title: string, by: string, next?: Track[], music = false) => { tap(); setPlaying({ embed, title, by, next, music }); };
   const look = (p: Painting) => { tap(); setArt(p); };
   const [hero, ...films] = VIDEOS;
   const find = q.trim();
   const videos = useMemo(() => items.filter((i) => i.section === 'watch' && (!find || matches(i, find))), [items, find]);
   const bp = films.filter((v) => !find || matches({ title: v.title, by: v.by, tag: v.note }, find));
   const live = churches.filter((c) => !find || matches({ title: c.name, by: `${c.denom} ${c.city} ${countryName(c.cc)}`, tag: 'church live' }, find));
+  const queue = (l: Item[]): Track[] => l.map((i) => ({ embed: { platform: i.platform, kind: i.kind, id: i.id }, title: i.title, by: i.by }));
+  const filmQueue: Track[] = VIDEOS.map((v) => ({ embed: { platform: 'youtube', kind: 'video', id: v.id }, title: v.title, by: v.by }));
   const music = items.filter((i) => i.section === 'music' && (!genre || i.tag === genre));
   const cc = place.discreet ? '' : place.cc;
 
@@ -64,10 +66,9 @@ export default function Content() {
         </div>
         <div className="content-grid">
           {show('WATCH') && <article className="hero-card real" style={{ backgroundImage: `url(${thumb(hero)})` }}>
-            <span className="pill">{hero.note.toUpperCase()} · {hero.by.toUpperCase()}</span>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16 }}>
               <div style={{ flex: 1 }}><h2>{hero.title}</h2><p>Captions on · {hero.by}</p></div>
-              <button className="playcirc" aria-label={`Play ${hero.title}`} onClick={() => play({ platform: 'youtube', kind: 'video', id: hero.id }, hero.title, hero.by)}><Icon n="play" size={34} /></button>
+              <button className="playcirc" aria-label={`Play ${hero.title}`} onClick={() => play({ platform: 'youtube', kind: 'video', id: hero.id }, hero.title, hero.by, filmQueue)}><Icon n="play" size={34} /></button>
             </div>
           </article>}
 
@@ -87,14 +88,14 @@ export default function Content() {
           </Rail>}
 
           {show('WATCH') && videos.length > 0 && <Rail id="picked" icon={Clapperboard} title="Picked by the Verse team">
-            {videos.map((v) => <button key={v.key} className="film" onClick={() => play(v, v.title, v.by)} aria-label={`Play ${v.title}`}>
+            {videos.map((v) => <button key={v.key} className="film" onClick={() => play(v, v.title, v.by, queue(videos))} aria-label={`Play ${v.title}`}>
               <span className="film-img" style={thumbUrl(v) ? { backgroundImage: `url(${thumbUrl(v)})` } : undefined}><Icon n="play" size={20} /></span>
               <b>{v.title}</b><span>{[v.by, v.tag].filter(Boolean).join(' · ')}</span>
             </button>)}
           </Rail>}
 
           {show('WATCH') && bp.length > 0 && <Rail id="films" icon={Clapperboard} title="More from BibleProject">
-            {bp.map((v) => <button key={v.id} className="film" onClick={() => play({ platform: 'youtube', kind: 'video', id: v.id }, v.title, v.by)} aria-label={`Play ${v.title}`}>
+            {bp.map((v) => <button key={v.id} className="film" onClick={() => play({ platform: 'youtube', kind: 'video', id: v.id }, v.title, v.by, filmQueue)} aria-label={`Play ${v.title}`}>
               <span className="film-img" style={{ backgroundImage: `url(${thumb(v)})` }}><Icon n="play" size={20} /></span>
               <b>{v.title}</b><span>{v.note}</span>
             </button>)}
@@ -106,10 +107,10 @@ export default function Content() {
             {tab === 'MUSIC' && <div className="con-tabs sub" role="group" aria-label="Genre">
               {['', ...GENRES].map((g) => <button key={g || 'all'} className="chip" aria-pressed={genre === g} onClick={() => setGenre(g)}>{g || 'All'}</button>)}
             </div>}
-            {music.length === 0 ? <p className="empty-card">No {genre.toLowerCase()} playlists listed yet.</p>
-              : <div className="pod-list">{(tab === 'MUSIC' ? music : music.slice(0, 3)).map((m) => <button key={m.key} className="pod-row" onClick={() => play(m, m.title, m.by)}>
-                  <span className="pod-ph" aria-hidden="true"><Music2 size={22} /></span>
-                  <span><b>{m.title}</b><span>{[...new Set([m.by, m.tag, PLATFORM_NAME[m.platform]])].filter(Boolean).join(' · ')}</span></span>
+            {music.length === 0 ? <p className="empty-card">No {genre.toLowerCase()} music listed yet.</p>
+              : <div className="pod-list">{(tab === 'MUSIC' ? music : music.slice(0, 3)).map((m) => <button key={m.key} className="pod-row track" onClick={() => play(m, m.title, m.by, queue(music), true)}>
+                  <Thumb embed={m} music />
+                  <span><b>{m.title}</b><span>{[m.by, m.tag].filter(Boolean).join(' · ')}</span></span>
                 </button>)}</div>}
           </section>}
 
@@ -127,10 +128,10 @@ export default function Content() {
             <button className="more-art" onClick={() => setTab('ART')}><Palette size={18} aria-hidden="true" /> All {PAINTINGS.length} paintings</button>
           </div>}
         </div>
-        {tab !== 'PODCASTS' && <p className="credits">Films by BibleProject and the channels named, played in YouTube's player. Music in Spotify's and YouTube's own players. Paintings are public domain, via Wikimedia Commons.</p>}
+        {tab !== 'PODCASTS' && <p className="credits">Films by BibleProject and the channels named, and music from the artists' channels, all played in YouTube's player. Paintings are public domain, via Wikimedia Commons.</p>}
       </div>
 
-      <PlayerSheet playing={playing} onClose={() => setPlaying(null)} />
+      <PlayerSheet playing={playing} onPlay={setPlaying} onClose={() => setPlaying(null)} />
       <Sheet open={!!art} onClose={() => setArt(null)} title={art?.title ?? 'Painting'} icon={Palette} tall>
         {art && <figure className="painting">
           <img src={img(art)} alt={`${art.title}, painted by ${art.artist} in ${art.year}`} />

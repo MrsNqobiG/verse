@@ -1,27 +1,47 @@
-// One player for everything Content plays (MED-001, MED-020). The iframe loads only once someone taps play, so
-// neither platform's player runs, or sets anything, before that.
-// LEGAL_REVIEW: Spotify's embed has no cookie-free mode the way YouTube's privacy-enhanced player does; the line under
-// it says so. Check the wording against the POPIA notice.
-import { ExternalLink, Music2, Clapperboard } from 'lucide-react';
-import { Sheet } from '../../ui/kit';
-import { embedUrl, pageUrl, PLATFORM_NAME, type Embed } from '../../lib/content/embeds';
+// One player for everything Content plays, inside the app (MED-001, MED-020). The iframe, and YouTube's script, load
+// only once someone taps play. LEGAL_REVIEW: YouTube may show ads and set its own storage once a video plays; check
+// the line under the player against the POPIA notice.
+import { useEffect, useRef, useState } from 'react';
+import { Clapperboard, Music2 } from 'lucide-react';
+import { Sheet, tap } from '../../ui/kit';
+import { embedUrl, keyOf, thumbUrl, type Embed } from '../../lib/content/embeds';
+import { attachYouTube, FAULT_TEXT, type PlayFault, type PlayerEvents } from '../../lib/content/player';
 
-export type Playing = { embed: Embed; title: string; by: string };
+export type Track = { embed: Embed; title: string; by: string };
+export type Playing = Track & { music?: boolean; next?: Track[] };
 
-export function PlayerSheet({ playing, onClose }: { playing: Playing | null; onClose: () => void }) {
-  const e = playing?.embed;
-  const spotify = e?.platform === 'spotify';
-  return <Sheet open={!!playing} onClose={onClose} title={playing?.title ?? 'Player'} icon={spotify ? Music2 : Clapperboard} tall={spotify}>
-    {e && playing && <>
-      <div className={spotify ? 'player sp' : 'player'}>
-        <iframe src={embedUrl(e)} title={`${playing.title}, ${PLATFORM_NAME[e.platform]} player`}
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-      </div>
-      <p className="player-by">{[...new Set([playing.by, PLATFORM_NAME[e.platform]])].filter(Boolean).join(' · ')}</p>
-      <p className="player-note">{spotify
-        ? 'Played in Spotify\'s own player, which may set its own cookies. Without a Spotify login you may hear previews only.'
-        : 'Played in YouTube\'s privacy-enhanced player, with captions on where the channel has them.'}</p>
-      <a className="btn-ghost block player-out" href={pageUrl(e)} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />Open in {PLATFORM_NAME[e.platform]}</a>
+/** YouTube's player for one embed. Give it a new `key` to play something else. */
+export function YouTubeFrame({ embed, title, muted, ...on }: { embed: Embed; title: string; muted?: boolean } & PlayerEvents) {
+  const frame = useRef<HTMLIFrameElement>(null), latest = useRef(on);
+  latest.current = on;
+  useEffect(() => frame.current ? attachYouTube(frame.current, {
+    onReady: (p) => latest.current.onReady?.(p), onState: (s) => latest.current.onState?.(s), onFault: (f) => latest.current.onFault?.(f),
+  }) : undefined, []);
+  return <iframe ref={frame} src={embedUrl(embed, { muted, origin: window.location.origin })} title={`${title}, YouTube player`}
+    allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
+}
+
+export function PlayerSheet({ playing, onPlay, onClose }: { playing: Playing | null; onPlay: (t: Playing) => void; onClose: () => void }) {
+  const [fault, setFault] = useState<{ key: string; why: PlayFault } | null>(null);
+  const key = playing ? keyOf(playing.embed) : '';
+  const next = (playing?.next ?? []).filter((t) => keyOf(t.embed) !== key).slice(0, 6);
+  const why = fault?.key === key ? fault.why : null;
+  return <Sheet open={!!playing} onClose={() => { setFault(null); onClose(); }} title={playing?.music ? 'Now playing' : 'Now showing'} icon={playing?.music ? Music2 : Clapperboard} tall={next.length > 0}>
+    {playing && <>
+      <div className="player">{why ? <p className="player-fault" role="alert">{FAULT_TEXT[why]}</p>
+        : <YouTubeFrame key={key} embed={playing.embed} title={playing.title} onFault={(f) => setFault({ key, why: f })} />}</div>
+      <div className="player-now"><h3>{playing.title}</h3>{playing.by && <p>{playing.by}</p>}</div>
+      {next.length > 0 && <section aria-labelledby="up-next">
+        <h4 id="up-next" className="player-next">More to {playing.music ? 'hear' : 'watch'}</h4>
+        <div className="pod-list">{next.map((t) => <button key={keyOf(t.embed)} className="pod-row track" onClick={() => { tap(); onPlay({ ...playing, ...t }); }}>
+          <Thumb embed={t.embed} music={playing.music} /><span><b>{t.title}</b>{t.by && <span>{t.by}</span>}</span></button>)}</div>
+      </section>}
+      <p className="player-note">Played by YouTube, which may show ads. Captions are on where the channel has them.</p>
     </>}
   </Sheet>;
+}
+
+export function Thumb({ embed, music }: { embed: Embed; music?: boolean }) {
+  const url = thumbUrl(embed), Ico = music ? Music2 : Clapperboard;
+  return <span className="track-img" aria-hidden="true" style={url ? { backgroundImage: `url(${url})` } : undefined}>{!url && <Ico size={22} />}</span>;
 }
