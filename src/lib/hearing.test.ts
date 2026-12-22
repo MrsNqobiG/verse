@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hearingLang, hearOnce, startVoice, stopVoice, voiceActive } from './hearing';
+import { hearingLang, hearOnce, MIC_NOTICE, startVoice, stopVoice, voiceActive } from './hearing';
 
 // A stand-in for the browser's recogniser: the test says what it hears.
 class Fake { static all: Fake[] = []; static live = 0; on = false; onresult: any; onerror: any; onend: any; constructor() { Fake.all.push(this); }
@@ -31,7 +31,18 @@ describe('dictation (BIB-033)', () => {
   });
   it('listens in English, in the accent the person has set', () => { expect(hearingLang(['zu-ZA', 'en-GB'])).toBe('en-GB'); expect(hearingLang(['pt-BR'])).toBe('en-ZA'); });
 });
+describe('the microphone notice (POPIA)', () => {
+  const ways: [string, () => unknown][] = [['dictation', () => dictate().stop!()], ['voice control', () => { startVoice({ go: vi.fn(), stopTalking: vi.fn() }); stopVoice(); }]];
+  it.each(ways)('is given once, first time in, by %s', (_, open) => {
+    const kept = new Map<string, string>(), said: string[] = [];
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) });
+    window.addEventListener('verse-note', (e) => said.push((e as CustomEvent<string>).detail));
+    open(); vi.runAllTimers(); open();
+    expect(said).toEqual([MIC_NOTICE]);
+  });
+});
 describe('voice control (ACC-003)', () => {
+  it('really lets go of the microphone when it is switched off', () => { startVoice({ go: vi.fn(), stopTalking: vi.fn() }); expect(Fake.live).toBe(1); stopVoice(); vi.advanceTimersByTime(20_000); expect(Fake.live).toBe(0); expect(voiceActive()).toBe(false); });
   const on = () => { const go = vi.fn(), trouble = vi.fn(), state = vi.fn(); startVoice({ go, onTrouble: trouble, onState: state, stopTalking: vi.fn() }); return { go, trouble, state }; };
   it('switches off and says so when the microphone is blocked, instead of trying for ever', () => {
     const v = on(); last().fail('not-allowed'); vi.advanceTimersByTime(60_000);
