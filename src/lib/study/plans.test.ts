@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BOOKS } from '../bible';
+import { NOTED, notesFor } from './passages';
+import { pct, tickStep, yr } from './world';
 import { KJV_WORDS } from './wordcounts';
 import {
   STANDARD, CHALLENGES, split, daysOf, minutes, words, chaptersOf, dayLabel, schedule, status, catchUp, busyWeek,
   pause, resume, markRead, move, newUserPlan, buildPlan, daysFor, goalItems, endDate, addDays, migrateOld, key, type UserPlan,
-  versesIn, packPlan, unpackPlan, formatOf, measuredPace, started,
+  versesIn, packPlan, unpackPlan, formatOf, measuredPace, started, goalLabel, isRead, firstUnread, fmtMin, toDay, weekday, niceDate,
 } from './plans';
 import { sprint, threadPlan, type Theme } from './themes';
 
@@ -165,4 +167,31 @@ describe('starting and sharing safely', () => {
     const big = [...STANDARD, ...CHALLENGES, ...themes.map((t) => sprint(t, { days: 90, order: 'time' }))];
     for (const p of big) { const code = packPlan(p); expect(code.length, p.title).toBeLessThan(16_000); expect(daysOf(unpackPlan(code)!), p.title).toEqual(daysOf(p)); }
   }, 60_000);
+});
+
+describe('small helpers the screens lean on', () => {
+  it('names a goal', () => {
+    expect(goalLabel({ kind: 'bible' })).toBe('The whole Bible'); expect(goalLabel({ kind: 'nt' })).toBe('The New Testament');
+    expect(goalLabel({ kind: 'books', from: 'Ruth', to: 'Ruth' })).toBe('Ruth'); expect(goalLabel({ kind: 'books', from: 'Ruth', to: 'Esther' })).toBe('Ruth to Esther');
+  });
+  it('knows which day is next', () => {
+    const p = plan('bible-year'), days = daysOf(p), up = { ...newUserPlan(T), read: days[0].map(key) };
+    expect(isRead(days[0])).toBe(false); expect(isRead(days[0], up)).toBe(true); expect(isRead(days[1], up)).toBe(false);
+    expect(firstUnread(days, up)).toBe(1); expect(firstUnread(days, { ...up, read: days.flat().map(key) })).toBeNull();
+  });
+  it('writes times and dates the way people say them', () => {
+    expect([0.4, 25, 90, 120].map(fmtMin)).toEqual(['under a minute', '25 min', '1.5 hours', '2 hours']);
+    expect(toDay(new Date(2027, 0, 4, 23, 59))).toBe(T); expect(weekday(T)).toBe(1);
+    expect(niceDate(T, T)).toBe('today'); expect(niceDate('2027-01-05', T)).toBe('tomorrow'); expect(niceDate('2027-03-09', T)).not.toMatch(/2027/); expect(niceDate('2028-03-09', T)).toMatch(/2028/);
+  });
+  it('places years on the timeline, never off the edge', () => {
+    expect(yr(-586)).toBe('586 BC'); expect(yr(70)).toBe('AD 70'); expect(pct(-50, [-100, 0])).toBe(50); expect(pct(-900, [-100, 0])).toBe(0); expect(pct(900, [-100, 0])).toBe(100);
+    expect(tickStep([0, 40])).toBe(10); expect(tickStep([-4000, 100])).toBe(1000);
+  });
+  it('finds the hand-written notes for a chapter, or none', () => { expect(notesFor(NOTED[0].book, NOTED[0].chapter)?.title).toBe(NOTED[0].title); expect(notesFor('Philemon', 99)).toBeUndefined(); });
+  it('a long plan stays small enough to back up', () => {
+    const themes = JSON.parse(fs.readFileSync('public/data/study/themes.json', 'utf8')) as Theme[];
+    const size = Math.max(...themes.map((t) => JSON.stringify(sprint(t, { days: 90, order: 'time' })).length));
+    expect(size).toBeLessThan(60_000);
+  });
 });
