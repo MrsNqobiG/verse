@@ -7,7 +7,7 @@ import { newSeed } from '../../lib/games/lots';
 import { usePersist } from '../../lib/store';
 import { BOTS, DUELS, duelTitle, isDuel, type BotId, type DuelId } from '../../lib/arena/duel';
 import { findDuel, myDay, myDuels, myRow, settle, standing, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
-import { flag, handleName } from '../../lib/arena/names';
+import { flag, handleName, initials } from '../../lib/arena/names';
 import { DUELS_A_DAY, cupGame, division } from '../../lib/arena/season';
 import { OFFLINE } from '../connect/common';
 import { ArenaGate, CardSettings, useArena } from './useArena';
@@ -105,7 +105,7 @@ function Mine({ uid, card, onOpen }: { uid: string; card: Card; onOpen: (d: Duel
     const st = standing(d, card.pid), r = results[d.id], rival = d.h[1 - d.p.indexOf(card.pid)];
     const text = r ? `${{ win: 'Won', draw: 'Drew', loss: 'Lost' }[r.kind]} ${r.mine}–${r.theirs ?? 0}${r.counted === 'full' ? ' · points tomorrow' : ` · +${r.pts}`}`
       : { play: 'Your turn', waiting: 'Waiting for someone to take it', 'their-turn': 'Their turn', over: 'Finished', forfeit: 'They never showed. Yours', missed: 'Ran out of time', expired: 'Nobody took it' }[st];
-    const inner = <><span className="globe" aria-hidden="true">{rival ? flag(rival.cc) : '✦'}</span><span className="nm"><b>{rival ? handleName(rival) : 'Open duel'}</b><small>{duelTitle(d.game)}</small></span><span className={`st ${r?.kind ?? st}`}>{text}</span></>;
+    const inner = <><span className="globe" aria-hidden="true">{rival ? initials(rival) : '✦'}</span><span className="nm"><b>{rival ? handleName(rival) : 'Open duel'}</b><small>{duelTitle(d.game)}</small></span><span className={`st ${r?.kind ?? st}`}>{text}</span></>;
     return <li key={d.id}>{st === 'play' ? <button onClick={() => onOpen(d)}>{inner}<ChevronRight size={18} aria-hidden="true" /></button> : <div>{inner}</div>}</li>;
   })}</ul></section>;
 }

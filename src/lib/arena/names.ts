@@ -5,6 +5,8 @@ export const FIRST = ['Bold', 'Quiet', 'Swift', 'Merry', 'Steady', 'Golden', 'Hu
 export const LAST = ['Sparrow', 'Lion', 'Lamb', 'Dove', 'Raven', 'Eagle', 'Ant', 'Camel', 'Donkey', 'Fish', 'Olive', 'Cedar', 'Fig', 'Lamp', 'Harp', 'Anchor', 'Shepherd', 'Fox', 'Stork', 'Deer'] as const;
 export type Handle = { a: number; b: number; n: number };
 export const handleName = (h: Handle) => `${FIRST[h.a] ?? FIRST[0]} ${LAST[h.b] ?? LAST[0]} ${h.n}`;
+/** Two letters for the round badge beside an opponent. */
+export const initials = (h: Handle) => handleName(h).split(' ').slice(0, 2).map((w) => w[0]).join('');
 const roll = (max: number) => crypto.getRandomValues(new Uint32Array(1))[0] % max;
 export const newHandle = (): Handle => ({ a: roll(FIRST.length), b: roll(LAST.length), n: 10 + roll(90) });
 /** The flag as an emoji. Windows shows the two letters instead, which still reads. */

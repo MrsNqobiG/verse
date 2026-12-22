@@ -1,23 +1,24 @@
 // Online play and the boards, in Firestore (GAM-001, GAM-008). firestore.rules check every write; this file only asks.
-// COST_FLAG: the free plan allows 50,000 reads and 20,000 writes a day. One counted result is about 6 writes and one
+// COST_FLAG: the free plan allows 50,000 reads and 20,000 writes a day. One counted result is about 6 writes (8 the first time each week) and one
 // board is up to 50 reads (kept for five minutes), so roughly 3,000 results and 1,000 fresh board views a day fit.
 import { cloud } from '../cloud';
 import { token } from '../chat';
 import { newSeed } from '../games/lots';
 import { BANK, keyOf, type DuelId } from './duel';
 import type { Handle } from './names';
-import { AWARD, DAILY_CAP, STUDY_CAP, dayNo, outcome, weekId, weekNo, type Land, type Pts, type StudyLand } from './season';
+import { AWARD, DAILY_CAP, MIN_PLAYERS, STUDY_CAP, dayNo, outcome, weekId, weekNo, type Land, type Pts, type StudyLand } from './season';
 
 const fs = () => Promise.all([cloud(), import('firebase/firestore')]);
 export const DAY = 864e5;
 export type Card = Handle & { pid: string; cc: string; board: boolean; study: boolean };
 export type Shown = Handle & { cc: string };
-export type Duel = { id: string; game: string; v: number; seed: number; p: string[]; h: Shown[]; done: string[]; open: boolean; at: number; joined?: number };
+export type Duel = { id: string; game: string; v: number; seed: number; p: string[]; h: Handle[]; done: string[]; open: boolean; at: number; joined?: number };
 export type Row = { pid: string; h: Shown; cc: string; pts: Pts };
 export type Sheet = { score: number; a: string };
 type Day = { c: number; m: number; s: number };
 
-const shown = (c: Card): Shown => ({ a: c.a, b: c.b, n: c.n, cc: c.cc });
+const named = (c: Card): Handle => ({ a: c.a, b: c.b, n: c.n });
+const shown = (c: Card): Shown => ({ ...named(c), cc: c.cc });
 const ms = (x: unknown) => (x as { toMillis?: () => number } | null)?.toMillis?.() ?? 0;
 const asDuel = (id: string, d: Record<string, unknown>): Duel => ({ ...(d as Omit<Duel, 'id'>), id, at: ms(d.at) || Date.now(), joined: ms(d.joined) || undefined });
 
@@ -88,14 +89,14 @@ export async function findDuel(uid: string, c: Card, game: DuelId): Promise<Duel
       if (!x?.open) return null;
       const n = (day.data() as Day | undefined) ?? { c: 0, m: 0, s: 0 };
       t.set(dayRef, { ...n, m: n.m + 1 });
-      t.update(d.ref, { p: [...x.p, c.pid], h: [...x.h, shown(c)], open: false, joined: f.serverTimestamp() });
-      return asDuel(d.id, { ...x, p: [...x.p, c.pid], h: [...x.h, shown(c)], open: false, joined: null });
+      t.update(d.ref, { p: [...x.p, c.pid], h: [...x.h, named(c)], open: false, joined: f.serverTimestamp() });
+      return asDuel(d.id, { ...x, p: [...x.p, c.pid], h: [...x.h, named(c)], open: false, joined: null });
     }).catch((e) => { if (e?.code === 'permission-denied') return null; throw e; });
     if (got) return { ...got, joined: Date.now() };
   }
   if (mine) return asDuel(mine.id, mine.data());
   const ref = f.doc(f.collection(db, 'duels')), n = await today(uid), b = f.writeBatch(db);
-  const d = { game: g, v: BANK, seed: newSeed(), p: [c.pid], h: [shown(c)], done: [], open: true };
+  const d = { game: g, v: BANK, seed: newSeed(), p: [c.pid], h: [named(c)], done: [], open: true };
   b.set(dayRef, { ...n, m: n.m + 1 });
   b.set(ref, { ...d, at: f.serverTimestamp() });
   await b.commit();
@@ -140,7 +141,7 @@ async function count(uid: string, c: Card, game: string, src: string, pts: numbe
   const week = weekId();
   return f.runTransaction(db, async (t) => {
     const dayRef = f.doc(db, 'arena', uid, 'days', String(dayNo()));
-    const refs = ['all', week].flatMap((s) => [f.doc(db, 'seasons', s, 'rows', c.pid), ...(c.cc ? [f.doc(db, 'seasons', s, 'lands', c.cc)] : [])]);
+    const refs = ['all', week].flatMap((s) => [...(c.cc ? [f.doc(db, 'arena', uid, 'counted', s)] : []), f.doc(db, 'seasons', s, 'rows', c.pid), ...(c.cc ? [f.doc(db, 'seasons', s, 'lands', c.cc)] : [])]);
     const day = ((await t.get(dayRef)).data() as Day | undefined) ?? { c: 0, m: 0, s: 0 };
     const claim = src ? f.doc(db, 'duels', src, 'claims', c.pid) : null;
     if (claim && (await t.get(claim)).exists()) return 'had';
@@ -149,11 +150,12 @@ async function count(uid: string, c: Card, game: string, src: string, pts: numbe
     t.set(dayRef, { ...day, c: day.c + 1 });
     if (claim) t.set(claim, { pts, at: f.serverTimestamp() });
     const add = (p: Pts | undefined) => ({ ...p, all: (p?.all ?? 0) + pts, [game]: (p?.[game] ?? 0) + pts });
-    let hadRow = false;
+    let known = false; // already in the country's player count this season: `counted` comes just before its land
     was.forEach((s, i) => {
       const x = s.data();
-      if (refs[i].parent.id === 'rows') { hadRow = s.exists(); t.set(refs[i], { h: shown(c), cc: c.cc, pts: add(x?.pts), g: game, src, at: f.serverTimestamp() }); }
-      else t.set(refs[i], { pts: add(x?.pts), n: (x?.n ?? 0) + (hadRow && s.exists() ? 0 : 1) });
+      if (refs[i].parent.id === 'counted') { known = s.exists(); if (!known) t.set(refs[i], {}); }
+      else if (refs[i].parent.id === 'rows') t.set(refs[i], { h: shown(c), cc: c.cc, pts: add(x?.pts), g: game, src, at: f.serverTimestamp() });
+      else t.set(refs[i], { pts: add(x?.pts), n: (x?.n ?? 0) + (known && s.exists() ? 0 : 1) });
     });
     return 'counted';
   });
@@ -209,7 +211,7 @@ export const topLands = (season: string, board: string, n = 50) => kept(`l|${sea
 });
 export const studyLands = (season: string) => kept(`s|${season}`, async (): Promise<StudyLand[]> => {
   const [{ db }, f] = await fs();
-  const s = await f.getDocs(f.query(f.collection(db, 'seasons', season, 'study'), f.orderBy('min', 'desc'), f.limit(50)));
+  const s = await f.getDocs(f.query(f.collection(db, 'seasons', season, 'study'), f.where('n', '>=', MIN_PLAYERS), f.limit(250)));
   return s.docs.map((d) => ({ ...(d.data() as Omit<StudyLand, 'cc'>), cc: d.id }));
 });
 /** My own row, and my place counted by Firestore (one read per thousand rows, not one each). */
@@ -229,12 +231,13 @@ export async function exportArena(uid: string) {
   const all = await myRow('all', c.pid, 'all').catch(() => null);
   return { card: c, points: all?.row.pts ?? {}, recentDuels: await myDuels(c).catch(() => []), today: await today(uid) };
 }
-/** Takes the card, the id and every board row. Old duels keep a made-up name that no longer leads to anyone. */
+/** Takes the card, the id and every board row. Old duels keep a made-up name that no longer leads to anyone. Today's
+ *  limits and three empty "already counted" markers stay, or leaving and rejoining would count one person twice. */
 export async function deleteArena(uid: string) {
   const c = await getCard(uid); if (!c) return;
   const [{ db }, f] = await fs();
   await clearRows(uid, c.pid);
-  for (const part of ['days', 'weeks']) for (const s of part === 'weeks' ? (await mySeasons(uid)).slice(1) : Array.from({ length: 60 }, (_, i) => String(dayNo() - 1 - i)))
+  for (const part of ['days', 'weeks', 'counted']) for (const s of part !== 'days' ? (await mySeasons(uid)).slice(1, -1) : Array.from({ length: 60 }, (_, i) => String(dayNo() - 1 - i)))
     await f.deleteDoc(f.doc(db, 'arena', uid, part, s)).catch(() => {});
   const b = f.writeBatch(db);
   b.delete(f.doc(db, 'arena', uid)); b.delete(f.doc(db, 'arenaIds', c.pid));

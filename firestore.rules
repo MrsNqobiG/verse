@@ -526,6 +526,9 @@ service cloud.firestore {
     function counted(k) { return dayIs(k) == dayWas(k) + 1; }
     function handle(h) { return h == {'a': arena().a, 'b': arena().b, 'n': arena().n, 'cc': arena().cc}; }
 
+    // A duel shows a name and never a country: old duels can't all be rewritten if someone hides theirs later (DISC-001).
+    function named(h) { return h == {'a': arena().a, 'b': arena().b, 'n': arena().n}; }
+
     // My player card. Private: it is the only link between an account and its player id.
     match /arena/{uid} {
       function card() {
@@ -554,8 +557,15 @@ service cloud.firestore {
         allow delete: if signedIn() && me() == uid && day != string(dayNo());
       }
       match /weeks/{w} { // "I studied this week", so a country's head count goes up once per person
-        allow get, delete: if signedIn() && me() == uid;
+        allow get: if signedIn() && me() == uid;
         allow create: if signedIn() && me() == uid && w == week() && request.resource.data.keys().size() == 0;
+        // This week's stays, or deleting it would count the same person twice and fake the three-person minimum.
+        allow delete: if signedIn() && me() == uid && w != week();
+      }
+      match /counted/{s} { // "I'm in my country's player count for this season". Stays while the season can still be written.
+        allow get: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == uid && s in ['all', week()] && request.resource.data.keys().size() == 0;
+        allow delete: if signedIn() && me() == uid && !(s in ['all', week()]);
       }
     }
     // Taken player ids. Never readable: it would only say that an id exists.
@@ -575,13 +585,13 @@ service cloud.firestore {
       allow create: if connects() && counted('m')
         && n().keys().hasOnly(['game', 'v', 'seed', 'p', 'h', 'done', 'open', 'at'])
         && n().game in duelGames() && n().v is int && n().seed is int && n().seed >= 0 && n().seed < 4294967296
-        && n().p == [pid()] && n().h.size() == 1 && handle(n().h[0])
+        && n().p == [pid()] && n().h.size() == 1 && named(n().h[0])
         && n().done == [] && n().open == true && n().at == request.time;
       allow update: if joins() || submits();
       function joins() {
         return connects() && counted('m') && o().open == true && changed(['p', 'h', 'open', 'joined'])
           && !(pid() in o().p) && n().p == o().p.concat([pid()])
-          && n().h.size() == 2 && n().h[0] == o().h[0] && handle(n().h[1])
+          && n().h.size() == 2 && n().h[0] == o().h[0] && named(n().h[1])
           && n().open == false && n().joined == request.time && request.time < o().at + duration.value(1, 'd');
       }
       function submits() {
@@ -644,17 +654,20 @@ service cloud.firestore {
       }
       match /lands/{land} {
         function l() { return request.resource.data; }
-        function known() { return exists(/databases/$(database)/documents/seasons/$(s)/rows/$(arena().pid)); }
+        // Not the row: that can be deleted by leaving the board, and coming back would count twice.
+        function mark() { return /databases/$(database)/documents/arena/$(me())/counted/$(s); }
         allow read: if signedIn();
         allow create, update: if signedIn() && free(me()) && arena().board && land != '' && arena().cc == land && s in ['all', week()]
           && l().keys().hasOnly(['pts', 'n']) && fresh() && adds(resource == null ? {} : resource.data.pts, l().pts)
-          && l().n == (resource == null ? 0 : resource.data.n) + (known() && resource != null ? 0 : 1);
+          && l().n == (resource == null ? 0 : resource.data.n) + (exists(mark()) && resource != null ? 0 : 1) && existsAfter(mark());
       }
       // Study minutes by country (STU-105): totals only. Nobody's own minutes are ever public.
       match /study/{land} {
         function t() { return request.resource.data; }
         function wk() { return /databases/$(database)/documents/arena/$(me())/weeks/$(s); }
-        allow read: if signedIn();
+        // Under three people a total could be one person's own minutes, so only that country's players can open it, to add theirs.
+        allow get: if signedIn() && (resource == null || resource.data.n >= 3 || arena().cc == land);
+        allow list: if signedIn() && resource.data.n >= 3;
         allow create, update: if signedIn() && free(me()) && arena().study && land != '' && arena().cc == land && s == week()
           && t().keys().hasOnly(['min', 'n']) && dayIs('s') > dayWas('s')
           && t().min == (resource == null ? 0 : resource.data.min) + dayIs('s') - dayWas('s') && existsAfter(wk())

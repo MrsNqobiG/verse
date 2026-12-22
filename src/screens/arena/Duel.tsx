@@ -8,7 +8,7 @@ import { usePersist } from '../../lib/store';
 import { recordGame } from '../../lib/games/records';
 import { BANK, BOTS, DUELS, ROUNDS, WORTH, botAnswers, duelRound, duelTitle, keyOf, right, scoreOf, type BotId, type DuelId } from '../../lib/arena/duel';
 import { getSheet, sendSheet, settle, standing, watchDuel, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
-import { flag, handleName } from '../../lib/arena/names';
+import { handleName } from '../../lib/arena/names';
 import { notify, tap } from '../../ui/kit';
 import { OFFLINE } from '../connect/common';
 
@@ -108,7 +108,7 @@ function OnlineEnd({ m, answers, onExit, onAgain }: { m: { duel: DuelDoc; uid: s
   const collect = () => { if (asking.current) return; asking.current = true; setStuck(false); settle(m.uid, m.card, d).then(async (r) => { setRes(r); play(r?.kind === 'loss' ? 'tap' : 'achievement'); setRivalSheet((await getSheet(d.id, d.p.find((p) => p !== m.card.pid)!))?.a ?? null); }).catch(() => setStuck(true)).finally(() => { asking.current = false; }); };
   useEffect(() => { if (over) collect(); }, [over]);
   const i = d.p.indexOf(m.card.pid), rival = d.h[1 - i];
-  const name = rival ? `${flag(rival.cc)} ${handleName(rival)}` : 'Someone out there';
+  const name = rival ? handleName(rival) : 'Someone out there';
   return <section className="ar-end" aria-live="polite">
     <p className="kicker">{rival ? `Against ${handleName(rival)}` : 'Your answers are in'}</p>
     <h2 className="ar-big">{res ? HEAD[res.kind] : over ? 'Adding it up…' : `${score} points`}</h2>
