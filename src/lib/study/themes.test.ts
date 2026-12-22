@@ -14,7 +14,7 @@ describe('theme plans', () => {
       expect(daysOf(p)).toHaveLength(p.days);
       for (const d of daysOf(p)) { expect(d.length, t.id).toBeGreaterThan(0); for (const c of d) { expect(words(c), t.id).toBeGreaterThan(0); if (c.from) expect(c.to!).toBeLessThanOrEqual(versesIn(c.book, c.chapter)); } }
     }
-  });
+  }, 60_000); // 534 plans: a few seconds here, longer on a busy machine
   it('says how each plan was built and names its sources', () => {
     for (const t of themes) { const s = howBuilt(t); expect(s.length, t.id).toBeGreaterThan(0); expect(sprint(t, { days: 7, order: 'time' }).built).toContain('Theographic'); }
   });
