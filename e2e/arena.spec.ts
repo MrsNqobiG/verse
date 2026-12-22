@@ -5,7 +5,9 @@ import AxeBuilder from '@axe-core/playwright';
 // boards are covered by rules-tests/arena.rules.test.ts, which runs the app's own client code on the emulator.
 test.use({ viewport: { width: 375, height: 812 } });
 const clean = async (page: Page) => {
-  const bad = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id);
+  // Colours halfway through a fade aren't what anyone reads, so let anything that ends finish first.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+  const bad = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${n.any[0]?.message ?? ''}`).join(' | ')}`);
   expect(bad, 'accessibility').toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'sideways scroll (px)').toBeLessThanOrEqual(1);
 };
