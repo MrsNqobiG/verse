@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Logo } from './Icons';
 import { setDwell, stopSpeaking } from '../lib/a11y';
-import { announceVoice, startVoice, stopVoice, TROUBLE } from '../lib/hearing';
+import { announceVoice, startVoice, stopVoice, TROUBLE, voiceActive } from '../lib/hearing';
 import { usePersist } from '../lib/store';
 import { getSoundPrefs, play, setSoundPrefs } from '../lib/sound';
 import { installSoundWiring } from '../lib/soundWiring';
@@ -22,7 +22,7 @@ export default function Shell() {
   const go = useNavigate();
   const { pathname } = useLocation();
   const [prefs, setPrefs] = usePersist('a11y', { dwell: false, big: false, theme: 'auto' as 'auto' | 'dark' | 'light' | 'sepia' });
-  const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(voiceActive);
   const [sound, setSound] = useState(getSoundPrefs);
   const firstPath = useRef(true);
 
@@ -42,8 +42,10 @@ export default function Shell() {
   useEffect(() => { document.getElementById('main')?.focus({ preventScroll: true }); window.scrollTo(0, 0); }, [pathname]);
 
   useEffect(() => { const on = (e: Event) => setVoiceOn((e as CustomEvent<boolean>).detail); window.addEventListener('verse-voice-state', on); return () => window.removeEventListener('verse-voice-state', on); }, []);
+  // Leaving for a screen without the Voice button switches the microphone off: it is never on with nothing to show it.
+  useEffect(() => () => stopVoice(), []);
   const toggleVoice = () => {
-    if (voiceOn) { stopVoice(); return; }
+    if (voiceActive()) { stopVoice(); return; }
     if (!startVoice({ go, onState: announceVoice, onTrouble: (t) => notify(TROUBLE[t]), stopTalking: stopSpeaking })) notify('Voice control needs a browser with speech recognition (Chrome, Edge, Safari). The mobile app uses the phone\'s own.');
   };
   const themes = ['auto', 'dark', 'light', 'sepia'] as const;

@@ -106,7 +106,7 @@ Newest first. Each one names the spec IDs it changes.
 - Starter music is six videos from the artists' own or verified channels (CeCe Winans, Joyous Celebration, Elevation Worship, Soweto Gospel Choir, Lecrae, Fountainview Academy). Each was played in the app's player on 22 Dec 2026. A draft until the team reviews it ([[PIPE-001]]).
 - Staff can add a video or playlist only after it has played in the form, so nobody lists something its owner keeps off other apps.
 - Play, pause, seek and position sit behind one interface, `src/lib/content/player.ts`. Watch and listen parties ([[MED-060]], [[MED-061]]) will use it. They are not built.
-- The `media` rules accept YouTube only. LIVE: not deployed yet, it needs the user's yes. Until then the app simply ignores any Spotify item already listed.
+- The `media` rules accept YouTube only. LIVE: deployed 22 Dec 2026 with the user's yes. The app ignores any Spotify item listed before that.
 - Podcasts are unchanged. A verified church's stream that isn't on YouTube still opens on the church's own page.
 
 ## 22 Dec 2026: the Earth turns, things move as one, and the app shows before it tells ([[CON-001]], [[CON-004]], [[ACC-016]], [[BIB-033]], [[BIB-035]])
@@ -114,7 +114,7 @@ Newest first. Each one names the spec IDs it changes.
 - Its maps are Solar System Scope's day and night Earth (CC BY 4.0, based on NASA imagery), with Natural Earth coastlines and country positions (public domain). `scripts/build-earth.mjs` rebuilds them. No borders are drawn, because some are disputed. Credits are in You, About.
 - The user: "show, don't tell". Explanations moved behind one ⓘ (`src/ui/Tip.tsx`) that opens on hover, keyboard focus or a tap; steps are pictures (`Steps`). Consent, age, safety and money wording stays in plain sight.
 - The user: "I want the Bible version selection to kind of behave like the chapter selection by popping up at the bottom." Both are matching buttons now and open the same sheet.
-- Speech to text uses the browser's own recogniser (free). `src/lib/spoken.ts` reads how people say verses, `src/lib/hearing.ts` shares the microphone. LEGAL_REVIEW: Chrome and Safari may send the sound to Google or Apple; the app says so on first use and beside Voice control.
+- Speech to text uses the browser's own recogniser (free). `src/lib/spoken.ts` reads how people say verses, `src/lib/hearing.ts` shares the microphone. LEGAL_REVIEW: Chrome and Safari may send the sound to Google or Apple; the app says so on first use and beside Voice control. The notice lives in `hearing.ts`, so every button that opens the microphone gives it, and voice control switches off when you leave the main screens or delete everything.
 - Screens and tabs change with the browser's View Transitions where it has them. Reduced motion gets none of it.
 ## 22 Dec 2026: Inside the story becomes Empathy ([[STU-043]], [[STU-070]])
 - The user: "I think the humanity section should be the empathy section." The lens is now called Empathy everywhere in the app.
