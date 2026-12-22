@@ -35,3 +35,17 @@ vecs.forEach((v, i) => v.forEach((x, k) => { out[i * size + k] = Math.max(-127, 
 writeFileSync('public/data/bible/passages.bin', out);
 writeFileSync('public/data/bible/passages.json', JSON.stringify({ source: 'Section headings: Berean Standard Bible (public domain). Matching: all-MiniLM-L6-v2 (Apache 2.0).', model: MODEL, size, parts: parts.map((p) => [...p.r, p.h]) }));
 console.log(parts.length, 'passages', size, 'numbers each');
+
+// The words of each section too, as stems (the same `stem` the app uses): meaning alone puts "climbed a tree" beside the wrong
+// tree. One list of stems, then for each section how many it holds and which.
+const { stem, tokens } = await import('../src/lib/scripture/fuzzy.ts');
+const { STOP } = await import('../src/lib/scripture/stop.ts');
+const vocab = [], at = new Map(), nums = [];
+for (const p of parts) {
+  const set = [...new Set(tokens(`${p.h} ${p.t}`).filter((w) => !STOP.has(w)).map(stem))];
+  nums.push(set.length); for (const w of set) { if (!at.has(w)) { at.set(w, vocab.length); vocab.push(w); } nums.push(at.get(w)); }
+}
+if (vocab.length > 65535) throw new Error('Too many words for two bytes each.');
+writeFileSync('public/data/bible/passage-words.bin', new Uint8Array(Uint16Array.from(nums).buffer));
+writeFileSync('public/data/bible/passage-words.json', JSON.stringify(vocab));
+console.log(vocab.length, 'stems');

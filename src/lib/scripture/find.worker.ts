@@ -5,7 +5,7 @@ import type { FeatureExtractionPipeline } from '@huggingface/transformers';
 import { readDownloaded } from '../offlineBible';
 import type { VersionId } from '../bible';
 import { Fuzzy, type Doc } from './fuzzy';
-import { rankStories, type Index } from './story';
+import { rankStories, unpackWords, type Index } from './story';
 
 type In = { id: number } & ({ type: 'words'; versions: [VersionId, string][]; said: string; limit: number } | { type: 'story'; question: string; meaning: boolean } | { type: 'model' });
 let words: Promise<Fuzzy> | null = null, holds = '';
@@ -19,8 +19,9 @@ const build = async (versions: [VersionId, string][]) => {
   return f;
 };
 let index: Promise<Index> | null = null;
-const loadIndex = () => (index ??= Promise.all([fetch('/data/bible/passages.json').then((r) => r.json()), fetch('/data/bible/passages.bin').then((r) => r.arrayBuffer())])
-  .then(([d, b]) => ({ ...d, vecs: new Int8Array(b) }) as Index).catch((e) => { index = null; throw e; }));
+const file = (f: string) => fetch(`/data/bible/${f}`).then((r) => { if (!r.ok) throw new Error('missing'); return r; });
+const loadIndex = () => (index ??= Promise.all([file('passages.json').then((r) => r.json()), file('passages.bin').then((r) => r.arrayBuffer()), file('passage-words.json').then((r) => r.json()), file('passage-words.bin').then((r) => r.arrayBuffer())])
+  .then(([d, b, vocab, nums]) => ({ ...d, vecs: new Int8Array(b), ...unpackWords(vocab, new Uint16Array(nums)) }) as Index).catch((e) => { index = null; throw e; }));
 // Loaded only when someone asks for matching by meaning: word search needs none of it. The library's own types for
 // `pipeline` are too wide for TypeScript to spell out; this is the one shape used here.
 type Extractor = (task: 'feature-extraction', name: string, o: object) => Promise<FeatureExtractionPipeline>;

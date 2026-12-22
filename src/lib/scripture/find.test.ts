@@ -3,7 +3,8 @@ import { digits, spokenRefs } from './spoken';
 import { Fuzzy, heardWell, run, stem, type Doc } from './fuzzy';
 import { clock, Sermon, windows } from './sermon';
 import { matchNames, readRefs, subject, themesFrom, themesOf } from './themes';
-import { rankStories, type Index } from './story';
+import { rankStories, unpackWords, type Index } from './story';
+import { existsSync, readFileSync } from 'node:fs';
 import { eventsIn, EVENTS, findEvents, passageLabel, within } from './parallels';
 import { cellFor, chaptersBeside, leftOut } from './align';
 import { cardAlt, cardCredit, fit, verseLink, wrap } from './card';
@@ -103,5 +104,23 @@ describe('themes of a verse (BIB-020, BIB-032)', () => {
     expect(themesOf(open, { book: 'John', chapter: 3, verse: 17 })).toEqual(['love']);
     expect(themesOf(open, { book: 'Tobit', chapter: 1, verse: 1 })).toEqual([]);
     expect(themesOf(open, { book: 'John', chapter: 3 })).toEqual([]);
+  });
+});
+
+describe('stories by their words (BIB-034)', () => {
+  it('unpacks each section and weighs rare words above common ones', () => {
+    const { words, rare } = unpackWords(['tree', 'climb', 'said'], Uint16Array.from([2, 0, 2, 0, 1, 2, 2, 1, 2]));
+    expect(words.map((s) => [...s])).toEqual([['tree', 'said'], [], ['said'], ['climb', 'said']]);
+    expect(rare.get('tree')!).toBeGreaterThan(rare.get('said')!);
+  });
+  it('finds Zacchaeus in the shipped index from the words alone', () => {
+    const at = 'public/data/bible/'; expect(existsSync(`${at}passage-words.bin`)).toBe(true);
+    const raw = readFileSync(`${at}passage-words.bin`), d = JSON.parse(readFileSync(`${at}passages.json`, 'utf8'));
+    const w = unpackWords(JSON.parse(readFileSync(`${at}passage-words.json`, 'utf8')), new Uint16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)));
+    expect(w.words).toHaveLength(d.parts.length);
+    const ix = { ...d, vecs: new Int8Array(0), ...w } as Index;
+    expect(rankStories(ix, 'Zacchaeus', null)[0]).toMatchObject({ code: 'LUK', chapter: 19 });
+    // Someone climbs in 1 Samuel 14 too, so words alone only bring it into the list; meaning puts it first (e2e/bible.spec.ts).
+    expect(rankStories(ix, 'the guy who climbed a tree to see Jesus', null).map((f) => `${f.code} ${f.chapter}`)).toContain('LUK 19');
   });
 });
