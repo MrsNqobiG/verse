@@ -49,8 +49,7 @@ export default function Focus() {
   };
 
   if (!run) return <div className="scr"><div className="scr-in">
-    <TitleBar title="Focus timer" lead={<button className="ibtn" aria-label="Back" onClick={() => go(-1)}><ArrowLeft size={20} /></button>} />
-    <p className="hint">Phone face down, Bible open. Verse holds its own pop-ups until your break.</p>
+    <TitleBar title="Focus timer" info="Phone face down, Bible open. Verse holds its own pop-ups until your break." lead={<button className="ibtn" aria-label="Back" onClick={() => go(-1)}><ArrowLeft size={20} /></button>} />
     <div className="stack">
       <Seg label="Kind of session" value={mode} onChange={setMode} options={[{ id: 'one', label: 'One round' }, { id: 'deep', label: 'Deep Study Day' }]} />
       <fieldset><legend className="field-label">Focus minutes</legend><div className="chip-row">{[10, 15, 25, 45, 50].map((m) =>

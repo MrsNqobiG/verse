@@ -89,7 +89,7 @@
   },
   "BIB-035": {
     "s": "partial",
-    "note": "Book and chapter browse"
+    "note": "Book and chapter browse. Book, chapter and version pickers open from the bottom"
   },
   "TOD-001": {
     "s": "partial",
@@ -213,7 +213,7 @@
   },
   "CON-004": {
     "s": "built",
-    "note": "Cast Lots on the shared wall and the private list, weighted to the fewest prayers, skips own and already-prayed requests; Proverbs 16:33 on first use"
+    "note": "Cast Lots on the shared wall and the private list, weighted to the fewest prayers, skips own and already-prayed requests; Proverbs 16:33 on first use. The Earth turns to the request's country and its light flares before the request appears"
   },
   "CON-005": {
     "s": "built",
@@ -789,11 +789,11 @@
   },
   "MED-020": {
     "s": "partial",
-    "note": "Spotify and YouTube official embeds, loaded only on tap; Spotify may play previews without a login, and the player says so. Sync for parties is not built"
+    "note": "YouTube's official player inside the app, loaded only on tap, with play, pause, seek and position behind one interface (src/lib/content/player.ts). Spotify was dropped on 22 Dec 2026. Sync for parties is not built"
   },
   "MED-021": {
     "s": "partial",
-    "note": "Playlists by genre (the spec's list), chosen by staff in Admin > Content, plus Spotify's own Top Christian & Gospel. Charts, new this week, moods and artist pages are not built. Picks stay a draft until the team reviews them (PIPE-001)"
+    "note": "Playlists by genre (the spec's list), chosen by staff in Admin > Content, plus six starter videos from the artists' own channels. Staff picks must play in the form before they can be added. Charts, new this week, moods and artist pages are not built. Picks stay a draft until the team reviews them (PIPE-001)"
   },
   "MED-022": {
     "s": "not built",
@@ -805,10 +805,18 @@
   },
   "MED-030": {
     "s": "partial",
-    "note": "Apple's Christianity chart for your country, Apple search, follows on this device, episodes from each show's feed through the verse-feeds Worker (workers/feeds), audio straight from the publisher. Queue, share and chapters not built. The Worker is not deployed yet, so episodes open in Apple Podcasts until it is"
+    "note": "Apple's Christianity chart for your country, Apple search, follows on this device, episodes from each show's feed through the verse-feeds Worker (workers/feeds), audio straight from the publisher. Queue, share and chapters not built. The Worker was deployed on 21 Dec 2026; the live site needs a build with VITE_FEEDS_URL to use it"
+  },
+  "BIB-033": {
+    "s": "partial",
+    "note": "Say a reference in natural speech (number words, run-together numbers, misheard book names) and it opens; other words go to word search. No fuzzy or semantic matching of half-remembered verses yet"
+  },
+  "ARC-008": {
+    "s": "partial",
+    "note": "Browser speech recognition in lib/hearing.ts, shared by the Bible mic and voice control; device text to speech"
   },
   "STU-105": {
     "s": "partial",
-    "note": "Public view is country totals only, never a person's minutes. Focus sessions still have to send their minutes (event verse-study-done)"
+    "note": "Public view is country totals only, never a person's minutes. Focus sessions send their minutes once the study branch merges (event verse-study-done)"
   }
 }

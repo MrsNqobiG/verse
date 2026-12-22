@@ -349,7 +349,6 @@ button.row:active:not(:disabled) { background: rgba(250,248,255,.06); }
 .playpg .feat-note { font: 400 2.5cqw/1 var(--font-body); color: rgba(220,216,236,.62); }
 .games2.quizzes { margin-top: 0; }
 @media (max-width: 1023px) { .playpg .games2.quizzes .glass, .playpg .games2.quizzes .glass:first-child, .playpg .games2.quizzes .glass:last-child { background-image: var(--art); } }
-.today .quiz-week { margin-top: 12px; width: 100%; }
 .dl-bar { height: 4px; border-radius: 4px; background: rgba(250,248,255,.14); overflow: hidden; margin: -4px 0 8px; }
 .dl-bar i { display: block; height: 100%; background: linear-gradient(90deg, #E9B9AE, #FFE6D2); transform-origin: left; transition: transform .2s ease-out; }
 .listen-bar .heart { background: linear-gradient(135deg, #F7C08A, #E9B9AE); color: #2A2350; font-variant-numeric: tabular-nums; }
@@ -680,8 +679,6 @@ code.uid { display: block; padding: 10px; border-radius: 10px; background: rgba(
 .bible .v-alt { color: #33405F; }
 .bible .v-alt em { color: #6E6894; }
 /* Chapter Compare columns on a phone (BIB-022): two at a time, swipe for a third or fourth. */
-@media (max-width: 1023px) {
-}
 
 /* Study: every occurrence, manuscript notes, Connections web (STU-014, STU-042, STU-045). Lens background is dark. */
 .occ { display: grid; gap: 10px; margin-top: 6px; }

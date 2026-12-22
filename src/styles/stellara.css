@@ -25,26 +25,21 @@
 :root:not([data-theme=light]):not([data-theme=sepia]) { --bg-canvas: #050A1A; }
 
 /* ---------- The sky shows through: the painted mockup backgrounds step aside ---------- */
-.splash.frame, .today .sky.frame, .study.frame, .playpg.frame, .wall.frame, .hub.frame { background: transparent !important; }
-.splash .art, .today .art, .study > .art, .hub > .art, .playpg > .backdrop, .wall > .backdrop { background-image: none !important; }
-.splash .horizon { display: none; }
-.bg-twilight { background: linear-gradient(180deg, rgba(5,10,26,.10) 0%, rgba(5,10,26,.35) 60%, rgba(5,10,26,.6) 100%); }
-.today .sky { background: linear-gradient(180deg, rgba(5,10,26,0) 0%, rgba(5,10,26,.25) 55%, rgba(5,10,26,.65) 100%) !important; }
+.study.frame, .playpg.frame, .hub.frame { background: transparent !important; }
+.study > .art, .hub > .art, .playpg > .backdrop { background-image: none !important; }
 
 /* ---------- Type ---------- */
-h1, h2, .greet, .verse-hero blockquote, .page-title, .lobby-h, .big-prompt, .charade-word { font-family: var(--font-display); }
-.verse-hero blockquote { font-weight: 400 !important; font-style: italic; letter-spacing: 0 !important; text-shadow: 0 2px 24px rgba(5,10,26,.6); }
-.greet { font-weight: 400 !important; }
-.kicker, .verse-hero .kicker { color: var(--st-champagne) !important; letter-spacing: .22em !important; font-family: var(--font-brand) !important; font-weight: 600 !important; }
+h1, h2, .page-title, .lobby-h, .big-prompt, .charade-word { font-family: var(--font-display); }
+.kicker { color: var(--st-champagne) !important; letter-spacing: .22em !important; font-family: var(--font-brand) !important; font-weight: 600 !important; }
 
 /* ---------- Pills ---------- */
-.btn-sunset, .splash .continue, .lobby-btn.btn-sunset, .playpg .room .btn-sunset, .play-btn, .wall .map-card .cast {
+.btn-sunset, .lobby-btn.btn-sunset, .playpg .room .btn-sunset, .play-btn {
   background: var(--st-pill) !important; color: #fff !important; box-shadow: var(--st-pill-glow) !important; border: 0 !important;
   font-family: var(--font-brand) !important; font-weight: 600 !important; letter-spacing: .01em;
 }
-.btn-sunset:hover, .splash .continue:hover { filter: brightness(1.08); }
+.btn-sunset:hover { filter: brightness(1.08); }
 .btn-sunset:disabled { filter: saturate(.4) brightness(.8); }
-.btn-ghost, .splash .signin { border: 1px solid rgba(230,232,255,.28) !important; border-radius: 999px; background: rgba(5,10,26,.25) !important; color: var(--st-starlight) !important; }
+.btn-ghost { border: 1px solid rgba(230,232,255,.28) !important; border-radius: 999px; background: rgba(5,10,26,.25) !important; color: var(--st-starlight) !important; }
 .chip { border-color: rgba(230,232,255,.18); background: rgba(11,18,44,.4); color: var(--st-starlight); }
 /* On paper the starlight text would vanish. */
 /* Pale peach was made for the night sky; on paper it needs the theme's own ink (4.5:1 text, 3:1 progress ring). */
@@ -64,7 +59,7 @@ h1, h2, .greet, .verse-hero blockquote, .page-title, .lobby-h, .big-prompt, .cha
 }
 
 /* ---------- Dock ---------- */
-.dock { background: rgba(8, 13, 34, .62) !important; border: 1px solid rgba(230,232,255,.14) !important; backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3);
+.dock { background: rgba(8, 13, 34, .86) !important; border: 1px solid rgba(230,232,255,.14) !important; backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3);
   box-shadow: 0 14px 34px rgba(2,5,16,.55), inset 0 1px 0 rgba(230,232,255,.08) !important; }
 .tab[aria-current=page] { color: var(--st-starlight) !important; }
 .tab[aria-current=page] svg { filter: drop-shadow(0 0 8px rgba(122, 77, 159, .9)); }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Flag, HeartHandshake } from 'lucide-react';
+import { Flag, HeartHandshake, MessageCircleHeart, BookHeart, Sparkles } from 'lucide-react';
+import { Steps } from '../ui/Tip';
 import { getChapter } from '../lib/bible';
 import { play } from '../lib/sound';
 import { usePersist } from '../lib/store';
@@ -56,7 +57,7 @@ export default function VerseDrop() {
     <div className="page-inner">
       <ConnectHeader title="CONNECT" active="Verse Drop" />
       <div className="stack" style={{ maxWidth: 720 }}>
-        <p className="set-hint" style={{ fontSize: 16 }}>Say what you're facing. People answer with one verse and a few kind words. No sermons, no essays.</p>
+        <Steps label="How Verse Drop works" items={[[MessageCircleHeart, 'Say what you\'re facing'], [BookHeart, 'Someone drops a verse'], [Sparkles, 'No sermons, no essays']]} />
         {!ready ? <div className="glass req"><CommunityGate c={c} what="Verse Drop" /></div> : <>
           {!ready.profile && <AgeSetup uid={ready.uid} onDone={ready.setProfile} />}
           {ready.canPost && <button className="btn-sunset block" aria-expanded={writing} onClick={() => setWriting(!writing)}>{writing ? 'Never mind' : 'Drop what you\'re facing'}</button>}

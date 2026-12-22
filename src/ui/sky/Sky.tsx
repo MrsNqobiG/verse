@@ -1,63 +1,37 @@
-// The live sky behind the whole app (user direction, 20 Dec 2026: "the aesthetic applies to the entire app",
-// galaxy look, real renders from 21st.dev). A painted nebula poster is always there underneath; the WebGL
-// Milky Way fades in over it when the phone can run it. Reduced motion gets one still frame (ACC-017), and
-// screen readers never meet it.
-import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
+// The night sky behind the whole app (user direction, 20 Dec 2026: Stellara, "the aesthetic applies to the entire app").
+// A star field and our own spiral galaxy (scripts/render-sky.mjs) on Welcome and Today, and one real galaxy for each other
+// part of the app: NASA photographs graded to the same colours (scripts/grade-sky-photos.mjs, credits in You, About).
+// Each is 13 to 50 KB and only loads when its part of the app is opened. Reduced motion, or the switch in You, makes it simply be there (ACC-016).
+// It replaced the WebGL Milky Way on 22 Dec 2026: even on a good graphics card that drew an empty sky, for a whole 3D engine of data.
+import { useLocation } from 'react-router-dom';
 import { usePersist } from '../../lib/store';
 
-/** The sky switch in You > Look and feel: full motion, a still galaxy, or the painted sky only. */
+/** The sky switch in You > Look and feel. Older installs may hold 'reduced', which now means still. */
 export type SkyMotion = 'full' | 'reduced' | 'static';
-export const SKY_MOTIONS: [SkyMotion, string][] = [['full', 'Full'], ['reduced', 'Reduced'], ['static', 'Static']];
+export const SKY_MOTIONS: ['full' | 'static', string][] = [['full', 'Moving'], ['static', 'Still']];
 
-const MilkyWay = lazy(() => import('./MilkyWay'));
-
-/** Stellara palette: starlight core, champagne sparkle, nebula-violet arms, deep space behind. */
-export const SKY = { core: '#E6E8FF', accent: '#F7B267', outer: '#7A4D9F', space: '#050A1A' } as const;
-
-function canRender(): boolean {
-  // Automated browsers (the Playwright checks) only have unstable software GL: they get the painted sky.
-  if (navigator.webdriver) return false;
-  try {
-    const c = document.createElement('canvas');
-    const gl = c.getContext('webgl2');
-    if (!gl || !gl.getExtension('EXT_color_buffer_float')) return false;
-    // Software GL (SwiftShader, llvmpipe) runs the particle simulation on the CPU and freezes the page:
-    // those phones, and ones short on memory, keep the painted nebula.
-    const info = gl.getExtension('WEBGL_debug_renderer_info');
-    const gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-    if (/swiftshader|llvmpipe|software|basic render/i.test(gpu)) return false;
-    const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-    return !(mem && mem < 4);
-  } catch { return false; }
+const SCENES = ['today', 'study', 'content', 'connect', 'bible'];
+/** Where in the sky a screen sits. Pages one level down share a quieter patch of it. */
+export function sceneFor(path: string): string {
+  const [first = '', second] = path.split('/').filter(Boolean);
+  if (!first || first === 'welcome') return 'arrive';
+  return SCENES.includes(first) && !second ? first : 'quiet';
 }
 
-class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? null : this.props.children; }
+/** Which galaxy a part of the app looks out on. */
+export function galaxyFor(path: string): string {
+  const [first = '', second] = path.split('/').filter(Boolean);
+  if (!first || first === 'welcome' || first === 'today') return 'galaxy';
+  if (first === 'connect') return second === 'play' ? 'm106' : 'm83';
+  return first === 'study' ? 'm81' : first === 'content' ? 'ngc1300' : 'sombrero';
 }
-
-const reducedQuery = () => window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 export default function Sky() {
   const [motion] = usePersist<SkyMotion>('sky', 'full');
-  const [capable] = useState(() => typeof window !== 'undefined' && canRender());
-  const [osStill, setStill] = useState(() => !!reducedQuery()?.matches);
-  const ok = capable && motion !== 'static';
-  const still = osStill || motion === 'reduced';
-  useEffect(() => {
-    const q = reducedQuery(); if (!q) return;
-    const on = () => setStill(q.matches);
-    q.addEventListener('change', on); return () => q.removeEventListener('change', on);
-  }, []);
-  return <div className="cosmos" aria-hidden="true">
-    <div className="cosmos-poster" />
-    {ok && <Quiet><Suspense fallback={null}>
-      <div className="cosmos-live">
-        <MilkyWay coreColor={SKY.core} accentColor={SKY.accent} outerColor={SKY.outer} backgroundColor={SKY.space}
-          rotationSpeed={still ? 0 : 0.18} mouseInfluence={!still} still={still} />
-      </div>
-    </Suspense></Quiet>}
+  const { pathname } = useLocation();
+  const scene = sceneFor(pathname), galaxy = galaxyFor(pathname);
+  return <div className="cosmos" aria-hidden="true" data-scene={scene} data-galaxy={galaxy} data-still={motion !== 'full'}>
+    {scene !== 'bible' && <div key={galaxy} className="cosmos-galaxy" style={{ backgroundImage: `url(/img/sky-${galaxy}.webp)` }} />}
     <div className="cosmos-veil" />
   </div>;
 }

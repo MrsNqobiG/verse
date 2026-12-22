@@ -45,8 +45,7 @@ export default function Plans() {
     };
     const books = BOOKS.map(([b]) => b);
     return <div className="scr"><div className="scr-in">
-      <TitleBar title="Build your own" lead={<button className="ibtn" aria-label="Back to plans" onClick={() => setParams({})}><ArrowLeft size={20} /></button>} />
-      <p className="hint">Tell us what and how long. We'll do the maths, chapter by chapter.</p>
+      <TitleBar title="Build your own" info="Tell us what and how long. We'll do the maths, chapter by chapter." lead={<button className="ibtn" aria-label="Back to plans" onClick={() => setParams({})}><ArrowLeft size={20} /></button>} />
       <section className="stack">
         <p className="field-label" id="goal-l">What do you want to read?</p>
         <Seg label="What to read" value={goal.kind} onChange={(k) => setGoal(k === 'books' ? { kind: 'books', from: goal.from ?? 'Genesis', to: goal.to ?? goal.from ?? 'Genesis' } : { kind: k })}
