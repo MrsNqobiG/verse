@@ -86,11 +86,36 @@ Newest first. Each one names the spec IDs it changes.
 
 ## 21 Dec 2026: Content sources ([[MED-001]], [[MED-020]], [[MED-030]], [[ARC-005]])
 - Uploads: the user asked for "a free alternative" to paid Firebase Storage (Storage now needs the Blaze plan). The proposal is Cloudinary's free plan behind a Worker that signs uploads. It is not built yet: it needs the user to create the account.
-- Music: "Spotify and Youtube music". Only official embeds, which load when someone taps play. Staff list playlists in Admin > Content; titles come from each platform's oEmbed. Spotify's own Top Christian & Gospel playlist is the only built-in pick.
+- Music: "Spotify and Youtube music". Only official embeds, which load when someone taps play. Staff list playlists in Admin > Content; titles come from each platform's oEmbed. Spotify's own Top Christian & Gospel playlist is the only built-in pick. Replaced on 22 Dec 2026, below: YouTube only.
 - Podcasts: a Cloudflare Worker is fine ("coolio"). It fetches only feeds found through Apple's directory by id, never an arbitrary address. Which shows appear is Apple's Christianity chart for the person's country, plus Apple's search. LEGAL_REVIEW: Apple's terms for directory data.
 - Watch: verified Church Finder streams "and YouTube videos that are already on Youtube", chosen by staff.
 
 
+## 22 Dec 2026: the whole app gets the Stellara look ([[ACC-016]], [[ACC-018]])
+- The user: "push the ui, ux, graphics, gui, design, visual design and graphic design to perfect mastery of the latest state of the art". Shown Welcome, Today and Connect first, they answered "Yes, roll it out".
+- The live 3D Milky Way (from 21st.dev, chosen earlier by the user) is gone, and three.js with it. It drew an almost empty sky even on a good graphics card. In its place: a galaxy and star field we render ourselves (`scripts/render-sky.mjs`).
+- The user: "more galaxy photos with the same colour composition as our current one". Each part of the app looks out on a real galaxy, recoloured to match ours (`scripts/grade-sky-photos.mjs`): Study has Messier 81, Content NGC 1300, Connect Messier 83, Play Messier 106, and Search, Notifications and You the Sombrero. Only colour, background and edges are changed.
+- The user: "new earth photo". The Prayer Wall shows Earth at night instead of the old prayer map: NASA Earth Observatory image by Robert Simmon, using Suomi NPP VIIRS data from Chris Elvidge (NOAA NGDC). NASA Image Library id GSFC_20171208_Archive_e001591.
+- Galaxy photo ids: PIA09579, GSFC_20171208_Archive_e002154, GSFC_20171208_Archive_e001262, GSFC_20171208_Archive_e001558, PIA15226. Credits are in You, About. LEGAL_REVIEW: NASA's image guidelines, for photos credited to partners outside NASA (R. Gendler on Messier 106).
+- The sky setting in You is now Moving or Still.
+- One header everywhere: the title on the left, actions on the right, text tabs underneath. Violet to blue marks what is chosen; gold marks places and progress. The Bible keeps its paper, and its passage is the title.
+- Study, Bible, Play, Quiz and Partners changed through styles only, so some capital-letter labels written into those screens remain.
+
+## 22 Dec 2026: music and videos play inside the app, on YouTube only ([[MED-001]], [[MED-020]], [[MED-021]])
+- The user: "use youtube". Songs and videos play in full inside the app and nothing of ours sends people out to YouTube. Spotify is gone: its embed plays previews only without a login. Accepted for now: YouTube may show ads. Its own controls, branding and ads are left alone, as its terms require. LEGAL_REVIEW: the line under the player, against the POPIA notice.
+- Starter music is six videos from the artists' own or verified channels (CeCe Winans, Joyous Celebration, Elevation Worship, Soweto Gospel Choir, Lecrae, Fountainview Academy). Each was played in the app's player on 22 Dec 2026. A draft until the team reviews it ([[PIPE-001]]).
+- Staff can add a video or playlist only after it has played in the form, so nobody lists something its owner keeps off other apps.
+- Play, pause, seek and position sit behind one interface, `src/lib/content/player.ts`. Watch and listen parties ([[MED-060]], [[MED-061]]) will use it. They are not built.
+- The `media` rules accept YouTube only. LIVE: not deployed yet, it needs the user's yes. Until then the app simply ignores any Spotify item already listed.
+- Podcasts are unchanged. A verified church's stream that isn't on YouTube still opens on the church's own page.
+
+## 22 Dec 2026: the Earth turns, things move as one, and the app shows before it tells ([[CON-001]], [[CON-004]], [[ACC-016]], [[BIB-033]], [[BIB-035]])
+- The user: "I want it to like actually rotate", with "pulsating lights" for every place with a prayer request and the brightest for the one brought to you, and "the globe needs to be must more high res". The Prayer Wall Earth is now live: 4096-pixel map, drawn by one small shader with no 3D library. Lights are real open requests, by country only. Cast Lots turns the Earth to the request's country, that light outshines the rest, then the request appears. Phones that can't keep up draw fewer frames first, then fewer pixels.
+- Its maps are Solar System Scope's day and night Earth (CC BY 4.0, based on NASA imagery), with Natural Earth coastlines and country positions (public domain). `scripts/build-earth.mjs` rebuilds them. No borders are drawn, because some are disputed. Credits are in You, About.
+- The user: "show, don't tell". Explanations moved behind one ⓘ (`src/ui/Tip.tsx`) that opens on hover, keyboard focus or a tap; steps are pictures (`Steps`). Consent, age, safety and money wording stays in plain sight.
+- The user: "I want the Bible version selection to kind of behave like the chapter selection by popping up at the bottom." Both are matching buttons now and open the same sheet.
+- Speech to text uses the browser's own recogniser (free). `src/lib/spoken.ts` reads how people say verses, `src/lib/hearing.ts` shares the microphone. LEGAL_REVIEW: Chrome and Safari may send the sound to Google or Apple; the app says so on first use and beside Voice control.
+- Screens and tabs change with the browser's View Transitions where it has them. Reduced motion gets none of it.
 ## 22 Dec 2026: Inside the story becomes Empathy ([[STU-043]], [[STU-070]])
 - The user: "I think the humanity section should be the empathy section." The lens is now called Empathy everywhere in the app.
 - The user asked for depth: how Isaac must have felt, deceived by his son and his wife; how Esau felt, betrayed by his brother and his mother; what influenced Rebekah and what it cost; Adam and Eve after the serpent; and "so many Bible stories we can think about as like just human beings."

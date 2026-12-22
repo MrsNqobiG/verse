@@ -41,13 +41,14 @@ describe('the Content list (MED-001, MED-021)', () => {
   it('refuses people who are not staff', async () => {
     await assertFails(add(db('ana'), 'ana'));
   });
-  it('refuses anything but a YouTube video or playlist, or a Spotify item, filed under its own key', async () => {
+  it('refuses anything but a YouTube video or playlist, filed under its own key', async () => {
     await assertFails(add(db('mo'), 'mo', 'youtube-channel-UCVfwlh9XpX2Y_tQfjeln9QA', { kind: 'channel', ref: 'UCVfwlh9XpX2Y_tQfjeln9QA' }));
     await assertFails(add(db('mo'), 'mo', 'vimeo-video-zE-BRp51uzQ', { platform: 'vimeo' }));
     await assertFails(add(db('mo'), 'mo', 'youtube-video-other1234567', {}));
     await assertFails(add(db('mo'), 'mo', KEY, { section: 'shorts' }));
     await assertFails(add(db('mo'), 'mo', KEY, { ref: 'zE-BRp51uzQ', extra: 1 }));
-    await assertSucceeds(add(db('mo'), 'mo', 'spotify-playlist-37i9dQZF1DXcb6CQIjdqKy', { platform: 'spotify', kind: 'playlist', ref: '37i9dQZF1DXcb6CQIjdqKy', section: 'music', tag: 'Gospel' }));
+    await assertFails(add(db('mo'), 'mo', 'spotify-playlist-37i9dQZF1DXcb6CQIjdqKy', { platform: 'spotify', kind: 'playlist', ref: '37i9dQZF1DXcb6CQIjdqKy', section: 'music', tag: 'Gospel' }));
+    await assertSucceeds(add(db('mo'), 'mo', 'youtube-playlist-PLGvkktFFaDOPiMOwryFbkPQqire9GHyra', { kind: 'playlist', ref: 'PLGvkktFFaDOPiMOwryFbkPQqire9GHyra', section: 'music', tag: 'Worship' }));
   });
   it('shows the list to anyone, signed in or not, but not removed items', async () => {
     await add(db('mo'), 'mo');

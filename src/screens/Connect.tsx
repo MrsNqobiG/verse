@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Award, Clock, Flag, Globe, MapPin, SlidersHorizontal, Trash2 } from 'lucide-react';
-import { Icon, Logo } from '../components/Icons';
+import { Award, Clock, Flag, Globe, MapPin, SlidersHorizontal, Trash2, Flame, Lock } from 'lucide-react';
+import { Tip } from '../ui/Tip';
+import { Icon } from '../components/Icons';
 import TopActions from '../components/TopActions';
 import { usePersist } from '../lib/store';
 import { haptic, play } from '../lib/sound';
-import { notify, Sheet } from '../ui/kit';
+import { notify, Sheet, tap } from '../ui/kit';
+import Earth from '../ui/Earth';
+import { calm, morph } from '../lib/motion';
+import { lightsFor } from '../lib/connect/globe';
+import type { SkyMotion } from '../ui/sky/Sky';
 import { countryName, countriesByName } from '../lib/connect/countries';
 import { TOPICS, applyFilters, badges, byTab, castLots, countryOfDay, filterCount, NO_FILTERS, postProblem, prayedLine, prayerNotices, streak, topLands, verseRef,
   type Filters, type Post, type PrayLog, type Tab, type Topic } from '../lib/connect/wall';
@@ -24,12 +29,11 @@ export function ConnectHeader({ title, active }: { title: string; active: string
   const go = useNavigate();
   return <>
     <header className="hdr3">
-      <div className="hdr-logo"><Logo layout={title === 'PLAY' ? 'inline' : 'stacked'} size={title === 'PLAY' ? 26 : 34} /></div>
-      <h1 className="title-xl">{title}</h1>
-      <div className="right"><TopActions search={false} avatar={false} /><button className="icon-btn" aria-label="You: profile and settings" onClick={() => go('/you')}><Icon n="user" /></button></div>
+      <h1>{title === 'PLAY' ? 'Play' : 'Connect'}</h1>
+      <div className="right"><TopActions /></div>
     </header>
-    <nav className="chips con-nav" aria-label="Connect sections">
-      {CONNECT_CHIPS.map(([l, to]) => <button key={l} className="chip hero" style={{ fontSize: 21, minHeight: 56, padding: '0 26px' }} aria-pressed={l === active} onClick={() => go(to)}>{l}</button>)}
+    <nav className="con-nav" aria-label="Connect sections">
+      {CONNECT_CHIPS.map(([l, to]) => <button key={l} aria-current={l === active ? 'page' : undefined} onClick={() => go(to)}>{l}</button>)}
     </nav>
   </>;
 }
@@ -58,6 +62,13 @@ export default function Connect() {
   const [sheet, setSheet] = useState<'' | 'filters' | 'place' | 'badges'>('');
   const [reporting, setReporting] = useState<{ path: string; text: string } | null>(null);
   const [busy, setBusy] = useState('');
+  // The country the Earth is turned to, and how many times it has rippled for a prayer (CON-004).
+  const [focus, setFocus] = useState<string | null>(null);
+  const [ripples, setRipples] = useState(0);
+  const [casting, setCasting] = useState(false);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const [sky] = usePersist<SkyMotion>('sky', 'full');
 
   // One nation (the My nation tab or the country filter) is asked of Firestore directly; World pages through everything.
   const scope = tab === 'nation' ? shared.cc : filters.cc;
@@ -87,6 +98,9 @@ export default function Connect() {
   const prayedToday = log.filter((l) => today(l.at)).length;
   const witness = (posts ?? []).filter((p) => p.answered && prayedIds.has(p.id)).length;
 
+  const lights = useMemo(() => lightsFor(posts ?? []), [posts]);
+
+  /** True once the prayer is counted. The Earth ripples from that country only then. */
   const pray = async (p: Post) => {
     if (!ready || busy || prayedIds.has(p.id)) return;
     setBusy(p.id); play('achievement'); haptic([10, 40, 20]);
@@ -94,6 +108,7 @@ export default function Connect() {
       const cc = place.discreet ? '' : place.cc;
       const counted = await prayFor(ready.uid, p, cc);
       const first = counted && p.prayed === 0;
+      if (p.cc) { window.clearTimeout(timer.current); setFocus(p.cc); setRipples((n) => n + 1); timer.current = window.setTimeout(() => setFocus(null), 3200); }
       setLog([{ pid: p.id, at: Date.now(), cc: p.cc, first }, ...log].slice(0, 2000));
       if (counted) setPosts((ps) => ps?.map((x) => x.id === p.id ? { ...x, prayed: x.prayed + 1, lands: cc ? { ...x.lands, [cc]: (x.lands[cc] ?? 0) + 1 } : x.lands } : x) ?? null);
       notify(!counted ? 'You already prayed for this one. Bless you twice.' : first ? 'First to pray. They\'ll see someone did.' : 'Prayed. They\'ll see the count go up, never your name.');
@@ -101,13 +116,18 @@ export default function Connect() {
   };
   // Cast Lots (CON-004): wall-wide, weighted toward the fewest prayers, skipping my own and ones I've prayed for.
   const cast = () => {
-    if (!lotSeen) setLotSeen(true);
+    if (casting) return;
     const pool = open.filter((p) => !mineIds.has(p.id) && !prayedIds.has(p.id));
     const pick = castLots(pool);
     if (!pick) { notify(open.length ? 'You\'ve prayed for every request here. Look at you, Epaphras (Colossians 4:12).' : 'The wall is quiet. Be the first to post.'); return; }
-    play('success');
-    setLot({ kind: 'wall', post: pick });
+    // First the Earth turns to where the request comes from and its light flares, then the request rises.
+    window.clearTimeout(timer.current);
+    const show = () => { setCasting(false); play('success'); setLot({ kind: 'wall', post: pick }); };
+    setLot(null); setFocus(pick.cc || null); haptic(12);
+    if (!pick.cc || calm()) { show(); return; }
+    setCasting(true); timer.current = window.setTimeout(show, 1250);
   };
+  const closeLot = () => { setLot(null); setLotSeen(true); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setFocus(null), 600); };
 
   const submit = async (e: React.FormEvent, f: FormData) => {
     e.preventDefault();
@@ -128,8 +148,9 @@ export default function Connect() {
   const fromList = (r: Req) => { setView('wall'); setWriting({ body: r.body, tag: (TOPICS as readonly string[]).includes(r.tag) ? r.tag as Topic : 'Other', from: r.id }); };
 
   const wallBody = () => {
+    // Your own list lives on this phone, so it opens without an account.
+    if (view === 'list') return <PrivateList lot={(req) => setLot({ kind: 'list', req })} onShare={ready?.canPost ? fromList : undefined} />;
     if (!ready) return <div className="glass req"><CommunityGate c={c} what="the Prayer Wall" /></div>;
-    if (view === 'list') return <PrivateList lot={(req) => setLot({ kind: 'list', req })} onShare={ready.canPost ? fromList : undefined} />;
     if (posts === null) return <p className="set-hint" role="status">Loading the wall…</p>;
     if (view === 'mine') return <Mine posts={mine} log={log} witness={witness} onBadges={() => setSheet('badges')} reload={() => loadMine(ready.uid)} />;
     const shown = view === 'answered' ? answered : feed;
@@ -163,17 +184,18 @@ export default function Connect() {
       <div className="page-inner">
         <ConnectHeader title="CONNECT" active="Prayer Wall" />
         <div className="connect-grid">
-          <section className="glass map-card" aria-labelledby="live">
-            <div className="live"><span className="dot" aria-hidden="true" /><div>
-              <h2 id="live">{ready && posts ? `${open.length} request${open.length === 1 ? '' : 's'} · you prayed ${prayedToday} today` : 'The Prayer Wall'}</h2>
-              <p>{ready && posts ? (answered.length ? `${answered.length} answered so far. Keep going.` : 'Pray for someone you\'ll never meet.') : 'Your own list works offline. The wall needs you signed in.'}</p>
-            </div></div>
-            <div className="map-img" aria-hidden="true" />
-            <button className="cast" data-sound="none" onClick={() => (ready && view !== 'list' ? cast() : setView('list'))}><Icon n="lots" size={28} />{ready && view !== 'list' ? 'Cast Lots · Pray for someone' : 'Open my prayer list'}</button>
+          <section className="map-card" aria-labelledby="live">
+            <div className="live">
+              <h2 id="live">{ready && posts ? `${open.length} request${open.length === 1 ? '' : 's'} · you prayed ${prayedToday} today` : 'Pray for someone you\'ll never meet'}</h2>
+              {ready && <p>{posts ? (answered.length ? `${answered.length} answered so far. Keep going.` : 'Real requests from around the world.') : 'Loading the wall…'}</p>}
+            </div>
+            <Earth lights={lights} focus={focus} prayed={ripples} still={sky !== 'full'} onPick={(cc) => { tap(); setView('wall'); setTab('world'); setFilters({ ...NO_FILTERS, cc }); setFocus(cc); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setFocus(null), 4000); }}
+              label={lights.length ? `The Earth at night. Open prayer requests are lit in ${lights.slice(0, 8).map((l) => `${countryName(l.cc)} (${l.n})`).join(', ')}${lights.length > 8 ? ` and ${lights.length - 8} more countries` : ''}.` : 'The Earth at night.'} />
+            <button className={`cast${ready ? '' : ' ghost'}`} data-busy={casting} aria-busy={casting} data-sound="none" onClick={() => (ready && view !== 'list' ? cast() : setView('list'))}><Icon n="lots" size={28} />{ready && view !== 'list' ? 'Cast Lots · Pray for someone' : 'Open my prayer list'}</button>
           </section>
           <div className="con-under">
             {ready && nation && view === 'wall' && <button className="con-nation" onClick={() => { setTab('world'); setFilters({ ...NO_FILTERS, cc: nation }); }}>
-              <Globe size={24} aria-hidden="true" /><span><b>Pray for the Nations: {countryName(nation)}</b>{open.filter((p) => p.cc === nation).length} open request{open.filter((p) => p.cc === nation).length === 1 ? '' : 's'} from there today. Tap to see them.</span></button>}
+              <Globe size={24} aria-hidden="true" /><span><b>Pray for the Nations: {countryName(nation)}</b>{open.filter((p) => p.cc === nation).length} open request{open.filter((p) => p.cc === nation).length === 1 ? '' : 's'}</span></button>}
             <div className="con-links">
               <button onClick={() => go('/connect/room')}><Clock size={20} aria-hidden="true" />Prayer Room</button>
               <button onClick={() => setSheet('badges')}><Award size={20} aria-hidden="true" />My badges</button>
@@ -181,8 +203,8 @@ export default function Connect() {
           </div>
           <div>
             <div className="con-tabs" role="group" aria-label="Show">
-              {([['wall', 'Wall'], ['answered', 'Answered'], ['mine', 'Mine'], ['list', 'My list']] as const).map(([id, l]) =>
-                <button key={id} className="chip" aria-pressed={view === id} onClick={() => setView(id)}>{l}</button>)}
+              {([['wall', 'Wall'], ['answered', 'Answered'], ['mine', 'Mine'], ['list', 'My list']] as const).filter(([id]) => ready || id === 'wall' || id === 'list').map(([id, l]) =>
+                <button key={id} className="chip" aria-pressed={view === id || (!ready && id === 'wall' && view !== 'list')} onClick={() => { if (id !== view) morph(() => setView(id)); }}>{l}</button>)}
             </div>
             {wallBody()}
           </div>
@@ -192,17 +214,18 @@ export default function Connect() {
       <PlaceSheet open={sheet === 'place'} onClose={() => setSheet('')} />
       <Sheet open={sheet === 'badges'} onClose={() => setSheet('')} title="My badges"><Badges log={log} witness={witness} /></Sheet>
       {ready && <ReportSheet target={reporting} uid={ready.uid} onClose={() => setReporting(null)} />}
-      {lot && <div className="toast" role="dialog" aria-modal="false" aria-label="Something to pray for">
+      {lot && <div className="toast lot" role="dialog" aria-modal="false" aria-label="Something to pray for">
+        {lot.kind === 'wall' && lot.post.cc && <p className="lot-from"><i aria-hidden="true" />{countryName(lot.post.cc)}</p>}
         <p style={{ fontSize: 19, marginBottom: 8 }}>{lot.kind === 'wall' ? lot.post.body : lot.req.body}</p>
         <p style={{ color: 'rgba(250,248,255,.65)', fontSize: 14 }}>"The lot is cast into the lap; but the whole disposing thereof is of the LORD." Proverbs 16:33</p>
         {(!lotSeen || lot.kind === 'list') && <p style={{ color: 'rgba(250,248,255,.65)', fontSize: 14, margin: '4px 0 0' }}>{FIRST_USE}</p>}
         <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
           <button className="prayed" data-sound="none" onClick={() => {
-            if (lot.kind === 'wall') pray(lot.post);
-            else if (!today(lot.req.last)) { play('achievement'); saveList(list.map((r) => r.id === lot.req.id ? { ...r, prayed: r.prayed + 1, last: Date.now() } : r)); }
-            setLot(null);
+            if (lot.kind === 'wall') { pray(lot.post); setLot(null); setLotSeen(true); return; }
+            if (!today(lot.req.last)) { play('achievement'); saveList(list.map((r) => r.id === lot.req.id ? { ...r, prayed: r.prayed + 1, last: Date.now() } : r)); }
+            closeLot();
           }}>I prayed</button>
-          <button className="reply" onClick={() => setLot(null)}>Close</button>
+          <button className="reply" onClick={closeLot}>Close</button>
         </div>
       </div>}
     </div>
@@ -258,7 +281,7 @@ function Mine({ posts, log, onBadges, reload }: { posts: Post[] | null; log: Pra
     try { await deletePost(p.id); notify('Taken off the wall.'); reload(); } catch { notify(OFFLINE); }
   };
   return <>
-    <p className="set-hint" style={{ margin: '4px 4px 12px' }}>Your requests on the wall. You see how many prayed and where. Never who. {streak(log) ? `Prayer streak: ${streak(log)} day${streak(log) === 1 ? '' : 's'}.` : ''} <button className="link-btn" onClick={onBadges}>See badges</button></p>
+    <div className="mine-top"><button className="chip" onClick={onBadges}><Flame size={17} aria-hidden="true" />{streak(log) ? `${streak(log)} day${streak(log) === 1 ? '' : 's'} in a row` : 'Badges'}</button><Tip about="your requests" text="You see how many people prayed and from which countries. Never who." /></div>
     {posts.length === 0 && <p className="set-hint" style={{ margin: '16px 4px' }}>You haven't asked for prayer on the wall yet. Asking is brave. James 5:16 is on your side.</p>}
     {posts.map((p) => <article key={p.id} className="glass req">
       <div className="meta"><span>{p.name || 'Anonymous'} · {p.tag} · {p.answered ? `answered ${ago(p.answered)}` : ago(p.at)}</span></div>
@@ -285,7 +308,7 @@ function Mine({ posts, log, onBadges, reload }: { posts: Post[] | null; log: Pra
 function Badges({ log, witness }: { log: PrayLog[]; witness: number }) {
   const list = badges(log, witness);
   return <div className="stack">
-    <p className="hint">Private. Only you see these, unless you share one.</p>
+    <p className="hint"><Lock size={15} aria-hidden="true" /> Only you see these, unless you share one.</p>
     <div className="badge-grid">{list.map((b) => <div key={b.id} className={`badge${b.earned ? ' on' : ''}`}>
       <b>{b.earned ? '★ ' : ''}{b.title}</b><span>{b.detail}</span>
       {b.earned && <button className="link-btn" onClick={() => shareCard('A Verse badge', `${b.title}. ${b.detail}.`)}>Share</button>}

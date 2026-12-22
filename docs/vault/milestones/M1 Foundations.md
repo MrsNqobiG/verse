@@ -1,6 +1,6 @@
 # M1 Foundations
 
-68 not built, 15 partial, 1 overridden, 1 mockup
+67 not built, 16 partial, 1 overridden, 1 mockup
 
 Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM)]] · [[3.0 Architecture (ARC)]] · [[3.13 Legal compliance (LEG) — South Africa first]] · [[3.5 Notifications (NOT)]] · [[3.2 Identity and onboarding (ONB)]]
 
@@ -44,7 +44,7 @@ Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM
 - [[ARC-005]] (not built) Media storage for Shorts and Gallery: evaluate Cloudflare R2 versus Firebase Storage on cost (storage + egress…
 - [[ARC-006]] (not built) Video (church streams and sermons): official YouTube / Facebook embeds only. No video hosting except Shorts.
 - [[ARC-007]] (not built) Music: official YouTube Music (default) and Spotify embeds. No audio hosting.
-- [[ARC-008]] (not built) Speech-to-text: OS / browser built-in recognition. Text-to-speech: OS built-in.
+- [[ARC-008]] (partial) Speech-to-text: OS / browser built-in recognition. Text-to-speech: OS built-in.
 - [[ARC-009]] (not built) Translation of user posts: Google ML Kit on-device translation (free, offline) via a Capacitor plugin; Google …
 - [[ARC-010]] (partial) Offline-first for Bible versions (where licensed), plans, journals, memory cards and notes; sync when online.
 - [[ARC-011]] (not built) Feature flags (remote config) for regional switch-ons and staged features.

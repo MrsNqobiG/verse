@@ -2,11 +2,12 @@ import { useEffect, useState, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon, Logo } from '../components/Icons';
 import { BOOKS, VERSIONS, type VersionId, type Verse, getChapter, parseRef, refLabel, chapterAudio } from '../lib/bible';
-import { canHear, hearOnce, speakVerses, stopSpeaking } from '../lib/a11y';
+import { speakVerses, stopSpeaking } from '../lib/a11y';
+import { canHear, hearOnce, TROUBLE } from '../lib/hearing';
 import { naturalOn, naturalReady, preferHuman, prepareNatural } from '../lib/naturalVoice';
 import { usePersist } from '../lib/store';
 import { play } from '../lib/sound';
-import { Bookmark, BookmarkCheck, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GripVertical, Download, Eraser, Focus, Gauge, Headphones, Highlighter, Languages, Library, NotebookPen, Share2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GripVertical, Download, Eraser, Focus, Gauge, Headphones, Highlighter, Languages, Library, NotebookPen, Share2, BookOpen, Check } from 'lucide-react';
 import { downloadTranslation, isDownloaded, loadTranslation, searchIn, type Hit } from '../lib/offlineBible';
 import { notify, Row, Seg, Sheet, tap } from '../ui/kit';
 
@@ -32,6 +33,7 @@ export default function Bible() {
   const [cmpHidden, setCmpHidden] = usePersist<string[]>('verse-compare-hidden', []);
   const [cmpEdit, setCmpEdit] = useState(false);
   const [picker, setPicker] = useState<string | null>(null);
+  const [versionsOpen, setVersionsOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const [savedTab, setSavedTab] = useState<'marks' | 'notes' | 'bookmarks'>('marks');
   const [found, setFound] = useState<{ q: string; hits: Hit[]; total: number } | null>(null);
@@ -60,7 +62,7 @@ export default function Bible() {
       .then((vs) => setVerses((s) => ({ ...s, [`${v}:${pos.book}:${pos.chapter}`]: vs })))
       .catch(() => setVerses((s) => ({ ...s, [`${v}:${pos.book}:${pos.chapter}`]: 'err' }))));
   }, [pos.book, pos.chapter, version, compare, shown.join()]);
-  useEffect(() => () => stopSpeaking(), []);
+  useEffect(() => () => { stopSpeaking(); stopHear.current?.(); }, []);
   useEffect(() => {
     const h = (e: Event) => { const s = (e as CustomEvent<string>).detail; if (/next chapter/.test(s)) step(1); else if (/previous chapter|last chapter/.test(s)) step(-1); else { const r = parseRef(s)[0]; if (r) setPos({ book: r.book, chapter: r.chapter }); } };
     window.addEventListener('verse-voice', h); return () => window.removeEventListener('verse-voice', h);
@@ -81,11 +83,16 @@ export default function Bible() {
   };
   // The mic: say "Romans 8 28" or "peace be still" and it searches as if you'd typed it.
   const [hearing, setHearing] = useState(false);
+  const [micTold, setMicTold] = usePersist('mic-told', false);
   const stopHear = useRef<(() => void) | null>(null);
   const ask = () => {
     if (hearing) { stopHear.current?.(); return; }
     tap(); setHearing(true);
-    stopHear.current = hearOnce((said) => { setQ(said); runSearch(said); }, () => { setHearing(false); stopHear.current = null; });
+    if (!micTold) { setMicTold(true); notify('Your browser turns your voice into text, and may do that online.'); }
+    stopHear.current = hearOnce({
+      onPartial: setQ, onText: (said) => { tap(); setQ(said); runSearch(said); },
+      onEnd: (t) => { setHearing(false); stopHear.current = null; if (t) { setQ(''); notify(TROUBLE[t]); } },
+    });
     if (!stopHear.current) setHearing(false);
   };
   // Word search runs on a downloaded translation, so it works offline and never leaves the phone.
@@ -252,22 +259,18 @@ export default function Bible() {
       <div className="page-inner">
         <div className="brand-row"><Logo size={44} color="#B8692A" markStroke="#B8692A" /></div>
         <div className="pickers">
-          <button className="pick pick-btn" aria-haspopup="dialog" aria-label={`Book and chapter: ${refLabel(pos)}. Choose another`} onClick={() => { tap(); setPicker(''); }}><span>{refLabel(pos)}</span><span aria-hidden="true">▾</span></button>
-          <label className="pick"><span className="sr-only">Version</span>
-            <select value={version} onChange={(e) => setVersion(e.target.value as VersionId)} aria-describedby="vname">
-              {VERSIONS.map(([id, short, name]) => <option key={id} value={id} title={name}>{short}</option>)}
-            </select><span aria-hidden="true">▾</span></label>
-          <span style={{ flex: 1 }} />
-          <button className="round" aria-pressed={compare} aria-label="Compare versions side by side" onClick={() => setCompare(!compare)}><Icon n="compare" /></button>
-          <button className="round" aria-pressed={focus} aria-label="Focus mode: hide verse numbers and extras" onClick={() => { tap(); setFocus(!focus); }}><Focus size={22} /></button>
-          <button className="round" aria-label="Saved: highlights, notes and bookmarks" onClick={() => { tap(); setSavedOpen(true); }}><Library size={21} /></button>
-          <button className="round" aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Listen to this chapter'} onClick={listen}><Icon n="headphones" /></button>
+          <button className="pick pick-btn" aria-haspopup="dialog" aria-label={`Book and chapter: ${refLabel(pos)}. Choose another`} onClick={() => { tap(); setPicker(''); }}><BookOpen size={19} aria-hidden="true" /><span>{refLabel(pos)}</span><ChevronDown size={18} aria-hidden="true" /></button>
+          <button className="pick pick-btn pick-v" aria-haspopup="dialog" aria-label={`Version: ${label}. Choose another`} onClick={() => { tap(); setVersionsOpen(true); }}><span>{(VERSIONS.find(([id]) => id === version) ?? VERSIONS[0])[1]}</span><ChevronDown size={18} aria-hidden="true" /></button>
+          <span className="pickers-gap" />
+          <button className="round" data-label="Compare" aria-pressed={compare} aria-label="Compare versions side by side" onClick={() => setCompare(!compare)}><Icon n="compare" /></button>
+          <button className="round" data-label="Focus" aria-pressed={focus} aria-label="Focus mode: hide verse numbers and extras" onClick={() => { tap(); setFocus(!focus); }}><Focus size={22} /></button>
+          <button className="round" data-label="Saved" aria-label="Saved: highlights, notes and bookmarks" onClick={() => { tap(); setSavedOpen(true); }}><Library size={21} /></button>
+          <button className="round" data-label="Listen" aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Listen to this chapter'} onClick={listen}><Icon n="headphones" /></button>
         </div>
-        <span id="vname" className="sr-only">{label}</span>
-        <form className="search" role="search" onSubmit={search}>
+        <form className="search" role="search" data-hearing={hearing} onSubmit={search}>
           <Icon n="search" />
           <label className="sr-only" htmlFor="q">Search the Bible</label>
-          <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Say a verse, like John 3:16…" autoComplete="off" />
+          <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={hearing ? 'Listening…' : 'Say a verse, like John 3:16…'} autoComplete="off" />
           {canHear() && <button type="button" className="mic" aria-pressed={hearing} aria-label={hearing ? 'Stop listening' : 'Say a verse or words to search'} onClick={ask}><Icon n="voice" /></button>}
         </form>
         {found && <section className="found" aria-live="polite" aria-label="Search results">
@@ -348,6 +351,12 @@ export default function Bible() {
           <button className="pace" onClick={() => setPicker('')}><ChevronLeft size={16} aria-hidden="true" /> All books</button>
           <div className="ch-grid">{Array.from({ length: BOOKS.find(([b]) => b === picker)![1] }, (_, i) => <button key={i} aria-label={`${picker} ${i + 1}`} aria-current={picker === pos.book && i + 1 === pos.chapter ? 'true' : undefined} onClick={() => goTo(picker, i + 1)}>{i + 1}</button>)}</div>
         </section>}
+      </Sheet>
+      <Sheet open={versionsOpen} onClose={() => setVersionsOpen(false)} title="Choose a version" icon={BookOpen} tall>
+        <div className="ver-list" role="radiogroup" aria-label="Bible version">{VERSIONS.map(([id, short, name, , , rights]) => <button key={id} role="radio" aria-checked={id === version} disabled={!usable(id)}
+          onClick={() => { tap(); setVersion(id); setVersionsOpen(false); }}>
+          <b>{short}</b><span>{name}<small>{usable(id) ? rights : 'New Testament only, so not for this book'}</small></span>
+          {isDownloaded(id) && <Download size={18} aria-label="On your phone" />}{id === version && <Check size={20} aria-hidden="true" />}</button>)}</div>
       </Sheet>
       <Sheet open={savedOpen} onClose={() => setSavedOpen(false)} title="Saved" icon={Library} tall>
         <Seg label="Show" value={savedTab} onChange={setSavedTab} options={[{ id: 'marks', label: `Highlights ${Object.keys(marks).length}` }, { id: 'notes', label: `Notes ${Object.keys(notes).length}` }, { id: 'bookmarks', label: `Bookmarks ${bookmarks.length}` }]} />

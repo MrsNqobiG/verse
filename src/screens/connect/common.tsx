@@ -1,7 +1,7 @@
 // Shared pieces for Global Connect: who may read and post, where you say you are, and reporting (SAFE-001).
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Flag } from 'lucide-react';
+import { EyeOff, Flag, Globe, Trash2, Users } from 'lucide-react';
 import { usePersist } from '../../lib/store';
 import { useAccount } from '../../lib/useAccount';
 import { cloudConfigured } from '../../lib/cloud';
@@ -55,17 +55,22 @@ export function CommunityGate({ c, what }: { c: Community; what: string }) {
   if (c.state === 'ready') return null;
   if (c.state === 'loading') return <p className="hint" role="status">Loading…</p>;
   if (c.state === 'off') return <p className="hint">{what} needs the online part of Verse, which isn't switched on in this build yet.</p>;
-  return <div className="stack">
-    <ul className="plain-list">
-      <li>Requests are anonymous unless you choose to show your first name.</li>
-      <li>People see how many prayed and from which countries. Never who.</li>
-      <li>Posts are stored in Johannesburg. You can delete yours any time.</li>
-      <li>Posting is for 13 and up. Reading is for everyone signed in.</li>
+  // Signing in needs one line. What is stored, and the way out of it, is spelled out where the person actually says yes (POPIA s.11).
+  if (c.state === 'sign-in') return <div className="join">
+    <h2>Sign in to use {what}</h2>
+    <p>It keeps the space safe for everyone in it. What you share is up to you.</p>
+    <button className="btn-sunset block" onClick={() => go('/you')}>Sign in</button>
+  </div>;
+  return <div className="join">
+    <h2>Before you join in</h2>
+    <ul>
+      <li><EyeOff size={20} aria-hidden="true" />Requests are anonymous unless you choose to show your first name.</li>
+      <li><Globe size={20} aria-hidden="true" />People see how many prayed and from which countries. Never who.</li>
+      <li><Trash2 size={20} aria-hidden="true" />Posts are stored in Johannesburg. You can delete yours any time.</li>
+      <li><Users size={20} aria-hidden="true" />Posting is for 13 and up. Reading is for everyone signed in.</li>
     </ul>
-    {c.state === 'sign-in'
-      ? <button className="btn-sunset block" onClick={() => go('/you')}>Sign in to join in</button>
-      : <button className="btn-sunset block" onClick={() => { tap(); setConsents({ ...consents, community: true }); }}>Turn on {what}</button>}
-    <p className="row-sub">You can switch it off again in You, under privacy. Community spaces are used at your own risk, as the Terms explain.</p>
+    <button className="btn-sunset block" onClick={() => { tap(); setConsents({ ...consents, community: true }); }}>Turn on {what}</button>
+    <p className="fine">You can switch it off again in You, under privacy. Community spaces are used at your own risk, as the Terms explain.</p>
   </div>;
 }
 

@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import MovingRouter from './components/MovingRouter';
 import App from './App';
 // Brand fonts, bundled so they work offline and nothing loads from a font server.
 import '@fontsource-variable/inter';
@@ -22,6 +22,8 @@ import './styles/study.css';
 import '@fontsource-variable/playfair-display/wght.css';
 import '@fontsource-variable/playfair-display/wght-italic.css';
 import './styles/stellara.css';
+import './styles/scenes.css';
+import './styles/motion.css';
 
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode><MovingRouter><App /></MovingRouter></StrictMode>);
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js');
