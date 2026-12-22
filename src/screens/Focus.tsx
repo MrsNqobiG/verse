@@ -39,9 +39,15 @@ export default function Focus() {
   useEffect(() => () => { setFocusMode(false); document.title = 'Verse'; }, []);
 
   const begin = (focusMin = prefs.focus, n = mode === 'deep' ? rounds : 1) => { tap(); setDone(false); setExtended(false); setRun(startRun(prefs, n, Date.now(), focusMin)); setNow(Date.now()); };
-  const stop = () => { tap(); setRun(null); setDone(false); document.title = 'Verse'; };
+  // Told once per finished round, when the person moves on from it, so "Five more minutes" counts once and in full.
+  // Nothing leaves the phone from here: other parts of the app decide what to do with it, by the person's own choices.
+  const finished = () => {
+    if (run?.phase !== 'focus' || !(done || extended)) return;
+    window.dispatchEvent(new CustomEvent('verse-study-done', { detail: { minutes: run.focusMin + (extended && done ? 5 : 0) } }));
+  };
+  const stop = () => { tap(); finished(); setRun(null); setDone(false); document.title = 'Verse'; };
   const advance = () => {
-    if (!run) return; tap(); document.title = 'Verse';
+    if (!run) return; tap(); finished(); document.title = 'Verse';
     const n = next(run, prefs, Date.now());
     setExtended(false); setDone(false);
     if (!n) { setRun(null); notify(run.rounds > 1 ? `${run.rounds} rounds done. That was a proper deep study day.` : 'Round done. Well studied.'); return; }

@@ -4,7 +4,7 @@ import { AudioLines, Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronLeft
 import { Icon, Logo } from '../components/Icons';
 import { BOOKS, VERSIONS, getChapterText, parseRef, refLabel, chapterAudio, versesOf, type Ref, type Verse, type VersionId } from '../lib/bible';
 import { speakVerses, stopSpeaking } from '../lib/a11y';
-import { canHear, hearOnce, TROUBLE } from '../lib/hearing';
+import { canHear, hearOnce, noticeGiven, TROUBLE } from '../lib/hearing';
 import { naturalOn, naturalReady, preferHuman, prepareNatural } from '../lib/naturalVoice';
 import { play } from '../lib/sound';
 import { usePersist } from '../lib/store';
@@ -315,7 +315,7 @@ export default function Bible() {
       <LiveSheet open={open === 'live'} onClose={() => setOpen(null)} version={version} onGo={openStd} />
       <ParallelSheet open={open === 'parallel'} onClose={() => setOpen(null)} version={version} book={book} chapter={stdOf(1).chapter} onGo={openStd} />
       <CardSheet open={open === 'card' && !!card} onClose={() => setOpen(null)} text={card?.text ?? ''} std={card?.std ?? selStd} label={card?.label ?? ''} version={version} />
-      <MicSheet open={open === 'mic'} onClose={() => setOpen(null)} onYes={() => { setSpeechOk(true); setOpen(null); hear(); }} />
+      <MicSheet open={open === 'mic'} onClose={() => setOpen(null)} onYes={() => { setSpeechOk(true); noticeGiven(); setOpen(null); hear(); }} />
       <Sheet open={open === 'sleep'} onClose={() => setOpen(null)} title="Stop reading after" icon={Moon}><div className="canon sleep" role="radiogroup" aria-label="Stop reading after">{SLEEP.map(([m, l]) => <button key={m} role="radio" aria-checked={sleep === m} onClick={() => { tap(); setSleep(m); setOpen(null); notify(m ? `Reading on through the chapters for ${l.replace('1 hour', 'an hour')}.` : 'Stopping at the end of this chapter.'); }}><b>{l}</b></button>)}</div></Sheet>
       {listening && <div className="listen-bar" role="group" aria-label="Listening">
         <Gauge size={18} aria-hidden="true" />

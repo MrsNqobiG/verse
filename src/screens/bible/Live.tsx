@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, Share2, Square } from 'lucide-react';
 import { refLabel, type Ref, type VersionId } from '../../lib/bible';
-import { canHear } from '../../lib/hearing';
+import { canHear, noticeGiven } from '../../lib/hearing';
 import { downloadTranslation } from '../../lib/offlineBible';
 import { mayMatch, short } from '../../lib/scripture/catalog';
 import { findWords, matchable } from '../../lib/scripture/find';
@@ -37,7 +37,7 @@ export function LiveSheet({ open, onClose, version, onGo }: { open: boolean; onC
     void wake(); document.addEventListener('visibilitychange', wake); return () => { live = false; document.removeEventListener('visibilitychange', wake); letSleep(); };
   }, [on]);
   const begin = async () => {
-    tap(); setOk(true); halt(); const mine = run.current; started.current = Date.now(); setNow(0); setList([]);
+    tap(); setOk(true); noticeGiven(); halt(); const mine = run.current; started.current = Date.now(); setNow(0); setList([]);
     const s = new Sermon((w) => (versions.length ? findWords(w, versions, 3).catch(() => []) : Promise.resolve([])), started.current);
     let line = Promise.resolve();
     const off = await hearOn((said) => { line = line.then(async () => { const fresh = await s.hear(said); if (fresh.length && mine === run.current) setList((l) => [...l, ...fresh.map(({ ref, at, how }) => ({ ref, at, how }))]); }).catch(() => undefined); },
