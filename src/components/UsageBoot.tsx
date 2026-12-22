@@ -16,6 +16,7 @@ export default function UsageBoot() {
   const [days, setDays] = usePersist<string[]>('usage-days', []);
   const [last, setLast] = usePersist('usage-visit', ''); // the last day a visit was counted
   const [open, setOpen] = useState(false);
+  const [crash, setCrash] = useState(false); // its own yes, never ticked for them (LEG-002)
   const here = useRef(pathname); here.current = pathname;
   const today = dayKey();
 
@@ -48,13 +49,14 @@ export default function UsageBoot() {
   }, [asked, days.length, pathname]);
   const answer = (yes: boolean) => {
     setAsked(true); setOpen(false);
-    setConsents({ ...consents, usage: yes, crashReports: yes || consents.crashReports });
-    logConsent('usage', yes); if (yes) { logConsent('crashReports', true); count('view', screenOf(pathname)); }
+    setConsents({ ...consents, usage: yes, crashReports: (yes && crash) || consents.crashReports });
+    logConsent('usage', yes); if (yes && crash) logConsent('crashReports', true);
+    if (yes) { count('view', screenOf(pathname)); }
   };
   return <Sheet open={open} onClose={() => { setOpen(false); setAsked(true); }} title="Help us fix things faster?" icon={BarChart3}>
     <div className="stack">
       <p>{CONSENT_COPY.usage[1]}</p>
-      <p>If the app breaks, we'd also get the kind of error and which line of our code tripped.</p>
+      <label className="us-also"><input type="checkbox" checked={crash} onChange={(e) => setCrash(e.target.checked)} /><span>Also tell us when the app breaks: the kind of error and which line of our code tripped.</span></label>
       <div className="res-acts"><button className="btn-ghost" onClick={() => answer(false)}>No thanks</button><button className="btn-ghost" onClick={() => answer(true)}>Yes, share</button></div>
       <p className="row-sub">Everything works the same either way. Change your mind any time in You, under privacy.</p>
     </div>

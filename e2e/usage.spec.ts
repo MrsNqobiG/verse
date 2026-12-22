@@ -26,7 +26,9 @@ test('asks once on the second day, and a no sends nothing', async ({ page }) => 
 });
 test('a yes sends counts with no id, no address and nothing typed', async ({ page }) => {
   const { sent, leave } = await start(page, { 'usage-days': ['2026-01-01'] });
-  await ask(page).getByRole('button', { name: 'Yes, share' }).click({ timeout: 20_000 });
+  await expect(ask(page).getByRole('checkbox')).not.toBeChecked({ timeout: 20_000 });
+  await ask(page).getByRole('checkbox').check();
+  await ask(page).getByRole('button', { name: 'Yes, share' }).click();
   await page.getByRole('link', { name: 'Bible' }).first().click();
   await expect(page).toHaveURL(/bible/);
   await expect(page.locator('main').first()).toBeVisible();

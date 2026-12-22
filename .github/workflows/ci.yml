@@ -49,6 +49,22 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: playwright-results, path: test-results, retention-days: 7 }
 
+  online:
+    name: Two players online
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' } # firebase-tools needs Java 25 or later
+      - run: npm ci
+      - run: npx playwright install --with-deps msedge
+      - run: npx playwright test -c playwright.online.config.ts
+      - if: ${{ !cancelled() }} # the screenshots are worth a look on green runs too
+        uses: actions/upload-artifact@v4
+        with: { name: online-screens, path: test-results-online, retention-days: 7 }
+
   secrets:
     name: No secrets or personal data
     runs-on: ubuntu-latest
