@@ -172,7 +172,7 @@ body { background: var(--st-space); }
   .connect-grid { display: grid; grid-template-columns: 1.25fr 1fr; column-gap: 48px; align-items: start; }
   .connect-grid > .map-card, .connect-grid > .con-under { grid-column: 1; }
   .connect-grid > div:last-child { grid-column: 2; grid-row: 1 / span 2; }
-  .map-img { width: min(100%, 420px); }
+  .earth { width: min(100%, 520px); margin-bottom: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .cosmos-galaxy, .dial .knob { transition: none; } }
 
@@ -322,7 +322,7 @@ body { background: var(--st-space); }
 .playpg .games2.quizzes .glass { background-position: center 10px !important; background-size: auto 84px !important; }
 .snl-n { color: #fff; }
 
-/* Bible: passage and version are the same kind of thing, so they look the same and both open from the bottom (BIB-001). */
+/* Bible: passage and version are the same kind of thing, so they look the same and both open from the bottom (BIB-035). */
 .bible .pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .bible .pick.pick-btn { width: auto; flex: 0 1 auto; min-width: 0; height: 50px; padding: 0 14px 0 16px; display: inline-flex; align-items: center; justify-content: flex-start; gap: 9px; border-radius: 999px; font: 600 calc(18px * var(--type-scale))/1.15 var(--font-brand); }
 .bible .pick.pick-btn > span { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: none; }
@@ -346,3 +346,61 @@ body { background: var(--st-space); }
 [data-theme=light] .ver-list button[aria-checked=true], [data-theme=sepia] .ver-list button[aria-checked=true] { background: rgba(122,77,159,.16); border-color: #7A4D9F; }
 .ver-list button[aria-checked=true] { background: linear-gradient(100deg, rgba(122,77,159,.55), rgba(46,107,235,.4)); border-color: rgba(247,178,103,.65); }
 .ver-list button:disabled { opacity: .55; }
+
+/* One ⓘ for "tell me more" (ui/Tip.tsx). */
+.tip { display: inline-flex; flex: none; vertical-align: middle; }
+.tip .ibtn.info { width: 44px; height: 44px; margin: -8px -6px; color: var(--st-champagne); }
+:is([data-theme=light], [data-theme=sepia]) .tip .ibtn.info { color: #5B3A94; }
+.tip-bub { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(310px, calc(100vw - 24px)); padding: 12px 15px; border-radius: 16px; border: 1px solid rgba(247,178,103,.42); background: #131B3E; color: #F1F0FF; box-shadow: 0 14px 40px rgba(2,5,18,.55); font: 400 calc(15px * var(--type-scale))/1.45 var(--font-body); text-align: left; letter-spacing: 0; z-index: 60; }
+@media (prefers-reduced-motion: no-preference) { .tip-bub { transform-origin: var(--from, 50% 0); animation: tip-in 260ms var(--ease-out); } @keyframes tip-in { from { opacity: 0; transform: scale(.86); } } }
+/* How it works, in pictures. */
+.steps { list-style: none; display: flex; margin: 4px 0 20px; padding: 0; }
+.steps li { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 0 5px; position: relative; text-align: center; font: 500 calc(14px * var(--type-scale))/1.3 var(--font-body); color: var(--text-secondary); text-wrap: balance; }
+.steps li + li::before { content: ""; position: absolute; top: 26px; right: calc(50% + 32px); left: calc(-50% + 32px); height: 1px; background: linear-gradient(90deg, rgba(247,178,103,.7), rgba(122,77,159,.7)); }
+.step-ic { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; color: var(--st-champagne); border: 1px solid rgba(247,178,103,.45); background: radial-gradient(circle at 50% 35%, rgba(122,77,159,.55), rgba(11,27,63,.5)); }
+:is([data-theme=light], [data-theme=sepia]) .step-ic { color: #4B2E83; background: rgba(122,77,159,.12); border-color: rgba(75,46,131,.3); }
+/* Prayer Room: the next day at a glance. A lit hour has someone in it. */
+.day-lights { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; height: 46px; margin: 2px 0 8px; align-items: end; }
+.day-lights i { height: 34%; border-radius: 4px; background: rgba(230,232,255,.16); }
+.day-lights i[data-on=true] { height: 74%; background: linear-gradient(180deg, #FFD9A6, var(--st-champagne)); box-shadow: 0 0 12px rgba(247,178,103,.5); }
+.day-lights i[data-mine=true] { height: 100%; background: linear-gradient(180deg, #fff, #B99BE8); box-shadow: 0 0 14px rgba(185,155,232,.7); }
+:is([data-theme=light], [data-theme=sepia]) .day-lights i { background: rgba(75,46,131,.16); }
+:is([data-theme=light], [data-theme=sepia]) .day-lights i[data-on=true] { background: #C77A2B; } :is([data-theme=light], [data-theme=sepia]) .day-lights i[data-mine=true] { background: #4B2E83; }
+.day-ends { display: flex; justify-content: space-between; font: 500 calc(13px * var(--type-scale))/1.2 var(--font-body); color: var(--text-secondary); margin-bottom: 18px; }
+
+/* Places as tiles you can tell apart by their picture, not a stack of identical bars. */
+.group.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; overflow: visible; background: none; border: 0; }
+.group.tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.group.tiles .row { flex-flow: column nowrap; align-items: flex-start; justify-content: flex-end; gap: 4px; min-height: 124px; padding: 16px; border-radius: 22px; border: 1px solid rgba(230,232,255,.13); background: linear-gradient(155deg, rgba(122,77,159,.34), rgba(11,27,63,.5) 62%); box-shadow: none; }
+.group.tiles.three .row { min-height: 104px; padding: 13px; }
+.group.tiles .ic { width: auto; height: auto; background: none; color: var(--st-champagne); margin-bottom: auto; border-radius: 0; }
+.group.tiles .ic svg { width: 28px; height: 28px; stroke-width: 1.5; }
+.group.tiles .row-label { flex: none; font: 600 calc(16px * var(--type-scale))/1.25 var(--font-brand); max-width: 100%; overflow-wrap: anywhere; }
+.group.tiles.three .row-label { font-size: calc(14px * var(--type-scale)); }
+.group.tiles .row-value { order: 0; flex: none; margin: 0; padding: 0; max-width: 100%; text-align: left; white-space: normal; font-size: calc(13.5px * var(--type-scale)); line-height: 1.35; }
+.group.tiles .chev { display: none; }
+:is([data-theme=light], [data-theme=sepia]) .group.tiles .row { background: rgba(255,255,255,.75); border-color: rgba(75,46,131,.16); } :is([data-theme=light], [data-theme=sepia]) .group.tiles .ic { color: #4B2E83; }
+/* Lists that stay lists: lighter panel, quiet icons. */
+:root:not([data-theme=light]):not([data-theme=sepia]) .group:not(.tiles) { background: rgba(11,27,63,.42); border-color: rgba(230,232,255,.1); }
+:root:not([data-theme=light]):not([data-theme=sepia]) .group:not(.tiles) .ic.violet { background: rgba(122,77,159,.3); color: #EADFFF; }
+
+/* Films: the picture stays clear, the words sit under it. */
+.hub .hero-card.real { height: auto; min-height: 0; display: block; padding: 56.25% 0 0; background-size: 100% auto !important; background-position: top center !important; background-repeat: no-repeat !important; background-color: #0E1738 !important; border: 1px solid rgba(230,232,255,.13); border-radius: 22px; }
+.hub .hero-card.real::before { display: none; }
+.hub .hero-card.real .pill { display: none; }
+.hub .hero-card.real > div { position: static !important; padding: 14px 16px 16px; align-items: center !important; background: linear-gradient(100deg, rgba(75,46,131,.75), rgba(11,27,63,.95)); border-radius: 0 0 21px 21px; }
+.hub .hero-card.real h2 { white-space: normal; margin: 0; } .hub .hero-card.real p { margin: 3px 0 0; }
+.hub .hero-card.real .playcirc { flex: none; width: 54px; height: 54px; margin-top: 0; background: var(--st-pill); color: #fff; box-shadow: var(--st-pill-glow); border: 0; }
+.hub .hero-card.real .playcirc svg { width: 24px; height: 24px; }
+.film-img { place-items: end; } .film-img svg { margin: 8px; width: 32px; height: 32px; }
+
+/* Content fades out before it reaches the bottom bar, so nothing is read through it. */
+.dock-fade { --fade: 5, 10, 26; position: fixed; inset: auto 0 0; height: calc(env(safe-area-inset-bottom) + 132px); z-index: 19; pointer-events: none; background: linear-gradient(180deg, rgba(var(--fade), 0), rgba(var(--fade), .82) 48%, rgba(var(--fade), .96)); }
+[data-theme=light] .dock-fade { --fade: 247, 244, 252; } [data-theme=sepia] .dock-fade { --fade: 243, 234, 214; }
+@media (min-width: 1024px) { .dock-fade { display: none; } .group.tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.mine-top { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; } .mine-top .chip { display: inline-flex; align-items: center; gap: 7px; }
+.later-list { list-style: none; margin: 8px 0 0; padding: 0; } .later-list li { display: flex; align-items: center; gap: 12px; min-height: 48px; font: 500 var(--fs-md)/1.3 var(--font-body); } .later-list li > span:not(.tip) { flex: 1; } .later-list svg { flex: none; color: var(--st-champagne); }
+:is([data-theme=light], [data-theme=sepia]) .later-list svg { color: #4B2E83; }
+/* YouTube's stills carry black bars top and bottom: fill a true 16:9 window and they fall outside it. */
+.hub .hero-card.real::before { display: block; inset: 0 0 auto; height: 0; padding-top: 56.25%; background: inherit; background-size: cover !important; background-position: center !important; border-radius: 21px 21px 0 0; }
+.hub .hero-card.real > div { position: relative !important; inset: auto !important; background: linear-gradient(100deg, #35246A, #0E1A3F); }

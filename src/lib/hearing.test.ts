@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => { stopVoice(); vi.runOnlyPendingTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const dictate = () => { const log: string[] = []; const stop = hearOnce({ onPartial: (t) => log.push(`~${t}`), onText: (t) => log.push(t), onEnd: (t) => log.push(`end ${t}`) }); return { log, stop }; };
 
-describe('dictation (BIB-002)', () => {
+describe('dictation (BIB-033)', () => {
   it('shows words as they come, then the best reading, and ends once', () => {
     const { log } = dictate(); last().hear(false, 'john three'); last().hear(true, 'john tree 16 a', 'John 3 16'); vi.runAllTimers();
     expect(log).toEqual(['~john three', 'John 3:16', 'end null']);
@@ -31,7 +31,7 @@ describe('dictation (BIB-002)', () => {
   });
   it('listens in English, in the accent the person has set', () => { expect(hearingLang(['zu-ZA', 'en-GB'])).toBe('en-GB'); expect(hearingLang(['pt-BR'])).toBe('en-ZA'); });
 });
-describe('voice control (ACC-002)', () => {
+describe('voice control (ACC-003)', () => {
   const on = () => { const go = vi.fn(), trouble = vi.fn(), state = vi.fn(); startVoice({ go, onTrouble: trouble, onState: state, stopTalking: vi.fn() }); return { go, trouble, state }; };
   it('switches off and says so when the microphone is blocked, instead of trying for ever', () => {
     const v = on(); last().fail('not-allowed'); vi.advanceTimersByTime(60_000);

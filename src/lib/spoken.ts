@@ -1,4 +1,4 @@
-// Turns what a phone heard into a verse or a command (ACC-002, BIB-002). Phones write "John three sixteen", "John 316",
+// Turns what a phone heard into a verse or a command (ARC-008, BIB-033). Phones write "John three sixteen", "John 316",
 // "first Corinthians 13 verses 4 to 7" or "acts to 38" for the same kind of thing; this reads all of them. Pure, unit tested.
 import { BOOKS } from './bible';
 

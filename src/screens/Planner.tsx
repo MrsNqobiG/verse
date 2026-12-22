@@ -60,8 +60,7 @@ export default function Planner() {
   };
 
   return <div className="scr"><div className="scr-in">
-    <TitleBar title="Your week" lead={<button className="ibtn" aria-label="Back" onClick={() => go(-1)}><ArrowLeft size={20} /></button>} />
-    <p className="hint">Plan readings show up on their days by themselves. Add focus rounds or study time around them.</p>
+    <TitleBar title="Your week" info="Plan readings show up on their days by themselves. Add focus rounds or study time around them." lead={<button className="ibtn" aria-label="Back" onClick={() => go(-1)}><ArrowLeft size={20} /></button>} />
 
     <div className="week-nav">
       <button className="ibtn" aria-label="Previous week" onClick={() => { tap(); setWeek(addDays(week, -7)); }}><ChevronLeft size={20} /></button>

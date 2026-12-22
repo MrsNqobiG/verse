@@ -1,4 +1,4 @@
-// Speech to text (ACC-002, BIB-002): one microphone, shared fairly. The browser's own recogniser does the hearing (free;
+// Speech to text (ARC-008, BIB-033): one microphone, shared fairly. The browser's own recogniser does the hearing (free;
 // LEGAL_REVIEW: Chrome and Safari may send the sound to Google or Apple to do it, so the consent wording must say so).
 // lib/spoken.ts works out what was meant. Two recognisers can't run at once, so voice control steps aside while someone
 // dictates and picks up again after; it also ignores the app's own voice reading aloud.

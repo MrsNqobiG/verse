@@ -71,6 +71,7 @@ export default function Shell() {
         </div>
       </aside>
       <main id="main" tabIndex={-1} style={{ flex: 1, minWidth: 0, outline: 'none' }}><Outlet /></main>
+      <div className="dock-fade" aria-hidden="true" />
       <nav className="dock" aria-label="Main"><Tabs /></nav>
       <Toaster />
     </div>

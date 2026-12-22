@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Award, Clock, Flag, Globe, MapPin, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Award, Clock, Flag, Globe, MapPin, SlidersHorizontal, Trash2, Flame, Lock } from 'lucide-react';
+import { Tip } from '../ui/Tip';
 import { Icon } from '../components/Icons';
 import TopActions from '../components/TopActions';
 import { usePersist } from '../lib/store';
@@ -194,7 +195,7 @@ export default function Connect() {
           </section>
           <div className="con-under">
             {ready && nation && view === 'wall' && <button className="con-nation" onClick={() => { setTab('world'); setFilters({ ...NO_FILTERS, cc: nation }); }}>
-              <Globe size={24} aria-hidden="true" /><span><b>Pray for the Nations: {countryName(nation)}</b>{open.filter((p) => p.cc === nation).length} open request{open.filter((p) => p.cc === nation).length === 1 ? '' : 's'} from there today. Tap to see them.</span></button>}
+              <Globe size={24} aria-hidden="true" /><span><b>Pray for the Nations: {countryName(nation)}</b>{open.filter((p) => p.cc === nation).length} open request{open.filter((p) => p.cc === nation).length === 1 ? '' : 's'}</span></button>}
             <div className="con-links">
               <button onClick={() => go('/connect/room')}><Clock size={20} aria-hidden="true" />Prayer Room</button>
               <button onClick={() => setSheet('badges')}><Award size={20} aria-hidden="true" />My badges</button>
@@ -280,7 +281,7 @@ function Mine({ posts, log, onBadges, reload }: { posts: Post[] | null; log: Pra
     try { await deletePost(p.id); notify('Taken off the wall.'); reload(); } catch { notify(OFFLINE); }
   };
   return <>
-    <p className="set-hint" style={{ margin: '4px 4px 12px' }}>Your requests on the wall. You see how many prayed and where. Never who. {streak(log) ? `Prayer streak: ${streak(log)} day${streak(log) === 1 ? '' : 's'}.` : ''} <button className="link-btn" onClick={onBadges}>See badges</button></p>
+    <div className="mine-top"><button className="chip" onClick={onBadges}><Flame size={17} aria-hidden="true" />{streak(log) ? `${streak(log)} day${streak(log) === 1 ? '' : 's'} in a row` : 'Badges'}</button><Tip about="your requests" text="You see how many people prayed and from which countries. Never who." /></div>
     {posts.length === 0 && <p className="set-hint" style={{ margin: '16px 4px' }}>You haven't asked for prayer on the wall yet. Asking is brave. James 5:16 is on your side.</p>}
     {posts.map((p) => <article key={p.id} className="glass req">
       <div className="meta"><span>{p.name || 'Anonymous'} · {p.tag} · {p.answered ? `answered ${ago(p.answered)}` : ago(p.at)}</span></div>
@@ -307,7 +308,7 @@ function Mine({ posts, log, onBadges, reload }: { posts: Post[] | null; log: Pra
 function Badges({ log, witness }: { log: PrayLog[]; witness: number }) {
   const list = badges(log, witness);
   return <div className="stack">
-    <p className="hint">Private. Only you see these, unless you share one.</p>
+    <p className="hint"><Lock size={15} aria-hidden="true" /> Only you see these, unless you share one.</p>
     <div className="badge-grid">{list.map((b) => <div key={b.id} className={`badge${b.earned ? ' on' : ''}`}>
       <b>{b.earned ? '★ ' : ''}{b.title}</b><span>{b.detail}</span>
       {b.earned && <button className="link-btn" onClick={() => shareCard('A Verse badge', `${b.title}. ${b.detail}.`)}>Share</button>}

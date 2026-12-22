@@ -9,7 +9,7 @@
   .rail { view-transition-name: rail; }
   .cosmos { view-transition-name: cosmos; }
   .toaster { view-transition-name: toaster; }
-  .con-nav button[aria-current=page]::after, .content-tabs [aria-selected=true]::after { view-transition-name: marker; }
+  .con-nav button[aria-current=page]::after, .seg-tabs [aria-selected=true]::after { view-transition-name: marker; }
   .hdr3 h1 { view-transition-name: title; width: fit-content; }
   .hdr3 .right { view-transition-name: actions; }
   ::view-transition-group(*) { animation-duration: 380ms; animation-timing-function: var(--ease-out); }

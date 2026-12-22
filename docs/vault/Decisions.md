@@ -100,3 +100,11 @@ Newest first. Each one names the spec IDs it changes.
 - The sky setting in You is now Moving or Still.
 - One header everywhere: the title on the left, actions on the right, text tabs underneath. Violet to blue marks what is chosen; gold marks places and progress. The Bible keeps its paper, and its passage is the title.
 - Study, Bible, Play, Quiz and Partners changed through styles only, so some capital-letter labels written into those screens remain.
+
+## 22 Dec 2026: the Earth turns, things move as one, and the app shows before it tells ([[CON-001]], [[CON-004]], [[ACC-016]], [[BIB-033]], [[BIB-035]])
+- The user: "I want it to like actually rotate", with "pulsating lights" for every place with a prayer request and the brightest for the one brought to you, and "the globe needs to be must more high res". The Prayer Wall Earth is now live: 4096-pixel map, drawn by one small shader with no 3D library. Lights are real open requests, by country only. Cast Lots turns the Earth to the request's country, that light outshines the rest, then the request appears. Phones that can't keep up draw fewer frames first, then fewer pixels.
+- Its maps are Solar System Scope's day and night Earth (CC BY 4.0, based on NASA imagery), with Natural Earth coastlines and country positions (public domain). `scripts/build-earth.mjs` rebuilds them. No borders are drawn, because some are disputed. Credits are in You, About.
+- The user: "show, don't tell". Explanations moved behind one ⓘ (`src/ui/Tip.tsx`) that opens on hover, keyboard focus or a tap; steps are pictures (`Steps`). Consent, age, safety and money wording stays in plain sight.
+- The user: "I want the Bible version selection to kind of behave like the chapter selection by popping up at the bottom." Both are matching buttons now and open the same sheet.
+- Speech to text uses the browser's own recogniser (free). `src/lib/spoken.ts` reads how people say verses, `src/lib/hearing.ts` shares the microphone. LEGAL_REVIEW: Chrome and Safari may send the sound to Google or Apple; the app says so on first use and beside Voice control.
+- Screens and tabs change with the browser's View Transitions where it has them. Reduced motion gets none of it.

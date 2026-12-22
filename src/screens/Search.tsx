@@ -39,7 +39,7 @@ export default function Search() {
       <section aria-labelledby="try"><h2 id="try" className="set-title">Open a passage</h2>
         <div className="set-actions">{TRY.map((t) => <button key={t} className="chip" onClick={() => go(`/bible?ref=${encodeURIComponent(t)}`)}>{t}</button>)}</div></section>
       <section aria-labelledby="places"><h2 id="places" className="set-title">Go somewhere</h2>
-        <div className="group">{PLACES.map(([n, to], i) => <Row key={to} icon={ICONS[i]} label={n} onClick={() => go(to)} />)}</div></section>
+        <div className="group tiles three">{PLACES.map(([n, to], i) => <Row key={to} icon={ICONS[i]} label={n} onClick={() => go(to)} />)}</div></section>
     </div>}
     <ul className="note-list" aria-live="polite">
       {refs.map((r) => <li key={r.book}><button className="glass set-card note" onClick={() => go(`/bible?ref=${encodeURIComponent(refLabel(r))}`)}><span className="set-label">{refLabel(r)}</span><span className="set-hint">Open in the Bible</span></button></li>)}

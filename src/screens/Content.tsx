@@ -5,6 +5,7 @@ import { Icon } from '../components/Icons';
 import TopActions from '../components/TopActions';
 import { Sheet, tap } from '../ui/kit';
 import { usePersist } from '../lib/store';
+import { morph } from '../lib/motion';
 import { useAccount } from '../lib/useAccount';
 import { PAINTINGS, VIDEOS, img, thumb, type Painting } from '../lib/media';
 import { GENRES, SEED, listMedia, matches, type Item } from '../lib/content/catalog';
@@ -26,7 +27,8 @@ type Place = { cc: string; discreet: boolean };
 export default function Content() {
   const go = useNavigate();
   const user = useAccount();
-  const [saved, setTab] = usePersist<Tab>('content-tab', 'FOR YOU');
+  const [saved, keepTab] = usePersist<Tab>('content-tab', 'FOR YOU');
+  const setTab = (t: Tab) => { if (t !== tab) morph(() => keepTab(t), TABS.indexOf(t) > TABS.indexOf(tab) ? 'right' : 'left'); };
   const tab: Tab = TABS.includes(saved) ? saved : 'FOR YOU';
   const [place] = usePersist<Place>('connect-place', { cc: '', discreet: false });
   const [playing, setPlaying] = useState<Playing | null>(null);

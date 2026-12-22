@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bestHeard, commandFor, spokenRef } from './spoken';
 import { parseRef } from './bible';
 
-describe('reading a spoken verse (ACC-002, BIB-002)', () => {
+describe('reading a spoken verse (ARC-008, BIB-033)', () => {
   it.each([
     ['John 3:16', 'John 3:16'], ['john three sixteen', 'John 3:16'], ['John 3 16', 'John 3:16'], ['John 316', 'John 3:16'], ['John chapter 3 verse 16', 'John 3:16'],
     ['John chapter three, verse sixteen.', 'John 3:16'], ['Romans eight twenty eight', 'Romans 8:28'], ['Romans 828', 'Romans 8:28'], ['romans eight twenty-eight', 'Romans 8:28'], ['John 1010', 'John 10:10'], ['John 36', 'John 3:6'],
@@ -20,7 +20,7 @@ describe('reading a spoken verse (ACC-002, BIB-002)', () => {
     expect(bestHeard([])).toBe('');
   });
 });
-describe('voice commands (ACC-002)', () => {
+describe('voice commands (ACC-003)', () => {
   it.each([['open Bible', '/bible'], ['go to study', '/study'], ['home', '/today'], ['Show me the prayer wall', '/connect'], ['music', '/content'], ['open games please', '/connect/play'], ['John three sixteen', '/bible?ref=John%203%3A16']])('%s', (s, go) => expect(commandFor(s)).toEqual({ go }));
   it('hears the rest', () => {
     expect(commandFor('sounds off')).toEqual({ sound: false }); expect(commandFor('turn the sound on')).not.toEqual({ sound: false }); expect(commandFor('stop')).toEqual({ stop: true });

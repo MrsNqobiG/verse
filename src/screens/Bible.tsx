@@ -83,10 +83,12 @@ export default function Bible() {
   };
   // The mic: say "Romans 8 28" or "peace be still" and it searches as if you'd typed it.
   const [hearing, setHearing] = useState(false);
+  const [micTold, setMicTold] = usePersist('mic-told', false);
   const stopHear = useRef<(() => void) | null>(null);
   const ask = () => {
     if (hearing) { stopHear.current?.(); return; }
     tap(); setHearing(true);
+    if (!micTold) { setMicTold(true); notify('Your browser turns your voice into text, and may do that online.'); }
     stopHear.current = hearOnce({
       onPartial: setQ, onText: (said) => { tap(); setQ(said); runSearch(said); },
       onEnd: (t) => { setHearing(false); stopHear.current = null; if (t) { setQ(''); notify(TROUBLE[t]); } },
