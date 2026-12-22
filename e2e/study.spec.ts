@@ -30,6 +30,7 @@ test('Empathy tells Genesis 27 from every side', async ({ page }) => {
   test.slow();
   await open(page, '/study?ref=Genesis%2027&lens=empathy');
   await expect(page.getByRole('tab', { name: 'EMPATHY' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'EMPATHY' })).toBeInViewport({ ratio: 1 });
   const pick = page.locator('.ppl-pick button');
   expect(await pick.count()).toBeGreaterThanOrEqual(4);
   for (const who of ['Isaac', 'Rebekah', 'Esau', 'Jacob']) {
