@@ -9,7 +9,7 @@ async function person(browser: Browser, name: string, country: string): Promise<
   // A refused write means the app asked for something the rules don't allow. The 400 is the test sign-in trying an account that doesn't exist yet.
   page.on('response', (r) => { if (r.status() === 403) problems.push(`${name}: 403 ${r.url().slice(0, 120)}`); });
   page.on('dialog', (d) => d.accept()); // "Born March 1994? You can't change this yourself later."
-  await page.addInitScript(() => localStorage.setItem('verse:onboarded', 'true'));
+  await page.addInitScript(() => { try { localStorage.setItem('verse:onboarded', 'true'); } catch { /* a blank frame has no storage */ } });
   await page.goto('/connect/arena');
   await page.waitForFunction(() => '__verseTestSignIn' in window);
   await page.evaluate((e) => (window as unknown as { __verseTestSignIn: (e: string) => Promise<unknown> }).__verseTestSignIn(e), `${name.toLowerCase()}@example.test`);
