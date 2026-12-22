@@ -809,7 +809,7 @@
   },
   "BIB-033": {
     "s": "built",
-    "note": "The mic uses the browser's speech-to-text, on the phone where the browser can, after telling people where the sound goes. What it hears is searched by words, theme and story. Not every browser has it. LEGAL_REVIEW: consent wording"
+    "note": "The mic uses the browser's speech-to-text, after telling people where the sound goes. What it hears is searched by words, theme and story. Not every browser has it. LEGAL_REVIEW: consent wording"
   },
   "ARC-008": {
     "s": "partial",
