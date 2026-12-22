@@ -1,113 +1,145 @@
-import { useEffect, useState, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AudioLines, Bookmark, BookmarkCheck, BookOpen, ChevronLeft, Columns3, Copy, Gauge, Headphones, Highlighter, ImageIcon, Languages, Library, Moon, NotebookPen, Eraser, Share2, Type } from 'lucide-react';
 import { Icon, Logo } from '../components/Icons';
-import { BOOKS, VERSIONS, type VersionId, type Verse, getChapter, parseRef, refLabel, chapterAudio } from '../lib/bible';
+import { BOOKS, VERSIONS, getChapterText, parseRef, refLabel, chapterAudio, versesOf, type Ref, type Verse, type VersionId } from '../lib/bible';
 import { canHear, hearOnce, speakVerses, stopSpeaking } from '../lib/a11y';
 import { naturalOn, naturalReady, preferHuman, prepareNatural } from '../lib/naturalVoice';
-import { usePersist } from '../lib/store';
 import { play } from '../lib/sound';
-import { Bookmark, BookmarkCheck, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, GripVertical, Download, Eraser, Focus, Gauge, Headphones, Highlighter, Languages, Library, NotebookPen, Share2 } from 'lucide-react';
-import { downloadTranslation, isDownloaded, loadTranslation, searchIn, type Hit } from '../lib/offlineBible';
-import { notify, Row, Seg, Sheet, tap } from '../ui/kit';
+import { usePersist } from '../lib/store';
+import { cardCredit, verseLink } from '../lib/scripture/card';
+import { chaptersOf, extraBooks, hasBook, langTag, notice, short, stepChapter, versionName, versionWith, type Canon } from '../lib/scripture/catalog';
+import { hueOf, LOG_KEY, markId, readId, stamp, type Hue, type Log } from '../lib/scripture/marks';
+import { carry, NUMBERING_SOURCE, toNative, toStandard } from '../lib/scripture/numbering';
+import { cleanOptions, type ReadOptions } from '../lib/scripture/options';
+import { eventsIn } from '../lib/scripture/parallels';
+import type { ChapterText } from '../lib/scripture/provider';
+import { spokenRefs } from '../lib/scripture/spoken';
+import { notify, Row, Seg, Sheet, tap, useSwipe } from '../ui/kit';
+import { CardSheet } from './bible/Card';
+import { ChapterCompare } from './bible/Compare';
+import { Find } from './bible/Find';
+import { LiveSheet } from './bible/Live';
+import { ParallelSheet } from './bible/Parallel';
+import { BookSheet, HuePicker, OptionsSheet, SavedSheet, VersionSheet } from './bible/Sheets';
+import { MicSheet } from './bible/Speech';
+import { Chapter, Pages, type Pager, type VerseLook } from './bible/Text';
+import { VersePage } from './bible/Verse';
 
-// Mockup set-1/03 (Cloudlight). Plain, distraction-free reader; search = "Shazam for the Bible" (references now; story/semantic search next).
-// Tap a verse for highlight colours, copy and share.
-const HUES = [['rose', 'Love'], ['gold', 'Hope'], ['violet', 'Peace'], ['green', 'Growth']] as const;
-// Poetry (Job–Song of Solomon) is set one clause per line, breaking after each colon, as in the approved reader mockup.
-const POETIC = new Set(['Job', 'Psalms', 'Proverbs', 'Ecclesiastes', 'Song of Solomon', 'Lamentations']);
+// Mockup set-1/03 (Cloudlight). A plain, distraction-free reader with "Shazam for the Bible" search (spec section 5).
+// The page is in the chosen version's own numbering; everything saved or shared is in standard numbering (BIB-006).
+const SLEEP: [number, string][] = [[0, 'End of this chapter'], [5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 hour']];
+type Open = 'books' | 'versions' | 'others' | 'options' | 'saved' | 'live' | 'parallel' | 'card' | 'mic' | 'sleep' | null;
+
+/** Room for two or more whole chapters next to each other. */
+function useWide() {
+  const [w, setW] = useState(() => matchMedia('(min-width: 1024px)').matches);
+  useEffect(() => { const m = matchMedia('(min-width: 1024px)'), h = () => setW(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, []);
+  return w;
+}
 
 export default function Bible() {
+  const go = useNavigate();
   const [params, setParams] = useSearchParams();
   const [pos, setPos] = usePersist('reader', { book: 'Psalms', chapter: 23 });
   const [version, setVersion] = usePersist<VersionId>('version', 'kjv');
-  const [marks, setMarks] = usePersist<Record<string, string>>('highlights', { 'Psalms 23:2': 'rose' });
-  const [compare, setCompare] = useState(false);
+  const [canon, setCanon] = usePersist<Canon>('canon', 'protestant');
+  const [rawOptions, setOptions] = usePersist<Partial<ReadOptions>>('reader-options', {});
+  const o = useMemo(() => cleanOptions(rawOptions), [rawOptions]);
+  const [marks, setMarks] = usePersist<Record<string, string>>('highlights', {});
   const [notes, setNotes] = usePersist<Record<string, string>>('notes', {});
   const [bookmarks, setBookmarks] = usePersist<string[]>('bookmarks', []);
+  const [own, setOwn] = usePersist<Hue[]>('highlight-colours', []);
+  const [, setLog] = usePersist<Log>(LOG_KEY, {});
+  const [open, setOpen] = useState<Open>(null);
   const [panel, setPanel] = useState<'menu' | 'note' | 'compare'>('menu');
   const [draft, setDraft] = useState('');
-  const [cmp, setCmp] = useState<[string, string][] | null>(null);
-  // Verse Compare order and choice (BIB-020): short codes, first is shown first. Versions never placed go at the end.
-  const [cmpOrder, setCmpOrder] = usePersist<string[]>('verse-compare-order', []);
-  const [cmpHidden, setCmpHidden] = usePersist<string[]>('verse-compare-hidden', []);
-  const [cmpEdit, setCmpEdit] = useState(false);
-  const [picker, setPicker] = useState<string | null>(null);
-  const [savedOpen, setSavedOpen] = useState(false);
-  const [savedTab, setSavedTab] = useState<'marks' | 'notes' | 'bookmarks'>('marks');
-  const [found, setFound] = useState<{ q: string; hits: Hit[]; total: number } | null>(null);
-  const [dl, setDl] = useState<number | null>(null);
   // Keep your place (research: the top complaint): the verse at the top of the screen is saved and restored.
   const [place, setPlace] = usePersist<{ key: string; verse: number }>('reader-place', { key: '', verse: 1 });
   const [focus, setFocus] = usePersist('reader-focus', false);
   const [rate, setRate] = usePersist('listen-rate', 0.86);
   const [reading, setReading] = useState<number | null>(null);
-  const jump = useRef<number | null>(null);
-  const [q, setQ] = useState('');
-  const [hits, setHits] = useState<ReturnType<typeof parseRef>>([]);
-  const [verses, setVerses] = useState<Record<string, Verse[] | 'err' | undefined>>({});
+  const jump = useRef<number | null>(null), pager = useRef<Pager>(null);
+  const [q, setQ] = useState(''), [asked, setAsked] = useState('');
+  const [hits, setHits] = useState<{ r: Ref; label: string; std?: boolean }[]>([]);
+  const [chapters, setChapters] = useState<Record<string, ChapterText | 'err' | undefined>>({}), [tries, setTries] = useState(0);
   const [listening, setListening] = useState(false);
-  // Chapter Compare (BIB-022, BIB-023): your own choice of up to three other versions, side by side or verse by verse.
+  // Compare (BIB-022, BIB-023; user, 22 Dec 2026): verse by verse, or chapter by chapter as in any Bible app: the whole
+  // chapter in one version, with the others a tap away. A wide screen has room to show the chapters next to each other.
+  const [compare, setCompare] = useState(false);
   const [others, setOthers] = usePersist<VersionId[]>('compare-versions', ['web', 'ylt']);
   const [layout, setLayout] = usePersist<'stack' | 'cols'>('compare-layout', 'stack');
-  const nt = BOOKS.findIndex(([b]) => b === pos.book) >= 39;
-  const usable = (v: VersionId) => v !== 'tsn' || nt; // the Setswana text is New Testament only
-  const shown: VersionId[] = compare ? [version, ...others.filter((v) => v !== version && usable(v)).slice(0, 3)] : [version];
-  const toggleOther = (v: VersionId) => { tap(); setOthers((o) => (o.includes(v) ? o.filter((x) => x !== v) : [...o.filter((x) => x !== version), v].slice(-3))); };
+  const beside = others.filter((v) => v !== version && hasBook(v, pos.book)).slice(0, 3);
+  const wide = useWide(), grid = compare && (layout === 'stack' || wide);
+  const tabs = [version, ...beside].sort((a, b) => VERSIONS.findIndex(([v]) => v === a) - VERSIONS.findIndex(([v]) => v === b));
 
-  useEffect(() => { const r = parseRef(params.get('ref') ?? '')[0]; if (r) { jump.current = r.verse ?? null; setPos({ book: r.book, chapter: r.chapter }); } }, [params]);
+  const { book, chapter } = pos, here = `${version}:${book}:${chapter}`, chapKey = `${book} ${chapter}`, label = short(version);
+  const text = chapters[here], main = useMemo(() => (text && text !== 'err' ? versesOf(text) : undefined), [text]);
+  /** Open a place given in a version's own numbering. A book this version lacks opens in one that has it, and says so. */
+  const openAt = (b: string, c: number, verse?: number, v: VersionId = version) => {
+    const w = versionWith(b, v) ?? v; if (w !== v) notify(`${short(v)} doesn’t have ${b}, so this is ${versionName(w)[2]}.`);
+    jump.current = verse ?? 1; if (w !== version) setVersion(w); setPos({ book: b, chapter: Math.min(c, chaptersOf(w, b) || c) });
+    if (params.get('ref')) setParams({}, { replace: true });
+    if (b === book && c === chapter && w === version && verse) bring(verse); else window.scrollTo({ top: 0 });
+  };
+  /** Open a place in standard numbering: links, saved verses and search results. */
+  const openStd = (r: Ref, v: VersionId = version) => { const w = versionWith(r.book, v) ?? v; const n = toNative(w, { book: r.book, chapter: r.chapter, verse: r.verse ?? 1 })[0]; openAt(n.book, n.chapter, r.verse ? n.verse : undefined, v); setOpen(null); setHits([]); };
+  /** Changing version keeps the verse, even where the new one numbers it differently (BIB-006). */
+  const changeVersion = (v: VersionId) => {
+    if (v === version) return;
+    if (!hasBook(v, book)) { const first = BOOKS.find(([b]) => hasBook(v, b))![0]; setVersion(v); jump.current = 1; setPos({ book: first, chapter: 1 }); notify(`${versionName(v)[2]} doesn’t have ${book}, so it opens at ${first}.`); return; }
+    const verse = place.key === chapKey ? place.verse : 1, to = carry(version, v, { book, chapter, verse }); jump.current = to.verse; setVersion(v);
+    if (to.chapter !== chapter) { setPos({ book, chapter: to.chapter }); notify(`Same words, different number: this is ${refLabel({ book, chapter: to.chapter })} in ${short(v)}.`); }
+  };
+  /** Chapter by chapter: swap the version being read with one of the compared ones, at the same words. */
+  const flip = (v: VersionId) => { if (v === version) return; setOthers((l) => [...l.filter((x) => x !== v && x !== version), version].slice(-3)); changeVersion(v); };
   useEffect(() => {
-    shown.forEach((v) => getChapter(pos.book, pos.chapter, v)
-      .then((vs) => setVerses((s) => ({ ...s, [`${v}:${pos.book}:${pos.chapter}`]: vs })))
-      .catch(() => setVerses((s) => ({ ...s, [`${v}:${pos.book}:${pos.chapter}`]: 'err' }))));
-  }, [pos.book, pos.chapter, version, compare, shown.join()]);
-  useEffect(() => () => stopSpeaking(), []);
+    const r = parseRef(params.get('ref') ?? '')[0]; if (!r) return;
+    const wanted = params.get('v') as VersionId | null, v = wanted && versionName(wanted)[0] === wanted && params.get('v') ? wanted : version;
+    const w = versionWith(r.book, v) ?? v, n = toNative(w, { book: r.book, chapter: r.chapter, verse: r.verse ?? 1 })[0];
+    jump.current = r.verse ? n.verse : 1; if (w !== version) setVersion(w); setPos({ book: n.book, chapter: n.chapter });
+  }, [params]);
   useEffect(() => {
-    const h = (e: Event) => { const s = (e as CustomEvent<string>).detail; if (/next chapter/.test(s)) step(1); else if (/previous chapter|last chapter/.test(s)) step(-1); else { const r = parseRef(s)[0]; if (r) setPos({ book: r.book, chapter: r.chapter }); } };
+    if (chapters[here] && chapters[here] !== 'err') return; let live = true;
+    getChapterText(book, chapter, version).then((t) => t, () => 'err' as const).then((t) => { if (live) setChapters((s) => ({ ...s, [here]: t })); }); return () => { live = false; };
+  }, [here, tries]);
+
+  const step = (d: 1 | -1) => { const n = stepChapter(version, book, chapter, d, canon); jump.current = 1; setPos(n); window.scrollTo({ top: 0 }); };
+  const swipe = useSwipe(() => step(1), () => step(-1), 80);
+  useEffect(() => {
+    const h = (e: Event) => { const s = (e as CustomEvent<string>).detail; if (/next chapter/.test(s)) step(1); else if (/previous chapter|last chapter/.test(s)) step(-1); else { const r = parseRef(s)[0] ?? spokenRefs(s)[0]; if (r) openAt(r.book, r.chapter, r.verse); } };
     window.addEventListener('verse-voice', h); return () => window.removeEventListener('verse-voice', h);
   });
 
-  const bookIdx = BOOKS.findIndex(([b]) => b === pos.book);
-  const step = (d: number) => {
-    let bi = bookIdx, ch = pos.chapter + d;
-    if (ch < 1) { bi = (bi + 65) % 66; ch = BOOKS[bi][1]; } else if (ch > BOOKS[bi][1]) { bi = (bi + 1) % 66; ch = 1; }
-    setPos({ book: BOOKS[bi][0], chapter: ch }); window.scrollTo({ top: 0 });
+  // ── Search (BIB-030 to BIB-034). A reference opens at once; anything else is looked up every way we know.
+  const typed = (t: string): Ref[] => {
+    const more: [string, number][] = [...extraBooks(canon).map((b): [string, number] => [b, chaptersOf(versionWith(b, version) ?? version, b)]), ...BOOKS.map(([b]) => [b, chaptersOf(version, b)] as [string, number])];
+    const seen = new Set<string>(), all = parseRef(t, more), said = all.length ? all : t.trim().split(/\s+/).length <= 9 ? spokenRefs(t) : [];
+    return said.filter((r) => { const k = refLabel(r); return !seen.has(k) && !!seen.add(k); });
   };
-  const search = (e: React.FormEvent) => { e.preventDefault(); runSearch(q); };
-  const runSearch = (text: string) => {
-    const r = parseRef(text);
-    setHits(r); setFound(null);
-    if (!r.length && text.trim().length > 1) { findWords(text.trim()); return; }
-    if (r.length === 1) { jump.current = r[0].verse ?? null; setPos({ book: r[0].book, chapter: r[0].chapter }); setParams({}); setQ(''); }
+  const runSearch = (t: string) => {
+    const r = typed(t); setHits([]); setAsked('');
+    if (!r.length) { if (t.trim().length > 1) setAsked(t.trim()); return; }
+    if (r.length > 1) { setHits(r.map((x) => ({ r: x, label: refLabel(x) }))); return; }
+    const x = r[0]; openAt(x.book, x.chapter, x.verse); setQ('');
+    // A typed number is read as this version's own. Where most Bibles mean another place by it, that is offered too (BIB-031).
+    const w = versionWith(x.book, version) ?? version, n = toNative(w, { book: x.book, chapter: x.chapter, verse: x.verse ?? 1 })[0];
+    if (n.chapter !== x.chapter) setHits([{ r: x, std: true, label: `${refLabel(x)} in most Bibles is ${refLabel({ ...n, verse: x.verse ? n.verse : undefined })} in ${short(w)}` }]);
   };
-  // The mic: say "Romans 8 28" or "peace be still" and it searches as if you'd typed it.
-  const [hearing, setHearing] = useState(false);
-  const stopHear = useRef<(() => void) | null>(null);
-  const ask = () => {
-    if (hearing) { stopHear.current?.(); return; }
-    tap(); setHearing(true);
-    stopHear.current = hearOnce((said) => { setQ(said); runSearch(said); }, () => { setHearing(false); stopHear.current = null; });
-    if (!stopHear.current) setHearing(false);
-  };
-  // Word search runs on a downloaded translation, so it works offline and never leaves the phone.
-  const findWords = async (text: string) => {
-    if (!isDownloaded(version)) { setFound({ q: text, hits: [], total: -1 }); return; }
-    const d = await loadTranslation(version);
-    setFound(d ? { q: text, ...searchIn(d, text) } : { q: text, hits: [], total: -1 });
-  };
-  const getOffline = async () => {
-    setDl(0);
-    const ok = await downloadTranslation(version, setDl); setDl(null);
-    if (ok) { notify(`${label} is on your phone now. Every chapter works offline.`); if (found) findWords(found.q); }
-    else notify("The download didn't finish. Check your connection and try again.");
-  };
-  const goTo = (book: string, chapter: number, verse?: number) => { jump.current = verse ?? null; setPos({ book, chapter }); if (params.get('ref')) setParams({}); setPicker(null); setSavedOpen(false); setFound(null); setQ(''); window.scrollTo({ top: 0 }); };
-  const main = verses[`${version}:${pos.book}:${pos.chapter}`];
-  const chapKey = `${pos.book} ${pos.chapter}`;
+  // The mic: say "Romans 8 28", or a verse as you remember it, and it searches as if you'd typed it.
+  const [speechOk, setSpeechOk] = usePersist('speech-ok', false);
+  const [hearing, setHearing] = useState(false), stopHear = useRef<(() => void) | null>(null);
+  const hear = () => { tap(); setHearing(true); stopHear.current = hearOnce((said) => { setQ(said); runSearch(said); }, () => { setHearing(false); stopHear.current = null; }); if (!stopHear.current) setHearing(false); };
+  const ask = () => { if (hearing) stopHear.current?.(); else if (speechOk) hear(); else setOpen('mic'); };
+
+  // ── Place on the page
+  const bring = (verse: number, smooth = false) => { if (o.move === 'pages' && !grid) pager.current?.show(verse); else document.getElementById(`v${verse}`)?.scrollIntoView({ block: smooth ? 'center' : 'start', behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' }); };
   // When a chapter's text arrives: go to the verse you searched for, or back to where you left off.
   useEffect(() => {
-    if (!Array.isArray(main)) return;
+    if (!main) return;
     const target = jump.current ?? (place.key === chapKey ? place.verse : null); jump.current = null;
-    if (target && target > 1) requestAnimationFrame(() => document.getElementById(`v${target}`)?.scrollIntoView({ block: 'start' }));
+    if (target && target > 1) requestAnimationFrame(() => bring(target));
+    if (o.move === 'pages' && !grid) return;
     let t = 0;
     const onScroll = () => { clearTimeout(t); t = window.setTimeout(() => {
       const top = [...document.querySelectorAll<HTMLElement>('.verses .v[id]')].find((el) => el.getBoundingClientRect().bottom > 90);
@@ -115,18 +147,22 @@ export default function Bible() {
     }, 250); };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => { window.removeEventListener('scroll', onScroll); clearTimeout(t); };
-  }, [main, chapKey]);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const stopAll = () => { stopSpeaking(); audioRef.current?.pause(); audioRef.current = null; setReading(null); };
-  useEffect(() => () => stopAll(), []);
-  useEffect(() => { stopAll(); setListening(false); setReading(null); }, [pos.book, pos.chapter, version]);
-  // Recorded narration when the translation has it (Free Use Bible API, e.g. BSB); the device voice otherwise.
-  // Read along: each verse lights up as it is spoken, and the page follows it.
-  const follow = (k: number) => { if (!Array.isArray(main)) return; setReading(main[k].verse); document.getElementById(`v${main[k].verse}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
-  // Human narration first (KJV and BSB have it). The recording has no verse timings, so the verse being read is
+  }, [main, chapKey, o.move, grid]);
+
+  // ── Listening (BIB-013)
+  const audioRef = useRef<HTMLAudioElement | null>(null), carryOn = useRef(false);
+  const [sleep, setSleep] = useState(0), sleepAt = useRef(0);
+  const stopAll = () => { stopSpeaking(); audioRef.current?.pause(); audioRef.current = null; setReading(null); setListening(false); };
+  useEffect(() => () => { stopSpeaking(); audioRef.current?.pause(); }, []);
+  useEffect(() => { stopAll(); }, [here]);
+  // The sleep timer: reading runs on through the chapters until the time is up, then stops.
+  useEffect(() => { if (!sleep) { sleepAt.current = 0; return; } sleepAt.current = Date.now() + sleep * 60_000; const t = setTimeout(() => { carryOn.current = false; stopAll(); setSleep(0); notify('Sleep timer done. Rest well.'); }, sleep * 60_000); return () => clearTimeout(t); }, [sleep]);
+  const ended = () => { setListening(false); setReading(null); if (Date.now() < sleepAt.current) { carryOn.current = true; step(1); } };
+  const follow = (k: number) => { if (!main?.[k]) return; setReading(main[k].verse); bring(main[k].verse, true); };
+  // Human narration (KJV and BSB have it). The recording has no verse timings, so the verse being read is
   // estimated from how far through the chapter's text the narrator is, after a short spoken chapter title.
   const playRecorded = (src: string, from: number) => {
-    if (!Array.isArray(main)) return;
+    if (!main) return;
     const cum = main.reduce<number[]>((acc, v) => [...acc, acc[acc.length - 1] + v.text.length], [0]);
     const total = cum[cum.length - 1] || 1; const LEAD = 2.5;
     const a = new Audio(src); a.playbackRate = rate; audioRef.current = a; let last = -1;
@@ -137,179 +173,112 @@ export default function Bible() {
       const k = Math.min(main.length - 1, Math.max(0, cum.findIndex((c, i) => f >= c && f < cum[i + 1])));
       if (k !== last) { last = k; follow(k); }
     };
-    a.onended = () => { setListening(false); setReading(null); }; a.onerror = () => { audioRef.current = null; listenSynth(from); };
+    a.onended = ended; a.onerror = () => { audioRef.current = null; listenSynth(from); };
     a.play().then(() => setListening(true)).catch(() => setListening(false));
   };
   const listenSynth = (i: number) => {
-    if (!Array.isArray(main)) return;
-    setListening(speakVerses(main.map((v) => v.text), i, follow, () => { setListening(false); setReading(null); }));
+    if (!main) return; const ok = speakVerses(main.map((v) => v.text), i, follow, ended, langTag(version));
+    setListening(ok); if (!ok) notify(langTag(version) === 'en' ? 'This browser can’t read aloud.' : `This phone has no voice for ${versionName(version)[2]} yet. Add one in the phone’s text-to-speech settings.`);
   };
   // One voice for the whole app: Heart reads everything once downloaded. Human narrators only if chosen in You,
   // or as a stand-in until Heart is on this phone.
-  const listenFrom = (i: number) => {
-    const src = chapterAudio(version, pos.book, pos.chapter);
-    const heart = naturalOn() && naturalReady();
-    if (src && (preferHuman() || !heart)) playRecorded(src, i); else listenSynth(i);
-  };
+  const listenFrom = (i: number) => { const src = chapterAudio(version, book, chapter), heart = naturalOn() && naturalReady(); if (src && (preferHuman() || !heart)) playRecorded(src, i); else listenSynth(i); };
+  useEffect(() => { if (main && carryOn.current) { carryOn.current = false; listenFrom(0); } }, [main]);
   const [getting, setGetting] = useState<number | null>(null);
   const getHeart = async () => {
     setGetting(0); localStorage.setItem('verse:voice-natural', 'true');
     const ok = await prepareNatural((p) => setGetting(p)); setGetting(null);
-    if (ok) { notify('Heart is ready. She reads everything now, even offline.'); const k = reading && Array.isArray(main) ? main.findIndex((v) => v.verse === reading) : 0; stopAll(); listenFrom(Math.max(0, k)); }
+    if (ok) { notify('Heart is ready. She reads everything now, even offline.'); const k = reading && main ? main.findIndex((v) => v.verse === reading) : 0; stopAll(); listenFrom(Math.max(0, k)); }
     else { localStorage.setItem('verse:voice-natural', 'false'); notify("Heart didn't download. Check your connection and try again."); }
   };
   const listen = () => {
-    if (listening || !Array.isArray(main)) { stopAll(); setListening(false); return; }
-    const at = place.key === chapKey ? Math.max(0, main.findIndex((v) => v.verse === place.verse)) : 0;
-    listenFrom(at);
+    if (listening || !main) { stopAll(); return; }
+    listenFrom(place.key === chapKey ? Math.max(0, main.findIndex((v) => v.verse === place.verse)) : 0);
   };
+  const setPace = (r: number) => { tap(); setRate(r); if (audioRef.current) audioRef.current.playbackRate = r; else if (reading && main) { const i = main.findIndex((v) => v.verse === reading); stopSpeaking(); setTimeout(() => listenFrom(Math.max(0, i)), 60); } };
+
+  // ── The verse menu (BIB-014)
   const [sel, setSelRaw] = useState<Verse | null>(null);
-  const setSel = (v: Verse | null) => { setSelRaw(v); setPanel('menu'); setCmp(null); };
-  const selId = sel ? `${pos.book} ${pos.chapter}:${sel.verse}` : '';
-  const marked = bookmarks.includes(selId);
-  const toggleBookmark = () => { tap(10); play(marked ? 'toggleOff' : 'success'); setBookmarks((b) => (marked ? b.filter((x) => x !== selId) : [...b, selId])); notify(marked ? 'Bookmark removed.' : 'Bookmarked. Find it in Saved.'); };
-  const saveNote = () => { const t = draft.trim(); setNotes((n) => { const o = { ...n }; if (t) o[selId] = t; else delete o[selId]; return o; }); play('success'); setSel(null); notify(t ? 'Note saved on this phone.' : 'Note deleted.'); };
-  // Verse Compare (BIB-020, BIB-021): every version stacked; one arrow moves them all to the next verse.
-  const openCompare = (v: Verse | null = sel) => {
-    if (!v) return; setPanel('compare'); setCmp(null);
-    Promise.all(VERSIONS.filter(([id]) => usable(id)).map(async ([id, short]) => {
-      try { const vs = await getChapter(pos.book, pos.chapter, id); return [short, vs.find((x) => x.verse === v.verse)?.text ?? ''] as [string, string]; } catch { return [short, ''] as [string, string]; }
-    })).then((r) => setCmp(r.filter(([, t]) => t)));
-  };
-  const sortCmp = (r: [string, string][]) => { const at = (v: string) => { const i = cmpOrder.indexOf(v); return i < 0 ? 999 + VERSIONS.findIndex(([, s]) => s === v) : i; }; return [...r].sort((a, b) => at(a[0]) - at(b[0])); };
-  const cmpStep = (d: number) => {
-    if (!sel || !Array.isArray(main)) return;
-    const next = main[main.findIndex((x) => x.verse === sel.verse) + d];
-    if (!next) return;
-    tap(); setSelRaw(next); openCompare(next);
-  };
-  const mark = (hue: string | null) => {
-    tap(10); play(hue ? 'success' : 'toggleOff');
-    setMarks((m) => { const n = { ...m }; if (hue) n[selId] = hue; else delete n[selId]; return n; }); setSel(null);
-  };
-  const selText = sel ? `"${sel.text.replace(/\s+/g, ' ').trim()}" ${refLabel(pos)}:${sel.verse} (${(VERSIONS.find(([id]) => id === version) ?? VERSIONS[0])[1]})` : '';
-  const copy = async () => { try { await navigator.clipboard.writeText(selText); notify('Copied. Go bless a group chat.'); } catch { notify("This browser won't let us copy. Press and hold the verse to copy it instead."); } setSel(null); };
-  const share = async () => { try { if (navigator.share) await navigator.share({ text: selText }); else await copy(); } catch { /* share sheet closed */ } setSel(null); };
-  const poetic = (t: string) => (POETIC.has(pos.book) ? t.replace(/: /g, ':\n') : t);
-  const label = (VERSIONS.find(([id]) => id === version) ?? VERSIONS[0])[1];
+  const setSel = (v: Verse | null) => { setSelRaw(v); setPanel('menu'); };
+  const stdOf = (verse: number) => toStandard(version, { book, chapter, verse })[0];
+  const selStd = stdOf(sel?.verse ?? 1), selId = markId(selStd), marked = bookmarks.includes(selId), selLabel = `${refLabel(pos)}:${sel?.verse ?? 1}`;
+  const look = (verse: number): VerseLook => { const id = markId(stdOf(verse)), h = hueOf(marks[id], own); return { hue: h?.hex, name: h?.id, note: !!notes[id], bookmarked: bookmarks.includes(id), reading: reading === verse }; };
+  const openVerse = (verse: number, t: string) => { tap(); setSel({ verse, text: t }); };
+  const toggleBookmark = () => { tap(10); play(marked ? 'toggleOff' : 'success'); setLog((l) => stamp(l, 'bookmarks', selId)); setBookmarks((b) => (marked ? b.filter((x) => x !== selId) : [...b, selId])); notify(marked ? 'Bookmark removed.' : 'Bookmarked. Find it in Saved.'); };
+  const putNote = (t: string) => { setLog((l) => stamp(l, 'notes', selId)); setNotes((n) => { const x = { ...n }; if (t) x[selId] = t; else delete x[selId]; return x; }); setSel(null); notify(t ? 'Note saved.' : 'Note deleted.'); };
+  const mark = (hue: string | null) => { tap(10); play(hue ? 'success' : 'toggleOff'); setLog((l) => stamp(l, 'highlights', selId)); setMarks((m) => { const n = { ...m }; if (hue) n[selId] = hue; else delete n[selId]; return n; }); setSel(null); };
+  const addHue = (h: { name: string; hex: string }) => { const id = `own-${Date.now().toString(36)}`; setOwn((l) => [...l, { id, ...h }]); setLog((l) => stamp(l, 'highlight-colours', id)); notify(`${h.name} added.`); };
+  const dropHue = (id: string) => { setOwn((l) => l.filter((h) => h.id !== id)); setLog((l) => stamp(l, 'highlight-colours', id)); };
+  const stepSel = (d: 1 | -1) => { const next = main?.[main.findIndex((x) => x.verse === sel?.verse) + d]; if (next) { tap(); setSelRaw(next); } };
+  const credit = cardCredit(version), selText = sel ? `"${sel.text.replace(/\s+/g, ' ').trim()}" ${selLabel} (${label})${credit ? `\n${credit}` : ''}` : '';
+  const copy = async () => { try { await navigator.clipboard.writeText(selText); notify('Copied. Go bless a group chat.'); setSel(null); } catch { notify("This browser won't let us copy. Select the verse at the top of this menu and copy it there."); } };
+  const share = async () => { const url = verseLink(location.origin, selStd, version); try { if (navigator.share) await navigator.share({ text: selText, url }); else { await navigator.clipboard.writeText(`${selText}\n${url}`); notify('Copied with its link. Paste it anywhere.'); } setSel(null); } catch { /* share sheet closed */ } };
+  const [card, setCard] = useState<{ text: string; std: Ref; label: string } | null>(null);
 
-  const renderVerses = (v: VersionId) => {
-    const vs = verses[`${v}:${pos.book}:${pos.chapter}`];
-    if (vs === 'err') return <p className="status-msg" role="alert">This chapter didn't load. Check your connection. Chapters you've opened before still work offline.</p>;
-    if (!vs) return <p className="status-msg" aria-busy="true">Turning the pages…</p>;
-    return <div className="verses">{vs.map(({ verse, text }) => {
-      const id = `${pos.book} ${pos.chapter}:${verse}`;
-      return <button key={verse} id={v === version ? `v${verse}` : undefined} data-verse={verse} className={`v${reading === verse && v === version ? ' reading' : ''}`} aria-current={reading === verse && v === version ? 'true' : undefined} data-sound="none" data-hue={marks[id]} data-note={notes[id] ? '' : undefined} data-bm={bookmarks.includes(id) ? '' : undefined} aria-haspopup="dialog"
-        onClick={() => { tap(); setSel({ verse, text } as Verse); }} aria-label={`Verse ${verse}${marks[id] ? ', highlighted' : ''}${bookmarks.includes(id) ? ', bookmarked' : ''}${notes[id] ? ', has a note' : ''}. ${text}`}>
-        <sup aria-hidden="true">{verse}</sup><span aria-hidden="true">{poetic(text.replace(/\s*\n\s*/g, ' '))}</span></button>;
-    })}</div>;
-  };
-
-  const baseVerse = (verse: number, text: string) => { const id = `${pos.book} ${pos.chapter}:${verse}`; return <button id={`v${verse}`} data-verse={verse} className={`v${reading === verse ? ' reading' : ''}`} aria-current={reading === verse ? 'true' : undefined} data-sound="none" data-hue={marks[id]} data-note={notes[id] ? '' : undefined} data-bm={bookmarks.includes(id) ? '' : undefined} aria-haspopup="dialog"
-    onClick={() => { tap(); setSel({ verse, text }); }} aria-label={`Verse ${verse}, ${label}${marks[id] ? ', highlighted' : ''}${bookmarks.includes(id) ? ', bookmarked' : ''}${notes[id] ? ', has a note' : ''}. ${text}`}>
-    <sup aria-hidden="true">{verse}</sup><span aria-hidden="true">{text}</span></button>; };
-
-  /** Side by side, one row per verse (BIB-022, BIB-023): every column stays on the same verse as you scroll, and on a phone
-   * one sideways swipe moves all the rows together. Verses one version lacks leave a gap rather than shifting the rest. */
-  const renderColumns = () => {
-    const base = verses[`${version}:${pos.book}:${pos.chapter}`];
-    if (base === 'err') return <p className="status-msg" role="alert">This chapter didn't load. Check your connection. Chapters you've opened before still work offline.</p>;
-    if (!base) return <p className="status-msg" aria-busy="true">Turning the pages…</p>;
-    const extra = shown.slice(1).map((v) => [v, verses[`${v}:${pos.book}:${pos.chapter}`]] as const);
-    const name = (v: VersionId) => VERSIONS.find(([id]) => id === v)!;
-    // A scroll area keyboard users must be able to reach to scroll sideways (WCAG 2.1.1; axe scrollable-region-focusable).
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    return <div className="cmp-scroll" role="region" tabIndex={0} aria-label={`${shown.length} versions side by side. Swipe sideways to see them all.`}>
-      <div className="cmp-grid" style={{ ['--cols' as string]: shown.length }}>
-        <div className="cmp-row cmp-head" aria-hidden="true">{shown.map((v) => <h3 key={v} title={name(v)[2]}>{name(v)[1]}</h3>)}</div>
-        <ol className="verses">{base.map(({ verse, text }) => <li key={verse} className="cmp-row">
-          {baseVerse(verse, text)}
-          {extra.map(([v, vs]) => { const t = Array.isArray(vs) ? vs.find((x) => x.verse === verse)?.text : undefined;
-            return <p key={v} className="v-alt" lang="en"><span className="sr-only">{name(v)[1]}: </span>{vs === undefined ? 'Loading…' : t ?? <em>{vs === 'err' ? 'Didn\'t load.' : 'Not in this version.'}</em>}</p>; })}
-        </li>)}</ol>
-      </div>
-    </div>;
-  };
-
-  /** Each verse in every chosen version before the next verse: on a phone this keeps them in step (BIB-022, BIB-023). */
-  const renderStacked = () => {
-    const base = verses[`${version}:${pos.book}:${pos.chapter}`];
-    if (base === 'err') return <p className="status-msg" role="alert">This chapter didn't load. Check your connection. Chapters you've opened before still work offline.</p>;
-    if (!base) return <p className="status-msg" aria-busy="true">Turning the pages…</p>;
-    const extra = shown.slice(1).map((v) => [v, verses[`${v}:${pos.book}:${pos.chapter}`]] as const);
-    return <ol className="stacked verses">{base.map(({ verse, text }) => { const id = `${pos.book} ${pos.chapter}:${verse}`; return <li key={verse} className="v-stack">
-      <button id={`v${verse}`} data-verse={verse} className={`v${reading === verse ? ' reading' : ''}`} aria-current={reading === verse ? 'true' : undefined} data-sound="none" data-hue={marks[id]} data-note={notes[id] ? '' : undefined} data-bm={bookmarks.includes(id) ? '' : undefined} aria-haspopup="dialog"
-        onClick={() => { tap(); setSel({ verse, text }); }} aria-label={`Verse ${verse}, ${label}${marks[id] ? ', highlighted' : ''}${bookmarks.includes(id) ? ', bookmarked' : ''}${notes[id] ? ', has a note' : ''}. ${text}`}>
-        <sup aria-hidden="true">{verse}</sup><span className="vlab" aria-hidden="true">{label}</span><span aria-hidden="true">{text}</span></button>
-      {extra.map(([v, vs]) => { const short = VERSIONS.find(([id]) => id === v)![1]; const t = Array.isArray(vs) ? vs.find((x) => x.verse === verse)?.text : undefined;
-        return <p key={v} className="v-alt" lang="en"><span className="vlab">{short}</span>{vs === undefined ? 'Loading…' : t ?? <em>{vs === 'err' ? 'Didn\'t load.' : `Not in ${short}: some versions number this verse differently or leave it out.`}</em>}</p>; })}
-    </li>; })}</ol>;
-  };
+  const events = useMemo(() => { const s = toStandard(version, { book, chapter, verse: 1 })[0]; return eventsIn(book, s.chapter).length; }, [version, book, chapter]);
+  const n = notice(version), pages = o.move === 'pages' && !grid;
+  const page = text === 'err' ? <div className="status-msg" role="alert"><p>This chapter didn't load. Check your connection. Chapters you've opened before still work offline.</p><button className="pace" onClick={() => { setChapters((s) => ({ ...s, [here]: undefined })); setTries((t) => t + 1); }}>Try again</button></div>
+    : !text || !main ? <p className="status-msg" aria-busy="true">Turning the pages…</p>
+      : grid ? <ChapterCompare version={version} others={beside} book={book} chapter={chapter} main={main} layout={layout} look={look} onOpen={openVerse} />
+        : <Chapter text={text} version={version} book={book} options={o} look={look} onOpen={openVerse} />;
 
   return (
-    <div className={`page px frame bg-cloud bible${compare ? ' cmp' : ''}${focus ? ' focus-read' : ''}`} style={{ minHeight: '100dvh' }}>
+    <div className={`page px frame bg-cloud bible font-${o.font}${grid ? ' cmp' : ''}${focus ? ' focus-read' : ''}${o.red ? ' red' : ''}${o.numbers ? '' : ' no-nums'}`} style={{ minHeight: '100dvh', ['--rd-size' as string]: o.size, ['--rd-line' as string]: o.line, ['--rd-margin' as string]: `${o.margin}px` }}>
       <div className="art" aria-hidden="true" />
       <div className="page-inner">
-        <div className="brand-row"><Logo size={44} color="#B8692A" markStroke="#B8692A" /></div>
+        <h1 className="sr-only">{refLabel(pos)}, {versionName(version)[2]}</h1>
+        <div className="brand-row"><Logo size={44} color="var(--rd-brand)" markStroke="var(--rd-brand)" /></div>
         <div className="pickers">
-          <button className="pick pick-btn" aria-haspopup="dialog" aria-label={`Book and chapter: ${refLabel(pos)}. Choose another`} onClick={() => { tap(); setPicker(''); }}><span>{refLabel(pos)}</span><span aria-hidden="true">▾</span></button>
-          <label className="pick"><span className="sr-only">Version</span>
-            <select value={version} onChange={(e) => setVersion(e.target.value as VersionId)} aria-describedby="vname">
-              {VERSIONS.map(([id, short, name]) => <option key={id} value={id} title={name}>{short}</option>)}
-            </select><span aria-hidden="true">▾</span></label>
-          <span style={{ flex: 1 }} />
-          <button className="round" aria-pressed={compare} aria-label="Compare versions side by side" onClick={() => setCompare(!compare)}><Icon n="compare" /></button>
-          <button className="round" aria-pressed={focus} aria-label="Focus mode: hide verse numbers and extras" onClick={() => { tap(); setFocus(!focus); }}><Focus size={22} /></button>
-          <button className="round" aria-label="Saved: highlights, notes and bookmarks" onClick={() => { tap(); setSavedOpen(true); }}><Library size={21} /></button>
+          <button className="pick pick-btn" aria-haspopup="dialog" aria-label={`Book and chapter: ${refLabel(pos)}. Choose another`} onClick={() => { tap(); setOpen('books'); }}><span>{refLabel(pos)}</span><span aria-hidden="true">▾</span></button>
+          <button className="pick pick-ver" aria-haspopup="dialog" aria-label={`Version: ${versionName(version)[2]}. Choose another`} onClick={() => { tap(); setOpen('versions'); }}><span>{label}</span><span aria-hidden="true">▾</span></button>
+          <span className="grow" />
+          <button className="round" aria-pressed={compare} aria-label="Compare versions" onClick={() => setCompare(!compare)}><Icon n="compare" /></button>
+          <button className="round" aria-haspopup="dialog" aria-label="Reading options" onClick={() => { tap(); setOpen('options'); }}><Type size={21} /></button>
+          <button className="round" aria-haspopup="dialog" aria-label="Saved: highlights, notes and bookmarks" onClick={() => { tap(); setOpen('saved'); }}><Library size={21} /></button>
           <button className="round" aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Listen to this chapter'} onClick={listen}><Icon n="headphones" /></button>
         </div>
-        <span id="vname" className="sr-only">{label}</span>
-        <form className="search" role="search" onSubmit={search}>
+        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); runSearch(q); }}>
           <Icon n="search" />
-          <label className="sr-only" htmlFor="q">Search the Bible</label>
-          <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Say a verse, like John 3:16…" autoComplete="off" />
+          <label className="sr-only" htmlFor="q">Search the Bible: a reference, words you remember, a theme or a story</label>
+          <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="A verse, a theme, a story…" autoComplete="off" enterKeyHint="search" />
           {canHear() && <button type="button" className="mic" aria-pressed={hearing} aria-label={hearing ? 'Stop listening' : 'Say a verse or words to search'} onClick={ask}><Icon n="voice" /></button>}
         </form>
-        {found && <section className="found" aria-live="polite" aria-label="Search results">
-          {found.total === -1 ? <div className="found-offer">
-            <p>Search every verse for “{found.q}”. It needs {label} on your phone first: one download, about 7 MB, and it reads offline after that.</p>
-            <button className="btn-sunset" disabled={dl !== null} onClick={getOffline}><Download size={18} aria-hidden="true" /> {dl !== null ? `Downloading ${Math.round(dl * 100)}%` : `Download ${label}`}</button>
-          </div> : <>
-            <p className="found-count">{found.total === 0 ? `No verses with “${found.q}” in ${label}. Try fewer words.` : `${found.total.toLocaleString()} verse${found.total === 1 ? '' : 's'} with “${found.q}”${found.total > found.hits.length ? `, first ${found.hits.length} shown` : ''}`}</p>
-            <ol>{found.hits.map((h) => <li key={`${h.book}${h.chapter}:${h.verse}`}><button onClick={() => goTo(h.book, h.chapter, h.verse)}><b>{refLabel({ book: h.book, chapter: h.chapter })}:{h.verse}</b><span>{h.text}</span></button></li>)}</ol>
-          </>}
-          <button className="found-close" onClick={() => setFound(null)}>Close results</button>
-        </section>}
-        {hits.length > 1 && <div role="group" aria-label="Possible matches" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '-28px 0 32px' }}>
-          {hits.map((h) => <button key={h.book} className="reader-foot-btn round" style={{ width: 'auto', padding: '0 18px', height: 48, borderRadius: 999 }} onClick={() => { setPos({ book: h.book, chapter: h.chapter }); setHits([]); }}>{refLabel(h)}</button>)}
-        </div>}
-        
+        <div className="quick" role="group" aria-label="More ways in">
+          <button className="chip2" aria-haspopup="dialog" onClick={() => { tap(); setOpen('live'); }}><AudioLines size={16} aria-hidden="true" /> Listen for verses</button>
+          <button className="chip2" aria-haspopup="dialog" onClick={() => { tap(); setOpen('parallel'); }}><Columns3 size={16} aria-hidden="true" /> {events ? `Told elsewhere too (${events})` : 'Same event, different books'}</button>
+        </div>
+        {asked && <Find q={asked} version={version} onGo={(r) => { openStd(r); setAsked(''); setQ(''); }} onClose={() => setAsked('')} />}
+        {hits.length > 0 && <div className="maybe" role="group" aria-label="Possible matches">{hits.map((h) => <button key={h.label} className="chip2" onClick={() => { setHits([]); setQ(''); if (h.std) openStd(h.r); else openAt(h.r.book, h.r.chapter, h.r.verse); }}>{h.label}</button>)}</div>}
         {compare && <div className="cmp-tools">
           <div className="cmp-chips" role="group" aria-label="Versions to compare with, up to three">
-            {VERSIONS.filter(([id]) => id !== version && usable(id)).map(([id, short, name]) => <button key={id} className="chip2" aria-pressed={others.includes(id)} aria-label={`${short}, ${name}`} onClick={() => toggleOther(id)}>{short}</button>)}
+            {beside.map((v) => <button key={v} className="chip2" aria-pressed="true" aria-label={`Take out ${versionName(v)[2]}`} onClick={() => { tap(); setOthers((l) => l.filter((x) => x !== v)); }}>{short(v)} ×</button>)}
+            <button className="chip2" aria-haspopup="dialog" onClick={() => { tap(); setOpen('others'); }}>{beside.length ? 'Change versions' : 'Choose versions'}</button>
           </div>
-          <Seg label="Layout" value={layout} onChange={(l) => { tap(); setLayout(l); }} options={[{ id: 'stack', label: 'Verse by verse' }, { id: 'cols', label: 'Side by side' }]} />
+          <Seg label="Compare" value={layout} onChange={setLayout} options={[{ id: 'stack', label: 'Verse by verse' }, { id: 'cols', label: 'Chapter by chapter' }]} />
+          {!grid && <div className="ver-tabs" role="group" aria-label="Read this chapter in">{tabs.map((v) => <button key={v} aria-pressed={v === version} aria-label={versionName(v)[2]} onClick={() => { tap(); flip(v); }}>{short(v)}</button>)}</div>}
         </div>}
-        {compare && layout === 'stack' ? renderStacked()
-          : compare ? renderColumns() : renderVerses(version)}
+        {pages && main ? <Pages ref={pager} resetKey={`${here}${JSON.stringify(o)}`} onPast={(d) => step(d)} onPlace={(verse) => setPlace({ key: chapKey, verse })}>{page}</Pages>
+          : <div className="reading-area" {...(grid && layout === 'cols' ? {} : swipe)}>{page}</div>}
         <div className="reader-foot">
           <button onClick={() => step(-1)}>‹ Previous chapter</button>
           <button onClick={() => step(1)}>Next chapter ›</button>
         </div>
-        <p style={{ textAlign: 'center', color: '#6E6894', fontSize: 13, marginTop: 18 }}>{(VERSIONS.find(([id]) => id === version) ?? VERSIONS[0])[2]} · {(VERSIONS.find(([id]) => id === version) ?? VERSIONS[0])[5]} · Text via the Free Use Bible API</p>
+        {/* The notice each version's licence asks for, beside its text (BIB-003). */}
+        <footer className="notices">{(compare ? [version, ...beside] : [version]).map((v) => { const x = v === version ? n : notice(v); return <p key={v}>{x.name} · {x.licence}</p>; })}<p>Text via the Free Use Bible API{compare ? `. ${NUMBERING_SOURCE}` : ''}</p></footer>
       </div>
-      <Sheet open={!!sel} onClose={() => setSel(null)} title={sel ? `${refLabel(pos)}:${sel.verse}` : 'Verse'} icon={Highlighter}>
+
+      <Sheet open={!!sel} onClose={() => setSel(null)} title={sel ? selLabel : 'Verse'} icon={Highlighter} tall={panel === 'compare'}>
         {sel && panel !== 'compare' && <p className="sel-text">{sel.text}</p>}
         {panel === 'menu' && <>
-          <div className="hues" role="group" aria-label="Highlight colour">
-            {HUES.map(([h, l]) => <button key={h} className="hue" data-hue={h} aria-pressed={marks[selId] === h} onClick={() => mark(h)}><span aria-hidden="true" />{l}</button>)}
-            <button className="hue" onClick={() => mark(null)}><span className="none" aria-hidden="true"><Eraser size={16} /></span>Clear</button>
-          </div>
+          <HuePicker now={marks[selId]} own={own} onPick={mark} onAdd={addHue} onRemove={dropHue} />
           <div className="group">
-            <Row icon={Headphones} tint="violet" label="Listen from here" onClick={() => { const i = Array.isArray(main) ? main.findIndex((v) => v.verse === sel?.verse) : 0; setSel(null); stopAll(); listenFrom(Math.max(0, i)); }} />
+            {marks[selId] && <Row icon={Eraser} tint="rose" label="Clear the highlight" onClick={() => mark(null)} />}
+            <Row icon={Headphones} tint="violet" label="Listen from here" onClick={() => { const i = main ? main.findIndex((v) => v.verse === sel?.verse) : 0; setSel(null); stopAll(); listenFrom(Math.max(0, i)); }} />
             <Row icon={marked ? BookmarkCheck : Bookmark} tint="gold" label={marked ? 'Bookmarked' : 'Bookmark'} onClick={toggleBookmark} />
             <Row icon={NotebookPen} tint="rose" label={notes[selId] ? 'Edit your note' : 'Add a note'} value={notes[selId] ? <span className="note-peek">{notes[selId]}</span> : undefined} onClick={() => { setDraft(notes[selId] ?? ''); setPanel('note'); }} />
-            <Row icon={Languages} tint="ocean" label="Compare translations" onClick={() => openCompare()} />
+            <Row icon={Languages} tint="ocean" label="Compare translations, links and words" onClick={() => setPanel('compare')} />
+            {BOOKS.some(([b]) => b === book) && <Row icon={BookOpen} tint="gold" label="Open in Study" onClick={() => go(`/study?ref=${encodeURIComponent(refLabel(selStd))}`)} />}
+            <Row icon={ImageIcon} tint="rose" label="Make a card" onClick={() => { setCard({ text: sel!.text, std: selStd, label: selLabel }); setSel(null); setOpen('card'); }} />
             <Row icon={Copy} tint="violet" label="Copy" onClick={copy} />
             <Row icon={Share2} tint="ocean" label="Share" onClick={share} />
           </div>
@@ -319,82 +288,31 @@ export default function Bible() {
           <textarea id="note" autoFocus rows={5} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What's this verse saying to you?" />
           <div className="note-actions">
             <button className="pace" onClick={() => setPanel('menu')}><ChevronLeft size={16} aria-hidden="true" /> Back</button>
-            {notes[selId] && <button className="pace" onClick={() => { setDraft(''); setNotes((n) => { const o = { ...n }; delete o[selId]; return o; }); setSel(null); notify('Note deleted.'); }}>Delete</button>}
-            <button className="btn-sunset" onClick={saveNote}>Save note</button>
+            {notes[selId] && <button className="pace" onClick={() => putNote('')}>Delete</button>}
+            <button className="btn-sunset" onClick={() => { play('success'); putNote(draft.trim()); }}>Save note</button>
           </div>
-          <p className="set-hint">Notes stay on this phone.</p>
+          <p className="set-hint">Notes stay on this phone unless you turn on Back up and sync in You.</p>
         </div>}
-        {panel === 'compare' && <div className="cmp-list">
-          <div className="cmp-nav">
-            <button className="pace" onClick={() => setPanel('menu')}><ChevronLeft size={16} aria-hidden="true" /> Back</button>
-            <span style={{ flex: 1 }} />
-            <button className="icon-btn" aria-label="Previous verse in every version" disabled={!Array.isArray(main) || main[0]?.verse === sel?.verse} onClick={() => cmpStep(-1)}><ChevronLeft size={20} /></button>
-            <button className="icon-btn" aria-label="Next verse in every version" disabled={!Array.isArray(main) || main[main.length - 1]?.verse === sel?.verse} onClick={() => cmpStep(1)}><ChevronRight size={20} /></button>
-          </div>
-          {cmp === null ? <p className="status-msg" aria-busy="true">Opening every translation…</p>
-            : cmpEdit ? <CompareOrder versions={sortCmp(cmp).map(([v]) => v)} hidden={cmpHidden} onOrder={setCmpOrder} onHidden={setCmpHidden} onDone={() => setCmpEdit(false)} />
-            : <>
-              <ul>{sortCmp(cmp).filter(([v]) => !cmpHidden.includes(v)).map(([v, t]) => <li key={v}><b>{v}</b><span>{t}</span></li>)}</ul>
-              <button className="pace cmp-edit" onClick={() => { tap(); setCmpEdit(true); }}><ArrowUpDown size={16} aria-hidden="true" /> Choose and order versions</button>
-            </>}
-        </div>}
+        {panel === 'compare' && sel && <VersePage version={version} book={book} chapter={chapter} verse={sel.verse} canPrev={!!main && main[0]?.verse !== sel.verse} canNext={!!main && main[main.length - 1]?.verse !== sel.verse} onStep={stepSel} onBack={() => setPanel('menu')} onGo={(r) => { setSel(null); openStd(r); }} onRead={(v) => { const n = sel.verse; setSel(null); changeVersion(v); jump.current = carry(version, v, { book, chapter, verse: n }).verse; }} onStudy={() => go(`/study?ref=${encodeURIComponent(refLabel(selStd))}`)} />}
       </Sheet>
-      <Sheet open={picker !== null} onClose={() => setPicker(null)} title={picker ? picker : 'Choose a book'} icon={Library} tall>
-        {picker === '' && [['Old Testament', BOOKS.slice(0, 39)], ['New Testament', BOOKS.slice(39)]].map(([t, bs]) => <section key={t as string} className="book-pick">
-          <h3>{t as string}</h3>
-          <div className="book-grid">{(bs as [string, number][]).map(([b, n]) => <button key={b} aria-current={b === pos.book ? 'true' : undefined} onClick={() => (n === 1 ? goTo(b, 1) : setPicker(b))}>{b}</button>)}</div>
-        </section>)}
-        {picker && <section className="book-pick">
-          <button className="pace" onClick={() => setPicker('')}><ChevronLeft size={16} aria-hidden="true" /> All books</button>
-          <div className="ch-grid">{Array.from({ length: BOOKS.find(([b]) => b === picker)![1] }, (_, i) => <button key={i} aria-label={`${picker} ${i + 1}`} aria-current={picker === pos.book && i + 1 === pos.chapter ? 'true' : undefined} onClick={() => goTo(picker, i + 1)}>{i + 1}</button>)}</div>
-        </section>}
-      </Sheet>
-      <Sheet open={savedOpen} onClose={() => setSavedOpen(false)} title="Saved" icon={Library} tall>
-        <Seg label="Show" value={savedTab} onChange={setSavedTab} options={[{ id: 'marks', label: `Highlights ${Object.keys(marks).length}` }, { id: 'notes', label: `Notes ${Object.keys(notes).length}` }, { id: 'bookmarks', label: `Bookmarks ${bookmarks.length}` }]} />
-        {(() => {
-          const ids = savedTab === 'marks' ? Object.keys(marks) : savedTab === 'notes' ? Object.keys(notes) : bookmarks;
-          const order = (id: string) => { const m = id.match(/^(.+) (\d+):(\d+)$/); return m ? BOOKS.findIndex(([b]) => b === m[1]) * 1e6 + +m[2] * 1e3 + +m[3] : 0; };
-          if (!ids.length) return <p className="saved-empty">{savedTab === 'marks' ? 'Tap any verse and pick a colour to highlight it.' : savedTab === 'notes' ? 'Tap any verse and choose "Add a note".' : 'Tap any verse and choose "Bookmark".'}</p>;
-          return <ul className="saved-list">{[...ids].sort((a, b) => order(a) - order(b)).map((id) => { const m = id.match(/^(.+) (\d+):(\d+)$/)!; return <li key={id}><button onClick={() => goTo(m[1], +m[2], +m[3])} data-hue={savedTab === 'marks' ? marks[id] : undefined}><b>{refLabel({ book: m[1], chapter: +m[2] })}:{m[3]}</b>{savedTab === 'notes' && <span>{notes[id]}</span>}</button></li>; })}</ul>;
-        })()}
-      </Sheet>
+      <BookSheet open={open === 'books'} onClose={() => setOpen(null)} version={version} canon={canon} setCanon={setCanon} pos={pos} onGo={openAt} />
+      <VersionSheet open={open === 'versions'} onClose={() => setOpen(null)} version={version} book={book} onPick={changeVersion} />
+      <VersionSheet open={open === 'others'} onClose={() => setOpen(null)} version={version} book={book} many={others} onPick={(v) => setOthers((l) => (l.includes(v) ? l.filter((x) => x !== v) : [...l.filter((x) => x !== version && hasBook(x, book)), v].slice(-3)))} />
+      <OptionsSheet open={open === 'options'} onClose={() => setOpen(null)} o={o} set={(p) => setOptions({ ...o, ...p })} focus={focus} setFocus={setFocus} />
+      <SavedSheet open={open === 'saved'} onClose={() => setOpen(null)} saved={{ marks, notes, bookmarks, own }} version={version} onGo={(id) => { const r = readId(id); if (r) openStd(r); }} />
+      <LiveSheet open={open === 'live'} onClose={() => setOpen(null)} version={version} onGo={openStd} />
+      <ParallelSheet open={open === 'parallel'} onClose={() => setOpen(null)} version={version} book={book} chapter={stdOf(1).chapter} onGo={openStd} />
+      <CardSheet open={open === 'card' && !!card} onClose={() => setOpen(null)} text={card?.text ?? ''} std={card?.std ?? selStd} label={card?.label ?? ''} version={version} />
+      <MicSheet open={open === 'mic'} onClose={() => setOpen(null)} onYes={() => { setSpeechOk(true); setOpen(null); hear(); }} />
+      <Sheet open={open === 'sleep'} onClose={() => setOpen(null)} title="Stop reading after" icon={Moon}><div className="canon sleep" role="radiogroup" aria-label="Stop reading after">{SLEEP.map(([m, l]) => <button key={m} role="radio" aria-checked={sleep === m} onClick={() => { tap(); setSleep(m); setOpen(null); notify(m ? `Reading on through the chapters for ${l.replace('1 hour', 'an hour')}.` : 'Stopping at the end of this chapter.'); }}><b>{l}</b></button>)}</div></Sheet>
       {listening && <div className="listen-bar" role="group" aria-label="Listening">
         <Gauge size={18} aria-hidden="true" />
         <span className="sr-only" id="pace">Reading pace</span>
-        {[[0.7, 'Slow'], [0.86, 'Calm'], [1, 'Normal'], [1.2, 'Brisk']].map(([r, l]) => <button key={l} className="pace" aria-pressed={rate === r} aria-describedby="pace" onClick={() => { tap(); setRate(r as number); localStorage.setItem('verse:listen-rate', String(r)); if (audioRef.current) audioRef.current.playbackRate = r as number; else if (reading) { const i = (main as Verse[]).findIndex((v) => v.verse === reading); stopSpeaking(); setTimeout(() => listenFrom(Math.max(0, i)), 60); } }}>{l}</button>)}
-        {!(naturalOn() && naturalReady()) && <button className="pace heart" disabled={getting !== null} onClick={getHeart} aria-label="Use the Heart voice everywhere. One-time 90 MB download">{getting !== null ? `${Math.round(getting * 100)}%` : 'Heart'}</button>}
-        <button className="pace stop" onClick={() => { stopAll(); setListening(false); }}>Stop</button>
+        {([[0.7, 'Slow'], [0.86, 'Calm'], [1, 'Normal'], [1.2, 'Brisk']] as [number, string][]).map(([r, l]) => <button key={l} className="pace" aria-pressed={rate === r} aria-describedby="pace" onClick={() => setPace(r)}>{l}</button>)}
+        {langTag(version) === 'en' && !(naturalOn() && naturalReady()) && <button className="pace heart" disabled={getting !== null} onClick={getHeart} aria-label="Use the Heart voice everywhere. One-time 90 MB download">{getting !== null ? `${Math.round(getting * 100)}%` : 'Heart'}</button>}
+        <button className="pace" aria-haspopup="dialog" aria-label={`Sleep timer: ${SLEEP.find(([m]) => m === sleep)![1]}`} onClick={() => setOpen('sleep')}><Moon size={18} aria-hidden="true" />{sleep > 0 && <span> {sleep}m</span>}</button>
+        <button className="pace stop" onClick={stopAll}>Stop</button>
       </div>}
     </div>
   );
-}
-
-/** Choose and reorder Verse Compare (BIB-020). Three ways in: drag the grip, tap the arrows, or (with a screen reader or
- * voice control) say the button names, which are all spoken ("Move NIV earlier"). */
-function CompareOrder({ versions, hidden, onOrder, onHidden, onDone }: { versions: string[]; hidden: string[]; onOrder: (o: string[]) => void; onHidden: (h: string[]) => void; onDone: () => void }) {
-  const [list, setList] = useState(versions);
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [said, setSaid] = useState('');
-  const ref = useRef<HTMLOListElement>(null);
-  const commit = (next: string[]) => { setList(next); onOrder(next); };
-  const move = (v: string, d: number) => { const i = list.indexOf(v), j = i + d; if (j < 0 || j >= list.length) return; tap(); const n = [...list]; [n[i], n[j]] = [n[j], n[i]]; commit(n); setSaid(`${v} moved to ${j + 1} of ${n.length}.`); };
-  const onDrag = (e: React.PointerEvent) => {
-    if (!dragging || !ref.current) return;
-    const rows = [...ref.current.children] as HTMLElement[];
-    const to = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
-    const j = to < 0 ? rows.length - 1 : to, i = list.indexOf(dragging);
-    if (j !== i) { const n = list.filter((x) => x !== dragging); n.splice(j, 0, dragging); setList(n); }
-  };
-  const drop = () => { if (dragging) { commit(list); setSaid(`${dragging} moved to ${list.indexOf(dragging) + 1} of ${list.length}.`); } setDragging(null); };
-  return <div className="cmp-order">
-    <p className="set-hint">Untick a version to hide it. Drag the grip, or use the arrows, to change the order.</p>
-    <ol ref={ref} onPointerMove={onDrag} onPointerUp={drop} onPointerCancel={drop}>{list.map((v, i) => <li key={v} className={dragging === v ? 'dragging' : undefined}>
-      <span className="grip" aria-hidden="true" onPointerDown={(e) => { e.preventDefault(); (e.currentTarget.parentElement?.parentElement as HTMLElement | null)?.setPointerCapture?.(e.pointerId); tap(); setDragging(v); }}><GripVertical size={20} /></span>
-      <label><input type="checkbox" checked={!hidden.includes(v)} onChange={(e) => { tap(); onHidden(e.target.checked ? hidden.filter((x) => x !== v) : [...hidden, v]); }} />{v}</label>
-      <button className="icon-btn" aria-label={`Move ${v} earlier`} disabled={i === 0} onClick={() => move(v, -1)}><ChevronUp size={18} /></button>
-      <button className="icon-btn" aria-label={`Move ${v} later`} disabled={i === list.length - 1} onClick={() => move(v, 1)}><ChevronDown size={18} /></button>
-    </li>)}</ol>
-    <p className="sr-only" role="status">{said}</p>
-    <button className="btn-sunset" onClick={() => { tap(); onDone(); }}>Done</button>
-  </div>;
 }

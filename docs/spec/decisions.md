@@ -90,3 +90,8 @@ Newest first. Each one names the spec IDs it changes.
 - Podcasts: a Cloudflare Worker is fine ("coolio"). It fetches only feeds found through Apple's directory by id, never an arbitrary address. Which shows appear is Apple's Christianity chart for the person's country, plus Apple's search. LEGAL_REVIEW: Apple's terms for directory data.
 - Watch: verified Church Finder streams "and YouTube videos that are already on Youtube", chosen by staff.
 
+## 22 Dec 2026: Compare is verse by verse and chapter by chapter (BIB-020 to BIB-023)
+- The user: "Bible Hub has the verse by verse comparison that I want us to model after", with its cross references and "anything from Bible Hub that will help us", adapted to our look and purpose, not copied. "Blue Letter Bible is the chapter by chapter. Don't say side by side, say chapter by chapter, like a normal Bible app."
+- Verse by verse: each verse has one page with every version by full name, the verses around it, cross references with their words written out, the same event elsewhere, the original words and its themes. The layout idea is Bible Hub's. The texts and data are ours, from the open sources named on the page.
+- Chapter by chapter: the whole chapter in one version, with the compared versions one tap away at the same place. Overrides BIB-022's two columns on a phone. Screens of 1024px and wider still show the chapters next to each other, lined up by verse (BIB-023).
+- The app never says "side by side" for comparing versions.

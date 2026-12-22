@@ -1,3 +1,4 @@
+/* eslint-disable no-control-regex -- two control characters mark where red letters start and stop while spaces are tidied */
 // The provider layer (BIB-002): every Bible text, wherever it comes from, reaches the reader in one shape and under its own
 // licence rules (BIB-003). The phone's own copy answers first, then the provider. Adding YouVersion, API.Bible or Bible Brain
 // means adding a Provider here; their keys must sit behind a server, never in the app, and their agreements are the owner's

@@ -32,3 +32,10 @@ export function themesFrom([nave, open]: [Nave, Record<string, string>], q: stri
   return [...a, ...b];
 }
 export const findThemes = async (q: string) => themesFrom(await loadThemes(), q);
+
+/** The themes a verse belongs to (OpenBible.info), those that rank it highest first. */
+export function themesOf(open: Record<string, string>, r: Ref, limit = 12): string[] {
+  const b = BOOKS.findIndex(([x]) => x === r.book); if (b < 0 || !r.verse) return [];
+  return Object.entries(open).flatMap(([name, list]) => { const at = readRefs(list).findIndex((x) => x.book === r.book && x.chapter === r.chapter && x.verse !== undefined && x.verse <= r.verse! && (x.verseEnd ?? x.verse) >= r.verse!); return at < 0 ? [] : [[name, at] as const]; })
+    .sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0])).slice(0, limit).map(([n]) => n);
+}

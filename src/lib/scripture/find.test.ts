@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { digits, spokenRefs } from './spoken';
 import { Fuzzy, heardWell, run, stem, type Doc } from './fuzzy';
 import { clock, Sermon, windows } from './sermon';
-import { matchNames, readRefs, subject, themesFrom } from './themes';
+import { matchNames, readRefs, subject, themesFrom, themesOf } from './themes';
 import { rankStories, type Index } from './story';
 import { eventsIn, EVENTS, findEvents, passageLabel, within } from './parallels';
 import { cellFor, chaptersBeside, leftOut } from './align';
@@ -93,5 +93,15 @@ describe('verse cards (BIB-040)', () => {
     expect(cardAlt('The LORD is my shepherd', ref, 'kjv')).toBe('The LORD is my shepherd Psalm 23:1, King James Version.');
     expect(verseLink('https://x.test', ref, 'kjv')).toBe('https://x.test/bible?ref=Psalm%2023%3A1&v=kjv');
     expect(cardCredit('kjv')).toBe(''); expect(cardCredit('lsv')).toMatch(/Covenant Press, CC BY-SA/);
+  });
+});
+
+describe('themes of a verse (BIB-020, BIB-032)', () => {
+  it('names the themes that list the verse, highest ranked first, and counts ranges', () => {
+    const open = { fear: '18.23.4 42.3.16', love: '42.3.16-17 18.23.4', hope: '44.8.28', whole: '42.3' };
+    expect(themesOf(open, { book: 'John', chapter: 3, verse: 16 })).toEqual(['love', 'fear']);
+    expect(themesOf(open, { book: 'John', chapter: 3, verse: 17 })).toEqual(['love']);
+    expect(themesOf(open, { book: 'Tobit', chapter: 1, verse: 1 })).toEqual([]);
+    expect(themesOf(open, { book: 'John', chapter: 3 })).toEqual([]);
   });
 });

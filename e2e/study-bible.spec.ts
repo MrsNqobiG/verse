@@ -14,14 +14,22 @@ test.beforeEach(async ({ page }) => {
 
 test('chapter compare keeps markers and lines the columns up by verse', async ({ page }) => {
   await page.goto('/bible?ref=John%201');
-  await page.getByRole('button', { name: 'Compare versions side by side' }).click();
+  await page.getByRole('button', { name: 'Compare versions', exact: true }).click();
   await expect(page.locator('.v-alt').first()).toContainText('In the beginning');
   await expect(page.locator('#v2')).toHaveAttribute('data-hue', 'rose');
   await expect(page.locator('#v2')).toHaveAccessibleName(/highlighted/);
   expect(await serious(page, '.cmp-tools')).toEqual([]);
   expect(await serious(page, '.stacked')).toEqual([]);
-  await page.getByText('Side by side', { exact: true }).click();
-  // BIB-023: one row per verse, so every column starts each verse at the same height; two fit on a phone.
+  // On a phone, chapter by chapter is one whole chapter with the other versions a tap away, and it keeps your place.
+  await page.getByText('Chapter by chapter', { exact: true }).click();
+  await expect(page.locator('.cmp-grid')).toHaveCount(0);
+  await page.locator('.ver-tabs').getByRole('button', { name: 'World English Bible', exact: true }).click();
+  await expect(page.locator('#v3')).toContainText('All things were made through him');
+  await expect(page.locator('#v2')).toHaveAttribute('data-hue', 'rose');
+  await expect(page.locator('.ver-tabs button')).toHaveCount(3);
+  await page.locator('.ver-tabs').getByRole('button', { name: 'King James Version', exact: true }).click();
+  // BIB-023: with room to spare the chapters sit next to each other, one row per verse.
+  await page.setViewportSize({ width: 1280, height: 900 });
   const row = page.locator('.cmp-grid li.cmp-row').nth(2).locator('> *');
   await expect(row).toHaveCount(3);
   const [a, b] = [await row.nth(0).boundingBox(), await row.nth(1).boundingBox()];
@@ -44,10 +52,10 @@ test('verse compare moves every version together', async ({ page }) => {
   await page.getByRole('button', { name: 'Choose and order versions' }).click();
   await page.getByRole('button', { name: 'Move KJV later' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'KJV moved to 2' })).toBeAttached();
-  await page.getByRole('checkbox', { name: 'WEB' }).uncheck();
+  await page.getByRole('checkbox', { name: 'WEB', exact: true }).uncheck();
   expect(await serious(page, '.cmp-order')).toEqual([]);
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(list.nth(1).locator('b')).toHaveText('KJV');
+  await expect(list.nth(1).locator('.ver-open b')).toHaveText('KJV');
   await expect(page.locator('.cmp-list li b', { hasText: /^WEB$/ })).toHaveCount(0);
 });
 

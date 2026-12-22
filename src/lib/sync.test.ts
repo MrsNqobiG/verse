@@ -25,6 +25,17 @@ describe('sync', () => {
   });
 });
 
+describe('Bible marks across phones (BIB-012)', () => {
+  it('merges highlights verse by verse and lets a later deletion stand', () => {
+    const s = fake({ 'verse:highlights': '{"John 3:16":"rose"}', 'verse:marks-log': '{"highlights|John 3:16":5,"highlights|Psalms 23:1":9}' });
+    apply({ highlights: '{"Psalms 23:1":"gold","Romans 8:28":"green"}', 'marks-log': '{"highlights|Psalms 23:1":2,"highlights|Romans 8:28":3}' }, s);
+    expect(JSON.parse(s.getItem('verse:highlights')!)).toEqual({ 'John 3:16': 'rose', 'Romans 8:28': 'green' });
+  });
+  it('keeps download flags and the mic answer on the phone they belong to', () => {
+    for (const k of ['verse:offline:kjv', 'verse:speech-ok']) expect(syncable(k)).toBe(false);
+  });
+});
+
 describe('shared devices (LEG-001)', () => {
   it("never mixes one person's data into another's backup", async () => {
     const { onSignIn } = await import('./sync');
