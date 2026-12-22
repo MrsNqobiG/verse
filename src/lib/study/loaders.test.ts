@@ -24,7 +24,8 @@ describe('study data', () => {
     await expect(studyData('nope.json')).rejects.toThrow('missing');
   });
   it('loads every shipped file in the shape the screens expect', async () => {
-    const [d, t, c, n] = await Promise.all([import('./data'), import('./themes'), import('./characters'), import('./topics')]);
+    // One at a time: bible.ts and offlineBible.ts import each other, so loading these together can catch one half-ready.
+    const d = await import('./data'), t = await import('./themes'), c = await import('./characters'), n = await import('./topics');
     expect(Object.keys(await d.loadBooks())).toHaveLength(66); expect((await d.loadHeadings()).Luke['19'][0][0]).toBe(1);
     expect((await t.loadThemes()).length).toBeGreaterThanOrEqual(60); expect((await c.loadCharacters()).some((p) => c.shortName(p) === 'Ruth')).toBe(true);
     expect((await n.loadTopicIndex()).length).toBeGreaterThan(5000); expect(await n.loadTopic('FAITH')).toContain('HEB'); expect(await n.loadTopic('NOT A TOPIC')).toBeNull();
