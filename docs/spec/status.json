@@ -200,8 +200,8 @@
     "note": "Answers private by default"
   },
   "GAM-001": {
-    "s": "mockup",
-    "note": "Games play on one shared phone or projector. Bible Bingo players join with a four-letter code that deals the same game locally, with nothing sent. No server rooms yet: they need Firestore rules tests and a deploy approval"
+    "s": "partial",
+    "note": "One shared phone or projector for every game, computer opponents in nine, and online duels between strangers in five (src/lib/arena). Duels need the new rules deployed. No live rooms with a big screen yet"
   },
   "MED-001": {
     "s": "partial",
@@ -505,7 +505,7 @@
   },
   "GAM-008": {
     "s": "partial",
-    "note": "Badges, points and rivalries on device (records.ts); seasons, ranked divisions and friend leaderboards need accounts sync"
+    "note": "Badges and rivalries on device; weekly seasons, divisions, player and country leaderboards and the Nations Cup built and tested on the emulator, waiting for the rules to be deployed. On by default with an opt-out (user decision 22 Dec 2026). No friend leaderboards"
   },
   "GAM-010": {
     "s": "partial",
@@ -806,5 +806,9 @@
   "MED-030": {
     "s": "partial",
     "note": "Apple's Christianity chart for your country, Apple search, follows on this device, episodes from each show's feed through the verse-feeds Worker (workers/feeds), audio straight from the publisher. Queue, share and chapters not built. The Worker is not deployed yet, so episodes open in Apple Podcasts until it is"
+  },
+  "STU-105": {
+    "s": "partial",
+    "note": "Public view is country totals only, never a person's minutes. Focus sessions still have to send their minutes (event verse-study-done)"
   }
 }

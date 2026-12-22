@@ -96,6 +96,10 @@ export default function You() {
       try { const chat = await (await import('../lib/chat')).exportChat(user.uid); const j = JSON.parse(text); j.chat = chat; text = JSON.stringify(j, null, 2); }
       catch { notify('Your chat data could not be fetched, so this file has only what is on this phone.'); }
     }
+    if (user) {
+      try { const arena = await (await import('../lib/arena/cloud')).exportArena(user.uid); if (arena) { const j = JSON.parse(text); j.arena = arena; text = JSON.stringify(j, null, 2); } }
+      catch { notify('Your Arena data could not be fetched, so this file leaves it out.'); }
+    }
     if (user && consents.community) {
       try { const connect = await (await import('../lib/connect/member')).exportConnect(user.uid); const j = JSON.parse(text); j.connect = connect; text = JSON.stringify(j, null, 2); }
       catch { notify('Your Prayer Wall data could not be fetched, so this file leaves it out.'); }

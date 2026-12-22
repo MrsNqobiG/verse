@@ -59,6 +59,658 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.all",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.versle",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.tribes",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.quiz",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.who_said",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.verse_builder",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.speak_it",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.book_order",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.timeline",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.spot_diff",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.spell",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.nhie",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.two_truths",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.most_likely",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.tall_tale",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.telephone",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.announce",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.spies",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.flock",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.martha_mary",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.stranger",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.charades",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.pictionary",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.hot_seat",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.connection",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.patience",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.snap",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.pairs",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.fishers",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.families",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.amen",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.serpents",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.refuge",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.manna",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.frogs",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.connect_verses",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.where",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.word_detective",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.sword",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.quiz_night",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.bingo",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.armour",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.wolves",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "rows",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "cc",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pts.holy_moly",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "duels",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "open",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "game",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "v",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "at",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "duels",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "p",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "at",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

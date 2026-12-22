@@ -5,8 +5,8 @@ let m: Map<string, string>, full = false, heard: string[];
 beforeEach(() => {
   m = new Map(); full = false; heard = [];
   vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { if (full) throw new Error('full'); m.set(k, v); }, removeItem: (k: string) => void m.delete(k) });
-  vi.stubGlobal('CustomEvent', class { detail: string; constructor(_: string, i: { detail: string }) { this.detail = i.detail; } });
-  vi.stubGlobal('window', { dispatchEvent: (e: { detail: string }) => heard.push(e.detail) });
+  vi.stubGlobal('CustomEvent', class { detail: string; constructor(public type: string, i: { detail: string }) { this.detail = i.detail; } });
+  vi.stubGlobal('window', { dispatchEvent: (e: { type: string; detail: string }) => e.type === 'verse-store' && heard.push(e.detail) });
 });
 
 describe('game records', () => {

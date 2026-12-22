@@ -18,6 +18,7 @@ import './styles/ui.css';
 import './styles/polish.css';
 import './styles/connect.css';
 import './styles/content.css';
+import './styles/arena.css';
 import '@fontsource-variable/playfair-display/wght.css';
 import '@fontsource-variable/playfair-display/wght-italic.css';
 import './styles/stellara.css';

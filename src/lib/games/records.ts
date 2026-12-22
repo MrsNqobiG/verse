@@ -79,6 +79,8 @@ function countBadges(r: Records) {
   if (Object.keys(r.plays).length >= 5) r.badges.push('allrounder');
   r.badges = [...new Set(r.badges)];
 }
+/** Tells the arena a game was finished (components/ArenaBoot). It decides whether that goes anywhere. */
+const finished = () => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('verse-game-done', { detail: null })); };
 /** Record a finished game. Everyone in `winners` won (more than one is a tie, and a tie is not a win over each other).
  *  `saved` is false, and there are no new badges, if this phone could not store the result. */
 export function recordGame(game: string, winners: string[], others: string[] = [], r = readRecords()): { r: Records; newBadges: string[]; saved: boolean } {
@@ -94,6 +96,7 @@ export function recordGame(game: string, winners: string[], others: string[] = [
   }
   countBadges(r);
   const saved = save(r);
+  finished();
   return { r, newBadges: saved ? r.badges.filter((b) => !before.has(b)) : [], saved };
 }
 /** "Thabo leads 7–5 in Jubilee" (GAM-017). */
@@ -107,7 +110,7 @@ export function rivalry(game: string, title: string, a: string, b: string, r = r
  *  could not store it. The first finish of a day counts as a game played; finishing again that day changes nothing. */
 export function markDaily(game: string, day: string, r = readRecords()): number {
   const days = new Set(r.daily[game] ?? []);
-  if (!days.has(day)) { r.plays[game] = (r.plays[game] ?? 0) + 1; countBadges(r); }
+  if (!days.has(day)) { finished(); r.plays[game] = (r.plays[game] ?? 0) + 1; countBadges(r); }
   days.add(day); r.daily[game] = [...days].sort().slice(-400);
   const s = streak(r.daily[game], day);
   if (s >= 3) r.badges.push('streak3');

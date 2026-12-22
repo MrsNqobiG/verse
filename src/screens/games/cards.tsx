@@ -159,6 +159,7 @@ export function BibleSnap({ onExit }: Props) {
 }
 
 // ------------------------------------------------------------------ Pairs ----------
+const PAIRS_BOT = 'Barnabas';
 export function Pairs({ onExit }: Props) {
   const [names, setNames] = useState<string[] | null>(null);
   const [odd, setOdd] = useState(false);
@@ -170,15 +171,25 @@ export function Pairs({ onExit }: Props) {
   const [moves, setMoves] = useState(0);
   const [scores, setScores] = useState<Record<string, number>>({});
   const [shown, setShown] = useState<number | null>(null);
+  const [seen, setSeen] = useState<number[]>([]);
   const [say, region] = useAnnounce();
   const [s] = useSettings();
   const players = names ?? [];
   const who = players[turn % Math.max(players.length, 1)];
   const done = found.length === board.pairs.length;
+  const bot = who === PAIRS_BOT;
+  useEffect(() => {
+    if (!bot || done || open.length === 2) return;
+    const t = window.setTimeout(() => {
+      const hidden = board.tiles.filter((x) => !found.includes(x.pair)).map((x) => x.id);
+      flip(board.tiles.find((x) => x.id === G.pairsBot(board.tiles, hidden, seen, open[0] ?? null, new Lots()))!);
+    }, 1300);
+    return () => clearTimeout(t);
+  }, [bot, done, open, found]);
   const flip = (t: G.Tile) => {
     if (open.length === 2 || open.includes(t.id) || found.includes(t.pair)) return;
     tap(4); play('tap');
-    const o = [...open, t.id]; setOpen(o); say(t.label);
+    const o = [...open, t.id]; setOpen(o); setSeen([...new Set([...seen, t.id])]); say(bot ? `${who} turned over ${t.label}` : t.label);
     if (o.length < 2) return;
     setMoves(moves + 1);
     const [a, b] = o.map((id) => board.tiles.find((x) => x.id === id)!);
@@ -190,9 +201,9 @@ export function Pairs({ onExit }: Props) {
       window.setTimeout(() => { setOpen([]); setTurn((x) => x + 1); }, 1400 * (s.timer || 1.5));
     }
   };
-  const next = (o: boolean) => { setOdd(o); setSeed(newSeed()); setOpen([]); setFound([]); setMoves(0); setShown(null); setTurn(0); if (!o) setScores({}); };
+  const next = (o: boolean) => { setOdd(o); setSeed(newSeed()); setOpen([]); setFound([]); setMoves(0); setShown(null); setSeen([]); setTurn(0); if (!o) setScores({}); };
   if (!names) return <GameFrame title="Pairs" gam="GAM-078" onExit={onExit}>
-    <Players min={2} max={6} solo="Play on my own" onStart={setNames} intro={<><Kicker>Memory</Kicker><p className="res-note">Twelve cards, six famous pairs. Find who goes with whom. Match one and you go again.</p></>} />
+    <Players min={2} max={6} solo="Play on my own" onStart={setNames} intro={<><Kicker>Memory</Kicker><p className="res-note">Twelve cards, six famous pairs. Find who goes with whom. Match one and you go again.</p><button className="btn-ghost lobby-btn" onClick={() => setNames(['You', PAIRS_BOT])}>Play the computer</button></>} />
   </GameFrame>;
   const solo = players.length === 1;
   const p = shown !== null ? board.pairs[shown] : null;
@@ -204,10 +215,10 @@ export function Pairs({ onExit }: Props) {
         <p className="res-note">Now the unlikely duos. A prophet and his catering birds, and friends.</p>
         <div className="res-acts"><button className="btn-sunset" onClick={() => next(true)}>Bring on the odd ones</button></div></section>)
     : <>
-      <p className="res-note" aria-live="polite">{solo ? `${moves} moves` : `${who}'s turn`}</p>
+      <p className="res-note" aria-live="polite">{solo ? `${moves} moves` : who === 'You' ? 'Your turn' : `${who}'s turn`}</p>
       <ul className="pairs-grid">{board.tiles.map((t) => {
         const up = open.includes(t.id) || found.includes(t.pair);
-        return <li key={t.id}><button className={`pair-tile ${up ? 'up' : ''} ${found.includes(t.pair) ? 'got' : ''}`} aria-label={up ? t.label : 'Hidden card'} aria-pressed={up} onClick={() => flip(t)}>
+        return <li key={t.id}><button className={`pair-tile ${up ? 'up' : ''} ${found.includes(t.pair) ? 'got' : ''}`} aria-label={up ? t.label : 'Hidden card'} aria-pressed={up} aria-disabled={bot} onClick={() => { if (!bot) flip(t); }}>
           <span>{up ? t.label : ''}</span></button></li>;
       })}</ul>
       {p && <Reveal refText={p.ref} quote={p.quote}><p className="kicker">{p.a} and {p.b}</p></Reveal>}

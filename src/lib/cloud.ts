@@ -97,7 +97,12 @@ export async function deleteCloudAccount() {
   const { auth } = await cloud();
   const u = auth.currentUser;
   if (!u) return;
+  // Firebase refuses to delete an account whose sign-in is old, and it only says so at the very end. Check first, so
+  // "Nothing was deleted" is true when we say it.
+  const since = Date.now() - new Date(u.metadata.lastSignInTime ?? 0).getTime();
+  if (since > 4 * 60_000) throw Object.assign(new Error('Sign in again first'), { code: 'auth/requires-recent-login' });
   const { ref, fs } = await backupRef(u.uid);
+  await (await import('./arena/cloud')).deleteArena(u.uid); // LEG-005: player card, name and board rows
   await (await import('./connect/member')).deleteConnect(u.uid); // LEG-005: wall posts, drops, replies, listings
   await (await import('./chat')).deleteChat(u.uid); // LEG-005: messages, memberships, profile
   await fs.deleteDoc(ref);

@@ -1,6 +1,6 @@
 # M5 Study
 
-53 not built, 21 partial, 7 built, 2 overridden
+52 not built, 22 partial, 7 built, 2 overridden
 
 Sections: [[6.1 Learning backbone (built in quietly)]] · [[6.2 Ways to study]] · [[6.3 The flow Before → Through → After]] · [[6.4 Lenses (depth set by level; any user can open any lens)]] · [[6.7 Theme plans]] · [[6.5 Journals (all use Before → Through → After)]] · [[6.6 But God cards and Beyond Nature]] · [[6.8 Planner and productivity]] · [[6.9 Accountability (Strava for Bible study, with substance)]] · [[6.10 Levels, growth and kids]] · [[6.11 Emotional support inside Study]]
 
@@ -72,7 +72,7 @@ Sections: [[6.1 Learning backbone (built in quietly)]] · [[6.2 Ways to study]] 
 - [[STU-102]] (not built) Study feed with "Amen" reactions and comments; share insights or maps optionally.
 - [[STU-103]] (partial) Challenges ("Mark in 30 days", "Psalms in a month", Lent, Advent); shared plans to copy; Circle group goals; "…
 - [[STU-104]] (partial) Nudge a partner; weekly partner check-in question; pray for each other from the feed; passage-linked discussio…
-- [[STU-105]] (not built) Notes private by default; no public leaderboards ranking minutes; grace days on streaks.
+- [[STU-105]] (partial) Notes private by default; no public leaderboards ranking minutes; grace days on streaks.
 - [[STU-106]] (partial) Partners default to people you know / your church; optional matching via Connect. Minors matched only within t…
 - [[STU-107]] (not built) Study-together (body-doubling) live quiet sessions (SUP-002).
 - [[STU-110]] (not built) Levels per ONB-003 change lens depth, session defaults and question types (who/what → why → how does this conn…

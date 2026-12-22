@@ -1,5 +1,5 @@
-import { useSearchParams } from 'react-router-dom';
-import { Users } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ChevronRight, Swords, Users } from 'lucide-react';
 import Quiz from './Quiz';
 import { QUIZZES, QUIZ_OF_THE_WEEK } from '../lib/vibe';
 import { Icon } from '../components/Icons';
@@ -13,6 +13,7 @@ const CARD: Record<string, string> = { character: 'Bible Character', trope: 'Chu
 
 export default function Play() {
   const [params, setParams] = useSearchParams();
+  const go = useNavigate();
   const quizId = params.get('quiz');
   if (quizId) return <Quiz id={quizId} onClose={() => setParams({})} />;
   const gameId = params.get('game');
@@ -23,6 +24,11 @@ export default function Play() {
       <div className="backdrop" aria-hidden="true" />
       <div className="page-inner">
         <ConnectHeader title="PLAY" active="Play" />
+        <button className="arena-door" onClick={() => { haptic(8); go('/connect/arena'); }}>
+          <Swords size={26} aria-hidden="true" />
+          <span><b>The Arena</b>Duel the computer, or someone across the world. Then see where your country stands.</span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </button>
         <div className="play-grid">
           <section className="glass room" aria-labelledby="gn">
             <div className="kicker" id="gn">Game night · one phone</div>
