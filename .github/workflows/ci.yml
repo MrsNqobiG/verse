@@ -45,7 +45,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps msedge
       - run: npx playwright test
-      - if: failure()
+      - if: ${{ !cancelled() }} # screenshots are worth a look on green runs too
         uses: actions/upload-artifact@v4
         with: { name: playwright-results, path: test-results, retention-days: 7 }
 

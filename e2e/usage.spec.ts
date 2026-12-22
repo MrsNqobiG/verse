@@ -38,3 +38,20 @@ test('a yes sends counts with no id, no address and nothing typed', async ({ pag
   expect(body.e).toContainEqual(['visit', 'new']); expect(body.e).toContainEqual(['view', 'today']); expect(body.e).toContainEqual(['view', 'bible']);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('verse:consent-log')!).map((x: { what: string; yes: boolean }) => [x.what, x.yes]))).toEqual([['usage', true], ['crashReports', true]]);
 });
+test('the team view reads well on a phone, and a country narrows it down', async ({ page }) => {
+  const stats = {
+    days: Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-${16 + i}`, visits: 40 + i * 9 })), countries: [{ cc: 'ZA', visits: 320, fresh: 80 }, { cc: 'KE', visits: 90, fresh: 60 }, { cc: 'ZZ', visits: 12, fresh: 3 }],
+    cities: [{ cc: 'ZA', city: 'Johannesburg', visits: 200 }, { cc: 'ZA', city: '', visits: 9 }, { cc: 'KE', city: 'Nairobi', visits: 70 }],
+    use: [{ cc: 'ZA', kind: 'view', what: 'bible', n: 300 }, { cc: 'KE', kind: 'view', what: 'connect', n: 60 }, { cc: 'ZA', kind: 'game', what: 'versle', n: 44 }, { cc: 'ZA', kind: 'fail', what: 'connect/drop', n: 3 }],
+    crashes: [{ what: 'TypeError@index-Bk2x9.js:12:5521', device: 'phone', n: 4 }], speed: [{ cc: 'ZA', ms: 2140 }],
+  };
+  await page.route('https://usage.example.workers.dev/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' }, contentType: 'application/json', body: JSON.stringify(stats) }));
+  await page.goto('/e2e/pages/usage.html');
+  await expect(page.getByText('Nairobi')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: /South Africa/ }).click();
+  await expect(page.getByText('Nairobi')).toBeHidden(); await expect(page.getByText('Johannesburg')).toBeVisible();
+  await expect(page.getByText(/opens in 2.1 s/)).toBeVisible();
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: 'test-results/usage.png', fullPage: true });
+});

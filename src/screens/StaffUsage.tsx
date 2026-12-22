@@ -25,7 +25,8 @@ function Bars({ rows, onPick, picked, empty }: { rows: { id: string; label: stri
   })}</ul>{rows.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}</>;
 }
 
-export default function StaffUsage() {
+const myToken = async () => (await cloud()).auth.currentUser?.getIdToken();
+export default function StaffUsage({ getToken = myToken }: { getToken?: () => Promise<string | undefined> }) {
   const [days, setDays] = useState<'7' | '30' | '90'>('7');
   const [s, setS] = useState<Stats | null>(null);
   const [problem, setProblem] = useState('');
@@ -35,7 +36,7 @@ export default function StaffUsage() {
     if (!USAGE_URL) return;
     let live = true; setS(null); setProblem('');
     (async () => {
-      const token = await (await cloud()).auth.currentUser?.getIdToken();
+      const token = await getToken();
       const r = await fetch(`${USAGE_URL}/stats?days=${days}`, { headers: { authorization: `Bearer ${token}` } });
       if (!r.ok) throw new Error(r.status === 403 ? 'Only a super admin can see these numbers.' : r.status === 503 ? 'The Worker still needs its two secrets. The steps are in workers/usage/wrangler.toml.' : 'The numbers didn\'t load. Try again in a minute.');
       const v = await r.json() as Stats; if (live) setS(v);
