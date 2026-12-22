@@ -254,9 +254,6 @@ body { background: var(--st-space); }
   .bible .brand-row { display: none; }
   .bible .page-inner { padding: calc(env(safe-area-inset-top) + 16px) var(--edge) var(--dock-clear); }
   .bible .pickers { height: auto; flex-wrap: wrap; gap: 8px; }
-  .bible .pick.pick-btn { width: auto; flex: 1 1 60%; min-width: 0; height: 48px; padding: 0; justify-content: flex-start; gap: 8px; background: none; border: 0; box-shadow: none; font: 500 var(--fs-title)/1.15 var(--font-display); }
-  .bible .pick.pick-btn > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bible .pick:nth-child(2) { width: auto; min-width: 84px; height: 44px; padding: 0 14px; align-self: center; font-size: 16px; }
   .bible .pickers > span[style] { display: none; }
   .bible .round { width: 44px; height: 44px; }
   .bible .round svg { width: 21px; height: 21px; }
@@ -324,3 +321,28 @@ body { background: var(--st-space); }
 :is([data-theme=light], [data-theme=sepia]) .week + .btn { background: transparent; border: 1px solid currentColor; color: var(--text-primary); box-shadow: none; }
 .playpg .games2.quizzes .glass { background-position: center 10px !important; background-size: auto 84px !important; }
 .snl-n { color: #fff; }
+
+/* Bible: passage and version are the same kind of thing, so they look the same and both open from the bottom (BIB-001). */
+.bible .pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.bible .pick.pick-btn { width: auto; flex: 0 1 auto; min-width: 0; height: 50px; padding: 0 14px 0 16px; display: inline-flex; align-items: center; justify-content: flex-start; gap: 9px; border-radius: 999px; font: 600 calc(18px * var(--type-scale))/1.15 var(--font-brand); }
+.bible .pick.pick-btn > span { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: none; }
+.bible .pick.pick-btn svg { flex: none; opacity: .75; }
+.bible .pick.pick-btn[aria-haspopup]:not(.pick-v) { flex: 1 1 0; }
+.bible .pick.pick-btn > svg:last-child { margin-left: auto; }
+.bible .pickers-gap { display: none; }
+.bible .pickers .round { flex: 1 1 0; width: auto; height: 46px; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 14px; }
+.bible .pickers .round svg { flex: none; width: 19px; height: 19px; }
+.bible .pickers .round::after { content: attr(data-label); font: 500 calc(13px * var(--type-scale))/1 var(--font-body); }
+.bible .pick-v { order: 0; } .bible .pickers .round { order: 2; } .bible .pickers::before { content: ""; order: 1; flex: 0 0 100%; height: 0; margin-top: -10px; }
+@media (min-width: 1024px) { .bible .pickers::before { display: none; } .bible .pickers .round { flex: 0 0 auto; padding: 0 16px; } .bible .pick.pick-btn[aria-haspopup]:not(.pick-v) { flex: 0 1 260px; } .bible .pickers-gap { display: block; flex: 1; order: 1; } }
+.ver-list { display: grid; gap: 8px; }
+.ver-list button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 14px; border-radius: 16px; text-align: left; color: inherit; background: rgba(230,232,255,.05); border: 1px solid rgba(230,232,255,.12); }
+.ver-list b { flex: none; width: 52px; font: 600 17px/1 var(--font-brand); }
+.ver-list span { flex: 1; min-width: 0; font: 500 calc(16px * var(--type-scale))/1.3 var(--font-body); }
+.ver-list small { display: block; margin-top: 3px; font: 400 calc(13px * var(--type-scale))/1.35 var(--font-body); color: var(--text-secondary); }
+.ver-list svg { flex: none; color: var(--st-champagne); }
+[data-theme=light] .ver-list svg, [data-theme=sepia] .ver-list svg { color: #4B2E83; }
+[data-theme=light] .ver-list button, [data-theme=sepia] .ver-list button { background: rgba(75,46,131,.04); border-color: rgba(75,46,131,.16); }
+[data-theme=light] .ver-list button[aria-checked=true], [data-theme=sepia] .ver-list button[aria-checked=true] { background: rgba(122,77,159,.16); border-color: #7A4D9F; }
+.ver-list button[aria-checked=true] { background: linear-gradient(100deg, rgba(122,77,159,.55), rgba(46,107,235,.4)); border-color: rgba(247,178,103,.65); }
+.ver-list button:disabled { opacity: .55; }

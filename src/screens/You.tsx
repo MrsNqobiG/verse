@@ -11,7 +11,8 @@ import { lastSynced } from '../lib/sync';
 import { CONSENT_COPY, CONSENT_DEFAULTS, type Consents, eraseData, exportData, storedSummary } from '../lib/privacy';
 import { notify } from '../ui/kit';
 import { prepareNatural } from '../lib/naturalVoice';
-import { announceVoice, canHear, setVoice, voiceActive } from '../lib/a11y';
+import { stopSpeaking } from '../lib/a11y';
+import { announceVoice, canHear, startVoice, stopVoice, TROUBLE, voiceActive } from '../lib/hearing';
 import { NARRATORS } from '../lib/bible';
 import { SKY_MOTIONS, type SkyMotion } from '../ui/sky/Sky';
 
@@ -31,7 +32,7 @@ export default function You() {
   const [name, setName] = usePersist('name', '');
   const [voiceOn, setVoiceOn] = useState(voiceActive());
   useEffect(() => { const on = (e: Event) => setVoiceOn((e as CustomEvent<boolean>).detail); window.addEventListener('verse-voice-state', on); return () => window.removeEventListener('verse-voice-state', on); }, []);
-  const toggleVoice = (on: boolean) => { if (!setVoice(on, go, announceVoice)) notify('Voice control needs speech recognition. Try Chrome, Edge or Safari.'); };
+  const toggleVoice = (on: boolean) => { if (!on) stopVoice(); else if (!startVoice({ go, onState: announceVoice, onTrouble: (t) => notify(TROUBLE[t]), stopTalking: stopSpeaking })) notify('Voice control needs speech recognition. Try Chrome, Edge or Safari.'); };
   const [a11y, setA11y] = usePersist<A11y>('a11y', { dwell: false, big: false, theme: 'auto' });
   const [sky, setSky] = usePersist<SkyMotion>('sky', 'full');
   const [consents, setConsents] = usePersist<Consents>('consents', CONSENT_DEFAULTS);

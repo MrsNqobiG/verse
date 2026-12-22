@@ -2,7 +2,8 @@ import { themeFor } from '../lib/theme';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Logo } from './Icons';
-import { announceVoice, setDwell, setVoice } from '../lib/a11y';
+import { setDwell, stopSpeaking } from '../lib/a11y';
+import { announceVoice, startVoice, stopVoice, TROUBLE } from '../lib/hearing';
 import { usePersist } from '../lib/store';
 import { getSoundPrefs, play, setSoundPrefs } from '../lib/sound';
 import { installSoundWiring } from '../lib/soundWiring';
@@ -42,8 +43,8 @@ export default function Shell() {
 
   useEffect(() => { const on = (e: Event) => setVoiceOn((e as CustomEvent<boolean>).detail); window.addEventListener('verse-voice-state', on); return () => window.removeEventListener('verse-voice-state', on); }, []);
   const toggleVoice = () => {
-    const ok = setVoice(!voiceOn, go, announceVoice);
-    if (!ok) notify('Voice control needs a browser with speech recognition (Chrome, Edge, Safari). The mobile app uses the phone\'s own.');
+    if (voiceOn) { stopVoice(); return; }
+    if (!startVoice({ go, onState: announceVoice, onTrouble: (t) => notify(TROUBLE[t]), stopTalking: stopSpeaking })) notify('Voice control needs a browser with speech recognition (Chrome, Edge, Safari). The mobile app uses the phone\'s own.');
   };
   const themes = ['auto', 'dark', 'light', 'sepia'] as const;
   return (
