@@ -182,7 +182,8 @@ export function Pairs({ onExit }: Props) {
     if (!bot || done || open.length === 2) return;
     const t = window.setTimeout(() => {
       const hidden = board.tiles.filter((x) => !found.includes(x.pair)).map((x) => x.id);
-      flip(board.tiles.find((x) => x.id === G.pairsBot(board.tiles, hidden, seen, open[0] ?? null, new Lots()))!);
+      const pick = G.pairsBot(board.tiles, hidden, seen, open[0] ?? null, new Lots()); // choose once: asked inside find(), it chose afresh for every card and could match none
+      flip(board.tiles.find((x) => x.id === pick)!);
     }, 1300);
     return () => clearTimeout(t);
   }, [bot, done, open, found]);

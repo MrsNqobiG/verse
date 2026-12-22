@@ -38,10 +38,15 @@ test('a full duel against the computer, from Play to the final stars', async ({ 
   expect(errors, 'page errors').toEqual([]);
 });
 test('Pairs takes turns with the computer', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => localStorage.setItem('verse:onboarded', 'true'));
   await page.goto('/connect/play?game=pairs');
   await page.getByRole('button', { name: 'Play the computer' }).click();
   const tile = page.locator('.pair-tile:not(.up)');
   await expect(async () => { if (await page.getByText("Barnabas's turn").isVisible()) return; await tile.first().click({ timeout: 1000 }); await expect(page.getByText("Barnabas's turn")).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 25_000 });
+  // Barnabas turns two cards and, unless he found a pair, hands the turn back. He must never get stuck.
   await expect(page.locator('.pair-tile.up').first()).toBeVisible();
+  await expect(page.locator('.pair-tile.up')).toHaveCount(2);
+  expect(errors, 'page errors').toEqual([]);
 });
