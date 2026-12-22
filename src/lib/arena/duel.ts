@@ -61,11 +61,12 @@ function books(lots: Lots): Q[] {
 }
 const bookOf = (ref: string) => ref.replace(/ \d+:.*$/, '');
 /** Which reference is this verse? Wrong answers come from other books early on, then from near neighbours in the list of 66. */
+/** Each verse's book and its place in the 66, worked out once: doing it for every question made cheap phones stutter. */
+const DRILLS = DRILL_POOL.map((v) => { const book = bookOf(v.ref); return { ...v, book, at: BOOKS.findIndex(([b]) => b === book) }; });
 function sword(lots: Lots): Q[] {
-  const place = (ref: string) => BOOKS.findIndex(([b]) => b === bookOf(ref));
-  return lots.pick(DRILL_POOL, ROUNDS).map((v, i) => {
-    const others = DRILL_POOL.filter((o) => bookOf(o.ref) !== bookOf(v.ref));
-    const near = others.filter((o) => Math.abs(place(o.ref) - place(v.ref)) <= 8);
+  return lots.pick(DRILLS, ROUNDS).map((v, i) => {
+    const others = DRILLS.filter((o) => o.book !== v.book);
+    const near = others.filter((o) => Math.abs(o.at - v.at) <= 8);
     const wrong: string[] = [];
     for (const o of lots.shuffle(i >= 5 && near.length >= 8 ? near : others)) { if (wrong.length === 3) break; if (!wrong.some((w) => bookOf(w) === bookOf(o.ref))) wrong.push(o.ref); }
     return { q: `Where is this? "${v.text}"`, options: lots.shuffle([v.ref, ...wrong]), answer: v.ref, cite: { ref: v.ref, quote: v.text } };
