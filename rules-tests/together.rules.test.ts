@@ -6,7 +6,12 @@ import { Timestamp, arrayRemove, arrayUnion, collection, collectionGroup, delete
 // Study together (STU-018, STU-032, STU-102 to STU-104, STU-107): the rules, then the app's own client code run against them.
 let env: RulesTestEnvironment;
 let as = 'ana';
-vi.mock('../src/lib/cloud', () => ({ cloud: async () => ({ db: env.authenticatedContext(as).firestore(), auth: {} }) }));
+// One connection per person, reused like the app's own cloud() does.
+const conns = new Map<RulesTestEnvironment, Record<string, unknown>>();
+vi.mock('../src/lib/cloud', () => ({ cloud: async () => {
+  if (!conns.has(env)) conns.set(env, {});
+  return { db: (conns.get(env)![as] ??= env.authenticatedContext(as).firestore()), auth: {} };
+} }));
 const Y = new Date().getFullYear();
 const db = (uid: string) => env.authenticatedContext(uid).firestore();
 const seed = (path: string, data: object) => env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), path), data); });
@@ -254,6 +259,27 @@ describe('the app\'s own code against these rules', () => {
     await (await import('../src/lib/chat')).report('ben', 'g1', { id: 's1', from: 'ana', text: 'Joseph wept' }, 'Something else', 'shared');
     expect((await peek('cases/g1'))?.open).toBe(true);
   });
+  it('staff remove and restore it from the report, even when it is old', async () => {
+    as = 'ben';
+    await (await import('../src/lib/chat')).report('ben', 'g1', { id: 's1', from: 'ana', text: 'Joseph wept' }, 'Something else', 'shared');
+    for (let i = 0; i < 41; i++) await seed(`${S}/later${i}`, { from: 'ben', text: 'later', kind: 'comment', on: 's1', at: new Date(Date.now() + 1000 + i) });
+    as = 'max';
+    const m = await import('../src/lib/moderation');
+    let r: import('../src/lib/moderation').Report | undefined;
+    await env.withSecurityRulesDisabled(async (x) => { const d = (await getDocs(collection(x.firestore(), 'reports'))).docs[0]; r = { ...d.data(), id: d.id } as typeof r; });
+    expect(r).toMatchObject({ coll: 'shared', mid: 's1' });
+    expect((await m.context('g1', 'shared', 's1')).filter((x) => x.id === 's1')).toMatchObject([{ text: 'Joseph wept' }]);
+    await m.setHidden('max', r!, true); expect(await peek(`${S}/s1`)).toMatchObject({ hidden: true, text: '' });
+    await m.setHidden('max', r!, false); expect(await peek(`${S}/s1`)).toMatchObject({ hidden: false, text: 'Joseph wept' });
+  });
+  it('posts to the Prayer Wall with no name and no country, with or without a verse (STU-032)', async () => {
+    const { postPrayer } = await import('../src/lib/connect/cloud');
+    const a = await postPrayer('ana', { name: '', tag: 'Faith', body: 'Still here.', verse: undefined, cc: '' });
+    const b = await postPrayer('ana', { name: '', tag: 'Faith', body: 'Still here.', verse: 'Psalm 13:5', cc: '' });
+    expect(await peek(`wall/${a}`)).toMatchObject({ name: '', cc: '', city: '', church: '' }); expect(await peek(`wall/${a}`)).not.toHaveProperty('verse');
+    expect((await peek(`wall/${b}`))?.verse).toBe('Psalm 13:5');
+    expect(JSON.stringify([await peek(`wall/${a}`), await peek(`wall/${b}`)])).not.toMatch(/ana/i);
+  });
   it('leaving clears my chair and hands back my study', async () => {
     const c = await load();
     await c.sitDown('g1', 'ana', 25);
@@ -280,6 +306,9 @@ describe('the app\'s own code against these rules', () => {
     await seed('groups/g2/shared/b2', { from: 'ben', text: 'Ben', kind: 'share', what: 'insight', at: new Date(), prayed: ['ana'], hidden: true });
     await seed('groups/g2/studies/t2', { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
     await seed('groups/gone/shared/x', { from: 'ana', text: 'orphan', kind: 'question', on: 'z', at: new Date() });
+    await seed(`${S}/own`, { from: 'ana', text: 'me again', kind: 'comment', on: 's1', at: new Date() }); // my comment on my own share
+    await seed('groups/g3', { kind: 'partner', name: 'Alone', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date() });
+    await c.sitDown('g3', 'ana', 25); // a chair in a group that goes with me
     await seed('sanctions/ana', { kind: 'ban', reason: 'x', by: 'max', at: new Date() });
     await (await import('../src/lib/chat')).deleteChat('ana');
     let left = '';

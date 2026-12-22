@@ -135,4 +135,4 @@ Newest first. Each one names the spec IDs it changes.
 - The quiet room stores who is there and until when, for two hours at most, and no minutes. COST_FLAG: Firestore reads.
 - The Prayer Wall option in Study sends no name and no country.
 - LEGAL_REVIEW: the partner chat consent now also covers what someone shares in Study together.
-- NOT LIVE: the new Firestore rules and indexes wait for the user's yes to deploy. Until then these screens say they couldn't load, and leaving a group or deleting an account works as before.
+- NOT LIVE: the new Firestore rules and indexes wait for the user's yes to deploy: indexes first, then the rules once every index is built, then the app. Until then these screens say they couldn't load, and leaving a group or deleting an account works as before.

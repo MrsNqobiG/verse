@@ -50,10 +50,12 @@ export async function groupFor(gid: string) {
   return s.exists() ? (s.data() as { name: string; kind: string; church: string; names: Record<string, string>; memberIds: string[] }) : null;
 }
 /** Evidence: the group's recent messages, readable only while its case is open. */
-export async function context(gid: string, coll: 'messages' | 'shared' = 'messages'): Promise<Message[]> {
+/** The newest 40, and always the reported one (`mid`), however old it is: removing it must never depend on how much came after. */
+export async function context(gid: string, coll: 'messages' | 'shared' = 'messages', mid?: string): Promise<Message[]> {
   const [{ db }, f] = await fs();
   const s = await f.getDocs(f.query(f.collection(db, 'groups', gid, coll), f.orderBy('at', 'desc'), f.limit(40)));
-  return s.docs.map((d) => { const x = d.data(); return { id: d.id, from: x.from, text: x.text, ref: x.ref, hidden: x.hidden, at: ms(x.at) }; }).reverse();
+  const old = mid && !s.docs.some((d) => d.id === mid) ? await f.getDoc(f.doc(db, 'groups', gid, coll, mid)) : null;
+  return [...s.docs, ...(old?.exists() ? [old] : [])].map((d) => { const x = d.data()!; return { id: d.id, from: x.from, text: x.text, ref: x.ref, hidden: x.hidden, at: ms(x.at) }; }).reverse();
 }
 
 /** Runs one staff action with its audit entry in a single batch. */

@@ -102,7 +102,8 @@ service cloud.firestore {
           && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()));
       }
 
-      allow delete: if signedIn() && g().owner == me() && g().memberIds == [me()];
+      allow delete: if signedIn() && g().owner == me() && g().memberIds == [me()]
+        && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()));
 
       // Messages: members only. Phone numbers and bank details are blocked here as well as in the app (SAFE-003).
       match /messages/{mid} {

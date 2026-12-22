@@ -89,10 +89,10 @@ function Detail({ uid, role, r, all, back }: { uid: string; role: Role; r: Repor
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [current, setCurrent] = useState<Sanction | null | undefined>(undefined);
-  const loadContext = () => context(r.gid, r.coll).then(setMsgs).catch(async () => {
+  const loadContext = () => context(r.gid, r.coll, r.mid).then(setMsgs).catch(async () => {
     // Older reports have no open case yet; a live report lets a moderator open one (audited).
     if (r.status === 'closed') return setMsgs([]);
-    try { await openCase(uid, r); setMsgs(await context(r.gid, r.coll)); } catch { setMsgs([]); }
+    try { await openCase(uid, r); setMsgs(await context(r.gid, r.coll, r.mid)); } catch { setMsgs([]); }
   });
   const loadSanction = () => sanctionOf(r.about).then(setCurrent).catch(() => setCurrent(null));
   useEffect(() => { groupFor(r.gid).then(setGroup).catch(() => setGroup(null)); loadContext(); loadSanction(); }, [r.gid]);

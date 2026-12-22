@@ -140,6 +140,8 @@ export async function deleteTogether(uid: string) {
   const all = f.collectionGroup(db, 'shared');
   const find = (q: import('firebase/firestore').Query) => orNone(f.getDocs(q).then((s) => s.docs));
   for (const what of ['amens', 'prayed'] as const) for (const d of await find(f.query(all, f.where(what, 'array-contains', uid)))) await f.updateDoc(d.ref, { [what]: f.arrayRemove(uid) });
-  for (const d of await find(f.query(all, f.where('from', '==', uid)))) await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind });
+  // Shares go last: taking one back clears the comments under it, and one of those may be my own.
+  const mine = (await find(f.query(all, f.where('from', '==', uid)))).sort((a, b) => Number(a.data().kind === 'share') - Number(b.data().kind === 'share'));
+  for (const d of mine) await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind });
   for (const d of await find(f.query(f.collectionGroup(db, 'studies'), f.where('leader', '==', uid)))) await f.updateDoc(d.ref, { leader: '' });
 }

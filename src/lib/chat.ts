@@ -170,7 +170,11 @@ export async function deleteChat(uid: string) {
   await (await import('./study/togetherCloud')).deleteTogether(uid); // shares, comments, study notes, Amens
   for (const d of (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
   for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs) {
-    if (d.data().owner === uid && d.data().memberIds.length === 1) await f.deleteDoc(d.ref); else await leaveGroup(d.id, uid);
+    if (d.data().owner !== uid || d.data().memberIds.length > 1) { await leaveGroup(d.id, uid); continue; }
+    const seated = await (await import('./study/togetherCloud')).beforeLeaving(d.id, uid), b = f.writeBatch(db);
+    if (seated) b.delete(f.doc(db, 'groups', d.id, 'quiet', uid));
+    b.delete(d.ref);
+    await b.commit();
   }
   const b = f.writeBatch(db); // an empty marker stops the profile being re-made with a new birth date
   b.delete(f.doc(db, 'profiles', uid));
