@@ -167,6 +167,8 @@ export function move(p: PlanDef, up: UserPlan, from: number, to: number): UserPl
   const [x] = order.splice(from, 1); order.splice(to, 0, x);
   return { ...up, order };
 }
+/** Starting a plan that is already going opens it where it is. Progress is only ever cleared by leaving the plan. */
+export const started = (mine: Record<string, UserPlan>, id: string, today: Day): Record<string, UserPlan> => (mine[id] ? mine : { ...mine, [id]: newUserPlan(today) });
 export const newUserPlan = (today: Day, rest: number[] = []): UserPlan => ({ start: today, rest, read: [] });
 
 // ---------------------------------------------------------------- build your own (STU-091)

@@ -120,8 +120,8 @@
     "note": "Book by book, time order (Theographic dates, CC BY-SA 4.0), Bible in a Year, Proverbs a day, 89 theme plans (STU-060)"
   },
   "STU-030": {
-    "s": "built",
-    "note": "Era, who, when and why before the text; book facts from Tyndale; worldwide timeline"
+    "s": "partial",
+    "note": "Era, who, when and why before the text, read or listen; book facts from Tyndale; world timeline. The era lines are in-house drafts (PIPE-001)"
   },
   "STU-031": {
     "s": "partial",
@@ -152,8 +152,8 @@
     "note": "Now the Empathy lens (Decisions, 22 Dec): 16 stories told from every side, with what the text says kept apart from what is imagined. Draft until theology and psychology review"
   },
   "STU-044": {
-    "s": "built",
-    "note": "Nine eras; tap one for what else was happening. Genesis 1 to 11, Job and 1 Chronicles 1 to 9 honestly say nobody knows"
+    "s": "partial",
+    "note": "Nine eras; tap one for what else was happening. Genesis 1 to 11, Job and 1 Chronicles 1 to 9 honestly say nobody knows. Era lines and the world timeline are drafts (PIPE-001)"
   },
   "STU-070": {
     "s": "overridden",
@@ -232,8 +232,8 @@
     "note": "Violet and gold design kit; light and dark"
   },
   "STU-091": {
-    "s": "built",
-    "note": "Goal, minutes, days off, read, listen or take turns, name; reorder with buttons; pause"
+    "s": "partial",
+    "note": "Goal, minutes, days off, read, listen or take turns, name; reorder with buttons; pause. Swapping one reading for another isn't built"
   },
   "STU-092": {
     "s": "partial",
@@ -812,8 +812,8 @@
     "note": "Study's lessons, sessions, cards and maps follow Dr Justin Sung's methods; credited on /study/method with a line saying the app isn't endorsed. Nothing of it is in Games"
   },
   "STU-002": {
-    "s": "built",
-    "note": "Every level gets grouping, comparing, connecting and judging questions (session.ts QUESTIONS); lower levels ask them about simpler things"
+    "s": "partial",
+    "note": "Every level gets grouping, comparing, connecting and judging questions; lower levels ask them about simpler things. The questions are in-house drafts (PIPE-001)"
   },
   "STU-003": {
     "s": "built",
@@ -844,8 +844,8 @@
     "note": "5,319 topics from Nave's Topical Bible (public domain, BibleData CC BY 4.0), searchable, every reference a link"
   },
   "STU-015": {
-    "s": "built",
-    "note": "Purpose, author, date and setting for all 66 books (Tyndale Open Study Notes, CC BY-SA 4.0); layout from the BSB's own headings. LEGAL_REVIEW: share-alike"
+    "s": "partial",
+    "note": "Purpose, author, date and setting for all 66 books (Tyndale Open Study Notes, CC BY-SA 4.0); layout from the BSB's own headings. Who each book was written to has no field of its own yet. LEGAL_REVIEW: share-alike"
   },
   "STU-016": {
     "s": "built",
@@ -972,8 +972,8 @@
     "note": "Live sessions need Firestore presence. Raised as a follow-up"
   },
   "STU-110": {
-    "s": "built",
-    "note": "Five levels, with one per book if wanted, change the questions, lenses and default length"
+    "s": "partial",
+    "note": "Five levels, with one per book if wanted, change the questions, lenses and default length. The questions are in-house drafts (PIPE-001)"
   },
   "STU-111": {
     "s": "partial",

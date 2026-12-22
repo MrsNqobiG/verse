@@ -52,6 +52,7 @@ function Write({ j, at, kind, keep, back }: { j: Journal | (Omit<Journal, 'id'> 
     {life && <div className="card stack"><h2 className="sec-h">You could sit with {life.who}</h2><p>{life.why}</p><Passage of={life.ref} listen /><Draft /></div>}
     {ref && j.id !== 'life' && j.id !== 'pray' && <Passage key={ref} of={ref} listen />}
     {j.id === 'guilt-grace' && <p className="note-card">Guilt says "I did something wrong", and there's usually something to put right. Shame says "I am something wrong", and that's where grace comes in. Read Romans 8:1 whenever you need it.</p>}
+    {j.id === 'guilt-grace' && <Draft />}
     {j.id === 'pray' ? (!verses || verses === 'err' ? <Waiting v={verses} /> : lines.map((l) => field(l, true)))
       : j.pace ? <>{field(lines[n])}<div className="btn-row"><button className="btn quiet" disabled={n === 0} onClick={() => setN(n - 1)}>Back</button><span className="hint">Step {n + 1} of {lines.length}. Take as long as you like.</span>{n < lines.length - 1 && <button className="btn" onClick={() => setN(n + 1)}>When you're ready</button>}</div></>
       : lines.map((l) => field(l))}

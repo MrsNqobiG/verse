@@ -1,11 +1,13 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BOOKS } from '../bible';
 import { KJV_WORDS } from './wordcounts';
 import {
   STANDARD, CHALLENGES, split, daysOf, minutes, words, chaptersOf, dayLabel, schedule, status, catchUp, busyWeek,
   pause, resume, markRead, move, newUserPlan, buildPlan, daysFor, goalItems, endDate, addDays, migrateOld, key, type UserPlan,
-  versesIn, packPlan, unpackPlan, formatOf, measuredPace,
+  versesIn, packPlan, unpackPlan, formatOf, measuredPace, started,
 } from './plans';
+import { sprint, threadPlan, type Theme } from './themes';
 
 const T = '2027-01-04'; // a Monday
 const plan = (id: string) => [...STANDARD, ...CHALLENGES].find((p) => p.id === id)!;
@@ -150,4 +152,17 @@ describe('verse-range readings, challenges and shared plans', () => {
     expect(measuredPace([{ words: 200, ms: 60_000 }])).toBeNull();
     expect(measuredPace([{ words: 200, ms: 60_000 }, { words: 210, ms: 60_000 }, { words: 190, ms: 60_000 }, { words: 900, ms: 2_000 }, { words: 200, ms: 3_600_000 }])).toBe(200);
   });
+});
+
+describe('starting and sharing safely', () => {
+  it('never clears a plan that is already going', () => {
+    const going = { a: { ...newUserPlan('2026-12-01'), read: ['Luke 1'] } };
+    expect(started(going, 'a', '2026-12-22')).toBe(going); expect(started(going, 'b', '2026-12-22').b).toEqual(newUserPlan('2026-12-22')); expect(started(going, 'b', '2026-12-22').a.read).toEqual(['Luke 1']);
+  });
+  it('gives two different threads two different ids', () => { const v = (x: number) => threadPlan('T', [1_001_001, 2_002_002, x]).id; expect(v(3_003_003)).not.toBe(v(4_004_004)); expect(v(3_003_003)).toBe(v(3_003_003)); });
+  it('keeps every shared link short enough to send, and it reads back the same', () => {
+    const themes = JSON.parse(fs.readFileSync('public/data/study/themes.json', 'utf8')) as Theme[];
+    const big = [...STANDARD, ...CHALLENGES, ...themes.map((t) => sprint(t, { days: 90, order: 'time' }))];
+    for (const p of big) { const code = packPlan(p); expect(code.length, p.title).toBeLessThan(16_000); expect(daysOf(unpackPlan(code)!), p.title).toEqual(daysOf(p)); }
+  }, 60_000);
 });

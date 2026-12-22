@@ -10,13 +10,14 @@ import { interlinear, isRtl, langTag, INTERLINEAR_SOURCE } from '../../lib/study
 import { newQ, type Q } from '../../lib/study/questions';
 import { LENGTHS, LEVELS, buildSession, levelFor, resumeAt, sections, stage, type Length, type Level, type Saved, type Step } from '../../lib/study/session';
 import { versesIn } from '../../lib/study/plans';
+import { WORLD_SOURCES } from '../../lib/study/world';
 import { eraOf, ERAS } from '../../lib/study/eras';
 import { play } from '../../lib/sound';
 import { notify, tap } from '../../ui/kit';
 import { ConnectionsLens } from '../StudyLenses';
 import { BookFactsCard, EmpathyLens, PlacesAuto, ReadersCard } from './lenses';
 import { ButGod } from './Beyond';
-import { Listen, Page, Waiting, useLoad, useLog, useMinutes } from './bits';
+import { Draft, Listen, Page, Waiting, useLoad, useLog, useMinutes } from './bits';
 
 const LENS_NAME: Record<string, string> = { EMPATHY: 'The people in it', HISTORY: 'The world around it', CONNECTIONS: 'What it links to', LANGUAGE: 'The original words' };
 
@@ -77,7 +78,8 @@ function StepView({ step, book, chapter, verses, level, value, set, answers }: {
   const [now] = useState(() => Date.now());
   const [journal, setJournal] = usePersist(`journal:${ref}`, { text: '', share: 'private' });
   if (step.kind === 'before') { const e = eraOf(book, chapter);
-    return <><h2>Before you read</h2><p>{e === null ? 'Nobody can put a date on this part.' : `You're in: ${ERAS[e].name}. ${ERAS[e].about}`}</p><p>First, skim it for shape. Who's there, where are they, and what's different by the end?</p><BookFactsCard book={book} /></>; }
+    const where = e === null ? 'Nobody can put a date on this part.' : `You're in: ${ERAS[e].name}. ${ERAS[e].about}`, look = "First, skim it for shape. Who's there, where are they, and what's different by the end?";
+    return <><h2>Before you read</h2><p>{where}</p><p>{look}</p><div className="btn-row"><Listen texts={[where, look]} /></div><Draft /><p className="srcs">{WORLD_SOURCES}</p><BookFactsCard book={book} /></>; }
   if (step.kind === 'read') {
     if (!verses || verses === 'err') return <Waiting v={verses} what={`Opening ${ref}…`} />;
     const list = verses.filter((v) => v.verse >= step.section.from && v.verse <= step.section.to), card = cardFor(book, chapter);
@@ -89,7 +91,7 @@ function StepView({ step, book, chapter, verses, level, value, set, answers }: {
       {card && here && (showCard(last, now) ? <><p className="hint"><Sparkles size={14} aria-hidden="true" /> There's a card for this one.</p><ButGod c={BEYOND.find((b) => b.id === card.id)!} onFlip={() => setLast(now)} /></> : null)}
     </>;
   }
-  if (step.kind === 'digest') return <><h2><label htmlFor="digest">{step.prompt}</label></h2><p className="hint">Look away from the text and answer from memory. Messy is fine.</p><textarea id="digest" className="field2 area" rows={6} value={value} onChange={(e) => set(e.target.value)} /></>;
+  if (step.kind === 'digest') return <><h2><label htmlFor="digest">{step.prompt}</label></h2><p className="hint">Look away from the text and answer from memory. Messy is fine. The questions in a session are ours, and still a draft.</p><textarea id="digest" className="field2 area" rows={6} value={value} onChange={(e) => set(e.target.value)} /></>;
   if (step.kind === 'lens') return <><h2>{LENS_NAME[step.lens]}</h2><div className="study inline-lens"><div className="lens">
     {step.lens === 'EMPATHY' ? <EmpathyLens book={book} chapter={chapter} /> : step.lens === 'CONNECTIONS' ? <><p className="hint">What does verse 1 remind you of? Have a guess, then look.</p><ConnectionsLens book={book} chapter={chapter} verse={1} /></> : step.lens === 'LANGUAGE' ? <Originals book={book} chapter={chapter} /> : <><BookFactsCard book={book} /><PlacesAuto book={book} chapter={chapter} verse={1} />{level >= 4 && <ReadersCard book={book} chapter={chapter} verse={1} />}</>}</div></div></>;
   if (step.kind === 'map') return <><h2>Put it on one page</h2><p>Drop in the people, places and turning points. Join the ones that belong together, and mark the verse that holds it all up.</p><button className="btn block" onClick={() => go(`/study/map?ref=${encodeURIComponent(ref)}`)}><MapIcon size={18} aria-hidden="true" />Open a map for {ref}</button><p className="hint">Come back when you're done. This will still be here.</p></>;

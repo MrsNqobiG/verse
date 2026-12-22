@@ -71,7 +71,7 @@ export function Leaders() {
     {secs.map((s, i) => <section key={s.from} className="card stack"><h2 className="sec-h">Verses {s.from}–{s.to}{s.heading ? `: ${s.heading}` : ''}</h2><div className="group">{all.filter((_, k) => Math.floor(k / 2) === i).map((a) => { const id = `${s.from}${a.q}`; return <button key={id} className="row" aria-pressed={picked.includes(id)} onClick={() => { tap(); setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]); }}><span className="row-label">{a.q}</span>{picked.includes(id) && <Check size={17} aria-hidden="true" />}</button>; })}</div></section>)}
     {mineQs.length > 0 && <section className="stack"><Head icon={HelpCircle} title="From your question log" /><ul>{mineQs.map((q) => <li key={q.id}>{q.text}</li>)}</ul></section>}
     {r && secs.length > 0 && <button className="btn-sunset block" onClick={() => void shareText(`${r.book} ${r.chapter}`, sheet)}><Share2 size={17} aria-hidden="true" />Share the plan</button>}
-    <p className="srcs">{HEADINGS_SOURCE} The questions are ours.</p>
+    <p className="srcs">{HEADINGS_SOURCE} The questions are ours.</p><Draft />
   </Page>;
 }
 

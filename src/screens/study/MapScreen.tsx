@@ -8,7 +8,7 @@ import { ICONS, addNode, backing, connect, newMap, nudge, outline, removeNode, t
 import { CROSSREF_SOURCE, connections, type Link } from '../../lib/study/original';
 import { threadPlan } from '../../lib/study/themes';
 import { encode } from '../../lib/study/data';
-import { newUserPlan, toDay, versesIn } from '../../lib/study/plans';
+import { versesIn } from '../../lib/study/plans';
 import { usePlans } from '../../lib/study/usePlans';
 import { Head, Seg, notify, tap } from '../../ui/kit';
 import { Page, shareText, useLoad, useLog, useMinutes } from './bits';
@@ -33,7 +33,7 @@ export default function MapScreen() {
 
 function Edit({ m, set, remove, back }: { m: StudyMap; set: (m: StudyMap) => void; remove: () => void; back: () => void }) {
   const go = useNavigate();
-  const { addCustom, save } = usePlans();
+  const { begin } = usePlans();
   const [view, setView] = useState<'map' | 'words'>('map');
   const [sel, setSel] = useState<string | null>(null);
   const [text, setText] = useState(''), [icon, setIcon] = useState<string>('person');
@@ -48,7 +48,7 @@ function Edit({ m, set, remove, back }: { m: StudyMap; set: (m: StudyMap) => voi
   const change = (p: Partial<Node>) => set({ ...m, nodes: m.nodes.map((n) => (n.id === sel ? { ...n, ...p } : n)) });
   const thread = () => {
     const p = { ...threadPlan(m.title.slice(0, 40), refs.map((r) => { const x = parseRef(r)[0]; return encode(x.book, x.chapter, x.verse); })), id: `mine-${Date.now().toString(36)}` };
-    addCustom(p); save(p.id, newUserPlan(toDay(new Date()))); notify('Your thread is a plan now.'); go(`/study/plans?plan=${p.id}`);
+    begin(p); notify('Your thread is a plan now.'); go(`/study/plans?plan=${p.id}`);
   };
   const at = (id: string) => m.nodes.find((n) => n.id === id)!;
   return <Page title={m.title} back={back}>

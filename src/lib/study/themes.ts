@@ -71,7 +71,7 @@ export function sprint(t: Theme, o: SprintOptions): PlanDef {
 export function threadPlan(title: string, verses: number[]): PlanDef {
   const uniq = [...new Set(verses)].sort((a, b) => a - b);
   const items = uniq.map((n) => { const [r] = readings(n, n, versesIn); const last = versesIn(r.book, r.chapter), v = r.from ?? 1; return { book: r.book, chapter: r.chapter, from: Math.max(1, v - 3), to: Math.min(last, v + 3) }; });
-  return { id: `thread-${uniq[0]}-${uniq.length}`, kind: 'custom', title, blurb: '', items, days: items.length, fixed: items.map((c) => [c]), built: 'A thread you followed through the cross references of OpenBible.info (CC BY 4.0). Each stop has a few verses around it for context.' };
+  return { id: `thread-${uniq.map((n) => n.toString(36)).join('-')}`, kind: 'custom', title, blurb: '', items, days: items.length, fixed: items.map((c) => [c]), built: 'A thread you followed through the cross references of OpenBible.info (CC BY 4.0). Each stop has a few verses around it for context.' };
 }
 /** Where a theme shows up in one chapter (STU-061 theme lens): the verses, or an empty list. */
 export function inChapter(t: Theme, book: string, chapter: number): number[] {

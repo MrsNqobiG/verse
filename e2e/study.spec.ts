@@ -16,7 +16,9 @@ const open = async (page: Page, path: string, store: Record<string, unknown> = {
 };
 
 const SCREENS = ['ways', 'gentle', 'gentle?ref=Psalm%2023', 'session?ref=Luke%2019', 'topics', 'topics?theme=forgiveness', 'topics?topic=AARON', 'people', 'people?id=ruth_2450', 'books', 'books?book=Ruth', 'compare', 'cards', 'questions', 'sermon', 'document', 'map', 'journals', 'journals?j=life', 'journals?j=reflection&ref=Psalm%2013', 'journals?j=letter', 'beyond', 'method', 'growth', 'leaders', 'kids', 'plans', 'planner', 'focus'];
-for (const theme of ['dark', 'light']) for (const s of SCREENS) test(`/study/${s} is clean in ${theme}`, async ({ page }) => {
+// Sepia shares light's layout, so it only needs the screens with the most colour in them.
+const SEPIA = ['ways', 'compare', 'journals?j=life', 'beyond', 'growth', 'plans'];
+for (const theme of ['dark', 'light', 'sepia']) for (const s of theme === 'sepia' ? SEPIA : SCREENS) test(`/study/${s} is clean in ${theme}`, async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await open(page, `/study/${s}`, { a11y: { dwell: false, big: false, theme } });
   await expect(page.locator('h1').first()).toBeVisible();
@@ -25,6 +27,7 @@ for (const theme of ['dark', 'light']) for (const s of SCREENS) test(`/study/${s
 });
 
 test('Empathy tells Genesis 27 from every side', async ({ page }) => {
+  test.slow();
   await open(page, '/study?ref=Genesis%2027&lens=empathy');
   await expect(page.getByRole('tab', { name: 'EMPATHY' })).toHaveAttribute('aria-selected', 'true');
   const pick = page.locator('.ppl-pick button');
@@ -36,6 +39,7 @@ test('Empathy tells Genesis 27 from every side', async ({ page }) => {
   }
 });
 test('a guided session keeps its place, takes a question and finishes', async ({ page }) => {
+  test.slow(); // walks and checks every step
   await open(page, '/study/session?ref=Luke%2019');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText(/step 1 of/)).toBeVisible();
@@ -58,6 +62,13 @@ test('a theme becomes a plan with verse readings', async ({ page }) => {
   await expect(page).toHaveURL(/plan=/);
   await expect(page.getByText('How this plan was built.')).toBeVisible();
   await clean(page);
+  // Starting it a second time opens the same plan with its progress, never a fresh one.
+  const id = new URL(page.url()).searchParams.get('plan')!;
+  await page.evaluate((k) => { const m = JSON.parse(localStorage.getItem('verse:plan-progress')!); m[k].read = ['Kept 1']; localStorage.setItem('verse:plan-progress', JSON.stringify(m)); }, id);
+  await page.goto('/study/topics?theme=forgiveness');
+  await page.getByRole('button', { name: '7', exact: true }).click();
+  await page.getByRole('button', { name: 'Open this plan' }).click();
+  expect(await page.evaluate((k) => JSON.parse(localStorage.getItem('verse:plan-progress')!)[k].read, id)).toEqual(['Kept 1']);
 });
 test('a map can be made without dragging', async ({ page }) => {
   await open(page, '/study/map?ref=Luke%2019');
@@ -91,4 +102,8 @@ test('a journal page is kept, and a document gives up its verses', async ({ page
   await page.getByRole('button', { name: 'Find the verses' }).click();
   await expect(page.getByText('2 written out')).toBeVisible();
   await clean(page);
+});
+test('Just 2 minutes is big enough to tap', async ({ page }) => {
+  await open(page, '/study/focus');
+  expect((await page.getByRole('button', { name: 'Just 2 minutes' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });

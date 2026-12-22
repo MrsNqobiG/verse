@@ -115,7 +115,7 @@ export default function Study() {
   const { book, chapter } = r;
   const ref = `${book} ${chapter}`;
   const notes = notesFor(book, chapter);
-  const { addCustom, byId, mine, save, wpm } = usePlans();
+  const { begin, byId, mine, save, wpm } = usePlans();
   const plan = byId(params.get('plan'));
   const dayIx = Number(params.get('day') ?? -1);
   const [step, setStep] = useState<(typeof STEPS)[number]>('THROUGH');
@@ -130,7 +130,7 @@ export default function Study() {
   // STU-046: this verse and what it links to, in Bible order, one stop a day.
   const thread = (links: Link[]) => {
     const t = threadPlan(`Thread from ${book === 'Psalms' ? 'Psalm' : book} ${chapter}:${vno}`, [encode(book, chapter, vno), ...links.map((l) => encode(l.book, l.chapter, l.verse))]);
-    if (!byId(t.id)) addCustom(t); save(t.id, newUserPlan(toDay(new Date()))); notify('Your thread is a plan now.'); go(`/study/plans?plan=${t.id}`);
+    begin(t); notify('Your thread is a plan now.'); go(`/study/plans?plan=${t.id}`);
   }; const minutesHere = useMinutes();
   const warning = warn ? headsUp(book, chapter) : null;
   const [verses, setVerses] = useState<Verse[] | null>(null);

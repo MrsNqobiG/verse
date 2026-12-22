@@ -49,6 +49,7 @@ export default function Ways() {
     <section className="stack" aria-labelledby="w-lvl"><Head id="w-lvl" icon={Lightbulb} title="Where are you starting?" />
       <p className="hint">This changes the questions, how deep the lenses go and how long a session is. Every level gets to think hard.</p>
       <div className="group" role="group" aria-label="Your level">{LEVELS.map((l) => <button key={l.id} className="row" aria-pressed={level === l.id} onClick={() => { tap(); setLevel(l.id); }}><span className="row-label">{l.name}<small className="row-sub">{l.blurb}</small></span></button>)}</div>
+      <p className="hint">Heads-ups come from our own list. It's a draft, so it will miss some.</p>
       <div className="group"><Row icon={ShieldCheck} label="Heads-up before hard chapters" sw={{ on: warn, set: setWarn }} /></div>
     </section>
   </Page>;

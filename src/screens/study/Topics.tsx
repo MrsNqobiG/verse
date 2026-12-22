@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Hammer, Search, Tags } from 'lucide-react';
 import { CHRONO_SOURCE, NAVE_SOURCE, howBuilt, loadThemes, sprint, wayLabel, type Theme } from '../../lib/study/themes';
-import { dayLabel, fmtMin, key, minutes, newUserPlan, toDay } from '../../lib/study/plans';
+import { dayLabel, fmtMin, key, minutes } from '../../lib/study/plans';
 import { usePlans } from '../../lib/study/usePlans';
 import { decodeRef } from '../../lib/study/original';
 import { loadTopic, loadTopicIndex, nice, searchTopics, topicLines } from '../../lib/study/topics';
@@ -32,13 +32,13 @@ export default function Topics() {
 
 function ThemeView({ t, back }: { t: Theme; back: () => void }) {
   const go = useNavigate();
-  const { addCustom, save, wpm, byId } = usePlans();
+  const { begin, mine, wpm } = usePlans();
   const [days, setDays] = useState(30);
   const [order, setOrder] = useState<'bible' | 'time'>('bible');
   const [more, setMore] = useState(30);
   const [lens, setLens] = usePersist<string | null>('study:theme-lens', null);
   const plan = useMemo(() => sprint(t, { days, order, wpm }), [t, days, order, wpm]);
-  const start = () => { if (!byId(plan.id)) addCustom(plan); save(plan.id, newUserPlan(toDay(new Date()))); notify('Plan made. Day one is ready.'); go(`/study/plans?plan=${plan.id}`); };
+  const start = () => { notify(mine[plan.id] ? 'You already started this one. Here it is.' : 'Plan made. Day one is ready.'); begin(plan); go(`/study/plans?plan=${plan.id}`); };
   return <Page title={t.title} hint={t.blurb} back={back}>
     {t.headsUp && <p className="note-card">{t.headsUp}</p>}
     <section className="stack card"><h2 className="sec-h">Read it as a plan</h2>
@@ -46,7 +46,7 @@ function ThemeView({ t, back }: { t: Theme; back: () => void }) {
       <label><span className="field-label">Or pick your own number</span><input className="field2" type="number" inputMode="numeric" min={1} max={365} value={days} onChange={(e) => setDays(Math.min(365, Math.max(1, Math.round(Number(e.target.value)) || 1)))} /></label>
       <Seg label="Reading order" value={order} onChange={setOrder} options={[{ id: 'bible', label: 'Bible order' }, { id: 'time', label: 'Time order' }]} />
       <p className="hint">{plan.days} {plan.days === 1 ? 'day' : 'days'}, about {fmtMin(minutes(plan.items, wpm) / plan.days)} each. Day one: {dayLabel(plan.fixed![0])}.</p>
-      <button className="btn-sunset block" onClick={start}>Start this plan</button>
+      <button className="btn-sunset block" onClick={start}>{mine[plan.id] ? 'Open this plan' : 'Start this plan'}</button>
       <button className="btn quiet block" aria-pressed={lens === t.id} onClick={() => { tap(); setLens(lens === t.id ? null : t.id); }}>{lens === t.id ? 'Stop watching for this theme' : 'Point it out in my other plans'}</button>
     </section>
     <Fold icon={Hammer} title="How this plan was built">{howBuilt(t).map((x) => <p key={x} className="hint">{x}</p>)}{order === 'time' && <p className="srcs">{CHRONO_SOURCE}</p>}<Draft /></Fold>

@@ -5,7 +5,7 @@ import { loadTranslation } from '../../lib/offlineBible';
 import { usePersist } from '../../lib/store';
 import { docxText, findQuotes, findRefs, type Found, type Quote } from '../../lib/study/document';
 import { KIND_LABEL, forGroup, kindOf, newQ, sortQs, type Q } from '../../lib/study/questions';
-import { newUserPlan, toDay, versesIn, type Chapter, type PlanDef } from '../../lib/study/plans';
+import { versesIn, type Chapter, type PlanDef } from '../../lib/study/plans';
 import { usePlans } from '../../lib/study/usePlans';
 import { Head, Row, notify, tap } from '../../ui/kit';
 import { Page, RefLink, shareText } from './bits';
@@ -54,7 +54,7 @@ const label = (f: { book: string; chapter: number; verse?: number; verseEnd?: nu
 /** Find the verses in a document (STU-019). Read on the phone, never uploaded, not kept. */
 export function DocumentFinder() {
   const go = useNavigate();
-  const { addCustom, save } = usePlans();
+  const { begin } = usePlans();
   const [text, setText] = useState(''), [name, setName] = useState('');
   const [refs, setRefs] = useState<Found[] | null>(null), [quotes, setQuotes] = useState<Quote[]>([]), [noText, setNoText] = useState(false), [busy, setBusy] = useState(false);
   const [deep, setDeep] = useState(true);
@@ -75,7 +75,7 @@ export function DocumentFinder() {
     const items: Chapter[] = uniq.map((r) => r.verse ? { book: r.book, chapter: r.chapter, from: Math.max(1, r.verse - 3), to: Math.min(versesIn(r.book, r.chapter), (r.verseEnd ?? r.verse) + 3) } : { book: r.book, chapter: r.chapter }).filter((c) => !c.from || c.from <= c.to!);
     if (!items.length) return;
     const p: PlanDef = { id: `mine-${Date.now().toString(36)}`, kind: 'custom', title: (name || 'From my notes').slice(0, 40), blurb: '', items, days: items.length, fixed: items.map((c) => [c]), built: 'Made from the verses in a document of yours, with a little around each one.' };
-    addCustom(p); save(p.id, newUserPlan(toDay(new Date()))); go(`/study/plans?plan=${p.id}`);
+    begin(p); go(`/study/plans?plan=${p.id}`);
   };
   return <Page title="Verses in a document" hint="Sermon notes, an article, that essay from 2019. Your phone does the reading, so nothing gets uploaded and nothing is kept.">
     <label className="file-pick btn quiet block"><FileText size={17} aria-hidden="true" />Choose a file<input type="file" className="sr-only" accept=".docx,.txt,.md,text/plain" onChange={(e) => { void file(e.target.files?.[0]); e.target.value = ''; }} /></label>

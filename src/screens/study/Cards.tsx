@@ -4,7 +4,7 @@ import { Layers, Plus, Trash2 } from 'lucide-react';
 import { parseRef } from '../../lib/bible';
 import { usePersist } from '../../lib/store';
 import { WEEK_CAP, due, hide, join, newCard, review, suggestion, thisWeek, type Card } from '../../lib/study/cards';
-import { connections } from '../../lib/study/original';
+import { CROSSREF_SOURCE, connections } from '../../lib/study/original';
 import { toDay, versesIn } from '../../lib/study/plans';
 import { play } from '../../lib/sound';
 import { Head, notify, tap } from '../../ui/kit';
@@ -64,9 +64,9 @@ function Offer({ kind, card, cards, done, drop, merge }: { kind: 'join' | 'deepe
   const [pick, setPick] = useState(''), [q, setQ] = useState('');
   const list = [...near, ...others.filter((o) => !near.includes(o))], other = list.find((o) => o.id === pick) ?? list[0];
   if (kind === 'deeper') return <section className="card stack"><h2>{card.ref} isn't sticking</h2><p>That usually means it needs a home, not more tries. Read what's around it, or let it go.</p><div className="btn-row"><button className="btn" onClick={() => go(`/study?ref=${encodeURIComponent(card.ref)}&lens=connections`)}>Take a deeper look</button><button className="btn quiet" onClick={drop}>Let it go</button><button className="btn quiet" onClick={done}>Keep trying</button></div></section>;
-  if (!other) return <section className="card stack"><h2>Three in a row</h2><p>{card.ref} is settling in. Add a verse that belongs with it, and next time you can join them.</p>{links && links !== 'err' && links.length > 0 && <div className="story-list">{links.slice(0, 3).map((l) => <RefLink key={`${l.book}${l.chapter}:${l.verse}`} to={`${l.book} ${l.chapter}:${l.verse}`} />)}</div>}<button className="btn" onClick={done}>Carry on</button></section>;
+  if (!other) return <section className="card stack"><h2>Three in a row</h2><p>{card.ref} is settling in. Add a verse that belongs with it, and next time you can join them.</p>{links && links !== 'err' && links.length > 0 && <div className="story-list">{links.slice(0, 3).map((l) => <RefLink key={`${l.book}${l.chapter}:${l.verse}`} to={`${l.book} ${l.chapter}:${l.verse}`} />)}</div>}<button className="btn" onClick={done}>Carry on</button>{links && links !== 'err' && links.length > 0 && <p className="srcs">{CROSSREF_SOURCE}</p>}</section>;
   return <section className="card stack"><h2>Three in a row</h2><p>Want to join {card.ref} to another card? You write the question that ties them together.</p>
     <label><span className="field-label">Join it with</span><select className="field2" value={other.id} onChange={(e) => setPick(e.target.value)}>{list.map((o) => <option key={o.id} value={o.id}>{o.ref}{near.includes(o) ? ' (readers link these)' : ''}</option>)}</select></label>
     <label><span className="field-label">Your question</span><input className="field2" value={q} maxLength={160} onChange={(e) => setQ(e.target.value)} placeholder="What do these two say about being afraid?" /></label>
-    <div className="btn-row"><button className="btn" disabled={!q.trim()} onClick={() => merge(other, q)}>Join them</button><button className="btn quiet" onClick={done}>Not now</button></div></section>;
+    <div className="btn-row"><button className="btn" disabled={!q.trim()} onClick={() => merge(other, q)}>Join them</button><button className="btn quiet" onClick={done}>Not now</button></div>{near.length > 0 && <p className="srcs">{CROSSREF_SOURCE}</p>}</section>;
 }
