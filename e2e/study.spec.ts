@@ -107,3 +107,14 @@ test('Just 2 minutes is big enough to tap', async ({ page }) => {
   await open(page, '/study/focus');
   expect((await page.getByRole('button', { name: 'Just 2 minutes' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+test('a finished focus round is announced once, and a stopped one is not', async ({ page }) => {
+  const round = { phase: 'focus', round: 1, rounds: 1, endsAt: 0, focusMin: 25 };
+  await open(page, '/study/focus', { 'focus-run': round, 'focus-waiting': true });
+  await page.evaluate(() => { const w = window as unknown as { told: number[] }; w.told = []; window.addEventListener('verse-study-done', (e) => w.told.push((e as CustomEvent<{ minutes: number }>).detail.minutes)); });
+  const told = () => page.evaluate(() => (window as unknown as { told: number[] }).told);
+  await page.getByRole('button', { name: 'Finish' }).click();
+  expect(await told()).toEqual([25]);
+  await page.getByRole('button', { name: /^Start/ }).click();
+  await page.getByRole('button', { name: 'Stop' }).click();
+  expect(await told()).toEqual([25]);
+});
