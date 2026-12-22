@@ -141,3 +141,6 @@
 
 /* A tall sheet scrolls; its parts never squash to fit. */
 .sheet-body > *, .read-opts, .sheet .group { flex-shrink: 0; }
+/* A message never sits on top of the listening controls. */
+@media (max-width: 1023px) { body:has(.listen-bar) .toaster { bottom: calc(env(safe-area-inset-bottom) + 216px); } }
+@media (min-width: 1024px) { body:has(.listen-bar) .toaster { bottom: 216px; } }

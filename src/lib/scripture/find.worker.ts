@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // The heavy half of Bible search, off the main thread so reading never stutters. Everything happens on the phone: the
 // Bibles are the ones already downloaded, and the model (all-MiniLM-L6-v2, Apache 2.0) is fetched once and cached.
-import { pipeline, type FeatureExtractionPipeline } from '@huggingface/transformers';
+import type { FeatureExtractionPipeline } from '@huggingface/transformers';
 import { readDownloaded } from '../offlineBible';
 import type { VersionId } from '../bible';
 import { Fuzzy, type Doc } from './fuzzy';
@@ -21,8 +21,10 @@ const build = async (versions: [VersionId, string][]) => {
 let index: Promise<Index> | null = null;
 const loadIndex = () => (index ??= Promise.all([fetch('/data/bible/passages.json').then((r) => r.json()), fetch('/data/bible/passages.bin').then((r) => r.arrayBuffer())])
   .then(([d, b]) => ({ ...d, vecs: new Int8Array(b) }) as Index).catch((e) => { index = null; throw e; }));
-// The library's own types for `pipeline` are too wide for TypeScript to spell out; this is the one shape used here.
-const extractor = pipeline as unknown as (task: 'feature-extraction', name: string, o: object) => Promise<FeatureExtractionPipeline>;
+// Loaded only when someone asks for matching by meaning: word search needs none of it. The library's own types for
+// `pipeline` are too wide for TypeScript to spell out; this is the one shape used here.
+type Extractor = (task: 'feature-extraction', name: string, o: object) => Promise<FeatureExtractionPipeline>;
+const extractor: Extractor = async (...a) => ((await import('@huggingface/transformers')).pipeline as unknown as Extractor)(...a);
 let model: Promise<FeatureExtractionPipeline> | null = null;
 const loadModel = async () => {
   const { model: name } = await loadIndex();
@@ -34,7 +36,9 @@ self.onmessage = async ({ data: m }: MessageEvent<In>) => {
     if (m.type === 'model') { await loadModel(); postMessage({ id: m.id, result: true }); return; }
     if (m.type === 'words') {
       const now = m.versions.map(([v]) => v).join(); if (now !== holds || !words) { holds = now; words = build(m.versions); }
-      postMessage({ id: m.id, result: (await words).search(m.said, m.limit) }); return;
+      // An index that failed, or found no text to hold, is built afresh next time.
+      if (!(await words.catch((e) => { words = null; throw e; })).size) { words = null; throw new Error('empty'); }
+      postMessage({ id: m.id, result: (await words!).search(m.said, m.limit) }); return;
     }
     const ix = await loadIndex(); let vec: ArrayLike<number> | null = null;
     if (m.meaning) vec = (await (await loadModel())(m.question, { pooling: 'mean', normalize: true })).data as Float32Array;

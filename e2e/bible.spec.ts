@@ -45,7 +45,7 @@ test('reading options change the page and stay (BIB-011)', async ({ page }) => {
   await button(page, /^Version:/).click(); await page.getByRole('button', { name: /Berean Standard Bible/ }).first().click(); await expect(page.locator('.sec-head').first()).toBeVisible();
   const size = () => page.locator('#v3').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)); const before = await size();
   await button(page, 'Reading options').click(); await button(page, 'Bigger text').click(); await page.getByRole('tab', { name: 'Paragraphs' }).click(); await page.getByRole('switch', { name: 'Verse numbers' }).click(); await page.getByRole('switch', { name: 'Section headings' }).click();
-  await page.getByRole('tab', { name: 'Bookish' }).click(); await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Sepia' }).click(); await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia'); await page.getByRole('tab', { name: 'Bookish' }).click(); await page.keyboard.press('Escape');
   await expect(page.locator('.para').first()).toBeVisible(); await expect(page.locator('.sec-head')).toHaveCount(0); await expect(page.locator('#v3 sup')).toBeHidden(); expect(await size()).toBeGreaterThan(before);
   await fits(page, 'paragraphs'); expect(await serious(page)).toEqual([]);
   await page.reload(); await expect(page.locator('.para').first()).toBeVisible();
@@ -146,4 +146,22 @@ test('the verse page: versions by full name, cross references with their words, 
   await page.locator('.vp-themes button').first().click(); await expect(page.locator('section:has(#vp-themes) .hit').first()).toBeVisible();
   await button(page, 'Cross references').first().click(); await settle(page); await inside(page, 'verse page'); expect(await serious(page)).toEqual([]);
   await page.locator('section:has(#vp-links) .hit').first().click(); await expect(page.getByRole('dialog')).toHaveCount(0); await expect(button(page, /^Book and chapter: John 3/)).toHaveCount(0);
+});
+
+test('a story told in your own words finds its place, on the phone itself (BIB-034, BIB-037)', async ({ page }) => {
+  test.setTimeout(180_000);
+  await start(page, '/bible?ref=John%203', { version: 'kjv' }); await page.locator('#q').fill('the short man who climbed a tree to see Jesus'); await page.keyboard.press('Enter');
+  await button(page, 'Match by meaning').click(); const stories = page.locator('.find-part').filter({ hasText: 'By what happened' });
+  await expect(button(page, 'Match by meaning')).toHaveCount(0, { timeout: 120_000 }); await expect(stories.locator('.hit').first()).toContainText('Luke 19', { timeout: 40_000 }); await expect(stories).toContainText('MiniLM');
+});
+
+test('the mic asks first, then searches what it heard (BIB-033)', async ({ page }) => {
+  await page.addInitScript(() => {
+    class Fake { lang = ''; onresult: ((e: unknown) => void) | null = null; onend: (() => void) | null = null; onerror = null;
+      start() { setTimeout(() => { this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'Romans eight verse twenty eight' }], { isFinal: true })] }); this.onend?.(); }, 300); } stop() { this.onend?.(); } abort() {} }
+    (window as unknown as { SpeechRecognition: unknown; webkitSpeechRecognition: unknown }).SpeechRecognition = Fake; (window as unknown as { webkitSpeechRecognition: unknown }).webkitSpeechRecognition = Fake;
+  });
+  await start(page, '/bible?ref=John%203'); await button(page, 'Say a verse or words to search').click();
+  await expect(page.getByRole('dialog', { name: 'Before you speak' })).toContainText('Chrome sends the sound to Google'); await button(page, 'Use the mic').click();
+  await expect(button(page, /^Book and chapter: Romans 8/)).toBeVisible();
 });
