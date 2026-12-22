@@ -1,0 +1,22 @@
+# Verse usage Worker (ARC-012). Each deploy needs the user's yes.
+# 1. Set ORIGINS below to the app's address (several are separated by commas).
+# 2. npx wrangler deploy --config workers/usage/wrangler.toml
+# 3. The team's numbers need two secrets. The user sets them; never put them in a file:
+#      npx wrangler secret put ACCOUNT_ID --config workers/usage/wrangler.toml
+#      npx wrangler secret put ANALYTICS_TOKEN --config workers/usage/wrangler.toml   (a token with only "Account Analytics: Read")
+# 4. Put the Worker's address in .env.local as VITE_USAGE_URL.
+name = "verse-usage"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+ORIGINS = "http://localhost:5175"
+PROJECT = "verse-app-za"
+
+[observability]
+enabled = false # request logs would hold addresses, so they stay off
+
+[[analytics_engine_datasets]]
+binding = "USAGE"
+dataset = "verse_usage"

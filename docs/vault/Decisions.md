@@ -102,3 +102,13 @@ Newest first. Each one names the spec IDs it changes.
 - Discreet mode ([[DISC-001]]) takes the country off the player card and off every board row. Duels never store a country at all.
 - Deleting an account leaves a few empty markers ("already counted") and today's limits under an id that belongs to nobody any more. Without them one person could leave, rejoin and be counted twice. LEGAL_REVIEW: [[LEG-005]].
 - Not live until the new Firestore rules and indexes are deployed, which needs the user's yes.
+
+## 22 Dec 2026: Usage counts by country and city ([[ARC-012]], [[LEG-002]], [[LEG-012]], [[NFR-009]])
+- The user: "we should be able to track everything happening on the app, especially, the location, basically by city, for our analytics and improvements". The spec allows this only with consent, so it is off until someone says yes. The app asks once, on the second day.
+- Replaces Firebase Analytics and PostHog in [[ARC-012]] with our own Cloudflare Worker (`workers/usage`), because both of those put an ID on the phone and this doesn't.
+- What is counted, and why: visits (at most one a day, new or returning), screens opened and games finished (what to improve), opening time (slow countries), "didn't go through" messages (where flows break), crashes (error type and line of our code, never the message). The full list is `src/lib/usage/events.ts`, and the Worker refuses anything else.
+- Never counted: anything typed, prayers, moods, notes, verses read, names, account or phone IDs, IP addresses, exact location. Discreet mode ([[DISC-001]]) stops all of it.
+- City and country come from Cloudflare's reading of the connection. Places under five visits are grouped before the team sees them. Entries go after three months.
+- Super admins see it under Admin, Usage. It is a sample of people who said yes, never a headcount.
+- LEGAL_REVIEW: data handled outside South Africa (POPIA section 72) and under-18s (section 35).
+- Not live until the Worker is deployed, which needs the user's yes.

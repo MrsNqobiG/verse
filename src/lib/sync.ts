@@ -6,7 +6,7 @@ import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
 import { unsaved } from './pending';
 
 const PREFIX = 'verse:';
-const DEVICE_ONLY = ['bible:', 'audio:', 'consents', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting'];
+const DEVICE_ONLY = ['bible:', 'audio:', 'consents', 'consent-log', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting', 'usage-'];
 /** Other people's names, typed into a game on this phone. They never agreed to a backup, so they stay on the device
  *  (LEG-001, LEG-003), but they are cleared with the rest when the person signs out or someone else takes over. */
 const GUESTS = ['games:names', 'games:people'];

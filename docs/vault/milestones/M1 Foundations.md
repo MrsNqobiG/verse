@@ -1,6 +1,6 @@
 # M1 Foundations
 
-68 not built, 15 partial, 1 overridden, 1 mockup
+67 not built, 16 partial, 1 overridden, 1 mockup
 
 Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM)]] · [[3.0 Architecture (ARC)]] · [[3.13 Legal compliance (LEG) — South Africa first]] · [[3.5 Notifications (NOT)]] · [[3.2 Identity and onboarding (ONB)]]
 
@@ -48,7 +48,7 @@ Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM
 - [[ARC-009]] (not built) Translation of user posts: Google ML Kit on-device translation (free, offline) via a Capacitor plugin; Google …
 - [[ARC-010]] (partial) Offline-first for Bible versions (where licensed), plans, journals, memory cards and notes; sync when online.
 - [[ARC-011]] (not built) Feature flags (remote config) for regional switch-ons and staged features.
-- [[ARC-012]] (not built) Analytics on a free tier (Firebase Analytics or PostHog), consent-gated, never including mood/health data unle…
+- [[ARC-012]] (partial) Analytics on a free tier (Firebase Analytics or PostHog), consent-gated, never including mood/health data unle…
 - [[ARC-013]] (not built) Real-time multiplayer layer (rooms, presence, turn state, synced media position) shared by games and parties.
 - [[LEG-001]] (not built) Religious beliefs and health information (check-in, moods, support modes, early-warning plan) are special pers…
 - [[LEG-002]] (partial) Granular consent: separate toggles for faith activity, check-in/mood data, support modes, State of the Church …

@@ -18,6 +18,8 @@ import RoomReminders from './components/RoomReminders';
 import Play from './screens/Play';
 import Arena from './screens/arena/Arena';
 import ArenaBoot from './components/ArenaBoot';
+import UsageBoot from './components/UsageBoot';
+import CrashScreen from './components/CrashScreen';
 import You from './screens/You';
 import Notifications from './screens/Notifications';
 import Search from './screens/Search';
@@ -32,6 +34,8 @@ export default function App() {
     <CloudBoot />
     <RoomReminders />
     <ArenaBoot />
+    <UsageBoot />
+    <CrashScreen>
     <Routes>
       <Route path="/" element={<Navigate to={onboarded ? '/today' : '/welcome'} replace />} />
       <Route path="/welcome" element={<Splash />} />
@@ -61,6 +65,7 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </CrashScreen>
     </>
   );
 }

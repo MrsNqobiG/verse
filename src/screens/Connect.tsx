@@ -128,8 +128,8 @@ export default function Connect() {
   const fromList = (r: Req) => { setView('wall'); setWriting({ body: r.body, tag: (TOPICS as readonly string[]).includes(r.tag) ? r.tag as Topic : 'Other', from: r.id }); };
 
   const wallBody = () => {
+    if (view === 'list') return <PrivateList lot={(req) => setLot({ kind: 'list', req })} onShare={ready?.canPost ? fromList : undefined} />;
     if (!ready) return <div className="glass req"><CommunityGate c={c} what="the Prayer Wall" /></div>;
-    if (view === 'list') return <PrivateList lot={(req) => setLot({ kind: 'list', req })} onShare={ready.canPost ? fromList : undefined} />;
     if (posts === null) return <p className="set-hint" role="status">Loading the wall…</p>;
     if (view === 'mine') return <Mine posts={mine} log={log} witness={witness} onBadges={() => setSheet('badges')} reload={() => loadMine(ready.uid)} />;
     const shown = view === 'answered' ? answered : feed;

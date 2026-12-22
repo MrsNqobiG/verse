@@ -8,7 +8,8 @@ import { afterSignOut } from '../lib/sync';
 import { cloudConfigured, deleteCloudAccount, googleSignIn, sendEmailLink, signOutCloud } from '../lib/cloud';
 import { useAccount } from '../lib/useAccount';
 import { lastSynced } from '../lib/sync';
-import { CONSENT_COPY, CONSENT_DEFAULTS, type Consents, eraseData, exportData, storedSummary } from '../lib/privacy';
+import { USAGE_URL } from '../lib/usage/send';
+import { CONSENT_COPY, CONSENT_DEFAULTS, type Consents, eraseData, exportData, logConsent, storedSummary } from '../lib/privacy';
 import { notify } from '../ui/kit';
 import { prepareNatural } from '../lib/naturalVoice';
 import { announceVoice, canHear, setVoice, voiceActive } from '../lib/a11y';
@@ -88,7 +89,7 @@ export default function You() {
       const p = await Notification.requestPermission();
       if (p !== 'granted') { notify('Notifications are blocked for Verse in your browser settings, so reminders cannot show.'); return; }
     }
-    setConsents({ ...consents, [k]: v });
+    setConsents({ ...consents, [k]: v }); logConsent(k, v);
   };
   const download = async () => {
     let text = exportData();
@@ -183,7 +184,7 @@ export default function You() {
     <section className="glass set-card" aria-labelledby="h-privacy">
       <h2 id="h-privacy" className="kicker">Privacy</h2>
       <p className="set-hint" style={{ marginBottom: 8 }}>Everything Verse keeps is on this device: {sum.personal} saved settings and notes, and {sum.chapters} Bible chapters for offline reading (about {sum.kb} KB).{user && consents.sync ? ' A private copy of your settings and notes is backed up in Johannesburg.' : ''} You decide what else happens.</p>
-      {(Object.keys(CONSENT_COPY) as (keyof Consents)[]).map((k) =>
+      {(Object.keys(CONSENT_COPY) as (keyof Consents)[]).filter((k) => USAGE_URL || (k !== 'usage' && k !== 'crashReports')).map((k) => // no switch for something that can't send yet
         <Toggle key={k} label={CONSENT_COPY[k][0]} hint={CONSENT_COPY[k][1]} on={consents[k]} set={(v) => setConsent(k, v)} disabled={(k === 'sync' || k === 'chat' || k === 'community') && !user && !consents[k]} />)}
       <div className="set-actions">
         <button className="btn-ghost" onClick={download}>Download my data</button>
