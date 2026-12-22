@@ -107,7 +107,7 @@ button.row:active:not(:disabled) { background: rgba(250,248,255,.06); }
 
 /* ---------- Buttons ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 16px; font: 600 15.5px var(--font-body);
-  color: var(--accent-on-primary); background: var(--gradient-cta-warm); box-shadow: 0 8px 22px rgba(247,178,103,.28); transition: transform var(--motion-micro); }
+  color: #1E1440; background: var(--gradient-cta-warm); box-shadow: 0 8px 22px rgba(247,178,103,.28); transition: transform var(--motion-micro); }
 .btn:active { transform: scale(.97); }
 .btn.quiet { background: rgba(250,248,255,.1); color: var(--text-primary); box-shadow: none; border: 1px solid var(--border-subtle); }
 .btn.danger { background: rgba(252,165,165,.14); color: #FFB4B4; box-shadow: none; }

@@ -40,7 +40,7 @@ test('a guided session keeps its place, takes a question and finishes', async ({
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText(/step 1 of/)).toBeVisible();
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.locator('.passage')).toContainText('Zacchaeus');
+  await expect(page.locator('.passage')).toContainText('Zacchæus');
   await page.getByLabel('Got a question?').fill('Why did he climb?');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.reload();

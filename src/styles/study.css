@@ -95,11 +95,11 @@
 
 /* lenses on the night sky */
 .study-doors { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
-.study-doors button { flex: 1 1 150px; min-height: 48px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; }
+.study-doors button { flex: 1 1 150px; min-height: 48px; padding: 0 10px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; }
 .study .heads { margin: 16px 0 0; display: block; }
 .study .heads .link { display: block; min-height: 32px; }
 .study .lens [role=tablist] { overflow-x: auto; scrollbar-width: none; }
-.study .lens [role=tablist] > [role=tab] { flex: 0 0 auto; padding-inline: 10px; min-height: 44px; }
+.study .lens [role=tablist] > [role=tab] { flex: 0 0 auto; padding-inline: 8px; min-height: 44px; letter-spacing: .02em; }
 .study .lens .head h2 { white-space: normal; }
 .study .ppl-pick button[aria-pressed=true] { color: #1E1440; background: #F6C9A2; border-color: #F6C9A2; }
 .study .ppl-pick button { min-height: 44px; }

@@ -238,9 +238,9 @@ export default function Study() {
 
         <div className="study-doors">
           <button className="btn-sunset" onClick={() => { tap(); go(`/study/session?ref=${encodeURIComponent(ref)}`); }}><Play size={16} aria-hidden="true" />Guided session</button>
-          <button className="btn-ghost" onClick={() => { tap(); go('/study/ways'); }}><Compass size={16} aria-hidden="true" />More ways to study</button>
+          <button className="btn-ghost" onClick={() => { tap(); go('/study/ways'); }}><Compass size={16} aria-hidden="true" />More ways</button>
         </div>
-        {warning && <p className="note-card heads">{warning}<button className="link" onClick={() => { setWarn(false); notify('Heads-ups are off. Turn them back on under More ways to study.'); }}>Turn these off</button></p>}
+        {warning && <p className="note-card heads">{warning}<button className="link" onClick={() => { setWarn(false); notify('Heads-ups are off. Turn them back on under More ways.'); }}>Turn these off</button></p>}
 
         {step === 'BEFORE' && <section className="glass" style={{ padding: 24 }}>
           <h2 style={{ font: '600 24px var(--font-body)' }}>Before you read</h2>
