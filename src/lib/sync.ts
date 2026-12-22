@@ -148,6 +148,7 @@ export async function startSync(uid: string) {
   let timer: number | undefined, live = true, fresh = false, joining = false;
   const push = async () => {
     try { if (!ready || readMeta().uid !== uid) return;
+      // COST_FLAG: one Firestore read for every write. The free plan allows 50,000 reads a day but 20,000 writes, so writes run out first.
       if (!fresh) {
         const remote = await pullBackup(uid), data = remote && await current(remote.data);
         if (!live || readMeta().uid !== uid) return;

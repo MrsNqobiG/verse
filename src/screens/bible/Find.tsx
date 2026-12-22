@@ -62,7 +62,7 @@ export function Find({ q, version, onGo, onClose }: { q: string; version: Versio
   const storyPart = <Part key="s" title="By what happened" note={stories?.length ? STORY_SOURCE : undefined}>
     {stories === null ? <p aria-busy="true">Thinking through the stories…</p> : stories.length > 0 ? <More name="stories" items={stories} render={(s) => <RefHit key={`${s.book}${s.chapter}:${s.verse}`} r={{ book: s.book, chapter: s.chapter, verse: s.verse, ...(s.verseEnd > s.verse ? { verseEnd: s.verseEnd } : {}) }} title={s.title} version={version} onGo={onGo} />} />
       : <p>{ready ? 'No story comes close to that. Try saying who was there, or what they did.' : 'No story has those words.'}</p>}
-    {!ready && <div className="found-offer"><p>Want to tell it your own way, like “the short man who climbed a tree”? One download, about 27 MB, helps your phone match by meaning. Your words never leave it.</p>
+    {!ready && <div className="found-offer"><p>Want to tell it your own way, like “the short man who climbed a tree”? One download, about 27 MB from Hugging Face and jsDelivr, helps your phone match by meaning, even offline. Your words never leave it.</p>
       <button className="btn-sunset" disabled={!!pull} onClick={story}><Download size={18} aria-hidden="true" /> {pull?.what === 'story' ? `Downloading ${Math.round(pull.p * 100)}%` : 'Match by meaning'}</button></div>}
   </Part>;
   const topical = !!themes?.length && q.trim().split(/\s+/).length <= 3 || /\b(about|on)\b/i.test(q) && !!themes?.length;

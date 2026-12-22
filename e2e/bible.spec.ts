@@ -153,6 +153,10 @@ test('a story told in your own words finds its place, on the phone itself (BIB-0
   await start(page, '/bible?ref=John%203', { version: 'kjv' }); await page.locator('#q').fill('the short man who climbed a tree to see Jesus'); await page.keyboard.press('Enter');
   await button(page, 'Match by meaning').click(); const stories = page.locator('.find-part').filter({ hasText: 'By what happened' });
   await expect(button(page, 'Match by meaning')).toHaveCount(0, { timeout: 120_000 }); await expect(stories.locator('.hit').first()).toContainText('Luke 19', { timeout: 40_000 }); await expect(stories).toContainText('MiniLM');
+  // Downloaded once, it needs neither site again: a fresh start with both out of reach still matches by meaning.
+  let asked = 0; await page.context().route(/huggingface\.co|hf\.co|jsdelivr\.net/, (r) => { asked++; return r.abort(); });
+  await page.reload(); await expect(page.locator('.v').first()).toBeVisible({ timeout: 40_000 }); await page.locator('#q').fill('the short man who climbed a tree to see Jesus'); await page.keyboard.press('Enter');
+  await expect(stories.locator('.hit').first()).toContainText('Luke 19', { timeout: 40_000 }); expect(asked).toBe(0);
 });
 
 test('the mic asks first, then searches what it heard (BIB-033)', async ({ page }) => {

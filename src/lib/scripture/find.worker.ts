@@ -25,7 +25,21 @@ const loadIndex = () => (index ??= Promise.all([file('passages.json').then((r) =
 // Loaded only when someone asks for matching by meaning: word search needs none of it. The library's own types for
 // `pipeline` are too wide for TypeScript to spell out; this is the one shape used here.
 type Extractor = (task: 'feature-extraction', name: string, o: object) => Promise<FeatureExtractionPipeline>;
-const extractor: Extractor = async (...a) => ((await import('@huggingface/transformers')).pipeline as unknown as Extractor)(...a);
+// The model is kept by the library itself, but the engine that runs it is not: it comes from jsDelivr each time, so it is kept
+// here too and matching by meaning works with no signal. From jsDelivr, not our own hosting, because it is 21 MB unpacked
+// there and 4 MB packed here, and our free hosting allows 360 MB a day. LEGAL_REVIEW: Hugging Face and jsDelivr see the
+// phone's address when it downloads, and nothing that was typed.
+const keep = async (url: string, type: string) => {
+  const c = await caches.open('verse-model-v1'); let r = await c.match(url);
+  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('engine'); await c.put(url, r.clone()).catch(() => undefined); }
+  return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type }));
+};
+const extractor: Extractor = async (...a) => {
+  const { env, pipeline } = await import('@huggingface/transformers');
+  const from = `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${env.version}/dist/ort-wasm-simd-threaded.jsep`, wasm = env.backends.onnx.wasm;
+  if (wasm) { const [mjs, bin] = await Promise.all([keep(`${from}.mjs`, 'text/javascript'), keep(`${from}.wasm`, 'application/wasm')]); wasm.wasmPaths = { mjs, wasm: bin }; }
+  return (pipeline as unknown as Extractor)(...a);
+};
 let model: Promise<FeatureExtractionPipeline> | null = null;
 const loadModel = async () => {
   const { model: name } = await loadIndex();
