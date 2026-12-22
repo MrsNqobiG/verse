@@ -1,37 +1,36 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, CalendarCheck, Check, ChevronLeft, ChevronRight, Globe2, ListChecks, Network, Search, Users } from 'lucide-react';
+import { BookOpen, CalendarCheck, Check, ChevronLeft, ChevronRight, Globe2, Compass, ListChecks, Network, Play, Search } from 'lucide-react';
 import { Icon } from '../components/Icons';
 import { getChapter, parseRef, type Verse } from '../lib/bible';
+import { encode } from '../lib/study/data';
+import type { Link } from '../lib/study/original';
+import { threadPlan } from '../lib/study/themes';
 import { usePersist } from '../lib/store';
 import { play } from '../lib/sound';
-import { notesFor, WRITTEN, type Perspective, type Custom } from '../lib/study/passages';
-import { meanwhileFor, pct, tickStep, yr, WORLD_SOURCES, type Meanwhile } from '../lib/study/world';
+import { notesFor, type Custom } from '../lib/study/passages';
+import { WRITTEN } from '../lib/study/empathy';
+import { ERAS, eraOf } from '../lib/study/eras';
+import { headsUp } from '../lib/study/headsup';
+import { meanwhileFor, worldAt, pct, tickStep, yr, WORLD_SOURCES, type Meanwhile } from '../lib/study/world';
 import { familyOf, halfSibling, label, peopleIn, person, PEOPLE_SOURCES, type Person } from '../lib/study/people';
-import { daysOf, firstUnread, fmtMin, isRead, markRead, minutes, newUserPlan, toDay } from '../lib/study/plans';
+import { daysOf, formatOf, key, firstUnread, fmtMin, isRead, markRead, minutes, newUserPlan, toDay, words } from '../lib/study/plans';
 import { usePlans } from '../lib/study/usePlans';
-import { Clamp, Fold, Sheet, notify, tap } from '../ui/kit';
+import { Fold, Sheet, notify, tap } from '../ui/kit';
 import { ConnectionsLens, VerseNotes, WordsLens } from './StudyLenses';
+import { BookFactsCard, EmpathyLens, ThemeNote, PlacesAuto, ReadersCard } from './study/lenses';
+import { Listen, shareText, useLog, useMinutes } from './study/bits';
 
-// Study session for ANY chapter (STU-010, STU-030–033, STU-040–044). Automatic lenses work everywhere:
-// Meanwhile in the world (History) and Family. Hand-written notes (history points, culture and customs, language,
-// imagined perspectives, places) appear where they've been written; elsewhere the lens says so honestly.
+// Study session for ANY chapter (STU-010, STU-030 to STU-033, STU-040 to STU-044). Automatic lenses work everywhere:
+// Meanwhile in the world, book facts and readers (History), Family and Places. Hand-written notes (history points,
+// customs, language, Empathy stories) appear where they've been written; elsewhere the lens says so honestly.
 // Review states (PIPE-001): draft → auto_checked → expert_reviewed → live. Drafts carry a visible badge.
 
-const LENS_KEYS = ['HISTORY', 'LANGUAGE', 'CONNECTIONS', 'HUMAN', 'FAMILY', 'PLACES'] as const;
+const LENS_KEYS = ['HISTORY', 'LANGUAGE', 'CONNECTIONS', 'EMPATHY', 'FAMILY', 'PLACES'] as const;
 type LensKey = (typeof LENS_KEYS)[number];
-const ERAS = [['Patriarchs', 'Genesis 12'], ['Exodus', 'Exodus 3'], ['Kings', '1 Samuel 16'], ['Exile', 'Daniel 1'], ['Jesus', 'Luke 2'], ['Early Church', 'Acts 2']] as const;
-const ERA_X = [8, 24.5, 41, 57.5, 74, 90];
+/** Nine dots across the line, from 6% to 94%. */
+const eraX = (i: number) => 6 + i * 11;
 const STEPS = ['BEFORE', 'THROUGH', 'AFTER'] as const;
-const GOSPELS = ['Matthew', 'Mark', 'Luke', 'John'];
-
-function eraOf(book: string, m: Meanwhile | { none: string }): number {
-  if (GOSPELS.includes(book)) return 4;
-  if ('none' in m) return 0;
-  const y = m.here[0];
-  return y < -1500 ? 0 : y < -1100 ? 1 : y < -586 ? 2 : y < 0 ? 3 : 5;
-}
-
 // Jerusalem to Jericho, drawn west to east as on a map: about +750 m down to about −250 m.
 const Climb = () => (
   <svg className="climb" viewBox="0 0 320 142" role="img" aria-label="Elevation from Jerusalem, about 750 metres above sea level, down to Jericho, about 250 metres below sea level, over about 25 kilometres">
@@ -83,25 +82,6 @@ function Customs({ list }: { list: Custom[] }) {
   </Fold>;
 }
 
-/** Imagined perspectives: the text first, then one way it might have felt, sometimes a second. */
-function People({ list }: { list: Perspective[] }) {
-  const go = useNavigate();
-  const [who, setWho] = useState(0);
-  const p = list[Math.min(who, list.length - 1)];
-  return <div className="ppl">
-    <p className="ppl-label"><Users size={16} aria-hidden="true" />Imagined, not recorded. One way it could have felt.</p>
-    <div className="ppl-pick" role="tablist" aria-label="Whose eyes">{list.map((x, i) =>
-      <button key={x.who} role="tab" aria-selected={x === p} onClick={() => setWho(i)}>{x.who}</button>)}</div>
-    <article className="ppl-card" role="tabpanel" aria-label={p.who}>
-      <p className="ppl-role">{p.role}</p>
-      <div className="ppl-text"><span>In the text</span><p>{p.textSays}</p>
-        <button className="link" onClick={() => go(`/bible?ref=${encodeURIComponent(p.refs.replace(/:.*/, ''))}`)}>Read {p.refs}</button></div>
-      <div className="ppl-imagine"><span>Imagine</span>{p.imagine.map((t) => <p key={t.slice(0, 24)}>{t}</p>)}</div>
-      {p.otherWay && <div className="ppl-other"><span>Another way to see it</span><Clamp text={p.otherWay} lines={3} /></div>}
-    </article>
-  </div>;
-}
-
 /** Family: everyone named in the chapter, then the chosen person's family, three generations deep. Tap anyone to move. */
 function FamilyView({ named }: { named: Person[] }) {
   const [focus, setFocus] = useState<string | null>(null);
@@ -114,7 +94,7 @@ function FamilyView({ named }: { named: Person[] }) {
   const none = !f.parents.length && !f.spouses.length && !f.siblings.length && !f.children.length && !f.kin.length;
   return <div className="fam">
     <p className="ppl-label"><Network size={16} aria-hidden="true" />Named in this chapter</p>
-    <div className="ppl-pick">{named.map((p) => <button key={p.id} role="tab" aria-selected={p.id === me.id} onClick={() => setFocus(p.id)}>{label(p)}</button>)}</div>
+    <div className="ppl-pick" role="group" aria-label="Choose someone">{named.map((p) => <button key={p.id} aria-pressed={p.id === me.id} onClick={() => setFocus(p.id)}>{label(p)}</button>)}</div>
     <div className="fam-tree" aria-live="polite">
       <Row title="Grandparents" list={f.grandparents.map((p) => ({ p }))} />
       <Row title="Parents" list={f.parents.map((p) => ({ p }))} />
@@ -135,11 +115,24 @@ export default function Study() {
   const { book, chapter } = r;
   const ref = `${book} ${chapter}`;
   const notes = notesFor(book, chapter);
-  const { byId, mine, save, wpm } = usePlans();
+  const { addCustom, byId, mine, save, wpm } = usePlans();
   const plan = byId(params.get('plan'));
   const dayIx = Number(params.get('day') ?? -1);
   const [step, setStep] = useState<(typeof STEPS)[number]>('THROUGH');
-  const [lens, setLens] = useState<LensKey>('HISTORY');
+  const [lens, setLens] = useState<LensKey>(LENS_KEYS.find((k) => k.toLowerCase() === params.get('lens')) ?? 'HISTORY');
+  const [eraOpen, setEraOpen] = useState<number | null>(null);
+  const [warn, setWarn] = usePersist('study:heads-ups', true);
+  const [measure] = usePersist('pace-measure', false);
+  const [, setSamples] = usePersist<{ words: number; ms: number }[]>('pace-samples', []);
+  const opened = useRef<number | null>(null);
+  useEffect(() => { opened.current = Date.now(); }, [params.get('plan'), params.get('day')]);
+  const { add } = useLog();
+  // STU-046: this verse and what it links to, in Bible order, one stop a day.
+  const thread = (links: Link[]) => {
+    const t = threadPlan(`Thread from ${book === 'Psalms' ? 'Psalm' : book} ${chapter}:${vno}`, [encode(book, chapter, vno), ...links.map((l) => encode(l.book, l.chapter, l.verse))]);
+    if (!byId(t.id)) addCustom(t); save(t.id, newUserPlan(toDay(new Date()))); notify('Your thread is a plan now.'); go(`/study/plans?plan=${t.id}`);
+  }; const minutesHere = useMinutes();
+  const warning = warn ? headsUp(book, chapter) : null;
   const [verses, setVerses] = useState<Verse[] | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -149,44 +142,49 @@ export default function Study() {
   const named = useMemo(() => (verses ? peopleIn(book, chapter, verses.map((v) => v.text).join(' ')) : []), [verses, book, chapter]);
 
   useEffect(() => { setLast(ref); setVerses(null); getChapter(book, chapter).then(setVerses).catch(() => setVerses([])); }, [ref]);
-  const focusNo = notes?.focus?.verse ?? 1;
+  const focusNo = r.verse ?? notes?.focus?.verse ?? 1;
   // Any verse can be studied (STU-014, STU-045): the lenses follow the verse on screen.
   const [vno, setVno] = useState(focusNo);
   useEffect(() => setVno(focusNo), [ref, focusNo]);
   const lastVerse = verses?.length ? verses[verses.length - 1].verse : 1;
   const focus = verses?.find((v) => v.verse === vno)?.text ?? null;
-  const word = vno === focusNo ? notes?.focus?.word : undefined;
+  const word = vno === notes?.focus?.verse ? notes?.focus?.word : undefined;
   const parts = focus ? (word ? focus.split(new RegExp(`(${word})`, 'i')) : [focus]) : [];
   const si = STEPS.indexOf(step);
-  const era = eraOf(book, world);
-  const open = (to: string, keep = true) => { tap(); const n = new URLSearchParams(keep ? params : undefined); n.set('ref', to); setParams(n); setPickOpen(false); setStep('THROUGH'); setLens('HISTORY'); window.scrollTo({ top: 0 }); };
+  const era = eraOf(book, chapter);
+  const open = (to: string, keep = true) => { tap(); const n = new URLSearchParams(keep ? params : undefined); n.set('ref', to); n.delete('lens'); setParams(n); setPickOpen(false); setStep('THROUGH'); setLens('HISTORY'); window.scrollTo({ top: 0 }); };
   const up = plan ? mine[plan.id] : undefined;
   const planDays = plan ? daysOf(plan, up) : [];
   const day = plan && dayIx >= 0 ? planDays[dayIx] ?? null : null;
+  const today = day?.find((c) => c.book === book && c.chapter === chapter);
   const dayRead = !!day && isRead(day, up);
   const finishDay = () => {
     if (!plan || !day) return;
     const next = markRead(day, up ?? newUserPlan(toDay(new Date())));
+    if (!dayRead && measure) setSamples((l) => [...l.slice(-19), { words: day.reduce((n, c) => n + words(c), 0), ms: Date.now() - (opened.current ?? Date.now()) }]);
+    opened.current = Date.now();
+    if (!dayRead) add({ kind: 'reading', ref: key(day[0]), mins: minutesHere() });
     save(plan.id, next); play('achievement'); tap([10, 40, 20]);
     const n = firstUnread(planDays, next);
-    if (n === null) { notify(`That's the whole plan. Well done, faithful reader.`); go(`/study/plans?plan=${plan.id}`); return; }
+    if (n === null) { notify(`That's the whole plan, start to finish. Go and tell someone.`); go(`/study/plans?plan=${plan.id}`); return; }
     notify(`Day ${dayIx + 1}, done. Day ${n + 1} is ready when you are.`);
-    setParams({ ref: `${planDays[n][0].book} ${planDays[n][0].chapter}`, plan: plan.id, day: String(n) });
+    setParams({ ref: key(planDays[n][0]), plan: plan.id, day: String(n) });
   };
   const hits = q.trim() ? parseRef(q).slice(0, 5) : [];
 
   const status = (s?: { status: string }) => (s?.status === 'live' ? <span className="badge-src">Checked</span> : <span className="badge-draft">Draft · awaiting expert review</span>);
-  const empty = (what: string) => <p className="lens-empty">Nobody has written the {what} for {ref} yet. They'll show up here once they're written and checked. The world timeline and family tree work for every chapter.</p>;
   const panel = () => {
     if (lens === 'HISTORY') return <>
       <div className="head"><h2>{notes?.history?.title ?? 'History'}</h2>{status(notes?.history)}</div>
       {notes?.history && <ul>{notes.history.points.map(([b, t]) => <li key={b}><b>{b}:</b> {t}</li>)}</ul>}
       {notes?.history?.customs && <Customs list={notes.history.customs} />}
       {'none' in world ? <p className="lens-empty">{world.none}</p> : <MeanwhileView m={world} />}
+      <BookFactsCard book={book} />
+      <ReadersCard book={book} chapter={chapter} verse={vno} />
       <p className="srcs">{notes?.history ? `${notes.history.sources} · ` : ''}{WORLD_SOURCES}</p>
     </>;
     if (lens === 'LANGUAGE') return <>
-      {notes?.language && vno === focusNo && <>
+      {notes?.language && vno === (notes.focus?.verse ?? 1) && <>
         <div className="head"><h2>{notes.language.title}</h2>{status(notes.language)}</div>
         <ul>{notes.language.points.map(([b, t]) => <li key={b}><b>{b}:</b> {t}</li>)}</ul><p className="srcs">{notes.language.sources}</p>
       </>}
@@ -196,20 +194,19 @@ export default function Study() {
     </>;
     if (lens === 'CONNECTIONS') return <>
       <div className="head"><h2>Connections</h2><span className="badge-src">Sourced</span></div>
-      <ConnectionsLens book={book} chapter={chapter} verse={vno} />
+      <ConnectionsLens book={book} chapter={chapter} verse={vno} onThread={thread} />
     </>;
-    if (lens === 'HUMAN') return notes?.human ? <>
-      <div className="head"><h2>Inside the story</h2>{status(notes.human)}</div><People list={notes.human.people} /><p className="srcs">{notes.human.sources}</p>
-    </> : <><div className="head"><h2>Inside the story</h2></div>{empty('imagined perspectives')}</>;
+    if (lens === 'EMPATHY') return <EmpathyLens key={ref} book={book} chapter={chapter} />;
     if (lens === 'FAMILY') return <>
       <div className="head"><h2>Family</h2>{status({ status: 'draft' })}</div>
       {verses === null ? <p className="lens-empty">Reading the chapter…</p> : <FamilyView key={ref} named={named} />}<p className="srcs">{PEOPLE_SOURCES}</p>
     </>;
-    return notes?.geography ? <>
-      <div className="head"><h2>{notes.geography.title}</h2>{status(notes.geography)}</div>
-      {notes.geography.climb && <Climb />}
-      <ul>{notes.geography.points.map(([b, t]) => <li key={b}><b>{b}:</b> {t}</li>)}</ul><p className="srcs">{notes.geography.sources}</p>
-    </> : <><div className="head"><h2>Places</h2></div>{empty('place notes')}</>;
+    return <>
+      <div className="head"><h2>{notes?.geography?.title ?? 'Places'}</h2>{notes?.geography ? status(notes.geography) : <span className="badge-src">Sourced</span>}</div>
+      {notes?.geography?.climb && <Climb />}
+      {notes?.geography && <><ul>{notes.geography.points.map(([b, t]) => <li key={b}><b>{b}:</b> {t}</li>)}</ul><p className="srcs">{notes.geography.sources}</p></>}
+      <PlacesAuto book={book} chapter={chapter} verse={vno} />
+    </>;
   };
 
   return (
@@ -228,18 +225,27 @@ export default function Study() {
 
         {plan && day && <div className="plan-bar">
           <span className="plan-day">Day {dayIx + 1} of {planDays.length} · {fmtMin(minutes(day, wpm))}</span>
-          <div className="plan-chaps">{day.map((c) => { const id = `${c.book} ${c.chapter}`; return <button key={id} aria-current={id === ref || undefined} onClick={() => open(id)}>{day.length > 1 && c.book === day[0].book ? c.chapter : id}</button>; })}</div>
+          <div className="plan-chaps">{day.map((c) => { const id = key(c); return <button key={id} aria-current={(c.book === book && c.chapter === chapter) || undefined} onClick={() => open(id)}>{day.length > 1 && c !== day[0] && c.book === day[0].book ? id.slice(c.book.length + 1) : id}</button>; })}</div>
+          {plan && formatOf(plan, dayIx) === 'listen' && verses && verses.length > 0 && <Listen key={ref} texts={(today?.from ? verses.filter((v) => v.verse >= today.from! && v.verse <= (today.to ?? today.from!)) : verses).map((v) => v.text)} />}
           <button className="plan-done" onClick={finishDay}>{dayRead ? <><Check size={16} />Read</> : <><CalendarCheck size={16} />Mark day read</>}</button>
         </div>}
 
+        <ThemeNote book={book} chapter={chapter} />
         <nav className="timeline" aria-label="Where am I? Bible timeline">
-          <div className="line"><i style={{ width: `${ERA_X[era]}%` }} /></div>
-          <ol>{ERAS.map(([e, to], i) => <li key={e} style={{ '--x': `${ERA_X[i]}%` } as React.CSSProperties}><button aria-current={i === era ? 'step' : undefined} aria-label={i === era ? `${e}: you are here` : `${e}: open ${to}`} onClick={() => i !== era && go(`/bible?ref=${encodeURIComponent(to)}`)}><span className="dot" />{e}</button></li>)}</ol>
+          <div className="line"><i style={{ width: era === null ? 0 : `${eraX(era)}%` }} /></div>
+          <ol>{ERAS.map((e, i) => <li key={e.name} style={{ '--x': `${eraX(i)}%` } as React.CSSProperties}><button data-edge={i === 0 ? 'start' : i === 8 ? 'end' : undefined} aria-current={i === era ? 'step' : undefined} aria-label={i === era ? `${e.name}: you are here. What else was happening?` : `${e.name}. What was happening then?`} onClick={() => { tap(); setEraOpen(i); }}><span className="dot" /><span className="era-name" aria-hidden="true">{e.name}</span></button></li>)}</ol>
         </nav>
+
+        <div className="study-doors">
+          <button className="btn-sunset" onClick={() => { tap(); go(`/study/session?ref=${encodeURIComponent(ref)}`); }}><Play size={16} aria-hidden="true" />Guided session</button>
+          <button className="btn-ghost" onClick={() => { tap(); go('/study/ways'); }}><Compass size={16} aria-hidden="true" />More ways to study</button>
+        </div>
+        {warning && <p className="note-card heads">{warning}<button className="link" onClick={() => { setWarn(false); notify('Heads-ups are off. Turn them back on under More ways to study.'); }}>Turn these off</button></p>}
 
         {step === 'BEFORE' && <section className="glass" style={{ padding: 24 }}>
           <h2 style={{ font: '600 24px var(--font-body)' }}>Before you read</h2>
           <p style={{ color: 'rgba(250,248,255,.75)', fontSize: 19, margin: '10px 0' }}>{'none' in world ? world.none : world.note} Have a look at the timeline under History, then read the chapter in full.</p>
+          <BookFactsCard book={book} />
           <div style={{ marginTop: 18, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button className="btn-sunset" style={{ height: 56, padding: '0 26px' }} onClick={() => setStep('THROUGH')}>Start studying</button>
             <button className="btn-ghost" style={{ height: 56, padding: '0 22px' }} onClick={() => go(`/bible?ref=${encodeURIComponent(ref)}`)}><BookOpen size={20} />Read {ref}</button>
@@ -269,16 +275,19 @@ export default function Study() {
           <label htmlFor="j" style={{ font: '600 24px var(--font-body)' }}>What jumped off the page?</label>
           <textarea id="j" value={journal.text} onChange={(e) => setJournal({ ...journal, text: e.target.value })} rows={6}
             style={{ font: '400 19px var(--font-body)', color: 'inherit', background: 'rgba(250,248,255,.06)', border: '1.5px solid rgba(250,248,255,.2)', borderRadius: 18, padding: 16, resize: 'vertical' }} />
-          <fieldset style={{ border: 0, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <legend style={{ marginBottom: 10, color: 'rgba(250,248,255,.7)' }}>Who sees this?</legend>
-            {[['private', 'Keep private'], ['partner', 'My partner'], ['circle', 'My Circle'], ['anon', 'Post anonymously']].map(([v, l]) =>
-              <button key={v} className="chip" data-sound="none" aria-pressed={journal.share === v} onClick={() => { if (journal.share !== v) play('send'); setJournal({ ...journal, share: v }); }}>{l}</button>)}
-          </fieldset>
-          <p style={{ color: 'rgba(250,248,255,.6)' }}>Saved on this device only.</p>
+          <p style={{ color: 'rgba(250,248,255,.7)' }}>Private. It stays on this phone, and in your backup if you turned that on.</p>
+          <div className="study-doors">
+            <button className="btn-ghost" onClick={() => go(`/study/journals?ref=${encodeURIComponent(ref)}`)}>Guided journals</button>
+            {journal.text.trim() && <button className="btn-ghost" onClick={() => void shareText(ref, `${journal.text.trim()}\n\n${ref}`)}>Share it with someone</button>}
+          </div>
           {plan && day && !dayRead && <button className="btn-sunset" style={{ height: 56 }} onClick={finishDay}>Mark day {dayIx + 1} read</button>}
         </section>}
       </div>
 
+      <Sheet open={eraOpen !== null} onClose={() => setEraOpen(null)} title={eraOpen === null ? '' : ERAS[eraOpen].name} icon={Globe2} tall>
+        {eraOpen !== null && <div className="era-sheet"><p>{ERAS[eraOpen].about}</p><MeanwhileView m={worldAt(ERAS[eraOpen].from, ERAS[eraOpen].to, `Roughly ${yr(ERAS[eraOpen].from)} to ${yr(ERAS[eraOpen].to)}. Scholars differ.`)} />
+          {ERAS[eraOpen].ref && <button className="btn block" onClick={() => { const to = ERAS[eraOpen].ref!; setEraOpen(null); open(to, false); }}>Study {ERAS[eraOpen].ref}</button>}<p className="srcs">{WORLD_SOURCES}</p></div>}
+      </Sheet>
       <Sheet open={pickOpen} onClose={() => setPickOpen(false)} title="Study something" icon={BookOpen} tall>
         <form onSubmit={(e) => { e.preventDefault(); if (hits[0]) open(`${hits[0].book} ${hits[0].chapter}`, false); }}>
           <label className="sr-only" htmlFor="sq">Any chapter</label>
@@ -286,7 +295,7 @@ export default function Study() {
         </form>
         {hits.length > 0 && <div className="group">{hits.map((h) => <button key={h.book + h.chapter} className="row" onClick={() => open(`${h.book} ${h.chapter}`, false)}><span className="ic violet" aria-hidden="true"><Search size={18} /></span><span className="row-label">{h.book} {h.chapter}</span></button>)}</div>}
         <button className="btn block" onClick={() => go('/study/plans')}><CalendarCheck size={18} />Reading plans</button>
-        <p className="field-label">Fully written so far</p>
+        <p className="field-label">Written by hand so far</p>
         <div className="group">{WRITTEN.map((w) => <button key={w.book + w.chapter} className="row" onClick={() => open(`${w.book} ${w.chapter}`, false)}><span className="ic gold" aria-hidden="true"><BookOpen size={18} /></span><span className="row-label">{w.book} {w.chapter}<small className="row-sub">{w.title}</small></span></button>)}</div>
       </Sheet>
     </div>

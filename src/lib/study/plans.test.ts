@@ -4,6 +4,7 @@ import { KJV_WORDS } from './wordcounts';
 import {
   STANDARD, CHALLENGES, split, daysOf, minutes, words, chaptersOf, dayLabel, schedule, status, catchUp, busyWeek,
   pause, resume, markRead, move, newUserPlan, buildPlan, daysFor, goalItems, endDate, addDays, migrateOld, key, type UserPlan,
+  versesIn, packPlan, unpackPlan, formatOf, measuredPace,
 } from './plans';
 
 const T = '2027-01-04'; // a Monday
@@ -120,5 +121,33 @@ describe('moving old progress', () => {
     const m = migrateOld({ 'proverbs-31': [0, 1], 'gospels-30': [0] }, T);
     expect(m['proverbs-31'].read).toEqual(['Proverbs 1', 'Proverbs 2']);
     expect(m['gospels-30']).toBeUndefined();
+  });
+});
+
+describe('verse-range readings, challenges and shared plans', () => {
+  const M = CHALLENGES.find((c) => c.id === 'mark-30')!;
+  it('reads all of Mark once in 30 days, never stopping mid-story', () => {
+    const seen = daysOf(M).flat().flatMap((c) => Array.from({ length: c.to! - c.from! + 1 }, (_, i) => `${c.chapter}:${c.from! + i}`));
+    expect(daysOf(M)).toHaveLength(30); expect(new Set(seen).size).toBe(seen.length);
+    expect(seen).toHaveLength(Array.from({ length: 16 }, (_, i) => versesIn('Mark', i + 1)).reduce((a, b) => a + b, 0));
+  });
+  it('gives Lent 40 days, Advent 24 and a time-ordered Bible every chapter once', () => {
+    expect(daysOf(CHALLENGES.find((c) => c.id === 'lent-40')!)).toHaveLength(40); expect(daysOf(CHALLENGES.find((c) => c.id === 'advent-24')!)).toHaveLength(24);
+    const all = daysOf(STANDARD.find((c) => c.id === 'bible-chrono')!); expect(all).toHaveLength(365); expect(new Set(all.flat().map(key)).size).toBe(1189);
+  });
+  it('names ranges and mixed days plainly', () => {
+    expect(key({ book: 'Mark', chapter: 1, from: 1, to: 8 })).toBe('Mark 1:1–8'); expect(dayLabel([{ book: 'Mark', chapter: 1, from: 1, to: 8 }, { book: 'Mark', chapter: 2, from: 1, to: 1 }])).toBe('Mark 1:1–8, 2:1');
+    expect(dayLabel([{ book: 'Genesis', chapter: 1 }, { book: 'Psalms', chapter: 23 }])).toBe('Genesis 1, Psalm 23');
+  });
+  it('copies a plan through a link exactly, and refuses a broken or hostile one', () => {
+    for (const p of [M, { ...CHALLENGES[1], format: 'mix' as const }, STANDARD.find((c) => c.id === 'bible-chrono')!]) { const q = unpackPlan(packPlan(p))!; expect(daysOf(q)).toEqual(daysOf(p)); expect(q.title).toBe(p.title); }
+    const enc = (x: unknown) => Buffer.from(JSON.stringify(x)).toString('base64url');
+    for (const bad of ['', '%%%', enc(null), enc({ t: 'x', d: 0, i: [[0, 1]] }), enc({ t: 'x', d: 1, i: [[5000, 1]] }), enc({ t: 'x', d: 1, i: [[0, 0, 1, 999]] }), enc({ t: 'x', d: 1, i: [[0, 1]], f: [2] }), enc({ t: 'x', d: 1, i: Array(9).fill([0, 1189]) })]) expect(unpackPlan(bad)).toBeNull();
+    expect(unpackPlan(enc({ t: '<b>\u202eHi', d: 1, i: [[0, 1]] }))!.title).toBe('bHi');
+  });
+  it('takes turns reading and listening', () => { const p = { ...M, format: 'mix' as const }; expect([formatOf(p, 0), formatOf(p, 1), formatOf(M, 1)]).toEqual(['read', 'listen', 'read']); });
+  it('learns a pace only from believable readings', () => {
+    expect(measuredPace([{ words: 200, ms: 60_000 }])).toBeNull();
+    expect(measuredPace([{ words: 200, ms: 60_000 }, { words: 210, ms: 60_000 }, { words: 190, ms: 60_000 }, { words: 900, ms: 2_000 }, { words: 200, ms: 3_600_000 }])).toBe(200);
   });
 });

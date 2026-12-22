@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BadgeCheck, Columns2, Languages, Network, Quote, Waypoints, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Columns2, Languages, Network, Quote, Route, Waypoints, type LucideIcon } from 'lucide-react';
 import { BOOKS, getChapter, usfm } from '../lib/bible';
 import {
   CONCORDANCE_SOURCE, CROSSREF_SOURCE, INTERLINEAR_SOURCE, LEXICON_SOURCE, connections, definitionParagraphs, interlinear, isRtl, langName, langTag,
@@ -162,7 +162,7 @@ function useLinkKinds(book: string, chapter: number, verse: number, list: Link[]
 }
 
 /** Connections (STU-045): where else the Bible says this, as a web or a list, strongest links first. */
-export function ConnectionsLens({ book, chapter, verse }: { book: string; chapter: number; verse: number }) {
+export function ConnectionsLens({ book, chapter, verse, onThread }: { onThread?: (links: Link[]) => void; book: string; chapter: number; verse: number }) {
   const go = useNavigate();
   const [links, setLinks] = useState<Load<Record<number, Link[]>>>(null);
   const [all, setAll] = useState(false);
@@ -188,6 +188,7 @@ export function ConnectionsLens({ book, chapter, verse }: { book: string; chapte
     {view === 'web' ? <LinkWeb center={`${book === 'Psalms' ? 'Psalm' : book} ${chapter}:${verse}`} links={shown} kinds={kinds} onOpen={open} />
       : <ul className="links-list">{shown.map((l) => <LinkRow key={keyOf(l)} l={l} kind={kinds.get(keyOf(l))} />)}</ul>}
     {filtered.length > shown.length && !(all && view === 'list') && <button className="btn" onClick={() => { tap(); setView('list'); setAll(true); }}><Network size={16} />Show all {filtered.length}</button>}
+    {onThread && <button className="btn" onClick={() => onThread(filtered.slice(0, 7))}><Route size={16} aria-hidden="true" />Follow this thread as a plan</button>}
     <p className="srcs">{CROSSREF_SOURCE} Labels: {NOTES_SOURCE.replace('Notes: ', '')}</p>
   </>;
 }

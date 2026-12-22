@@ -6,6 +6,7 @@ import { BEGINNINGS } from './beginnings';
 import { JACOBS_HOUSE } from './jacob';
 import { LATER } from './later';
 import type { Story } from './types';
+import { NOTED } from '../passages';
 
 export type { Story, Soul, Told } from './types';
 export const STORIES: Story[] = [...BEGINNINGS, ...JACOBS_HOUSE, ...LATER];
@@ -29,3 +30,6 @@ export function claims(s: Story): { where: string; text: string; refs: string }[
 }
 /** Quotation marks are only ever used for the words of the Bible. */
 export const quotes = (t: string) => [...t.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+
+/** Chapters with something hand-written, in Bible order as listed: the full notes first, then the Empathy stories. */
+export const WRITTEN = [...NOTED, ...STORIES.filter((s) => !NOTED.some((n) => n.book === s.book && n.chapter === s.chapter)).map(({ book, chapter, title }) => ({ book, chapter, title }))];
