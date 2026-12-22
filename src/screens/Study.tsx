@@ -146,6 +146,13 @@ export default function Study() {
   // Any verse can be studied (STU-014, STU-045): the lenses follow the verse on screen.
   const [vno, setVno] = useState(focusNo);
   useEffect(() => setVno(focusNo), [ref, focusNo]);
+  // The lens tabs scroll sideways: bring the chosen one fully into view, without moving the page.
+  useEffect(() => {
+    const t = document.getElementById(`t-${lens}`), row = t?.parentElement;
+    if (!t || !row) return;
+    const a = t.getBoundingClientRect(), b = row.getBoundingClientRect();
+    row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+  }, [lens, verses]);
   const lastVerse = verses?.length ? verses[verses.length - 1].verse : 1;
   const focus = verses?.find((v) => v.verse === vno)?.text ?? null;
   const word = vno === notes?.focus?.verse ? notes?.focus?.word : undefined;
