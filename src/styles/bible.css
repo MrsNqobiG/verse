@@ -56,7 +56,7 @@
 
 /* Page turning */
 .pages { margin-top: 18px; }
-.bible .pages-box { height: max(300px, calc(100dvh - 390px)); overflow: hidden; column-width: 100vw; column-fill: auto; touch-action: pan-y; }
+.bible .pages-box { height: max(300px, calc(100dvh - 426px)); overflow: hidden; column-width: 100vw; column-fill: auto; touch-action: pan-y; }
 .bible .pages-box > .verses { margin-block: 0; display: block; }
 .bible .pages-box .lines { display: block; } .bible .pages-box .verse .v { margin: 0 0 12px; padding: 2px 4px; border-radius: 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .pages-box:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 4px; }
@@ -99,7 +99,7 @@
 .sheet .icon-btn { flex: none; min-width: 44px; min-height: 44px; display: grid; place-items: center; color: inherit; } .sheet .icon-btn:disabled { opacity: .4; }
 .sheet-foot { padding: 14px 18px 22px; } .sheet-foot > * { min-height: 48px; padding: 0 20px; } .sheet .pace { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: var(--rd-accent); font: 600 15px var(--font-body); }
 .read-opts { padding: 0 18px 16px; } .read-opts .seg2 button { padding-inline: 4px; } .size-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; font: 600 15px var(--font-body); } .size-row span { flex: 1; } .size-row output { min-width: 52px; text-align: center; }
-.sheet .hues { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); padding: 0 14px 10px; } .sheet .hue { color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; } .sheet .hue > span.none { background: var(--rd-fill); color: inherit; }
+.sheet .hues { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); padding: 0 14px 10px; } .sheet .hue { color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; } .sheet .hue > span.none { background: var(--rd-fill); color: inherit; }
 .hue-new { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 0 18px 14px; font: 600 14px var(--font-body); } .hue-new label { display: grid; gap: 6px; } .hue-new .grow { flex: 1; min-width: 150px; } .hue-new input[type=color] { width: 56px; height: 48px; padding: 2px; border: 1px solid var(--rd-line); border-radius: 12px; background: none; } .hue-new .btn-sunset { min-height: 48px; padding: 0 18px; } .hue-own { list-style: none; width: 100%; margin: 0; padding: 0; } .hue-own li { display: flex; align-items: center; justify-content: space-between; }
 .sheet .saved-list button { background: var(--rd-fill); border-color: var(--rd-line); } .sheet .saved-list button span { opacity: 1; color: var(--rd-soft); } .sheet .saved-empty { opacity: 1; color: var(--rd-soft); }
 .sheet .note-edit textarea { background: var(--rd-fill); border-color: var(--rd-line); } .sheet .note-peek { opacity: 1; color: var(--rd-soft); }
@@ -124,7 +124,7 @@
 .ver-tabs button[aria-pressed=true] { color: var(--rd-accent); border-bottom-color: var(--rd-accent); }
 
 /* The verse page */
-.vp-jump { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 8px 14px; background: var(--sheet-bg, var(--rd-paper)); }
+.vp-jump { position: sticky; top: -6px; z-index: 2; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 8px 14px; background: var(--sheet-bg, var(--rd-paper)); }
 .verse-page .chip2 { flex: none; height: auto; min-height: 44px; padding: 6px 14px; border: 1px solid var(--rd-line); background: var(--rd-fill); color: inherit; font: 600 14px var(--font-body); }
 .verse-page .chip2[aria-pressed=true] { background: var(--rd-accent); color: var(--rd-on-accent); }
 .verse-page h3 { scroll-margin-top: 64px; outline: none; } .verse-page h4 { margin: 12px 2px 6px; font: 600 14px var(--font-body); color: var(--rd-soft); }
@@ -138,3 +138,6 @@
 .vp-word { margin-top: 10px; padding: 10px 12px; border-inline-start: 3px solid var(--rd-accent); font: 400 15px/1.55 var(--font-body); }
 .sheet .verse-page .cmp-list { padding-inline: 0; } .sheet .verse-page .cmp-list > ul > li { display: block; }
 [data-theme=light] .vp-jump { background: #FBFAFF; } [data-theme=sepia] .vp-jump { background: var(--bg-surface); } :root:not([data-theme=light], [data-theme=sepia]) .vp-jump { background: #1B1747; }
+
+/* A tall sheet scrolls; its parts never squash to fit. */
+.sheet-body > *, .read-opts, .sheet .group { flex-shrink: 0; }

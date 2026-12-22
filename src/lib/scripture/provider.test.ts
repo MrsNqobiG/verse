@@ -9,6 +9,9 @@ describe('chapter shape', () => {
     expect(segText(segs)).toBe('Jesus answered, Verily, verily, I say unto thee, he said.');
   });
   it('closes up punctuation across a red edge', () => { expect(segText(aoSegs(['He said, “', red('Follow Me'), ',” and he did.']))).toBe('He said, “Follow Me,” and he did.'); });
+  it('turns the King James paragraph marks into paragraphs', () => {
+    expect(aoBlocks([{ type: 'verse', number: 1, content: ['One.'] }, { type: 'verse', number: 2, content: ['¶ Two.'] }])).toEqual([{ k: 'v', n: 1, segs: [{ t: 'One.' }] }, { k: 'p' }, { k: 'v', n: 2, segs: [{ t: 'Two.' }] }]);
+  });
   it('keeps headings, psalm titles and paragraphs, and drops empty verses', () => {
     expect(aoBlocks([{ type: 'heading', content: ['The Word'] }, { type: 'line_break' }, { type: 'line_break' }, { type: 'hebrew_subtitle', content: ['A Psalm of David.'] }, { type: 'verse', number: 1, content: ['In the beginning'] }, { type: 'verse', number: 2, content: [{ noteId: 1 }] }]))
       .toEqual([{ k: 'h', t: 'The Word' }, { k: 'p' }, { k: 's', t: 'A Psalm of David.' }, { k: 'v', n: 1, segs: [{ t: 'In the beginning' }] }]);

@@ -52,7 +52,13 @@ const plain = (c: AoPiece[] = []) => segText(aoSegs(c));
 export function aoBlocks(content: AoContent): Block[] {
   const out: Block[] = [];
   for (const c of content) {
-    if (c.type === 'verse' && c.number) { const segs = aoSegs(c.content ?? []); if (segs.length) out.push({ k: 'v', n: c.number, segs }); }
+    if (c.type === 'verse' && c.number) {
+      // The King James text marks new paragraphs with a pilcrow; it becomes the break it stands for.
+      const raw = aoSegs(c.content ?? []), opens = /^\s*¶/.test(raw[0]?.t ?? '');
+      const segs = raw.map((s) => ({ ...s, t: s.t.replace(/¶\s*/g, '') })).filter((s) => s.t.trim());
+      if (opens && out.length && out[out.length - 1].k !== 'p') out.push({ k: 'p' });
+      if (segs.length) out.push({ k: 'v', n: c.number, segs });
+    }
     else if (c.type === 'heading') { const t = plain(c.content); if (t) out.push({ k: 'h', t }); }
     else if (c.type === 'hebrew_subtitle') { const t = plain(c.content); if (t) out.push({ k: 's', t }); }
     else if (c.type === 'line_break' && out[out.length - 1]?.k !== 'p') out.push({ k: 'p' });
@@ -80,7 +86,7 @@ export const bibleApi = (book: string): Provider => ({
     .then((d: { verses: { verse: number; text: string }[] }) => ({ blocks: d.verses.map((x) => ({ k: 'v', n: x.verse, segs: [{ t: x.text.trim() }] })) })),
 });
 
-const STORE = 'verse-bible-chapters-v1';
+const STORE = 'verse-bible-chapters-v2';
 const open = () => (typeof caches === 'undefined' ? Promise.resolve(null) : caches.open(STORE).catch(() => null));
 
 /** Read a chapter through the first provider that has it. Only text whose licence allows it is kept on the phone. */

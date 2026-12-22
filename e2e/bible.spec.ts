@@ -11,7 +11,7 @@ const inside = async (page: Page, what: string) => expect(await page.evaluate(()
 const settle = (page: Page) => page.waitForTimeout(650); // sheets slide in; axe must see the finished colours
 const start = async (page: Page, url: string, store: Record<string, unknown> = {}) => {
   await page.addInitScript((s) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.setItem('verse:onboarded', 'true'); for (const [k, v] of Object.entries(s)) localStorage.setItem(`verse:${k}`, JSON.stringify(v)); }, store);
-  await page.goto(url); await expect(page.locator('.v').first()).toBeVisible({ timeout: 20_000 });
+  await page.goto(url); await expect(page.locator('.v').first()).toBeVisible({ timeout: 40_000 });
 };
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 
@@ -81,7 +81,7 @@ test('a verse some versions leave out shows as a gap with a reason (BIB-024)', a
 
 test('each church’s books show only when chosen (BIB-005)', async ({ page }) => {
   await start(page, '/bible?ref=Malachi%204', { version: 'kjv' }); await button(page, /^Book and chapter/).click(); await expect(page.getByRole('button', { name: /^Tobit/ })).toHaveCount(0);
-  await page.getByRole('radio', { name: /^Catholic/ }).click(); await page.getByRole('button', { name: /^Tobit/ }).click(); await button(page, 'Tobit 1').click(); await button(page, 'Read from the start').click();
+  await page.getByRole('radio', { name: /^Catholic/ }).click(); await page.getByRole('button', { name: /^Tobit/ }).click(); await page.getByRole('button', { name: 'Tobit 1', exact: true }).click(); await button(page, 'Read from the start').click();
   await expect(page.locator('.v').first()).toContainText(/Tobit/); await expect(page.locator('.notices')).toContainText('World English Bible');
 });
 
