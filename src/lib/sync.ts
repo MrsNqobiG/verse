@@ -2,11 +2,12 @@
 // Only runs after sign-in AND the "Back up and sync" consent. Offline Bible text, audio links and device-only
 // choices (consents, pending sign-in email) never leave the device.
 import { pullBackup, pushBackup } from './cloud';
+import { MARK_KEYS, mergeMarks } from './scripture/marks';
 import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
 import { unsaved } from './pending';
 
 const PREFIX = 'verse:';
-const DEVICE_ONLY = ['bible:', 'audio:', 'consents', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting'];
+const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'consents', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting'];
 /** Other people's names, typed into a game on this phone. They never agreed to a backup, so they stay on the device
  *  (LEG-001, LEG-003), but they are cleared with the rest when the person signs out or someone else takes over. */
 const GUESTS = ['games:names', 'games:people'];
@@ -24,10 +25,14 @@ export function snapshot(store: Storage = localStorage, pending: Map<string, str
 }
 
 /** Write a backup into this device. Returns the keys that changed. Keys only on this device are kept, and game progress
- *  is merged, so neither copy loses a streak, a badge or points. */
+ *  and Bible marks are merged, so neither copy loses a streak, a badge or points. */
 export function apply(data: Record<string, string>, store: Storage = localStorage): string[] {
   const changed: string[] = [];
-  for (const [k, theirs] of Object.entries(data)) {
+  // Highlights, notes, bookmarks and their colours come together verse by verse, so neither phone loses one (BIB-012).
+  const text = (r: Record<string, unknown>, k: string) => (typeof r[k] === 'string' ? r[k] as string : undefined);
+  const both = mergeMarks(Object.fromEntries([...MARK_KEYS].map((k) => [k, store.getItem(PREFIX + k)])), Object.fromEntries([...MARK_KEYS].map((k) => [k, text(data, k)])));
+  const touched = [...MARK_KEYS].some((k) => text(data, k) !== undefined);
+  for (const [k, theirs] of Object.entries(touched ? { ...data, ...both } : data)) {
     if (!syncable(PREFIX + k) || typeof theirs !== 'string') continue;
     const v = k === RECORDS_KEY ? mergeRecords(store.getItem(PREFIX + k), theirs) : theirs;
     if (store.getItem(PREFIX + k) !== v) { store.setItem(PREFIX + k, v); changed.push(k); }

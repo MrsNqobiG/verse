@@ -68,6 +68,10 @@ export function loadTranslation(v: VersionId): Promise<Compact | null> {
   if (!mem.has(v)) mem.set(v, loadRich(v).then((r) => (r ? flatten(r) : stored<Compact>(key(v)))));
   return mem.get(v)!;
 }
+/** The same, for the search worker, which has caches but no localStorage. */
+export const readDownloaded = (v: VersionId): Promise<Compact | null> => stored<Rich>(richKey(v)).then((r) => (r ? flatten(r) : stored<Compact>(key(v))));
+/** Everything the app keeps of the Bible on this phone, removed (POPIA erase). */
+export async function forgetTranslations() { mem.clear(); richMem.clear(); if (typeof caches !== 'undefined') await caches.delete(CACHE).catch(() => false); }
 /** One chapter from a downloaded version, or null when it isn't on the phone. */
 export async function loadChapter(v: VersionId, book: string, chapter: number): Promise<ChapterText | null> {
   const blocks = (await loadRich(v))?.[usfm(book)]?.[chapter - 1];
@@ -76,14 +80,14 @@ export async function loadChapter(v: VersionId, book: string, chapter: number): 
   return vs?.length ? { blocks: vs } : null;
 }
 
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, "'");
-/** Every verse containing all the words, in Bible order. Whole words, so "love" doesn't match "glove". */
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’']/g, "'");
+/** Every verse containing all the words, in Bible order. Whole words, so "love" doesn't match "glove". Any alphabet. */
 export function searchIn(data: Compact, query: string, limit = 60): { hits: Hit[]; total: number } {
-  const words = norm(query).split(/[^a-z0-9']+/).filter((w) => w.length > 1);
+  const words = norm(query).split(/[^\p{L}\p{N}']+/u).filter((w) => w.length > 1);
   if (!words.length) return { hits: [], total: 0 };
-  const res = words.map((w) => new RegExp(`(^|[^a-z0-9'])${w.replace(/'/g, "'")}(?![a-z0-9])`));
+  const res = words.map((w) => new RegExp(`(^|[^\\p{L}\\p{N}'])${w}(?![\\p{L}\\p{N}])`, 'u'));
   // The exact phrase ranks first, then verses with all the words anywhere; Bible order within each.
-  const phrase = new RegExp(`(^|[^a-z0-9'])${words.join("[^a-z0-9']+")}(?![a-z0-9])`);
+  const phrase = new RegExp(`(^|[^\\p{L}\\p{N}'])${words.join("[^\\p{L}\\p{N}']+")}(?![\\p{L}\\p{N}])`, 'u');
   const exact: Hit[] = [], loose: Hit[] = [];
   for (const [book] of [...BOOKS, ...EXTRA_BOOKS]) {
     const chs = data[book]; if (!chs) continue;

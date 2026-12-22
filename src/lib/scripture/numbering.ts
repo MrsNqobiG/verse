@@ -10,6 +10,8 @@ import { hasBook } from './catalog';
 export type Spot = { book: string; chapter: number; verse: number };
 type Run = [string, number, number, number, number, number] | [string, number, number, [number, number][]];
 type Maps = { out: Map<string, [number, number][]>; back: Map<string, [number, number][]> };
+/** New Testament verses some early manuscripts leave out (from the same table). */
+export const DOUBT = data.doubt as string[];
 export const NUMBERING_SOURCE = 'Verse numbering: STEPBible.org, Tyndale House Cambridge (CC BY 4.0)';
 
 const maps = new Map<VersionId, Maps>();
