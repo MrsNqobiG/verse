@@ -99,6 +99,7 @@
 .us-bars [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; border-radius: 10px; }
 .us-l { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 500 calc(15px * var(--type-scale, 1))/1.35 var(--font-body); } .us-l small { display: block; font-weight: 400; font-size: 13px; color: var(--text-secondary); }
 .us-bars b { font-variant-numeric: tabular-nums; }
-.us-bars i { position: absolute; left: 0; bottom: 3px; height: 4px; border-radius: 4px; background: #6F7BE0; }
-.us-days { display: flex; align-items: flex-end; gap: 2px; height: 96px; margin: 6px 0 20px; } .us-days i { flex: 1; min-height: 2px; border-radius: 4px 4px 0 0; background: #6F7BE0; }
+.us-bars i { position: absolute; left: 6px; bottom: 4px; min-width: 4px; height: 4px; border-radius: 4px; background: #6F7BE0; }
+.us-days { display: flex; align-items: flex-end; gap: 2px; height: 96px; margin: 6px 0; }
+.us-span { display: flex; justify-content: space-between; margin: 0 0 20px; font-size: 13px; color: var(--text-secondary); } .us-days i { flex: 1; min-height: 2px; border-radius: 4px 4px 0 0; background: #6F7BE0; }
 .us-h { margin: 16px 0 4px; font: 600 calc(15px * var(--type-scale, 1))/1.35 var(--font-body); }

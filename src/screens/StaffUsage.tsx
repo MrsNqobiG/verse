@@ -10,6 +10,7 @@ import { GAMES } from './games';
 // Usage for the team (ARC-012, ADM-013): who opens the app where, what they use, and where it lets them down.
 // Super admins only, checked by the Worker. Counts only people who said yes, so read it as a sample, never a headcount.
 const num = (n: number) => Math.round(n).toLocaleString('en-GB');
+const short = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const land = (cc: string) => (cc === 'ZZ' ? 'Smaller countries' : cc === 'XX' ? 'Unknown' : countryName(cc));
 const NAMES: Record<string, string> = { connect: 'Prayer Wall', 'connect/drop': 'Verse Drop', 'connect/room': 'Prayer Room', 'connect/more': 'More in Connect' };
 const screen = (s: string) => NAMES[s] ?? s.split('/').at(-1)!.replace(/^./, (c) => c.toUpperCase());
@@ -20,7 +21,7 @@ function Bars({ rows, onPick, picked, empty }: { rows: { id: string; label: stri
   if (!rows.length) return <p className="hint">{empty}</p>;
   const top = Math.max(...rows.map((r) => r.n));
   return <><ul className="us-bars">{rows.slice(0, all ? 200 : 8).map((r) => {
-    const inner = <><span className="us-l">{r.label}{r.note && <small>{r.note}</small>}</span><b>{num(r.n)}</b><i style={{ width: `${Math.max(1, (r.n / top) * 100)}%` }} aria-hidden="true" /></>;
+    const inner = <><span className="us-l">{r.label}{r.note && <small>{r.note}</small>}</span><b>{num(r.n)}</b><i style={{ width: `calc(${Math.max(1, (r.n / top) * 100)}% - 12px)` }} aria-hidden="true" /></>;
     return <li key={r.id}>{onPick ? <button aria-pressed={picked === r.id} onClick={() => onPick(r.id)}>{inner}</button> : <div>{inner}</div>}</li>;
   })}</ul>{rows.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}</>;
 }
@@ -58,6 +59,7 @@ export default function StaffUsage({ getToken = myToken }: { getToken?: () => Pr
     {problem ? <div className="note-card stack" role="alert"><p>{problem}</p><button className="btn-ghost" onClick={() => setTries(tries + 1)}>Try again</button></div> : !s ? <p className="hint" role="status">Loading…</p> : <>
       <Head icon={Activity} title={`${num(visits)} daily visits counted`} />
       <div className="us-days" role="img" aria-label={`Visits by day: ${s.days.map((d) => `${d.day} ${num(d.visits)}`).join(', ')}`}>{s.days.map((d) => <i key={d.day} title={`${d.day}: ${num(d.visits)}`} style={{ height: `${(d.visits / peak) * 100}%` }} />)}</div>
+      {s.days.length > 0 && <p className="us-span"><span>{short(s.days[0].day)}</span><span>busiest day: {num(peak)}</span><span>{short(s.days.at(-1)!.day)}</span></p>}
       <Head icon={Globe} title="Countries" info="Tap a country to see its cities and what people use there. Tap it again for the whole world." />
       <Bars empty="No visits counted yet." picked={cc} onPick={(id) => setCc(id === cc ? '' : id)} rows={s.countries.map((c) => ({ id: c.cc, label: land(c.cc), n: c.visits, note: `${num((c.fresh / c.visits) * 100)}% new to us` }))} />
       <h3 className="us-h">Cities{cc && ` in ${land(cc)}`}{speed ? ` · opens in ${(speed / 1000).toFixed(1)} s on average` : ''}</h3>
