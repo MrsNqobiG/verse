@@ -1,9 +1,7 @@
 /* Content tab: Watch search, Music, Podcasts and the staff list (MED-001, MED-020, MED-030). Text follows --type-scale. */
 .con-search { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
 .con-search input { flex: 1; min-height: 48px; }
-.player.sp { aspect-ratio: auto; height: 380px; background: transparent; }
 .player-note { margin: 0 18px 12px; font: 400 calc(13px * var(--type-scale, 1))/1.45 var(--font-body); color: var(--text-secondary); }
-.player-out { margin: 0 16px 22px; width: auto; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 
 .pod { margin-top: 22px; }
 .pod-search { display: flex; gap: 8px; align-items: center; margin: 10px 0 14px; }
@@ -30,3 +28,13 @@
 .staff-row > span { display: flex; flex-direction: column; min-width: 0; }
 .staff-row .ibtn { min-width: 44px; min-height: 44px; }
 .hub .set-actions .more-art { margin-top: 12px; }
+
+/* The player: the picture first, then what it is, then more like it (MED-001, MED-020) */
+.sheet-body > .player { flex: none; }
+.player-now { margin: 16px 18px 4px; }
+.player-now h3 { margin: 0; font: 500 calc(22px * var(--type-scale, 1))/1.25 var(--font-display); text-wrap: balance; }
+.player-now p { margin: 4px 0 0; font: 400 calc(15px * var(--type-scale, 1))/1.4 var(--font-body); color: var(--text-secondary); }
+.player-next { margin: 20px 18px 0; font: 600 calc(15px * var(--type-scale, 1)) var(--font-body); }
+.player-next + .pod-list { margin: 8px 12px 18px; }
+.player-fault { height: 100%; margin: 0; padding: 0 28px; display: grid; place-items: center; text-align: center; color: #fff; font: 500 calc(16px * var(--type-scale, 1))/1.45 var(--font-body); }
+.track-img { flex: none; width: 104px; aspect-ratio: 16 / 9; border-radius: 10px; background: #241d44 center / cover; display: grid; place-items: center; box-shadow: 0 4px 14px rgba(5,10,26,.45); }
