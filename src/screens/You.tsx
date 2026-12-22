@@ -10,18 +10,21 @@ import { useAccount } from '../lib/useAccount';
 import { lastSynced } from '../lib/sync';
 import { USAGE_URL } from '../lib/usage/send';
 import { CONSENT_COPY, CONSENT_DEFAULTS, type Consents, eraseData, exportData, logConsent, storedSummary } from '../lib/privacy';
-import { notify } from '../ui/kit';
+import { Images } from 'lucide-react';
+import { Fold, notify } from '../ui/kit';
+import { Tip } from '../ui/Tip';
 import { prepareNatural } from '../lib/naturalVoice';
-import { announceVoice, canHear, setVoice, voiceActive } from '../lib/a11y';
+import { stopSpeaking } from '../lib/a11y';
+import { announceVoice, canHear, startVoice, stopVoice, TROUBLE, voiceActive } from '../lib/hearing';
 import { NARRATORS } from '../lib/bible';
 import { SKY_MOTIONS, type SkyMotion } from '../ui/sky/Sky';
 
 type A11y = { dwell: boolean; big: boolean; theme: 'auto' | 'dark' | 'light' | 'sepia' };
 const THEMES: [A11y['theme'], string][] = [['auto', 'Automatic'], ['dark', 'Twilight'], ['light', 'Cloudlight'], ['sepia', 'Parchment']];
 
-function Toggle({ label, hint, on, set, disabled }: { label: string; hint?: string; on: boolean; set: (v: boolean) => void; disabled?: boolean }) {
+function Toggle({ label, hint, tip, on, set, disabled }: { label: string; hint?: string; tip?: string; on: boolean; set: (v: boolean) => void; disabled?: boolean }) {
   return <div className="set-row">
-    <div><div className="set-label">{label}</div>{hint && <div className="set-hint">{hint}</div>}</div>
+    <div><div className="set-label">{label}{tip && <> <Tip about={label} text={tip} /></>}</div>{hint && <div className="set-hint">{hint}</div>}</div>
     <button role="switch" className="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => set(!on)}><span /></button>
   </div>;
 }
@@ -32,7 +35,7 @@ export default function You() {
   const [name, setName] = usePersist('name', '');
   const [voiceOn, setVoiceOn] = useState(voiceActive());
   useEffect(() => { const on = (e: Event) => setVoiceOn((e as CustomEvent<boolean>).detail); window.addEventListener('verse-voice-state', on); return () => window.removeEventListener('verse-voice-state', on); }, []);
-  const toggleVoice = (on: boolean) => { if (!setVoice(on, go, announceVoice)) notify('Voice control needs speech recognition. Try Chrome, Edge or Safari.'); };
+  const toggleVoice = (on: boolean) => { if (!on) stopVoice(); else if (!startVoice({ go, onState: announceVoice, onTrouble: (t) => notify(TROUBLE[t]), stopTalking: stopSpeaking })) notify('Voice control needs speech recognition. Try Chrome, Edge or Safari.'); };
   const [a11y, setA11y] = usePersist<A11y>('a11y', { dwell: false, big: false, theme: 'auto' });
   const [sky, setSky] = usePersist<SkyMotion>('sky', 'full');
   const [consents, setConsents] = usePersist<Consents>('consents', CONSENT_DEFAULTS);
@@ -123,12 +126,12 @@ export default function You() {
     eraseData(true); window.dispatchEvent(new CustomEvent('verse-store', { detail: '*' })); go('/welcome'); };
   const sounds = (s: typeof sound) => { setSound(s); setSoundPrefs(s); };
 
-  return <div className="page bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner you">
-    <SubHeader title="YOU" />
+  return <div className="page px bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner you">
+    <SubHeader title="You" />
 
     {staff && <button className="btn block staff-link" onClick={() => go('/admin')}>Open the moderation console</button>}
     <section className="glass set-card" aria-labelledby="h-profile">
-      <h2 id="h-profile" className="kicker">Profile</h2>
+      <h2 id="h-profile" className="set-title">Profile</h2>
       <div className="set-row">
         <Avatar size={64} />
         <label style={{ flex: 1 }}><span className="set-label">What do your friends call you?</span>
@@ -137,21 +140,20 @@ export default function You() {
     </section>
 
     <section className="glass set-card" aria-labelledby="h-look">
-      <h2 id="h-look" className="kicker">Look and feel</h2>
+      <h2 id="h-look" className="set-title">Look and feel</h2>
       <div className="set-row col"><div className="set-label">Theme</div>
         <div className="seg" role="radiogroup" aria-label="Theme">{THEMES.map(([t, l]) =>
           <button key={t} role="radio" aria-checked={a11y.theme === t} onClick={() => setA11y({ ...a11y, theme: t })}>{l}</button>)}</div></div>
-      <div className="set-row col"><div className="set-label">The sky</div>
-        <p className="set-hint">The galaxy behind every screen. Reduced holds it still. Static swaps it for a painted sky and saves battery.</p>
+      <div className="set-row col"><div className="set-label">The sky <Tip about="the sky" text="The galaxies fade and drift, and the Earth turns. Still stops all of that." /></div>
         <div className="seg" role="radiogroup" aria-label="Sky motion">{SKY_MOTIONS.map(([m, l]) =>
-          <button key={m} role="radio" aria-checked={sky === m} onClick={() => setSky(m)}>{l}</button>)}</div></div>
-      <Toggle label="Larger text" hint="Makes reading text bigger across the app." on={a11y.big} set={(big) => setA11y({ ...a11y, big })} />
-      <Toggle label="Voice control" hint={canHear() ? 'Say “open Bible”, “go to Study” or “sounds off”. Listens only while this is on.' : 'Needs speech recognition, which this browser doesn’t have. Try Chrome, Edge or Safari.'} on={voiceOn} set={toggleVoice} disabled={!canHear()} />
-      <Toggle label="Dwell to click" hint="Rest the pointer on a button to press it. Helps if tapping is hard." on={a11y.dwell} set={(dwell) => setA11y({ ...a11y, dwell })} />
-      <Toggle label="Sounds" hint="Soft sounds when you tap, and a reward when you finish something." on={sound.on} set={(on) => { sounds({ ...sound, on }); if (on) play('toggleOn'); }} />
+          <button key={m} role="radio" aria-checked={(sky === 'full') === (m === 'full')} onClick={() => setSky(m)}>{l}</button>)}</div></div>
+      <Toggle label="Larger text" tip="Makes reading text bigger across the app." on={a11y.big} set={(big) => setA11y({ ...a11y, big })} />
+      <Toggle label="Voice control" hint={canHear() ? 'Say “open Bible”, “go to Study” or “sounds off”. Listens only while this is on. Your browser turns speech into text and may do that online.' : 'Needs speech recognition, which this browser doesn’t have. Try Chrome, Edge or Safari.'} on={voiceOn} set={toggleVoice} disabled={!canHear()} />
+      <Toggle label="Dwell to click" tip="Rest the pointer on a button to press it. Helps if tapping is hard." on={a11y.dwell} set={(dwell) => setA11y({ ...a11y, dwell })} />
+      <Toggle label="Sounds" tip="Soft sounds when you tap, and a reward when you finish something." on={sound.on} set={(on) => { sounds({ ...sound, on }); if (on) play('toggleOn'); }} />
       <Toggle label="Heart voice" hint={dl !== null ? `Downloading, ${Math.round(dl * 100)}%. Keep Verse open.` : ready ? 'One voice for everything in Verse. Runs on your phone and works offline.' : 'One voice for everything in Verse. Runs on your phone. One-time download of about 90 MB, best on Wi-Fi.'} on={(natural && ready) || dl !== null} set={turnOnNatural} disabled={dl !== null} />
       {dl !== null && <div className="dl-bar" role="progressbar" aria-label="Natural voice download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(dl * 100)}><i style={{ transform: `scaleX(${dl})` }} /></div>}
-      <Toggle label="Human narrators for the Bible" hint="Real people reading the KJV and BSB instead of Heart. Their voices sound different from the rest of Verse." on={human} set={setHuman} />
+      <Toggle label="Human narrators for the Bible" tip="Real people reading the KJV and BSB instead of Heart. Their voices sound different from the rest of Verse." on={human} set={setHuman} />
       {human && <div className="set-row col"><div className="set-label">Bible narrator</div>
         <div className="seg" role="radiogroup" aria-label="Bible narrator">{NARRATORS.map(([id, nm]) =>
           <button key={id} role="radio" aria-checked={narrator === id} onClick={() => hear(id)}>{nm.split(' ')[0]}</button>)}</div>
@@ -162,7 +164,7 @@ export default function You() {
     </section>
 
     {cloudConfigured() && <section className="glass set-card" aria-labelledby="h-account">
-      <h2 id="h-account" className="kicker">Account</h2>
+      <h2 id="h-account" className="set-title">Account</h2>
       {user === undefined ? <p className="set-hint">Checking…</p>
         : user ? <>
           <div className="set-row"><div><div className="set-label">Signed in</div><div className="set-hint">{user.email}</div></div>
@@ -182,7 +184,7 @@ export default function You() {
     </section>}
 
     <section className="glass set-card" aria-labelledby="h-privacy">
-      <h2 id="h-privacy" className="kicker">Privacy</h2>
+      <h2 id="h-privacy" className="set-title">Privacy</h2>
       <p className="set-hint" style={{ marginBottom: 8 }}>Everything Verse keeps is on this device: {sum.personal} saved settings and notes, and {sum.chapters} Bible chapters for offline reading (about {sum.kb} KB).{user && consents.sync ? ' A private copy of your settings and notes is backed up in Johannesburg.' : ''} You decide what else happens.</p>
       {(Object.keys(CONSENT_COPY) as (keyof Consents)[]).filter((k) => USAGE_URL || (k !== 'usage' && k !== 'crashReports')).map((k) => // no switch for something that can't send yet
         <Toggle key={k} label={CONSENT_COPY[k][0]} hint={CONSENT_COPY[k][1]} on={consents[k]} set={(v) => setConsent(k, v)} disabled={(k === 'sync' || k === 'chat' || k === 'community') && !user && !consents[k]} />)}
@@ -198,8 +200,12 @@ export default function You() {
     </section>
 
     <section className="glass set-card" aria-labelledby="h-about">
-      <h2 id="h-about" className="kicker">About</h2>
-      <p className="set-hint">Verse is a non-profit Christian app. Bible text is public domain or openly licensed, served by the Free Use Bible API. Questions about your information: the information officer contact will be listed here before launch.</p>
+      <h2 id="h-about" className="set-title">About</h2>
+      <p className="set-hint">Verse is a non-profit Christian app. Bible text is public domain or openly licensed, served by the Free Use Bible API.</p>
+      <p className="set-hint">Questions about your information: the information officer contact will be listed here before launch.</p>
+      <Fold icon={Images} title="Picture credits">
+        <p className="set-hint">The turning Earth uses day and night maps by Solar System Scope (CC BY 4.0), based on NASA imagery, recoloured and combined. Country positions and coastlines are from Natural Earth. Earth at night is a NASA Earth Observatory image by Robert Simmon, using Suomi NPP VIIRS data from Chris Elvidge (NOAA National Geophysical Data Center). The galaxies are recoloured from photographs by NASA/JPL-Caltech/ESA/Harvard-Smithsonian CfA (Messier 81), NASA, ESA and the Hubble Heritage Team, STScI/AURA (NGC 1300; Messier 83; Messier 106, with R. Gendler and G. Bacon) and NASA/STScI/AURA (the Sombrero).</p>
+      </Fold>
     </section>
   </div></div>;
 }

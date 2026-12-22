@@ -50,30 +50,6 @@ export function setDwell(on: boolean, ms = 900) {
   dwellOff = () => { document.removeEventListener('pointerover', over); clearTimeout(t); };
 }
 
-type SR = { start(): void; stop(): void; continuous: boolean; lang: string; onresult: (e: any) => void; onend: () => void };
-let rec: SR | null = null;
-/** Whether voice control is listening right now, and a way to tell every screen when that changes. */
-export const voiceActive = () => rec !== null;
-export const announceVoice = (on: boolean) => window.dispatchEvent(new CustomEvent('verse-voice-state', { detail: on }));
-/** Continuous voice commands. Phrases are matched loosely; anything else is dispatched as a "verse-voice" event screens can use. */
-export function setVoice(on: boolean, go: (path: string) => void, onState?: (on: boolean) => void) {
-  const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-  if (!on) { rec?.stop(); rec = null; onState?.(false); return true; }
-  if (!Ctor) return false;
-  rec = new Ctor() as SR;
-  rec.continuous = true; rec.lang = navigator.language || 'en-ZA';
-  rec.onresult = (e) => {
-    const said = String(e.results[e.results.length - 1][0].transcript).toLowerCase().trim();
-    const nav: [RegExp, string][] = [[/\btoday|home\b/, '/today'], [/\bbible\b/, '/bible'], [/\bstudy\b/, '/study'], [/\bcontent|watch|music\b/, '/content'], [/\bplay|games?\b/, '/connect/play'], [/\bconnect|prayer\b/, '/connect']];
-    const hit = nav.find(([r]) => r.test(said) && /^(open|go to|show)?\s*\w+$/.test(said.replace(/^(open|go to|show)\s+/, '')));
-    if (/\bsounds? (on|off)\b/.test(said)) window.dispatchEvent(new CustomEvent('verse-voice-sound', { detail: /on\b/.test(said) }));
-    else if (hit) go(hit[1]); else window.dispatchEvent(new CustomEvent('verse-voice', { detail: said }));
-  };
-  rec.onend = () => { if (rec) try { rec.start(); } catch { /* already running */ } };
-  rec.start(); onState?.(true);
-  return true;
-}
-
 /** Listening pace chosen in the reader (0.7 to 1.3). The calm default is 0.86. */
 export const listenRate = () => { const r = Number(JSON.parse(localStorage.getItem('verse:listen-rate') ?? '0.86')); return r >= 0.6 && r <= 1.4 ? r : 0.86; };
 /** Read verses one at a time from `start`, reporting which verse is being read so the reader can highlight it. */
@@ -92,18 +68,4 @@ export function speakVerses(texts: string[], start: number, onVerse: (i: number)
     speechSynthesis.speak(u);
   });
   return true;
-}
-
-/** True when this browser can turn speech into text (Chrome, Edge, Safari). */
-export const canHear = () => typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
-/** Listen for one phrase and hand back what was said. Returns a stop function, or null if unsupported. */
-export function hearOnce(onText: (said: string) => void, onEnd: () => void): (() => void) | null {
-  const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-  if (!Ctor) return null;
-  const r = new Ctor() as SR & { interimResults: boolean; onerror: () => void };
-  r.continuous = false; r.interimResults = false; r.lang = navigator.language || 'en-ZA';
-  r.onresult = (e) => onText(String(e.results[0][0].transcript).trim());
-  r.onerror = () => onEnd(); r.onend = onEnd;
-  try { r.start(); } catch { onEnd(); return null; }
-  return () => r.stop();
 }

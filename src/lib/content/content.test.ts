@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { embedUrl, keyOf, oembedUrl, pageUrl, parseLink } from './embeds';
+import { SEED } from './catalog';
+import { embedUrl, keyOf, oembedUrl, parseLink } from './embeds';
+import { faultOf, stateOf } from './player';
 import { duration, parseFeed, plain, seconds } from './rss';
 
 describe('links to official players (MED-001, MED-020)', () => {
@@ -10,26 +12,27 @@ describe('links to official players (MED-001, MED-020)', () => {
     expect(parseLink('https://music.youtube.com/playlist?list=PLH0Szn1yYNecanpQqdixWAm3zHdhY2kPR')).toEqual({ platform: 'youtube', kind: 'playlist', id: 'PLH0Szn1yYNecanpQqdixWAm3zHdhY2kPR' });
     expect(parseLink('https://www.youtube.com/channel/UCVfwlh9XpX2Y_tQfjeln9QA')?.kind).toBe('channel');
   });
-  it('reads Spotify, with or without a language prefix', () => {
-    expect(parseLink('https://open.spotify.com/playlist/37i9dQZF1DXcb6CQIjdqKy?si=abc')).toEqual({ platform: 'spotify', kind: 'playlist', id: '37i9dQZF1DXcb6CQIjdqKy' });
-    expect(parseLink('https://open.spotify.com/intl-pt/show/4rOoJ6Egrf8K2IrywzwOMk')?.kind).toBe('show');
-  });
   it('refuses everything else', () => {
     for (const bad of ['', 'not a link', 'javascript:alert(1)', 'https://evil.com/watch?v=zE-BRp51uzQ', 'https://youtube.com/watch?v=short',
-      'https://open.spotify.com/user/abc', 'https://open.spotify.com/playlist/tooShort', 'https://www.youtube.com/@bibleproject'])
+      'https://open.spotify.com/playlist/37i9dQZF1DXcb6CQIjdqKy', 'https://www.youtube.com/@bibleproject'])
       expect(parseLink(bad), bad).toBeNull();
   });
-  it('builds privacy-enhanced YouTube and Spotify embed addresses', () => {
+  it('builds privacy-enhanced embed addresses the player can talk to', () => {
     const v = parseLink('https://youtu.be/zE-BRp51uzQ')!;
     expect(embedUrl(v)).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/zE-BRp51uzQ\?autoplay=1&rel=0&cc_load_policy=1/);
     expect(embedUrl(parseLink('https://www.youtube.com/playlist?list=PLH0Szn1yYNecanpQqdixWAm3zHdhY2kPR')!)).toContain('/embed/videoseries?list=');
     expect(embedUrl(parseLink('https://www.youtube.com/channel/UCVfwlh9XpX2Y_tQfjeln9QA')!)).toContain('live_stream?channel=');
-    const s = parseLink('https://open.spotify.com/playlist/37i9dQZF1DXcb6CQIjdqKy')!;
-    expect(embedUrl(s)).toBe('https://open.spotify.com/embed/playlist/37i9dQZF1DXcb6CQIjdqKy');
-    expect(pageUrl(s)).toBe('https://open.spotify.com/playlist/37i9dQZF1DXcb6CQIjdqKy');
-    expect(oembedUrl(s)).toContain('open.spotify.com/oembed?url=');
+    expect(embedUrl(v, { muted: true, origin: 'https://app.example' })).toContain('&enablejsapi=1&mute=1&origin=https%3A%2F%2Fapp.example');
     expect(oembedUrl(v)).toContain('youtube.com/oembed?format=json');
-    expect(keyOf(s)).toBe('spotify-playlist-37i9dQZF1DXcb6CQIjdqKy');
+    expect(keyOf(v)).toBe('youtube-video-zE-BRp51uzQ');
+  });
+  it('turns YouTube\'s codes into plain states and reasons', () => {
+    expect([-1, 0, 1, 2, 3, 5].map(stateOf)).toEqual(['loading', 'ended', 'playing', 'paused', 'loading', 'loading']);
+    expect([2, 5, 100, 101, 150].map(faultOf)).toEqual(['gone', 'other', 'gone', 'embed-off', 'embed-off']);
+  });
+  it('starter music is YouTube only, each filed under its own key', () => {
+    for (const s of SEED) expect(s.key).toBe(keyOf(s));
+    expect(new Set(SEED.map((s) => s.key)).size).toBe(SEED.length);
   });
 });
 

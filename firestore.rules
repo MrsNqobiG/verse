@@ -492,15 +492,14 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.admin == me());
     }
 
-    // ---- Content (MED-001, MED-021). Staff list videos and playlists that already exist on YouTube or Spotify.
+    // ---- Content (MED-001, MED-021). Staff list videos and playlists that already exist on YouTube.
     // Anyone may read the list; only moderators add or remove, and every change has its audit entry.
     match /media/{key} {
       function m() { return request.resource.data; }
       allow get, list: if resource.data.hidden == false || isMod();
       allow create: if isMod()
         && m().keys().hasOnly(['platform', 'kind', 'ref', 'section', 'tag', 'title', 'by', 'hidden', 'addedBy', 'at', 'audit'])
-        && ((m().platform == 'youtube' && m().kind in ['video', 'playlist'])
-          || (m().platform == 'spotify' && m().kind in ['playlist', 'album', 'track', 'artist', 'show', 'episode']))
+        && m().platform == 'youtube' && m().kind in ['video', 'playlist']
         && m().ref is string && m().ref.matches('^[A-Za-z0-9_-]{8,64}$')
         && key == m().platform + '-' + m().kind + '-' + m().ref
         && m().section in ['watch', 'music'] && m().tag is string && m().tag.size() <= 40
