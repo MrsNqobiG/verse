@@ -21,8 +21,10 @@ type AoBook = { id: string; chapters: { chapter: { number: number; content: AoCo
 export type Rich = Record<string, ChapterText['blocks'][]>;
 const richMem = new Map<VersionId, Promise<Rich | null>>();
 
+/** Chapters by their own number: the KJV's Greek Esther starts at 10, so its place in the list is not its number. */
+const byNumber = (l: AoBook['chapters']) => { const out: ChapterText['blocks'][] = []; for (const c of l) out[c.chapter.number - 1] = aoBlocks(c.chapter.content); return Array.from(out, (x) => x ?? []); };
 /** Turn the Free Use Bible API's complete.json into the reader's shape. Books we don't know are left out. */
-export const enrich = (books: AoBook[]): Rich => Object.fromEntries(books.filter((b) => bookOf(b.id)).map((b) => [b.id, b.chapters.map((c) => aoBlocks(c.chapter.content))]));
+export const enrich = (books: AoBook[]): Rich => Object.fromEntries(books.filter((b) => bookOf(b.id)).map((b) => [b.id, byNumber(b.chapters)]));
 /** The verses alone, by book name: what word search runs on. */
 export function flatten(rich: Rich): Compact {
   const out: Compact = {};

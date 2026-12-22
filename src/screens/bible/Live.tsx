@@ -25,20 +25,26 @@ export function LiveSheet({ open, onClose, version, onGo }: { open: boolean; onC
   const [on, setOn] = useState(false), [list, setList] = useState<HeardVerse[]>([]), [dl, setDl] = useState<number | null>(null), [, redraw] = useState(0), [now, setNow] = useState(0);
   const stop = useRef<(() => void) | null>(null), started = useRef(0), lock = useRef<{ release(): Promise<void> } | null>(null), run = useRef(0);
   const versions = matchable(version), get = mayMatch(version) ? version : 'kjv';
-  const halt = () => { run.current++; stop.current?.(); stop.current = null; void lock.current?.release().catch(() => undefined); lock.current = null; setOn(false); };
+  const letSleep = () => { void lock.current?.release().catch(() => undefined); lock.current = null; };
+  const halt = () => { run.current++; stop.current?.(); stop.current = null; letSleep(); setOn(false); };
   useEffect(() => () => halt(), []); useEffect(() => { if (!open) halt(); }, [open]);
   useEffect(() => { if (!on) return; const t = setInterval(() => setNow(Date.now() - started.current), 1000); return () => clearInterval(t); }, [on]);
+  // Keep the screen awake: a sleeping phone stops listening. The browser lets go whenever the app is out of sight, so it is
+  // asked again on the way back.
+  useEffect(() => {
+    if (!on) return; let live = true;
+    const wake = async () => { if (document.hidden) return; try { const l = await (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; if (!live) { void l?.release().catch(() => undefined); return; } letSleep(); lock.current = l; } catch { /* not offered */ } };
+    void wake(); document.addEventListener('visibilitychange', wake); return () => { live = false; document.removeEventListener('visibilitychange', wake); letSleep(); };
+  }, [on]);
   const begin = async () => {
     tap(); setOk(true); halt(); const mine = run.current; started.current = Date.now(); setNow(0); setList([]);
     const s = new Sermon((w) => (versions.length ? findWords(w, versions, 3).catch(() => []) : Promise.resolve([])), started.current);
     let line = Promise.resolve();
     const off = await hearOn((said) => { line = line.then(async () => { const fresh = await s.hear(said); if (fresh.length && mine === run.current) setList((l) => [...l, ...fresh.map(({ ref, at, how }) => ({ ref, at, how }))]); }).catch(() => undefined); },
-      (why) => { setOn(false); notify(why === 'blocked' ? 'The mic is switched off for this site. Allow it in your browser’s settings, then try again.' : 'Listening stopped. Check your connection and start again.'); });
+      (why) => { stop.current = null; letSleep(); setOn(false); notify(why === 'blocked' ? 'The mic is switched off for this site. Allow it in your browser’s settings, then try again.' : 'Listening stopped. Check your connection and start again.'); });
     if (mine !== run.current) { off?.(); return; }
     if (!off) { notify('This browser can’t turn speech into words. Chrome, Edge and Safari can.'); return; }
     stop.current = off; setOn(true);
-    // Keep the screen awake: a sleeping phone stops listening.
-    try { lock.current = await (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; if (mine !== run.current) { void lock.current?.release(); lock.current = null; } } catch { /* not offered */ }
   };
   const keep = () => { if (!list.length) return; setSaved((s) => [{ id: started.current, items: list }, ...s.filter((x) => x.id !== started.current)].slice(0, 60)); notify('List saved on this phone.'); };
   const share = async (l: HeardList) => { const text = asText(l); try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); notify('Copied. Paste it anywhere.'); } } catch { /* closed */ } };

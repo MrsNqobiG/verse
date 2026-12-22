@@ -275,10 +275,13 @@
   "url": "https://ebible.org/Scriptures/details.php?id=eng-kjv",
   "headings": true,
   "red": true,
+  "first": {
+   "ESG": 10
+  },
   "extra": {
    "TOB": 14,
    "JDT": 16,
-   "ESG": 7,
+   "ESG": 16,
    "WIS": 19,
    "SIR": 51,
    "BAR": 6,

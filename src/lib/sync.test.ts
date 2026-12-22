@@ -36,6 +36,23 @@ describe('Bible marks across phones (BIB-012)', () => {
   });
 });
 
+describe('marks saved before standard numbering (BIB-006, BIB-012)', () => {
+  const old = { version: '"dra"', highlights: '{"Psalms 22:2":"rose","John 3:16":"gold"}', notes: '{"Psalms 22:2":"mine"}', bookmarks: '["Psalms 22:2"]' };
+  it('moves a Douay-Rheims Psalm 22 highlight to Psalm 23, once', async () => {
+    const { upgradeMarks } = await import('./scripture/upgrade'); const { toStandard } = await import('./scripture/numbering');
+    const to = toStandard('dra', { book: 'Psalms', chapter: 22, verse: 2 })[0], id = `Psalms ${to.chapter}:${to.verse}`; expect(to.chapter).toBe(23);
+    const now = await upgradeMarks(old);
+    expect(JSON.parse(now.highlights)).toEqual({ [id]: 'rose', 'John 3:16': 'gold' }); expect(JSON.parse(now.notes)).toEqual({ [id]: 'mine' }); expect(JSON.parse(now.bookmarks)).toEqual([id]);
+    expect(await upgradeMarks({ ...old, ...now })).toEqual({});
+  });
+  it('leaves dated marks and KJV marks where they are', async () => {
+    const { upgradeMarks } = await import('./scripture/upgrade');
+    expect(JSON.parse((await upgradeMarks({ version: '"dra"', highlights: '{"Psalms 22:2":"rose"}', 'marks-log': '{"highlights|Psalms 22:2":9}' })).highlights)).toEqual({ 'Psalms 22:2': 'rose' });
+    expect(await upgradeMarks({ ...old, version: '"kjv"' })).toEqual({ 'marks-standard': 'true' });
+  });
+  it('keeps what the phone heard at church on the phone (BIB-037)', () => { expect(syncable('verse:heard')).toBe(false); });
+});
+
 describe('shared devices (LEG-001)', () => {
   it("never mixes one person's data into another's backup", async () => {
     const { onSignIn } = await import('./sync');
@@ -104,13 +121,22 @@ describe('startSync never wipes a backup', () => {
     await startSync('a');
     expect(cloud.pushBackup).not.toHaveBeenCalled();
   });
-  it('pushes local changes without pulling once this device has backed up as this person', async () => {
+  it('keeps newer settings here but joins in what another phone added, once this device has backed up before (BIB-012)', async () => {
     const cloud = await import('./cloud'); const { startSync } = await import('./sync');
-    env({ 'verse:plans': '"edited offline"', 'verse:sync-meta': '{"uid":"a","dirty":true,"at":5}' });
-    vi.mocked(cloud.pullBackup).mockClear(); vi.mocked(cloud.pushBackup).mockClear();
+    const m = env({ 'verse:plans': '"edited offline"', 'verse:sync-meta': '{"uid":"a","dirty":true,"at":5}', 'verse:highlights': '{"John 3:16":"gold"}', 'verse:marks-log': '{"highlights|John 3:16":5}' });
+    vi.mocked(cloud.pullBackup).mockResolvedValueOnce({ data: { plans: '"older"', highlights: '{"Psalms 23:1":"rose"}', 'marks-log': '{"highlights|Psalms 23:1":4}' }, updatedAt: 1 }); vi.mocked(cloud.pushBackup).mockClear();
     await startSync('a');
-    expect(cloud.pullBackup).not.toHaveBeenCalled();
-    expect(vi.mocked(cloud.pushBackup).mock.calls[0][1]).toEqual({ plans: '"edited offline"' });
+    const sent = vi.mocked(cloud.pushBackup).mock.calls[0][1] as Record<string, string>;
+    expect(sent.plans).toBe('"edited offline"');
+    expect(JSON.parse(sent.highlights)).toEqual({ 'John 3:16': 'gold', 'Psalms 23:1': 'rose' });
+    expect(JSON.parse(m.get('verse:highlights')!)).toEqual({ 'John 3:16': 'gold', 'Psalms 23:1': 'rose' });
+  });
+  it('writes nothing when it cannot first see what another phone added', async () => {
+    const cloud = await import('./cloud'); const { startSync } = await import('./sync');
+    const m = env({ 'verse:plans': '"edited offline"', 'verse:sync-meta': '{"uid":"a","dirty":true,"at":5}' });
+    vi.mocked(cloud.pullBackup).mockRejectedValueOnce(new Error('offline')); vi.mocked(cloud.pushBackup).mockClear();
+    await startSync('a');
+    expect(cloud.pushBackup).not.toHaveBeenCalled(); expect(JSON.parse(m.get('verse:sync-meta')!).dirty).toBe(true);
   });
   it('stays unsaved when something changes during the upload, so signing out keeps it', async () => {
     const cloud = await import('./cloud'); const { startSync, afterSignOut } = await import('./sync');

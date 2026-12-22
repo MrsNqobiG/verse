@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, Check, ChevronLeft, Download, FileDown, Library, Minus, Plus, Trash2, Type } from 'lucide-react';
 import { BOOKS, getChapter, refLabel, type VersionId } from '../../lib/bible';
 import { downloadTranslation, isDownloaded, removeTranslation } from '../../lib/offlineBible';
-import { byLanguage, CANONS, CANON_SOURCE, chaptersOf, extraBooks, hasBook, notice, short, versionName, versionWith, type Canon } from '../../lib/scripture/catalog';
+import { byLanguage, CANONS, CANON_SOURCE, chaptersOf, firstChapter, extraBooks, hasBook, notice, short, versionName, versionWith, type Canon } from '../../lib/scripture/catalog';
 import { allHues, exportMarks, hueOf, inOrder, readId, type Hue, type Saved } from '../../lib/scripture/marks';
 import { toNative } from '../../lib/scripture/numbering';
 import { LINES, MARGINS, SIZES, stepSize, type ReadOptions } from '../../lib/scripture/options';
@@ -33,7 +33,7 @@ export function BookSheet({ open, onClose, version, canon, setCanon, pos, onGo }
     {book && <section className="book-pick">
       <button className="pace" onClick={() => { if (chapter && chaptersOf(v, book) > 1) setChapter(0); else { setBook(''); setChapter(0); } }}><ChevronLeft size={16} aria-hidden="true" /> {chapter && chaptersOf(v, book) > 1 ? 'All chapters' : 'All books'}</button>
       {v !== version && <p className="set-hint">{short(version)} doesn’t have {book}, so it opens in {versionName(v)[2]}.</p>}
-      {!chapter ? <div className="ch-grid">{Array.from({ length: chaptersOf(v, book) }, (_, i) => <button key={i} aria-label={`${book} ${i + 1}`} aria-current={book === pos.book && i + 1 === pos.chapter ? 'true' : undefined} onClick={() => choose(book, i + 1)}>{i + 1}</button>)}</div>
+      {!chapter ? <div className="ch-grid">{Array.from({ length: chaptersOf(v, book) - firstChapter(v, book) + 1 }, (_, i) => i + firstChapter(v, book)).map((c) => <button key={c} aria-label={`${book} ${c}`} aria-current={book === pos.book && c === pos.chapter ? 'true' : undefined} onClick={() => choose(book, c)}>{c}</button>)}</div>
         : <><button className="btn-sunset wide" onClick={onClose}>Read from the start</button>
           <h3>Or go to a verse</h3>
           {verses === null ? <p className="set-hint" aria-busy="true">Counting verses…</p> : <div className="ch-grid">{verses.map((n) => <button key={n} aria-label={`Verse ${n}`} onClick={() => { tap(); onGo(book, chapter, n, v); onClose(); }}>{n}</button>)}</div>}</>}

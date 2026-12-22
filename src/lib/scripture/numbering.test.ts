@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { carry, gapReason, otherReading, renumbers, toNative, toStandard } from './numbering';
-import { chaptersOf, extraBooks, hasBook, info, mayMatch, stepChapter, versionWith } from './catalog';
+import { chaptersOf, extraBooks, firstChapter, hasBook, info, mayMatch, nearest, stepChapter, versionWith } from './catalog';
+import { chaptersBeside } from './align';
+import { flatten, enrich } from '../offlineBible';
 import { VERSIONS } from '../bible';
 
 const at = (book: string, chapter: number, verse: number) => ({ book, chapter, verse });
@@ -56,5 +58,19 @@ describe('catalogue (BIB-001, BIB-003, BIB-005)', () => {
     expect(stepChapter('byz', 'Matthew', 1, -1, 'protestant')).toEqual({ book: 'Revelation', chapter: 22 });
     expect(stepChapter('webu', 'Malachi', 4, 1, 'catholic')).toEqual({ book: 'Tobit', chapter: 1 });
     expect(stepChapter('kjv', 'Malachi', 4, 1, 'catholic')).toEqual({ book: 'Matthew', chapter: 1 });
+  });
+});
+
+describe('a book that starts at chapter 10 (BIB-005)', () => {
+  it('offers the chapters the KJV prints of Greek Esther, and no others', () => {
+    expect([firstChapter('kja', 'Esther (Greek)'), chaptersOf('kja', 'Esther (Greek)')]).toEqual([10, 16]);
+    expect(nearest('kja', 'Esther (Greek)', 1)).toBe(10); expect(nearest('kjv', 'John', 3)).toBe(3);
+    expect(stepChapter('kja', 'Esther (Greek)', 10, -1, 'catholic').book).not.toBe('Esther (Greek)');
+    expect(chaptersBeside('webu', 'kja', 'Esther (Greek)', 3, [1])).toEqual([]);
+  });
+  it('keeps a download under the chapter’s own number', () => {
+    const book = { id: 'ESG', chapters: [{ chapter: { number: 10, content: [{ type: 'verse', number: 4, content: ['Then Mardocheus said'] }] } }] };
+    const chapters = flatten(enrich([book] as unknown as Parameters<typeof enrich>[0]))['Esther (Greek)'];
+    expect(chapters).toHaveLength(10); expect(chapters[0]).toEqual([]); expect(chapters[9][3]).toBe('Then Mardocheus said');
   });
 });

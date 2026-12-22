@@ -41,7 +41,7 @@ export function ChapterCompare({ version, others, book, chapter, main, layout, l
   const rows = [...main.map((v) => ({ n: v.verse, text: v.text as string | null })), ...gaps.map((n) => ({ n, text: null }))].sort((a, b) => a.n - b.n);
   const base = (n: number, text: string | null, lab: boolean) => (text === null
     ? <p className="v-alt"><sup aria-hidden="true">{n}</sup>{lab && <span className="vlab">{short(version)}</span>}<em className="gap">{gapReason(version, { book, chapter, verse: n }, short(version))}</em></p>
-    : <VerseText id={`v${n}`} n={n} segs={[{ t: text }]} book="" label={short(version)} look={look(n)} onOpen={() => onOpen(n, text)} extra={lab ? <span className="vlab" aria-hidden="true">{short(version)}</span> : undefined} />);
+    : <VerseText version={version} id={`v${n}`} n={n} segs={[{ t: text }]} book="" label={short(version)} look={look(n)} onOpen={() => onOpen(n, text)} extra={lab ? <span className="vlab" aria-hidden="true">{short(version)}</span> : undefined} />);
   if (layout === 'stack') return <ol className="stacked verses verse">{rows.map(({ n, text }) => <li key={n} className="v-stack">{base(n, text, true)}{others.map((v) => <Beside key={v} v={v} side={beside(v, n)} stacked />)}</li>)}</ol>;
   // A scroll area keyboard users must be able to reach to scroll sideways (WCAG 2.1.1; axe scrollable-region-focusable).
   // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex

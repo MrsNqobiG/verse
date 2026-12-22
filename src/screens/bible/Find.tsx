@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { getChapter, refLabel, VERSIONS, type Ref, type VersionId } from '../../lib/bible';
 import { downloadTranslation, isDownloaded, loadTranslation, searchIn, type Hit } from '../../lib/offlineBible';
-import { hasBook, mayMatch, short, versionWith } from '../../lib/scripture/catalog';
+import { hasBook, info, langTag, mayMatch, short, versionWith } from '../../lib/scripture/catalog';
 import { findStories, findWords, getStoryModel, matchable, storyReady, STORY_SOURCE, type Story } from '../../lib/scripture/find';
 import type { Match } from '../../lib/scripture/fuzzy';
 import { toNative, toStandard } from '../../lib/scripture/numbering';
@@ -22,9 +22,9 @@ export function RefHit({ r, version, title, text, label, onGo }: { r: Ref; versi
   const words = text ?? near?.find((x) => x.verse === at.verse)?.text;
   const around = near?.filter((x) => Math.abs(x.verse - at.verse) <= 2);
   return <li>
-    <button className="hit" onClick={() => onGo(r)}><b>{refLabel(r)} <span className="hit-v">{label ?? short(v)}</span>{title && <span className="hit-t">{title}</span>}</b><span>{words ?? (failed ? 'Open it to read it. The words need a connection.' : 'Loading…')}</span></button>
+    <button className="hit" onClick={() => onGo(r)}><b>{refLabel(r)} <span className="hit-v">{label ?? short(v)}</span>{title && <span className="hit-t">{title}</span>}</b><span {...(words ? { lang: langTag(v), dir: info(v).dir } : {})}>{words ?? (failed ? 'Open it to read it. The words need a connection.' : 'Loading…')}</span></button>
     <button className="around" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the verses around ${refLabel(r)}`} onClick={() => { tap(); setOpen(!open); }}>{open ? 'Hide the verses around it' : 'Verses around it'}</button>
-    {open && <div className="context">{around?.map((x) => <p key={x.verse} className={x.verse === at.verse ? 'here' : undefined}><sup>{x.verse}</sup>{x.text}</p>) ?? <p>{failed ? 'These need a connection.' : 'Loading…'}</p>}</div>}
+    {open && <div className="context" lang={langTag(v)} dir={info(v).dir}>{around?.map((x) => <p key={x.verse} className={x.verse === at.verse ? 'here' : undefined}><sup>{x.verse}</sup>{x.text}</p>) ?? <p>{failed ? 'These need a connection.' : 'Loading…'}</p>}</div>}
   </li>;
 }
 function Part({ title, children, note }: { title: string; children: ReactNode; note?: string }) { return <section className="find-part"><h3>{title}</h3>{children}{note && <p className="src">{note}</p>}</section>; }

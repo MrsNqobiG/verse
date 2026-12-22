@@ -9,7 +9,7 @@ import { naturalOn, naturalReady, preferHuman, prepareNatural } from '../lib/nat
 import { play } from '../lib/sound';
 import { usePersist } from '../lib/store';
 import { cardCredit, verseLink } from '../lib/scripture/card';
-import { chaptersOf, extraBooks, hasBook, langTag, notice, short, stepChapter, versionName, versionWith, type Canon } from '../lib/scripture/catalog';
+import { chaptersOf, extraBooks, hasBook, info, langTag, nearest, notice, short, stepChapter, versionName, versionWith, type Canon } from '../lib/scripture/catalog';
 import { hueOf, LOG_KEY, markId, readId, stamp, type Hue, type Log } from '../lib/scripture/marks';
 import { carry, NUMBERING_SOURCE, toNative, toStandard } from '../lib/scripture/numbering';
 import { cleanOptions, type ReadOptions } from '../lib/scripture/options';
@@ -79,9 +79,10 @@ export default function Bible() {
   /** Open a place given in a version's own numbering. A book this version lacks opens in one that has it, and says so. */
   const openAt = (b: string, c: number, verse?: number, v: VersionId = version) => {
     const w = versionWith(b, v) ?? v; if (w !== v) notify(`${short(v)} doesn’t have ${b}, so this is ${versionName(w)[2]}.`);
-    jump.current = verse ?? 1; if (w !== version) setVersion(w); setPos({ book: b, chapter: Math.min(c, chaptersOf(w, b) || c) });
+    const near = nearest(w, b, c), same = b === book && near === chapter && w === version;
+    jump.current = same && main ? null : verse ?? 1; if (w !== version) setVersion(w); setPos({ book: b, chapter: near });
     if (params.get('ref')) setParams({}, { replace: true });
-    if (b === book && c === chapter && w === version && verse) bring(verse); else window.scrollTo({ top: 0 });
+    if (same && verse) bring(verse); else window.scrollTo({ top: 0 });
   };
   /** Open a place in standard numbering: links, saved verses and search results. */
   const openStd = (r: Ref, v: VersionId = version) => { const w = versionWith(r.book, v) ?? v; const n = toNative(w, { book: r.book, chapter: r.chapter, verse: r.verse ?? 1 })[0]; openAt(n.book, n.chapter, r.verse ? n.verse : undefined, v); setOpen(null); setHits([]); };
@@ -89,7 +90,7 @@ export default function Bible() {
   const changeVersion = (v: VersionId) => {
     if (v === version) return;
     if (!hasBook(v, book)) { const first = BOOKS.find(([b]) => hasBook(v, b))![0]; setVersion(v); jump.current = 1; setPos({ book: first, chapter: 1 }); notify(`${versionName(v)[2]} doesn’t have ${book}, so it opens at ${first}.`); return; }
-    const verse = place.key === chapKey ? place.verse : 1, to = carry(version, v, { book, chapter, verse }); jump.current = to.verse; setVersion(v);
+    const verse = place.key === chapKey ? place.verse : 1, to = carry(version, v, { book, chapter, verse }); to.chapter = nearest(v, book, to.chapter); jump.current = to.verse; setVersion(v);
     if (to.chapter !== chapter) { setPos({ book, chapter: to.chapter }); notify(`Same words, different number: this is ${refLabel({ book, chapter: to.chapter })} in ${short(v)}.`); }
   };
   /** Chapter by chapter: swap the version being read with one of the compared ones, at the same words. */
@@ -98,6 +99,8 @@ export default function Bible() {
     const r = parseRef(params.get('ref') ?? '')[0]; if (!r) return;
     const wanted = params.get('v') as VersionId | null, v = wanted && versionName(wanted)[0] === wanted && params.get('v') ? wanted : version;
     const w = versionWith(r.book, v) ?? v, n = toNative(w, { book: r.book, chapter: r.chapter, verse: r.verse ?? 1 })[0];
+    // Already open: nothing new will load, so go straight to the verse.
+    if (main && w === version && n.book === book && n.chapter === chapter) { if (r.verse) requestAnimationFrame(() => bring(n.verse)); return; }
     jump.current = r.verse ? n.verse : 1; if (w !== version) setVersion(w); setPos({ book: n.book, chapter: n.chapter });
   }, [params]);
   useEffect(() => {
@@ -158,7 +161,8 @@ export default function Bible() {
   // ── Listening (BIB-013)
   const audioRef = useRef<HTMLAudioElement | null>(null), carryOn = useRef(false);
   const [sleep, setSleep] = useState(0), sleepAt = useRef(0);
-  const stopAll = () => { stopSpeaking(); audioRef.current?.pause(); audioRef.current = null; setReading(null); setListening(false); };
+  const talk = useRef(0); // which reading aloud is the current one, so a stopped one can't carry on or start the next chapter
+  const stopAll = () => { talk.current++; stopSpeaking(); audioRef.current?.pause(); audioRef.current = null; setReading(null); setListening(false); };
   useEffect(() => () => { stopSpeaking(); stopHear.current?.(); audioRef.current?.pause(); }, []);
   useEffect(() => { stopAll(); }, [here]);
   // The sleep timer: reading runs on through the chapters until the time is up, then stops.
@@ -171,19 +175,20 @@ export default function Bible() {
     if (!main) return;
     const cum = main.reduce<number[]>((acc, v) => [...acc, acc[acc.length - 1] + v.text.length], [0]);
     const total = cum[cum.length - 1] || 1; const LEAD = 2.5;
-    const a = new Audio(src); a.playbackRate = rate; audioRef.current = a; let last = -1;
+    audioRef.current?.pause(); const a = new Audio(src); a.playbackRate = rate; audioRef.current = a; let last = -1; const now = () => audioRef.current === a;
     a.onloadedmetadata = () => { if (from > 0) a.currentTime = LEAD + (a.duration - LEAD) * (cum[from] / total); };
     a.ontimeupdate = () => {
-      if (!a.duration) return;
+      if (!a.duration || !now()) return;
       const f = Math.max(0, (a.currentTime - LEAD) / (a.duration - LEAD)) * total;
       const k = Math.min(main.length - 1, Math.max(0, cum.findIndex((c, i) => f >= c && f < cum[i + 1])));
       if (k !== last) { last = k; follow(k); }
     };
-    a.onended = ended; a.onerror = () => { audioRef.current = null; listenSynth(from); };
-    a.play().then(() => setListening(true)).catch(() => setListening(false));
+    a.onended = () => { if (now()) ended(); }; a.onerror = () => { if (!now()) return; audioRef.current = null; listenSynth(from); };
+    // Listening from the tap, not from the first sound, so a second tap on a slow connection stops it.
+    setListening(true); a.play().catch(() => { if (now()) setListening(false); });
   };
   const listenSynth = (i: number) => {
-    if (!main) return; const ok = speakVerses(main.map((v) => v.text), i, follow, ended, langTag(version));
+    if (!main) return; const mine = ++talk.current, ok = speakVerses(main.map((v) => v.text), i, (k) => { if (talk.current === mine) follow(k); }, () => { if (talk.current === mine) ended(); }, langTag(version));
     setListening(ok); if (!ok) notify(langTag(version) === 'en' ? 'This browser can’t read aloud.' : `This phone has no voice for ${versionName(version)[2]} yet. Add one in the phone’s text-to-speech settings.`);
   };
   // One voice for the whole app: Heart reads everything once downloaded. Human narrators only if chosen in You,
@@ -201,14 +206,15 @@ export default function Bible() {
     if (listening || !main) { stopAll(); return; }
     listenFrom(place.key === chapKey ? Math.max(0, main.findIndex((v) => v.verse === place.verse)) : 0);
   };
-  const setPace = (r: number) => { tap(); setRate(r); if (audioRef.current) audioRef.current.playbackRate = r; else if (reading && main) { const i = main.findIndex((v) => v.verse === reading); stopSpeaking(); setTimeout(() => listenFrom(Math.max(0, i)), 60); } };
+  const setPace = (r: number) => { tap(); setRate(r); if (audioRef.current) audioRef.current.playbackRate = r; else if (reading && main) { const i = main.findIndex((v) => v.verse === reading); talk.current++; stopSpeaking(); setTimeout(() => listenFrom(Math.max(0, i)), 60); } };
 
   // ── The verse menu (BIB-014)
   const [sel, setSelRaw] = useState<Verse | null>(null);
   const setSel = (v: Verse | null) => { setSelRaw(v); setPanel('menu'); };
   const stdOf = (verse: number) => toStandard(version, { book, chapter, verse })[0];
   const selStd = stdOf(sel?.verse ?? 1), selId = markId(selStd), marked = bookmarks.includes(selId), selLabel = `${refLabel(pos)}:${sel?.verse ?? 1}`;
-  const look = (verse: number): VerseLook => { const id = markId(stdOf(verse)), h = hueOf(marks[id], own); return { hue: h?.hex, name: h?.id, note: !!notes[id], bookmarked: bookmarks.includes(id), reading: reading === verse }; };
+  const look = (verse: number): VerseLook => { const id = markId(stdOf(verse)), h = hueOf(marks[id], own) ?? (marks[id] ? { id: 'removed', hex: '#8E93A8' } : undefined); return { hue: h?.hex, name: h?.id, // a highlight outlives the colour it was made in
+     note: !!notes[id], bookmarked: bookmarks.includes(id), reading: reading === verse }; };
   const openVerse = (verse: number, t: string) => { tap(); setSel({ verse, text: t }); };
   const toggleBookmark = () => { tap(10); play(marked ? 'toggleOff' : 'success'); setLog((l) => stamp(l, 'bookmarks', selId)); setBookmarks((b) => (marked ? b.filter((x) => x !== selId) : [...b, selId])); notify(marked ? 'Bookmark removed.' : 'Bookmarked. Find it in Saved.'); };
   const putNote = (t: string) => { setLog((l) => stamp(l, 'notes', selId)); setNotes((n) => { const x = { ...n }; if (t) x[selId] = t; else delete x[selId]; return x; }); setSel(null); notify(t ? 'Note saved.' : 'Note deleted.'); };
@@ -263,7 +269,7 @@ export default function Bible() {
           <Seg label="Compare" value={layout} onChange={setLayout} options={[{ id: 'stack', label: 'Verse by verse' }, { id: 'cols', label: 'Chapter by chapter' }]} />
           {!grid && <div className="ver-tabs" role="group" aria-label="Read this chapter in">{tabs.map((v) => <button key={v} aria-pressed={v === version} aria-label={versionName(v)[2]} onClick={() => { tap(); flip(v); }}>{short(v)}</button>)}</div>}
         </div>}
-        {pages && main ? <Pages ref={pager} resetKey={`${here}${JSON.stringify(o)}`} onPast={(d) => step(d)} onPlace={(verse) => setPlace({ key: chapKey, verse })}>{page}</Pages>
+        {pages && main ? <Pages ref={pager} chapterKey={here} dir={info(version).dir} resetKey={`${here}${JSON.stringify(o)}`} onPast={(d) => step(d)} onPlace={(verse) => setPlace({ key: chapKey, verse })}>{page}</Pages>
           : <div className="reading-area" {...(grid && layout === 'cols' ? {} : swipe)}>{page}</div>}
         <div className="reader-foot">
           <button onClick={() => step(-1)}>‹ Previous chapter</button>
@@ -274,7 +280,7 @@ export default function Bible() {
       </div>
 
       <Sheet open={!!sel} onClose={() => setSel(null)} title={sel ? selLabel : 'Verse'} icon={Highlighter} tall={panel === 'compare'}>
-        {sel && panel !== 'compare' && <p className="sel-text">{sel.text}</p>}
+        {sel && panel !== 'compare' && <p className="sel-text" lang={langTag(version)} dir={info(version).dir}>{sel.text}</p>}
         {panel === 'menu' && <>
           <HuePicker now={marks[selId]} own={own} onPick={mark} onAdd={addHue} onRemove={dropHue} />
           <div className="group">

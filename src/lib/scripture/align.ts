@@ -1,7 +1,7 @@
 // Lining versions up verse by verse (BIB-006, BIB-022 to BIB-024): each row is a verse of the version being read, and every
 // other version shows the same words, whatever number it gives them.
 import { refLabel, usfm, type Verse, type VersionId } from '../bible';
-import { hasBook, short } from './catalog';
+import { hasBook, nearest, short } from './catalog';
 import { gapReason, toNative, toStandard, type Spot } from './numbering';
 
 export type Cell = { text: string; /** Set when this version numbers the verse differently. */ at?: string } | { gap: string };
@@ -15,7 +15,7 @@ export function sameVerse(from: VersionId, to: VersionId, s: Spot): Spot[] {
 /** The chapters of `to` needed to stand beside one chapter of `from`. */
 export function chaptersBeside(from: VersionId, to: VersionId, book: string, chapter: number, verses: number[]): number[] {
   if (!hasBook(to, book)) return [];
-  return [...new Set(verses.flatMap((verse) => sameVerse(from, to, { book, chapter, verse }).map((s) => s.chapter)))].sort((a, b) => a - b);
+  return [...new Set(verses.flatMap((verse) => sameVerse(from, to, { book, chapter, verse }).map((s) => s.chapter)))].filter((c) => nearest(to, book, c) === c).sort((a, b) => a - b);
 }
 /** One version's words for one verse of another. `get` returns a loaded chapter of `to`. */
 export function cellFor(from: VersionId, to: VersionId, s: Spot, get: (chapter: number) => Verse[] | undefined): Cell {

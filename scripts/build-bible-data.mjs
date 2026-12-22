@@ -28,7 +28,8 @@ for (const [v, id] of Object.entries(IDS)) {
     ...(missing.length ? { missing } : {}),
     // Chapters where the count differs from the usual (for example Malachi has 3 in Hebrew numbering).
     ...(() => { const x = Object.entries(books).filter(([b, n]) => std[b] && std[b] !== n); return x.length ? { chapters: Object.fromEntries(x) } : {}; })(),
-    ...(() => { const x = d.books.filter((b) => !USFM.includes(b.id)); return x.length ? { extra: Object.fromEntries(x.map((b) => [b.id, b.numberOfChapters])) } : {}; })(),
+    ...(() => { const x = d.books.filter((b) => b.firstChapterNumber > 1); return x.length ? { first: Object.fromEntries(x.map((b) => [b.id, b.firstChapterNumber])) } : {}; })(),
+    ...(() => { const x = d.books.filter((b) => !USFM.includes(b.id)); return x.length ? { extra: Object.fromEntries(x.map((b) => [b.id, b.lastChapterNumber ?? b.numberOfChapters])) } : {}; })(),
   };
 }
 writeFileSync('src/lib/scripture/catalog.json', JSON.stringify(cat, null, 1));

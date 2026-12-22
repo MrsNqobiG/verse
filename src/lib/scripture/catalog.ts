@@ -5,19 +5,23 @@ import data from './catalog.json';
 
 export type Info = {
   id: string; lang: string; dir: string; langName: string; publicDomain: boolean; attribution: boolean; commercial?: boolean; url: string;
-  headings: boolean; red: boolean; missing?: string[]; chapters?: Record<string, number>; extra?: Record<string, number>;
+  headings: boolean; red: boolean; missing?: string[]; chapters?: Record<string, number>; extra?: Record<string, number>; first?: Record<string, number>;
 };
 export const info = (v: VersionId) => (data as unknown as Record<VersionId, Info>)[v];
 export const versionName = (v: VersionId) => VERSIONS.find(([id]) => id === v) ?? VERSIONS[0];
 export const short = (v: VersionId) => versionName(v)[1];
 
-/** How many chapters this version prints for a book. 0 when it doesn't have the book. */
+/** The last chapter this version prints for a book. 0 when it doesn't have the book. */
 export function chaptersOf(v: VersionId, book: string): number {
   const i = info(v), code = usfm(book); if (!code) return 0;
   if (i.extra?.[code]) return i.extra[code];
   if (i.missing?.includes(code)) return 0;
   return i.chapters?.[code] ?? BOOKS.find(([b]) => b === book)?.[1] ?? 0;
 }
+/** The first one: 1, except where a version prints only the later chapters (Greek Esther in the KJV starts at 10). */
+export const firstChapter = (v: VersionId, book: string) => info(v).first?.[usfm(book)] ?? 1;
+/** The nearest chapter this version really has. */
+export const nearest = (v: VersionId, book: string, chapter: number) => Math.max(firstChapter(v, book), Math.min(chapter, chaptersOf(v, book) || chapter));
 export const hasBook = (v: VersionId, book: string) => chaptersOf(v, book) > 0;
 
 /** BIB-004: matching by meaning, sound or half-remembered words runs only on public-domain text, unless a publisher has
@@ -45,11 +49,11 @@ export const versionWith = (book: string, now: VersionId): VersionId | undefined
 
 /** The next or previous chapter in this version, stepping over books it doesn't have and round the end. */
 export function stepChapter(v: VersionId, book: string, chapter: number, d: 1 | -1, canon: Canon): { book: string; chapter: number } {
-  const n = chaptersOf(v, book); if (chapter + d >= 1 && chapter + d <= n) return { book, chapter: chapter + d };
+  const n = chaptersOf(v, book); if (chapter + d >= firstChapter(v, book) && chapter + d <= n) return { book, chapter: chapter + d };
   const list = BOOKS.map(([b]) => b); list.splice(39, 0, ...extraBooks(canon));
   const has = list.filter((b) => hasBook(v, b)); const at = has.indexOf(book);
   const next = has[(at + d + has.length) % has.length] ?? has[0];
-  return { book: next, chapter: d > 0 ? 1 : chaptersOf(v, next) };
+  return { book: next, chapter: d > 0 ? firstChapter(v, next) : chaptersOf(v, next) };
 }
 
 /** Notice printed under the text (BIB-003). */

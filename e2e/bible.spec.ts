@@ -165,3 +165,27 @@ test('the mic asks first, then searches what it heard (BIB-033)', async ({ page 
   await expect(page.getByRole('dialog', { name: 'Before you speak' })).toContainText('Chrome sends the sound to Google'); await button(page, 'Use the mic').click();
   await expect(button(page, /^Book and chapter: Romans 8/)).toBeVisible();
 });
+
+test('pages turn the right way in Hebrew (BIB-011, BIB-002)', async ({ page }) => {
+  await start(page, '/bible?ref=Genesis%201', { version: 'wlc', 'reader-options': { move: 'pages' } });
+  const seen = () => page.locator('.pages-box').evaluate((b) => { const r = b.getBoundingClientRect(); return [...b.querySelectorAll<HTMLElement>('.v')].filter((v) => [...v.getClientRects()].some((x) => x.left >= r.left - 2 && x.right <= r.right + 2)).map((v) => Number(v.dataset.verse)); });
+  const first = await seen(); expect(first).toContain(1); await button(page, 'Next page').click(); await expect(page.locator('.pages-nav [role=status]')).toHaveText(/Page 2/);
+  await expect.poll(async () => (await seen()).includes(1)).toBe(false); expect(Math.max(...await seen())).toBeGreaterThan(Math.max(...first));
+  await page.locator('.pages-box').focus(); await page.keyboard.press('ArrowRight'); await expect(page.locator('.pages-nav [role=status]')).toHaveText(/Page 1/);
+  await button(page, 'Compare versions').click(); await expect(page.locator('.v').first()).toHaveAttribute('dir', 'rtl'); await expect(page.locator('.v').first()).toHaveAttribute('lang', /^he/); await fits(page, 'Hebrew compare');
+});
+
+test('bigger text keeps the page you were on (BIB-010, BIB-011)', async ({ page }) => {
+  await start(page, '/bible?ref=John%203:20', { 'reader-options': { move: 'pages' } });
+  const at = page.locator('.pages-nav [role=status]'); await expect(at).not.toHaveText(/Page 1 of/);
+  await button(page, 'Text and reading options').click(); await button(page, 'Bigger text').click(); await page.keyboard.press('Escape'); await settle(page);
+  await expect(at).not.toHaveText(/Page 1 of/);
+  expect(await page.locator('#v20').evaluate((v) => { const r = v.getClientRects()[0]; return r.left >= 0 && r.left < innerWidth; })).toBe(true);
+});
+
+test('a second tap on Listen stops the first recording, and only one ever plays (BIB-013)', async ({ page }) => {
+  await page.addInitScript(() => { const w = window as unknown as { made: { paused: boolean }[] }; w.made = []; window.Audio = class { paused = true; playbackRate = 1; duration = 0; currentTime = 0; constructor() { w.made.push(this); } play() { this.paused = false; return new Promise(() => undefined); } pause() { this.paused = true; } } as unknown as typeof Audio; });
+  await start(page, '/bible?ref=John%203', { version: 'kjv' });
+  await button(page, 'Listen to this chapter').click(); await page.locator('.round[data-label=Listen]').click(); await button(page, 'Listen to this chapter').click();
+  expect(await page.evaluate(() => (window as unknown as { made: { paused: boolean }[] }).made.map((a) => a.paused))).toEqual([true, false]);
+});
