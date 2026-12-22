@@ -5,7 +5,7 @@
 import { cloud } from './cloud';
 
 export type Profile = { by: number; bm: number; name: string };
-export type Group = { id: string; kind: 'partner' | 'circle'; name: string; church: string; owner: string; memberIds: string[]; names: Record<string, string> };
+export type Group = { id: string; kind: 'partner' | 'circle'; name: string; church: string; owner: string; memberIds: string[]; names: Record<string, string>; closing?: boolean };
 export type Message = { id: string; from: string; text: string; at: number; ref?: string; hidden?: boolean; kind?: 'nudge' | 'checkin' };
 export type Sanction = { kind: 'warn' | 'suspend' | 'ban' | 'lifted'; until?: number; reason: string };
 
@@ -66,6 +66,7 @@ export async function watchGroups(uid: string, cb: (g: Group[]) => void, fail: (
 /** Why this person can't join yet, in plain words, or '' if they can. The rules check all of it again. */
 export function joinBlock(g: Group, uid: string) {
   if (g.memberIds.includes(uid)) return '';
+  if (g.closing || !g.memberIds.length) return 'This group has closed.';
   if (g.memberIds.length >= CAP[g.kind]) return g.kind === 'partner' ? 'This partnership already has two people.' : 'This Circle is full. Twelve is the most.';
   return '';
 }
@@ -74,8 +75,35 @@ export async function joinGroup(g: Group, uid: string, me: Profile) {
   const [{ db }, f] = await fs();
   await f.updateDoc(f.doc(db, 'groups', g.id), { memberIds: f.arrayUnion(uid), [`names.${uid}`]: me.name });
 }
+const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
+/** Works through a list a page at a time until none are left. Each removal stands on its own, so stopping half-way loses
+ *  nothing and starting again simply carries on. Returns how many went. */
+export async function clearPages<T>(page: () => Promise<T[]>, remove: (x: T) => Promise<unknown>): Promise<number> {
+  for (let n = 0; ;) { const xs = await page(); if (!xs.length) return n; await Promise.all(xs.map(remove)); n += xs.length; }
+}
+/** What people write in a group, by collection. Whoever closes the group clears these. COST_FLAG: a read and a delete each. */
+const WRITTEN = ['messages'] as const;
+export async function clearWritten(gid: string) {
+  const [{ db }, f] = await fs();
+  for (const c of WRITTEN) await clearPages(async () => (await f.getDocs(f.query(f.collection(db, 'groups', gid, c), f.limit(50)))).docs, (d) => f.deleteDoc(d.ref));
+}
+/** The last person out: shut the door, clear what was written, then delete the group and leave the marker that stops its
+ *  id being used again. False if the rules refuse, because someone joined just now or because they aren't deployed yet. */
+async function closeGroup(gid: string): Promise<boolean> {
+  const [{ db }, f] = await fs();
+  const ref = f.doc(db, 'groups', gid);
+  try { await f.updateDoc(ref, { closing: true }); } catch (e) { if (denied(e)) return false; throw e; }
+  // Refused while a report is being looked at: the messages wait for staff, unreadable to everyone else (SAFE-002).
+  try { await clearWritten(gid); } catch (e) { if (!denied(e)) throw e; }
+  const b = f.writeBatch(db);
+  b.delete(ref); b.set(f.doc(db, 'groupGone', gid), {});
+  await b.commit();
+  return true;
+}
 export async function leaveGroup(gid: string, uid: string) {
   const [{ db }, f] = await fs();
+  const g = await getGroup(gid);
+  if (g?.memberIds.length === 1 && g.memberIds[0] === uid && await closeGroup(gid)) return;
   await f.updateDoc(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
 }
 
@@ -163,7 +191,11 @@ export async function deleteChat(uid: string) {
   const [{ db }, f] = await fs();
   for (const d of (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
   for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs) {
-    if (d.data().owner === uid && d.data().memberIds.length === 1) await f.deleteDoc(d.ref); else await leaveGroup(d.id, uid);
+    const { owner, memberIds } = d.data();
+    if (memberIds.length === 1 && await closeGroup(d.id)) continue;
+    // Refused: either the rules for closing aren't live yet, where the old delete still works, or someone just joined.
+    const gone = owner === uid && memberIds.length === 1 && await f.deleteDoc(d.ref).then(() => true, (e) => { if (denied(e)) return false; throw e; });
+    if (!gone) await leaveGroup(d.id, uid);
   }
   const b = f.writeBatch(db); // an empty marker stops the profile being re-made with a new birth date
   b.delete(f.doc(db, 'profiles', uid));

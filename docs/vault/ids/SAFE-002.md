@@ -10,6 +10,6 @@ tags: [spec, safe, partial]
 
 Human moderation queue with priority levels and target response times; urgent queue for child safety and violence.
 
-**Status:** partial · Urgent and normal queues with response targets for chat reports. No alerting to staff yet.
+**Status:** partial · Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If a group closes while a report is open, its messages are kept for staff and cleared when the case closes. Works live once the Firestore rules are deployed.
 
 Section: [[3.9 Moderation and safety (SAFE)]] · Milestone: [[Cross-cutting]]

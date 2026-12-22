@@ -133,3 +133,10 @@ Newest first. Each one names the spec IDs it changes.
 - Verse by verse: each verse has one page with every version by full name, the verses around it, cross references with their words written out, the same event elsewhere, the original words and its themes. The layout idea is Bible Hub's. The texts and data are ours, from the open sources named on the page.
 - Chapter by chapter, confirmed by the user on 23 Dec 2026 ("Yes, version tabs"): on a phone, the whole chapter in one version, with the compared versions one tap away at the same place, instead of [[BIB-022]]'s two columns. Screens of 1024px and wider still show the chapters next to each other, lined up by verse ([[BIB-023]]).
 - The app never says "side by side" for comparing versions.
+
+## 23 Dec 2026: A closed group stays closed ([[STU-100]], [[LEG-005]], [[SAFE-002]])
+- The user: "yes, fix it now". Before this, deleting a group left other people's messages behind, and anyone who kept its id could make it again and read them.
+- When the last person leaves, the group closes for good. Its messages are deleted, whoever wrote them, and an empty marker with no personal data stops the id being used again. The app says so before they confirm. It doesn't matter whether they started the group.
+- Deleting messages for privacy and keeping them as evidence conflict while a report is open. Choice made while building, open to the user's change: the messages wait, readable only by staff, and go when staff close the case. The report always keeps its own copy of the reported message. LEGAL_REVIEW.
+- Nobody can join a group with no one left in it.
+- NOT LIVE: publish the app first, then deploy the rules once people have the new version. An older copy of the app can't delete a group under the new rules, so account deletion would fail there until it updates.
