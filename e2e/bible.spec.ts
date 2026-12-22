@@ -8,7 +8,9 @@ const serious = async (page: Page) => (await new AxeBuilder({ page }).withTags([
   .violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')} ${v.nodes[0].failureSummary}`);
 const fits = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${what} scrolls sideways`).toBeLessThanOrEqual(0);
 const inside = async (page: Page, what: string) => expect(await page.evaluate(() => { const s = document.querySelector('.sheet-body'); return s ? s.scrollWidth - s.clientWidth : 0; }), `${what} scrolls sideways`).toBeLessThanOrEqual(0);
-const settle = (page: Page) => page.waitForTimeout(650); // sheets slide in; axe must see the finished colours
+// Sheets slide in and buttons fade from the dark default to the chosen theme. axe must see the finished colours, however slow
+// the machine, so this waits for every animation that ends to end.
+const settle = async (page: Page) => { await page.waitForTimeout(650); await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity), undefined, { timeout: 10_000 }); };
 const start = async (page: Page, url: string, store: Record<string, unknown> = {}) => {
   await page.addInitScript((s) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.setItem('verse:onboarded', 'true'); for (const [k, v] of Object.entries(s)) localStorage.setItem(`verse:${k}`, JSON.stringify(v)); }, store);
   await page.goto(url); await expect(page.locator('.v').first()).toBeVisible({ timeout: 40_000 });

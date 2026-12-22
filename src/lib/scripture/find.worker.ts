@@ -4,6 +4,7 @@
 import type { FeatureExtractionPipeline } from '@huggingface/transformers';
 import { readDownloaded } from '../offlineBible';
 import type { VersionId } from '../bible';
+import { ENGINE, ENGINE_FILE, trusted } from './engine';
 import { Fuzzy, type Doc } from './fuzzy';
 import { rankStories, unpackWords, type Index } from './story';
 
@@ -29,15 +30,11 @@ type Extractor = (task: 'feature-extraction', name: string, o: object) => Promis
 // here too and matching by meaning works with no signal. From jsDelivr, not our own hosting, because it is 21 MB unpacked
 // there and 4 MB packed here, and our free hosting allows 360 MB a day. LEGAL_REVIEW: Hugging Face and jsDelivr see the
 // phone's address when it downloads, and nothing that was typed.
-const keep = async (url: string, type: string) => {
-  const c = await caches.open('verse-model-v1'); let r = await c.match(url);
-  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('engine'); await c.put(url, r.clone()).catch(() => undefined); }
-  return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type }));
-};
+const keep = async (url: string, kind: keyof typeof ENGINE, type: string) => URL.createObjectURL(new Blob([await trusted(url, ENGINE[kind], await caches.open('verse-model-v1'))], { type }));
 const extractor: Extractor = async (...a) => {
   const { env, pipeline } = await import('@huggingface/transformers');
-  const from = `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${env.version}/dist/ort-wasm-simd-threaded.jsep`, wasm = env.backends.onnx.wasm;
-  if (wasm) { const [mjs, bin] = await Promise.all([keep(`${from}.mjs`, 'text/javascript'), keep(`${from}.wasm`, 'application/wasm')]); wasm.wasmPaths = { mjs, wasm: bin }; }
+  const from = `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${env.version}/dist/${ENGINE_FILE}`, wasm = env.backends.onnx.wasm;
+  if (wasm) { const [mjs, bin] = await Promise.all([keep(`${from}.mjs`, 'mjs', 'text/javascript'), keep(`${from}.wasm`, 'wasm', 'application/wasm')]); wasm.wasmPaths = { mjs, wasm: bin }; }
   return (pipeline as unknown as Extractor)(...a);
 };
 let model: Promise<FeatureExtractionPipeline> | null = null;

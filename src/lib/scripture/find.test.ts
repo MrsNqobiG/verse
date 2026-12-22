@@ -6,6 +6,7 @@ import { matchNames, readRefs, subject, themesFrom, themesOf } from './themes';
 import { rankStories, unpackWords, type Index } from './story';
 import { existsSync, readFileSync } from 'node:fs';
 import { eventsIn, EVENTS, findEvents, passageLabel, within } from './parallels';
+import { ENGINE, ENGINE_FILE, sha256, trusted } from './engine';
 import { cellFor, chaptersBeside, leftOut } from './align';
 import { cardAlt, cardCredit, fit, verseLink, wrap } from './card';
 import { refLabel } from '../bible';
@@ -122,5 +123,20 @@ describe('stories by their words (BIB-034)', () => {
     expect(rankStories(ix, 'Zacchaeus', null)[0]).toMatchObject({ code: 'LUK', chapter: 19 });
     // Someone climbs in 1 Samuel 14 too, so words alone only bring it into the list; meaning puts it first (e2e/bible.spec.ts).
     expect(rankStories(ix, 'the guy who climbed a tree to see Jesus', null).map((f) => `${f.code} ${f.chapter}`)).toContain('LUK 19');
+  });
+});
+
+describe('the story search engine is the one we expect (BIB-034)', () => {
+  const store = (init: Record<string, string> = {}) => { const m = new Map(Object.entries(init)); return { m, match: async (u: string) => (m.has(u) ? new Response(m.get(u)) : undefined), put: async (u: string, r: Response) => void m.set(u, await r.text()), delete: async (u: string) => m.delete(u) } as unknown as Pick<Cache, 'match' | 'put' | 'delete'> & { m: Map<string, string> }; };
+  const sum = (t: string) => sha256(new TextEncoder().encode(t));
+  it('matches the installed package', async () => {
+    for (const k of ['mjs', 'wasm'] as const) expect(await sha256(readFileSync(`node_modules/@huggingface/transformers/dist/${ENGINE_FILE}.${k}`))).toBe(ENGINE[k]);
+  });
+  it('refuses a changed download and keeps nothing of it', async () => {
+    const c = store(); await expect(trusted('u', await sum('good'), c, async () => new Response('bad'))).rejects.toThrow(); expect(c.m.size).toBe(0);
+  });
+  it('replaces a kept copy that has been changed, and needs no network for a good one', async () => {
+    const c = store({ u: 'bad' }); const b = await trusted('u', await sum('good'), c, async () => new Response('good')); expect(new TextDecoder().decode(b)).toBe('good');
+    await expect(trusted('u', await sum('good'), c, async () => { throw new Error('offline'); })).resolves.toBeInstanceOf(ArrayBuffer);
   });
 });
