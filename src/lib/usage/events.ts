@@ -7,7 +7,7 @@ import { GAME_IDS } from './games';
 export const SCREENS = ['welcome', 'today', 'bible', 'study', 'study/plans', 'study/planner', 'study/focus', 'content', 'connect', 'connect/play', 'connect/arena', 'connect/partners', 'connect/drop',
   'connect/room', 'connect/more', 'connect/churches', 'connect/network', 'connect/needs', 'you', 'notifications', 'search', 'other'] as const;
 export type Kind =
-  | 'visit' // the app was opened, at most once a day: "new" or "back"
+  | 'visit' // the app was opened, at most once a day: "new" (the first visit this phone shared) or "back"
   | 'view' // a screen was opened
   | 'game' // a game was finished
   | 'load' // how long the app took to open, in milliseconds

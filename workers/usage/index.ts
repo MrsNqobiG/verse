@@ -18,6 +18,22 @@ export const points = (b: Batch, at: Place): Point[] => b.e.map(([kind, what, n]
   blobs: [kind, what, at.country ?? 'XX', at.region ?? '', at.city ?? '', b.d, b.i ? 'installed' : 'browser'], doubles: [n ?? 1], indexes: [at.country ?? 'XX'],
 }));
 
+/** The body as text, or null as soon as it runs past the limit. The length a sender claims is never trusted. */
+async function readUpTo(req: Request, max: number): Promise<string | null> {
+  const reader = req.body?.getReader(); if (!reader) return '';
+  const parts: Uint8Array[] = []; let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel(); return null; }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size); let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.byteLength; }
+  return new TextDecoder().decode(all);
+}
+
 /** Only a super admin sees the numbers. Firestore checks the sign-in and its own rules decide, so there is no second list of staff here. */
 async function isSuper(auth: string | null, env: Env, f: typeof fetch): Promise<boolean> {
   const token = auth?.match(/^Bearer ([\w-]+\.([\w-]+)\.[\w-]+)$/);
@@ -70,8 +86,9 @@ export async function handle(req: Request & { cf?: Place }, env: Env, f: typeof 
   const headers = cors(origin), say = (body: unknown, status: number) => Response.json(body, { status, headers: { ...headers, 'cache-control': 'no-store' } });
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (req.method === 'POST' && path === '/e') {
-    if (Number(req.headers.get('content-length') ?? 0) > MAX_BYTES) return new Response(null, { status: 413, headers });
-    const text = await req.text(), b = text.length <= MAX_BYTES ? parseBatch(text) : null;
+    const text = await readUpTo(req, MAX_BYTES);
+    if (text === null) return new Response(null, { status: 413, headers });
+    const b = parseBatch(text);
     if (!b) return new Response(null, { status: 400, headers });
     for (const p of points(b, req.cf ?? {})) env.USAGE.writeDataPoint(p);
     return new Response(null, { status: 204, headers });

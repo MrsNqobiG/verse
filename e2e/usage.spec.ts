@@ -29,10 +29,12 @@ test('a yes sends counts with no id, no address and nothing typed', async ({ pag
   await ask(page).getByRole('button', { name: 'Yes, share' }).click({ timeout: 20_000 });
   await page.getByRole('link', { name: 'Bible' }).first().click();
   await expect(page).toHaveURL(/bible/);
+  await expect(page.locator('main').first()).toBeVisible();
+  await page.waitForTimeout(500); // let the screen settle, so its view is in the batch
   await leave();
   await expect.poll(() => sent.length).toBeGreaterThan(0);
   const body = JSON.parse(sent[0]);
   expect(Object.keys(body).sort()).toEqual(['d', 'e', 'i']);
-  expect(body.e).toContainEqual(['view', 'bible']);
+  expect(body.e).toContainEqual(['visit', 'new']); expect(body.e).toContainEqual(['view', 'today']); expect(body.e).toContainEqual(['view', 'bible']);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('verse:consent-log')!).map((x: { what: string; yes: boolean }) => [x.what, x.yes]))).toEqual([['usage', true], ['crashReports', true]]);
 });

@@ -64,7 +64,12 @@ describe('usage Worker', () => {
   it('refuses other sites, other events and big bodies', async () => {
     const post = (body: string, h = {}) => handle(ask('/e', { method: 'POST', body, headers: h }), env(), none).then((r) => r.status);
     expect(await post(batch([['view', 'today']]), { origin: 'https://evil.example' })).toBe(403);
-    expect(await post(batch([['prayer', 'help']]))).toBe(400); expect(await post('x'.repeat(5000))).toBeGreaterThanOrEqual(400);
+    expect(await post(batch([['prayer', 'help']]))).toBe(400); expect(await post('x'.repeat(5000))).toBe(413); expect(await post('')).toBe(400);
+    // A body with no stated length is dropped as soon as it passes the limit, not read to the end.
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({ pull(c) { pulled++; c.enqueue(new Uint8Array(1024)); } });
+    expect((await handle(ask('/e', { method: 'POST', body: endless, duplex: 'half' } as RequestInit), env(), none)).status).toBe(413);
+    expect(pulled).toBeLessThan(10);
     expect(wrote).toEqual([]);
   });
   it('shows the numbers to a super admin only, and lets Firestore decide who that is', async () => {

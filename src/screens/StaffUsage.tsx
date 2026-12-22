@@ -58,7 +58,7 @@ export default function StaffUsage() {
       <Head icon={Activity} title={`${num(visits)} daily visits counted`} />
       <div className="us-days" role="img" aria-label={`Visits by day: ${s.days.map((d) => `${d.day} ${num(d.visits)}`).join(', ')}`}>{s.days.map((d) => <i key={d.day} title={`${d.day}: ${num(d.visits)}`} style={{ height: `${(d.visits / peak) * 100}%` }} />)}</div>
       <Head icon={Globe} title="Countries" info="Tap a country to see its cities and what people use there. Tap it again for the whole world." />
-      <Bars empty="No visits counted yet." picked={cc} onPick={(id) => setCc(id === cc ? '' : id)} rows={s.countries.map((c) => ({ id: c.cc, label: land(c.cc), n: c.visits, note: `${num((c.fresh / c.visits) * 100)}% first visits` }))} />
+      <Bars empty="No visits counted yet." picked={cc} onPick={(id) => setCc(id === cc ? '' : id)} rows={s.countries.map((c) => ({ id: c.cc, label: land(c.cc), n: c.visits, note: `${num((c.fresh / c.visits) * 100)}% new to us` }))} />
       <h3 className="us-h">Cities{cc && ` in ${land(cc)}`}{speed ? ` · opens in ${(speed / 1000).toFixed(1)} s on average` : ''}</h3>
       <Bars empty="No cities yet." rows={s.cities.filter((c) => !cc || c.cc === cc).map((c) => ({ id: `${c.cc}|${c.city}`, label: c.city || 'Smaller places', note: cc ? undefined : land(c.cc), n: c.visits }))} />
       <h3 className="us-h">Most used screens{cc && ` in ${land(cc)}`}</h3><Bars empty="Nothing yet." rows={use.view} />
