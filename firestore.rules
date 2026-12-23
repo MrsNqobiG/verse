@@ -632,7 +632,9 @@ service cloud.firestore {
     function dayPath() { return /databases/$(database)/documents/arena/$(me())/days/$(string(dayNo())); }
     function dayWas(k) { return exists(dayPath()) ? get(dayPath()).data[k] : 0; }
     function dayIs(k) { return getAfter(dayPath()).data[k]; }
-    function counted(k) { return dayIs(k) == dayWas(k) + 1; }
+    // The day also names what its last step was for (lm: the duel entered, lc: the result counted), so one step can't
+    // pay for two duels, or for one game this week and another all-time.
+    function counted(k, what) { return dayIs(k) == dayWas(k) + 1 && dayIs('l' + k) == what; }
     function handle(h) { return h == {'a': arena().a, 'b': arena().b, 'n': arena().n, 'cc': arena().cc}; }
 
     // A duel shows a name and never a country: old duels can't all be rewritten if someone hides theirs later (DISC-001).
@@ -642,10 +644,12 @@ service cloud.firestore {
     match /arena/{uid} {
       function card() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['pid', 'a', 'b', 'n', 'cc', 'board', 'study', 'at'])
+        return d.keys().hasOnly(['pid', 'a', 'b', 'n', 'cc', 'board', 'study', 'at', 'tidy', 'owed'])
           && d.pid is string && d.pid.matches('^[a-z0-9]{20}$')
           && d.a is int && d.a >= 0 && d.a < 20 && d.b is int && d.b >= 0 && d.b < 20
-          && d.n is int && d.n >= 10 && d.n <= 99 && cc(d.cc) && d.board is bool && d.study is bool;
+          && d.n is int && d.n >= 10 && d.n <= 99 && cc(d.cc) && d.board is bool && d.study is bool
+          // tidy: rows still to be taken down or relabelled. owed: duels whose points aren't collected yet.
+          && d.get('tidy', false) is bool && d.get('owed', []) is list && d.get('owed', []).size() <= 500;
       }
       allow get: if signedIn() && me() == uid;
       allow create: if me() == uid && connects() && card() && request.resource.data.at == request.time
@@ -658,31 +662,33 @@ service cloud.firestore {
         function d() { return request.resource.data; }
         allow get: if signedIn() && me() == uid;
         allow create, update: if signedIn() && me() == uid && day == string(dayNo())
-          && d().keys().hasOnly(['c', 'm', 's']) && d().keys().hasAll(['c', 'm', 's'])
+          && d().keys().hasOnly(['c', 'm', 's', 'lc', 'lm']) && d().keys().hasAll(['c', 'm', 's'])
+          && d().get('lc', '') is string && d().get('lc', '').size() <= 40 && d().get('lm', '') is string && d().get('lm', '').size() <= 40
           && d().c is int && d().c >= dayWas('c') && d().c <= dayWas('c') + 1 && d().c <= 10
           && d().m is int && d().m >= dayWas('m') && d().m <= dayWas('m') + 1 && d().m <= 30
           && d().s is int && d().s >= dayWas('s') && d().s <= dayWas('s') + 60 && d().s <= 240;
-        // Today's stays, so deleting and rejoining can't reset the limits. It holds three numbers and nothing else.
+        // Today's stays, so deleting and rejoining can't reset the limits. It holds three numbers and two ids.
         allow delete: if signedIn() && me() == uid && day != string(dayNo());
       }
-      match /weeks/{w} { // "I studied this week", so a country's head count goes up once per person
-        allow get: if signedIn() && me() == uid;
-        allow create: if signedIn() && me() == uid && w == week() && request.resource.data.keys().size() == 0;
+      function home() { return arena().cc; }
+      match /weeks/{w} { // 'w2971-ZA': "I studied for ZA this week", so a country's head count goes up once per person
+        allow read: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == uid && home() != '' && w == week() + '-' + home() && request.resource.data.keys().size() == 0;
         // This week's stays, or deleting it would count the same person twice and fake the three-person minimum.
-        allow delete: if signedIn() && me() == uid && w != week();
+        allow delete: if signedIn() && me() == uid && !w.matches('^' + week() + '-.*');
       }
-      match /counted/{s} { // "I'm in my country's player count for this season". Stays while the season can still be written.
-        allow get: if signedIn() && me() == uid;
-        allow create: if signedIn() && me() == uid && s in ['all', week()] && request.resource.data.keys().size() == 0;
-        allow delete: if signedIn() && me() == uid && !(s in ['all', week()]);
+      match /counted/{s} { // 'all-ZA': "I'm in ZA's player count for this season". Stays while the season can still be written.
+        allow read: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == uid && home() != '' && s in ['all-' + home(), week() + '-' + home()] && request.resource.data.keys().size() == 0;
+        allow delete: if signedIn() && me() == uid && !s.matches('^(all|' + week() + ')-.*');
       }
     }
-    // Taken player ids. Never readable: it would only say that an id exists.
+    // Taken player ids. Never readable: it would only say that an id exists. Never released either: old duels still name
+    // the id, so whoever took it next would inherit a stranger's duels and answers. It holds nothing and leads to nobody.
     match /arenaIds/{pid} {
       allow create: if signedIn() && request.resource.data.keys().size() == 0
         && !exists(/databases/$(database)/documents/arena/$(me()))
         && getAfter(/databases/$(database)/documents/arena/$(me())).data.pid == pid;
-      allow delete: if signedIn() && arena().pid == pid && !existsAfter(/databases/$(database)/documents/arena/$(me()));
     }
 
     match /duels/{id} {
@@ -691,14 +697,14 @@ service cloud.firestore {
       function pid() { return arena().pid; }
       function changed(keys) { return n().diff(o()).affectedKeys().hasOnly(keys); }
       allow read: if signedIn();
-      allow create: if connects() && counted('m')
+      allow create: if connects() && counted('m', id)
         && n().keys().hasOnly(['game', 'v', 'seed', 'p', 'h', 'done', 'open', 'at'])
         && n().game in duelGames() && n().v is int && n().seed is int && n().seed >= 0 && n().seed < 4294967296
         && n().p == [pid()] && n().h.size() == 1 && named(n().h[0])
         && n().done == [] && n().open == true && n().at == request.time;
       allow update: if joins() || submits();
       function joins() {
-        return connects() && counted('m') && o().open == true && changed(['p', 'h', 'open', 'joined'])
+        return connects() && counted('m', id) && o().open == true && changed(['p', 'h', 'open', 'joined'])
           && !(pid() in o().p) && n().p == o().p.concat([pid()])
           && n().h.size() == 2 && n().h[0] == o().h[0] && named(n().h[1])
           && n().open == false && n().joined == request.time && request.time < o().at + duration.value(1, 'd');
@@ -730,7 +736,7 @@ service cloud.firestore {
             : (who in duel().done && request.time >= duel().joined + duration.value(1, 'd') ? 5 : 0);
         }
         allow get: if signedIn() && arena().pid == who;
-        allow create: if signedIn() && free(me()) && arena().pid == who && duel().open == false && who in duel().done && counted('c')
+        allow create: if signedIn() && free(me()) && arena().pid == who && duel().open == false && who in duel().done && counted('c', id)
           && request.resource.data.keys().hasOnly(['pts', 'at']) && request.resource.data.at == request.time
           && request.resource.data.pts == due() && due() > 0;
       }
@@ -742,7 +748,7 @@ service cloud.firestore {
       function row() { return getAfter(/databases/$(database)/documents/seasons/$(s)/rows/$(arena().pid)).data; }
       function award() { return row().src == '' ? 1 : getAfter(/databases/$(database)/documents/duels/$(row().src)/claims/$(arena().pid)).data.pts; }
       function fresh() {
-        return row().at == request.time && counted('c') && (row().src == '' ? row().g in soloGames()
+        return row().at == request.time && counted('c', row().src == '' ? 'solo-' + row().g : row().src) && (row().src == '' ? row().g in soloGames()
           : (getAfter(/databases/$(database)/documents/duels/$(row().src)/claims/$(arena().pid)).data.at == request.time
             && get(/databases/$(database)/documents/duels/$(row().src)).data.game == row().g));
       }
@@ -764,7 +770,7 @@ service cloud.firestore {
       match /lands/{land} {
         function l() { return request.resource.data; }
         // Not the row: that can be deleted by leaving the board, and coming back would count twice.
-        function mark() { return /databases/$(database)/documents/arena/$(me())/counted/$(s); }
+        function mark() { return /databases/$(database)/documents/arena/$(me())/counted/$(s + '-' + land); }
         allow read: if signedIn();
         allow create, update: if signedIn() && free(me()) && arena().board && land != '' && arena().cc == land && s in ['all', week()]
           && l().keys().hasOnly(['pts', 'n']) && fresh() && adds(resource == null ? {} : resource.data.pts, l().pts)
@@ -773,14 +779,14 @@ service cloud.firestore {
       // Study minutes by country (STU-105): totals only. Nobody's own minutes are ever public.
       match /study/{land} {
         function t() { return request.resource.data; }
-        function wk() { return /databases/$(database)/documents/arena/$(me())/weeks/$(s); }
-        // Under three people a total could be one person's own minutes, so only that country's players can open it, to add theirs.
-        allow get: if signedIn() && (resource == null || resource.data.n >= 3 || arena().cc == land);
-        allow list: if signedIn() && resource.data.n >= 3;
+        function wk() { return /databases/$(database)/documents/arena/$(me())/weeks/$(s + '-' + land); }
+        // Under three people a total could be one person's own minutes, so nobody can open it, not even to add theirs:
+        // the app adds blind, with increments.
+        allow read: if signedIn() && resource.data.n >= 3;
         allow create, update: if signedIn() && free(me()) && arena().study && land != '' && arena().cc == land && s == week()
           && t().keys().hasOnly(['min', 'n']) && dayIs('s') > dayWas('s')
           && t().min == (resource == null ? 0 : resource.data.min) + dayIs('s') - dayWas('s') && existsAfter(wk())
-          && t().n == (resource == null ? 0 : resource.data.n) + (exists(wk()) && resource != null ? 0 : 1);
+          && t().n == (resource == null ? 0 : resource.data.n) + (exists(wk()) ? 0 : 1);
       }
     }
 

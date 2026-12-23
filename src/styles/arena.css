@@ -72,7 +72,7 @@
 
 /* playing */
 .ar-track { list-style: none; display: flex; gap: 5px; margin: 0; padding: 0; }
-.ar-track li { flex: var(--w); height: 6px; border-radius: 9px; background: rgba(230,232,255,.18); }
+.ar-track li { flex: var(--w); height: 16px; border-radius: 9px; background: rgba(230,232,255,.18); display: grid; place-items: center; color: #0B122C; }
 .ar-track [data-s=now] { background: #E6E8FF; } .ar-track [data-s=yes] { background: #7ED9A5; } .ar-track [data-s=no] { background: #FF9A8F; }
 .ar-q { font-size: calc(26px * var(--type-scale, 1)); outline: none; }
 .gamepg .bq-opt { display: flex; align-items: center; gap: 10px; } .gamepg .bq-opt span { flex: 1; }

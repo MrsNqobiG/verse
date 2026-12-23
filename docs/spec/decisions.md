@@ -12,7 +12,7 @@ Newest first. Each one names the spec IDs it changes.
 - Countries: the user asked for country tournaments and standings. The Nations Cup is one game a week, Monday to Sunday UTC. Standings show totals, or points per player once a country has three players.
 - Study by country: the user asked for "a public view thing that's country-based for the study sessions". STU-105 bars public boards that rank people by minutes, so only country totals are public, from three people up. The rules enforce the three, not only the screen.
 - Discreet mode (DISC-001) takes the country off the player card and off every board row. Duels never store a country at all.
-- Deleting an account leaves a few empty markers ("already counted") and today's limits under an id that belongs to nobody any more. Without them one person could leave, rejoin and be counted twice. LEGAL_REVIEW: LEG-005.
+- Deleting an account leaves a few empty markers ("already counted", each named after a country), today's limits, and the retired random player id. Without the markers one person could leave, rejoin and be counted twice; without the retired id a newcomer could take it and open old duels. LEGAL_REVIEW: LEG-005.
 - Not live until the new Firestore rules and indexes are deployed, which needs the user's yes.
 
 ## 20 Dec 2026: Spell or Sink, and the look

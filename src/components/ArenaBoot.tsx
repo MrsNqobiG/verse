@@ -7,34 +7,46 @@ import { notify } from '../ui/kit';
 import type { MyPlace } from '../screens/connect/common';
 
 /** Listens for finished games and focus sessions and counts them, only for someone who has a player card and has left
- *  the board (or the study total) on. Everyone else sends nothing. Turning on discreet mode takes the flag off (DISC-001). */
+ *  the board (or the study total) on. Everyone else sends nothing. Turning on discreet mode takes the flag off (DISC-001).
+ *  It also finishes any card change whose board rows didn't follow, at each start and whenever the signal comes back.
+ *  COST_FLAG: one read per start for signed-in people. */
 export default function ArenaBoot() {
   const user = useAccount(), uid = user?.uid;
   const [place] = usePersist<MyPlace>('connect-place', { ...NO_PLACE, discreet: false });
+  // Whose card this phone last saw, and whether its country was confirmed hidden. With no signal we can't ask, and
+  // someone who never joined, or is already hidden, shouldn't be worried about it.
+  const [joined, setJoined] = usePersist<{ uid: string; hidden: boolean }>('arena-joined', { uid: '', hidden: false });
+  const known = useRef(joined);
   const queue = useRef(Promise.resolve());
   useEffect(() => {
     if (!uid) return;
-    const then = (f: () => Promise<unknown>) => { queue.current = queue.current.then(f).then(() => {}, () => {}); }; // a lost point is never worth an error message
-    const game = () => {
-      const id = new URLSearchParams(location.search).get('game');
+    // One at a time, and a failure never blocks the next. A lost point is not retried: we can't always tell whether the
+    // first try got through, and counting it twice would be worse. So we say it plainly instead.
+    const then = (f: () => Promise<unknown>, lost: () => string | false) => { queue.current = queue.current.then(f).then(() => {}, () => { const say = known.current.uid === uid && lost(); if (say) notify(say); }); };
+    const know = (is: boolean, hidden: boolean) => { known.current = { uid: is ? uid : '', hidden }; setJoined(known.current); };
+    const load = async () => { const A = await import('../lib/arena/cloud'), c = await A.getCard(uid); know(!!c, !!c && place.discreet && !c.cc && !c.tidy); return { A, c }; };
+    const game = (e: Event) => {
+      if ((e as CustomEvent<{ computer?: boolean } | null>).detail?.computer) return; // practice never counts
+      const id = new URLSearchParams(location.search).get('game'); // the shelf's id, which is the board's
       if (id) then(async () => {
-        const A = await import('../lib/arena/cloud'), c = await A.getCard(uid);
+        const { A, c } = await load();
         if (c && await A.postSolo(uid, c, id)) notify(c.cc ? `+1 point for you and ${countryName(c.cc)}.` : '+1 point on the leaderboard.');
-      });
+      }, () => "We couldn't confirm your leaderboard point for that game. Check your signal before the next one.");
     };
     const study = (e: Event) => {
       const min = Number((e as CustomEvent<{ minutes?: number }>).detail?.minutes);
-      if (min > 0) then(async () => { const A = await import('../lib/arena/cloud'), c = await A.getCard(uid); if (c) await A.postStudy(uid, c, min); });
+      if (min > 0) then(async () => { const { A, c } = await load(); if (c) await A.postStudy(uid, c, min); }, () => "We couldn't confirm those minutes for your country. Your own record is safe on this phone.");
     };
-    window.addEventListener('verse-game-done', game); window.addEventListener('verse-study-done', study);
-    return () => { window.removeEventListener('verse-game-done', game); window.removeEventListener('verse-study-done', study); };
-  }, [uid]);
-  useEffect(() => {
-    if (!uid || !place.discreet) return;
-    let live = true;
-    (async () => { const A = await import('../lib/arena/cloud'), c = await A.getCard(uid); if (live && c?.cc) await A.saveCard(uid, c, { cc: '' }); })()
-      .catch(() => notify("Your country is still showing in the Arena. We'll hide it when you're back online."));
-    return () => { live = false; };
+    const mend = () => then(async () => {
+      const { A, c } = await load();
+      if (!c) return;
+      if (place.discreet && c.cc) await A.saveCard(uid, c, { cc: '' });
+      else if (c.tidy) await A.tidyRows(uid, c);
+      know(true, place.discreet);
+    }, () => place.discreet && !known.current.hidden && "Your country may still be showing in the Arena. We'll hide it when you're back online.");
+    mend();
+    window.addEventListener('verse-game-done', game); window.addEventListener('verse-study-done', study); window.addEventListener('online', mend);
+    return () => { window.removeEventListener('verse-game-done', game); window.removeEventListener('verse-study-done', study); window.removeEventListener('online', mend); };
   }, [uid, place.discreet]);
   return null;
 }

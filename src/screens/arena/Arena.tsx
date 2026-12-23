@@ -6,7 +6,7 @@ import { Head, Seg, Sheet, TitleBar, notify, tap } from '../../ui/kit';
 import { newSeed } from '../../lib/games/lots';
 import { usePersist } from '../../lib/store';
 import { BOTS, DUELS, duelTitle, isDuel, type BotId, type DuelId } from '../../lib/arena/duel';
-import { findDuel, myDay, myDuels, myRow, settle, standing, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
+import { findDuel, forget, getCard, myDay, myDuels, myRow, settle, standing, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
 import { flag, handleName, initials } from '../../lib/arena/names';
 import { DUELS_A_DAY, cupGame, division } from '../../lib/arena/season';
 import { OFFLINE } from '../connect/common';
@@ -91,11 +91,13 @@ function Mine({ uid, card, onOpen }: { uid: string; card: Card; onOpen: (d: Duel
     if (busy.current) return;
     busy.current = true; setFailed(false);
     try {
-      const ds = await myDuels(card); setList(ds);
+      const fresh = (await getCard(uid)) ?? card, ds = await myDuels(fresh); setList(ds);
       const got: Record<string, Result> = {};
       for (const d of ds) if (results[d.id]) got[d.id] = results[d.id]; // only the ones still listed are kept
       for (const d of ds) if ((!got[d.id] || got[d.id].counted === 'full') && ['over', 'forfeit'].includes(standing(d, card.pid))) { const r = await settle(uid, card, d).catch(() => null); if (r) got[d.id] = r; }
       setResults(got);
+      const dead = ds.filter((d) => fresh.owed?.includes(d.id) && ['missed', 'expired'].includes(standing(d, card.pid))).map((d) => d.id);
+      if (dead.length) await forget(uid, dead);
     } catch { setFailed(true); } finally { busy.current = false; }
   };
   useEffect(() => { load(); }, [card.pid]);

@@ -74,10 +74,10 @@ export function Nations({ card, onPlay }: { card: Card; onPlay: () => void }) {
   const [board, setBoard] = useState(keyOf(cup));
   const [by, setBy] = useState<'total' | 'each'>('total');
   const season = when === 'all' ? 'all' : weekId(wk);
-  const lands = useLoad<Land[]>(() => topLands(season, board), [season, board]);
+  const lands = useLoad<Land[]>(() => topLands(season, board, by === 'each' ? 250 : 50), [season, board, by]); // per player, the leader may be far down the totals, so every country is needed
   const champ = useLoad<Land[]>(() => topLands(weekId(wk - 1), cupGame(wk - 1), 1), []);
   const study = useLoad<StudyLand[]>(() => studyLands(weekId(wk)), []);
-  const ranked = useMemo(() => rankLands(lands.v ?? [], board, by), [lands.v, by]);
+  const ranked = useMemo(() => rankLands(lands.v ?? [], board, by).slice(0, 50), [lands.v, by]);
   const books = useMemo(() => studyBoard(study.v ?? []), [study.v]);
   return <>
     <section className="ar-cup" aria-labelledby="cup">

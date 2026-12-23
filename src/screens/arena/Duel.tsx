@@ -7,7 +7,7 @@ import { play } from '../../lib/sound';
 import { usePersist } from '../../lib/store';
 import { recordGame } from '../../lib/games/records';
 import { BANK, BOTS, DUELS, ROUNDS, WORTH, botAnswers, duelRound, duelTitle, keyOf, right, scoreOf, type BotId, type DuelId } from '../../lib/arena/duel';
-import { getSheet, sendSheet, settle, standing, watchDuel, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
+import { DAY, getSheet, sendSheet, settle, standing, watchDuel, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
 import { handleName } from '../../lib/arena/names';
 import { notify, tap } from '../../ui/kit';
 import { OFFLINE } from '../connect/common';
@@ -30,7 +30,7 @@ export default function Duel({ match, onExit, onAgain }: { match: Match; onExit:
   const answer = (i: number) => {
     if (mine.length > at) return;
     const a = mine + i, ok = qs[at].options[i] === qs[at].answer;
-    setMine(a); if (online) setRuns({ [online.duel.id]: a });
+    setMine(a); if (online) setRuns((all) => Object.fromEntries([...Object.entries(all).filter(([id]) => id !== online.duel.id), [online.duel.id, a]].slice(-40)));
     tap(ok ? [8, 30, 8] : 20); play(ok ? 'success' : 'tap');
     say(ok ? `Right. ${WORTH[at]} ${WORTH[at] === 1 ? 'point' : 'points'}.` : `Not this one. It was ${qs[at].answer}.`);
     requestAnimationFrame(() => next.current?.focus({ preventScroll: true }));
@@ -44,7 +44,9 @@ export default function Duel({ match, onExit, onAgain }: { match: Match; onExit:
   const q = qs[at], picked = mine.length > at ? +mine[at] : null;
   return <GameFrame title={title} gam="GAM-001" onExit={onExit} help={<><p>Ten questions. The first four are worth one point each, the next three two, and the last three three.</p><p>Your rival gets exactly the same ten. There's no clock, so take your time.</p></>}>
     {region}
-    <ol className="ar-track" aria-label={`Question ${at + 1} of ${ROUNDS}`}>{right(qs, mine).map((ok, i) => <li key={i} data-s={i < mine.length ? (ok ? 'yes' : 'no') : i === at ? 'now' : ''} style={{ ['--w' as string]: WORTH[i] }} />)}</ol>
+    <ol className="ar-track" aria-label={`Question ${at + 1} of ${ROUNDS}`}>{right(qs, mine).map((ok, i) => <li key={i} data-s={i < mine.length ? (ok ? 'yes' : 'no') : i === at ? 'now' : ''} style={{ ['--w' as string]: WORTH[i] }}>
+      {i < mine.length && (ok ? <Check size={12} strokeWidth={3.5} aria-hidden="true" /> : <X size={12} strokeWidth={3.5} aria-hidden="true" />)}
+      <span className="sr-only">Question {i + 1}: {i < mine.length ? (ok ? 'right' : 'wrong') : i === at ? 'this one' : 'to come'}</span></li>)}</ol>
     <section className="quiz-q" key={at}>
       <p className="kicker">Question {at + 1} · {WORTH[at]} {WORTH[at] === 1 ? 'point' : 'points'}</p>
       <h2 className="quiz-title ar-q" ref={head} tabIndex={-1}>{q.q}</h2>
@@ -77,7 +79,7 @@ function BotEnd({ game, seed, bot, answers, onExit, onAgain }: { game: DuelId; s
   const theirs = useMemo(() => botAnswers(qs, bot, seed), [qs, bot, seed]);
   const m = scoreOf(qs, answers), t = scoreOf(qs, theirs), kind = m > t ? 'win' : m === t ? 'draw' : 'loss';
   const done = useRef(false);
-  useEffect(() => { if (done.current) return; done.current = true; recordGame(`duel-${game}`, []); play(kind === 'loss' ? 'tap' : 'achievement'); }, []);
+  useEffect(() => { if (done.current) return; done.current = true; recordGame(`duel-${game}`, [], [], undefined, true); play(kind === 'loss' ? 'tap' : 'achievement'); }, []);
   return <section className="ar-end" aria-live="polite">
     <p className="kicker">Against the computer</p><h2 className="ar-big">{HEAD[kind]}</h2>
     <Stars rows={[{ name: 'You', score: m, lit: right(qs, answers), me: true }, { name: `${b.name} (computer)`, score: t, lit: right(qs, theirs) }]} />
@@ -103,9 +105,16 @@ function OnlineEnd({ m, answers, onExit, onAgain }: { m: { duel: DuelDoc; uid: s
     watchDuel(d.id, setD, () => {}).then((f) => { if (gone) f(); else off = f; }).catch(() => {});
     return () => { gone = true; off?.(); };
   }, [sent]);
-  const over = sent === 'yes' && d.done.length === 2;
+  // The day can run out while this screen is open. The server checks it too, so a fast phone clock only means trying again.
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (sent !== 'yes' || !d.joined || d.done.length === 2) return;
+    const t = window.setTimeout(() => setNow(Date.now()), Math.max(0, d.joined + DAY - Date.now()) + 1000);
+    return () => window.clearTimeout(t);
+  }, [sent, d.joined, d.done.length]);
+  const st = standing(d, m.card.pid, now), over = sent === 'yes' && (st === 'over' || st === 'forfeit');
   const asking = useRef(false);
-  const collect = () => { if (asking.current) return; asking.current = true; setStuck(false); settle(m.uid, m.card, d).then(async (r) => { setRes(r); play(r?.kind === 'loss' ? 'tap' : 'achievement'); setRivalSheet((await getSheet(d.id, d.p.find((p) => p !== m.card.pid)!))?.a ?? null); }).catch(() => setStuck(true)).finally(() => { asking.current = false; }); };
+  const collect = () => { if (asking.current) return; asking.current = true; setStuck(false); settle(m.uid, m.card, d).then(async (r) => { if (!r) { setStuck(true); return; } setRes(r); play(r.kind === 'loss' ? 'tap' : 'achievement'); setRivalSheet((await getSheet(d.id, d.p.find((p) => p !== m.card.pid)!))?.a ?? null); }).catch(() => setStuck(true)).finally(() => { asking.current = false; }); };
   useEffect(() => { if (over) collect(); }, [over]);
   const i = d.p.indexOf(m.card.pid), rival = d.h[1 - i];
   const name = rival ? handleName(rival) : 'Someone out there';
@@ -115,7 +124,7 @@ function OnlineEnd({ m, answers, onExit, onAgain }: { m: { duel: DuelDoc; uid: s
     <Stars rows={[{ name: 'You', score, lit: right(qs, answers), me: true }, { name, score: res?.theirs ?? null, lit: rivalSheet ? right(qs, rivalSheet) : null }]} />
     {sent === 'busy' && <p className="res-note" role="status">Sending your answers…</p>}
     {sent === 'failed' && <><p className="res-note">Your answers haven't gone through yet. They're safe on this phone.</p><button className="btn-ghost block" onClick={send}>Send them again</button></>}
-    {sent === 'yes' && !over && <p className="res-note">{standing(d, m.card.pid) === 'their-turn' ? `${handleName(rival)} has a day to answer. If they don't, the win is yours.` : "First one here. The next person to pick this game gets your ten questions. We'll keep the result for you."}</p>}
+    {sent === 'yes' && !over && <p className="res-note">{st === 'their-turn' ? `${handleName(rival)} has a day to answer. If they don't, the win is yours.` : "First one here. The next person to pick this game gets your ten questions. We'll keep the result for you."}</p>}
     {stuck && <button className="btn-ghost block" onClick={collect}>Try fetching the result again</button>}
     {res && <p className="ar-award">{res.counted === 'full' ? "Ten results a day count, and you've had yours. These points will wait in your duels until tomorrow." : `+${res.pts} ${res.pts === 1 ? 'point' : 'points'}${m.card.board ? '' : ', kept off the leaderboard as you asked'}`}</p>}
     <Acts onExit={onExit} onAgain={onAgain} />
