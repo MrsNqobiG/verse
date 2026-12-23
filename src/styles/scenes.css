@@ -16,21 +16,31 @@ body { background: var(--st-space); }
   background: center / contain no-repeat; mix-blend-mode: screen; opacity: var(--go, .4);
   transform: translate3d(var(--gx, 0), var(--gy, 0), 0) rotate(var(--gr, 0deg)) scale(var(--gs, 1)); transition: transform var(--travel), opacity 1s ease; }
 .cosmos[data-still=true] .cosmos-galaxy { transition: none; }
-.cosmos[data-scene=arrive] { --gy: -2vh; --gs: 1.02; --go: 1; }
-.cosmos[data-scene=today] { --gy: -4.5vh; --gs: .66; --gr: -6deg; --go: .95; }
-.cosmos[data-scene=study] { --gx: 34vw; --gy: -38vh; --gs: .95; --gr: 24deg; --go: .55; }
-.cosmos[data-scene=content] { --gx: -40vw; --gy: -36vh; --gs: 1.05; --gr: -30deg; --go: .5; }
-.cosmos[data-scene=connect] { --gx: 34vw; --gy: -47vh; --gs: 1; --gr: 10deg; --go: .42; }
-.cosmos[data-scene=quiet] { --gx: 42vw; --gy: -46vh; --gs: 1.1; --gr: 40deg; --go: .34; }
-.cosmos[data-scene=bible] { --gy: -50vh; --go: 0; }
+/* Where each galaxy or exploded star hangs. Behind words it steps back (ACC-018). */
+.cosmos[data-sky=galaxy] { --gy: -4.5vh; --gs: .66; --gr: -6deg; --go: .95; }
+.cosmos[data-sky=crab] { --gy: 9vh; --gs: .46; --go: .8; }
+.cosmos[data-sky=cassiopeia] { --gx: 28vw; --gy: -36vh; --gs: .72; --go: .5; }
+.cosmos[data-sky=m81] { --gx: 30vw; --gy: -36vh; --gs: .95; --go: .34; }
+.cosmos[data-sky=ngc1300] { --gx: -24vw; --gy: -39vh; --gr: -8deg; --go: .36; }
+.cosmos[data-sky=m83] { --gx: 36vw; --gy: -40vh; --gs: .95; --go: .36; }
+.cosmos[data-sky=m106] { --gx: 22vw; --gy: -38vh; --gs: .95; --go: .36; }
+.cosmos[data-sky=sombrero] { --gx: 6vw; --gy: -35vh; --gs: .85; --gr: -14deg; --go: .36; }
+.cosmos[data-scene=bible] { --go: 0; }
+/* The real sky: the Milky Way and its stars, with the constellation drawn over them. */
+.cosmos-real, .cosmos-milkyway, .cosmos-figures { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cosmos-milkyway { background: center / cover no-repeat; opacity: var(--mw, .5); }
+.cosmos-figures { opacity: var(--fig, .5); }
+.cosmos-figures path { fill: none; stroke: #F7C48E; stroke-width: 2.4; stroke-linecap: round; opacity: .3; }
+.cosmos-figures circle { fill: #FFF4E4; }
+.cosmos-figures [data-lead=true] path { opacity: .8; }
+.cosmos[data-scene=arrive] { --mw: 1; --fig: 1; }
+.cosmos[data-scene=today] { --mw: .92; --fig: .95; }
+.cosmos[data-scene=study] { --mw: .5; --fig: .16; }
+.cosmos[data-scene=connect] { --mw: 0; --fig: 0; }
+.cosmos[data-scene=quiet] { --mw: .42; --fig: .28; }
 .cosmos-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,10,26,.2), rgba(5,10,26,0) 30%, rgba(5,10,26,.1) 60%, rgba(5,10,26,.6)); }
 .cosmos[data-scene=arrive] .cosmos-veil { background: none; }
 .bg-twilight { background: transparent; }
-@media (min-width: 1024px) {
-  .cosmos[data-scene=today] { --gx: -9vw; --gy: 11vh; --gs: .62; }
-  .cosmos[data-scene=arrive] { --gy: 6vh; --gs: .72; }
-  .cosmos[data-scene=connect] { --gx: 26vw; --gy: 20vh; --gs: 1; --go: .5; }
-}
 
 /* ---------- A world's edge, lit from behind: Welcome's floor and Today's check-in line ---------- */
 .limb { position: absolute; left: 50%; width: 332cqw; height: 332cqw; margin-left: -166cqw; border-radius: 50%; pointer-events: none;
@@ -68,6 +78,7 @@ body { background: var(--st-space); }
 .today .sky { position: relative; min-height: 100vh; min-height: 100dvh; overflow: hidden; }
 .today .wrap { position: relative; min-height: inherit; display: flex; flex-direction: column; max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 20px) var(--edge) var(--dock-clear); }
 .greet-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.greet-row .tip { margin-left: auto; }
 .greet { font: 500 calc(24px * var(--type-scale))/1.2 var(--font-display); color: var(--ink); }
 .today .avatar { width: 44px; height: 44px; }
 .verse-hero { text-align: center; margin-top: clamp(20px, 4vh, 44px); }
@@ -131,11 +142,12 @@ body { background: var(--st-space); }
 .map-card h2 { font: 500 calc(25px * var(--type-scale))/1.2 var(--font-display); color: #fff; text-wrap: balance; }
 .map-card .live p { margin: 6px 0 0; font: 400 var(--fs-md)/1.45 var(--font-body); color: var(--ink-soft); }
 /* The Earth, lit where people are asking for prayer. Behind it, the still photo for browsers without WebGL. */
-.earth { position: relative; width: min(94vw, 390px); aspect-ratio: 1; margin: -4px auto -52px; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.earth { position: relative; width: auto; height: clamp(440px, 128vw, 540px); margin: -34px calc(var(--edge) * -1) -36px;
+  -webkit-mask: linear-gradient(transparent, #000 16%, #000 86%, transparent 97%); mask: linear-gradient(transparent, #000 16%, #000 86%, transparent 97%); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
 .earth:active { cursor: grabbing; }
 .earth canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .8s ease-out; }
 .earth[data-on=true] canvas { opacity: 1; }
-.earth[data-flat=true]::before { content: ""; position: absolute; inset: 7%; border-radius: 50%; background: #000 url(/img/earth-night.webp) center / cover; box-shadow: 0 0 90px rgba(90,110,220,.3); }
+.earth[data-flat=true]::before { content: ""; position: absolute; left: 50%; top: 19%; height: 62%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: #000 url(/img/earth-night.webp) center / cover; box-shadow: 0 0 90px rgba(90,110,220,.3); }
 .earth[data-flat=true] canvas { display: none; }
 .lot-from { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font: 600 var(--fs-sm)/1.3 var(--font-brand); color: var(--st-champagne); }
 .lot-from i { width: 10px; height: 10px; border-radius: 50%; background: #FFF3DC; box-shadow: 0 0 6px 2px rgba(255,206,140,.9), 0 0 22px 8px rgba(247,160,90,.45); }
@@ -172,7 +184,7 @@ body { background: var(--st-space); }
   .connect-grid { display: grid; grid-template-columns: 1.25fr 1fr; column-gap: 48px; align-items: start; }
   .connect-grid > .map-card, .connect-grid > .con-under { grid-column: 1; }
   .connect-grid > div:last-child { grid-column: 2; grid-row: 1 / span 2; }
-  .earth { width: min(100%, 520px); margin-bottom: 14px; }
+  .earth { height: 600px; margin: -40px 0 -30px; -webkit-mask: radial-gradient(closest-side, #000 72%, transparent); mask: radial-gradient(closest-side, #000 72%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .cosmos-galaxy, .dial .knob { transition: none; } }
 
@@ -262,18 +274,21 @@ body { background: var(--st-space); }
   .bible .verses { margin-top: 18px; }
 }
 
-/* ---------- A real galaxy for each part of the app ---------- */
-.cosmos[data-galaxy=m81] { --gx: 30vw; --gy: -36vh; --gs: .95; --gr: 0deg; --go: .55; }
-.cosmos[data-galaxy=ngc1300] { --gx: -24vw; --gy: -39vh; --gs: 1; --gr: -8deg; --go: .55; }
-.cosmos[data-galaxy=m83] { --gx: 36vw; --gy: -40vh; --gs: .95; --gr: 0deg; --go: .5; }
-.cosmos[data-galaxy=m106] { --gx: 22vw; --gy: -38vh; --gs: .95; --gr: 0deg; --go: .5; }
-.cosmos[data-galaxy=sombrero] { --gx: 6vw; --gy: -35vh; --gs: .85; --gr: -14deg; --go: .55; }
-.cosmos[data-scene=quiet] { --go: .4; }
 @media (min-width: 1024px) {
-  .cosmos[data-galaxy=m81], .cosmos[data-galaxy=ngc1300], .cosmos[data-galaxy=m83], .cosmos[data-galaxy=m106], .cosmos[data-galaxy=sombrero] { --gx: 24vw; --gy: -14vh; --gs: 1; --go: .42; }
+  .cosmos[data-sky=galaxy] { --gx: -9vw; --gy: 11vh; --gs: .62; }
+  .cosmos[data-sky=crab] { --gx: -9vw; --gy: 12vh; --gs: .4; }
+  .cosmos:is([data-sky=m81], [data-sky=ngc1300], [data-sky=m83], [data-sky=m106], [data-sky=sombrero], [data-sky=cassiopeia]) { --gx: 24vw; --gy: -14vh; --gs: 1; --go: .42; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cosmos[data-still=false] .cosmos-galaxy { animation: galaxy-in .9s ease-out; }
+  .cosmos[data-still=false] :is(.cosmos-galaxy, .cosmos-milkyway) { animation: galaxy-in 1.2s ease-out; }
+  /* The sky wheels very slowly, the constellation draws itself star to star, and its stars twinkle. */
+  .cosmos[data-still=false] .cosmos-real { animation: wheel 160s ease-in-out infinite alternate; }
+  .cosmos[data-still=false] .cosmos-figures path { stroke-dasharray: 1; animation: draw 2.6s .5s cubic-bezier(.5,0,.2,1) both; }
+  /* Only the leading figure twinkles, in small steps: every step repaints, and cheap phones feel it. */
+  .cosmos[data-still=false] .cosmos-figures [data-lead=true] circle { animation: twinkle 6s steps(5) infinite; }
+  @keyframes wheel { from { transform: scale(1.02); } to { transform: scale(1.1) rotate(2.4deg); } }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes twinkle { 50% { opacity: .45; } }
   @keyframes galaxy-in { from { opacity: 0; } }
 }
 /* Play: sentence-case labels, bigger type */
@@ -297,8 +312,6 @@ body { background: var(--st-space); }
 .hub .hero-card .pill { height: auto; padding: 5px 10px; font: 500 var(--fs-xs)/1.2 var(--font-body); letter-spacing: 0; text-transform: none; }
 
 /* ---------- Words over a galaxy stay readable: calmer light behind them, brighter secondary text (ACC-018) ---------- */
-.cosmos[data-galaxy=m81], .cosmos[data-galaxy=ngc1300], .cosmos[data-galaxy=m83], .cosmos[data-galaxy=m106], .cosmos[data-galaxy=sombrero] { --go: .36; }
-.cosmos[data-scene=quiet] { --go: .3; }
 :root:not([data-theme=light]):not([data-theme=sepia]) :is(.scr-in > .hint, .scr-in > .lede, .note-card, .join p, .con-nav a, .con-nav button, .seg-tabs button, .seg2 button, .empty .set-hint, .feat-note) { color: #DFE2F8; }
 .study .btadots .labels, .study .passage-head p, .study .timeline li button { color: #DFE2F8; }
 .study .lens [role=tab] { color: #C9CBE0; }

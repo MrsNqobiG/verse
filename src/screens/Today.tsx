@@ -8,6 +8,8 @@ import { chosenVoice } from '../lib/naturalVoice';
 import { usePersist } from '../lib/store';
 import { haptic, play } from '../lib/sound';
 import { QUIZZES, QUIZ_OF_THE_WEEK } from '../lib/vibe';
+import { ABOUT, skyOfDay } from '../lib/sky/places';
+import { Tip } from '../ui/Tip';
 
 // "A verse for today" (never "God's message"). Curated list; each fragment is re-checked against the corpus before it shows.
 // audio: pre-recorded with the natural voice (scripts/render-voice.mjs), so it plays instantly and offline.
@@ -75,12 +77,14 @@ export default function Today() {
   // Where the four words sit on the world's edge. x: % of the dial's width, knob and label: down from its top, in cqw.
   const DIAL = [{ x: 14, knob: 11.7, label: 14.6 }, { x: 38, knob: 8.25, label: 11.2 }, { x: 62, knob: 8.25, label: 11.2 }, { x: 86, knob: 11.7, label: 14.6 }];
   const at = (x: number, ty: number) => ({ left: `${x}%`, ['--ty' as string]: ty });
+  const sky = ABOUT[skyOfDay(new Date())];
   return (
     <div className="today">
       <section className="sky frame">
         <div className="wrap">
           <div className="greet-row top">
             <h1 className="greet">{hello()}{typeof name === 'string' && name.trim() ? `, ${name.trim().split(/\s+/)[0]}` : ''}</h1>
+            <Tip about={`today's sky: ${sky.name}`} text={sky.text} />
             <button className="avatar-wrap avatar-btn" aria-label="You: profile and settings" onClick={() => go('/you')}><Avatar size={44} /></button>
           </div>
           <div className="main-col">
