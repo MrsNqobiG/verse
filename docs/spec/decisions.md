@@ -162,3 +162,12 @@ Newest first. Each one names the spec IDs it changes.
 - Nobody can join a group with no one left in it.
 - What people share in Study together closes the same way: shares, comments, questions and map notes are kept if a report is open; goals, studies and quiet room chairs go at once.
 - NOT LIVE: deploying these rules needs the user's yes. The app has never been publicly released, so the only older copy is a 7-day preview; refresh it first, because an older copy can't delete a group under the new rules.
+
+## 23 Dec 2026: a real sky, and less to read
+
+- The user asked for the Milky Way, the Earth with the planets and the Sun where they really are, supernovas, and constellations "with a heavy emphasis on the Southern Cross". Welcome shows the Southern Cross. Today's sky changes daily and an ⓘ says what it is. Study looks at Orion, Content at an exploded star (Cassiopeia A).
+- These skies are real: star positions, the Milky Way and the figures are baked by `scripts/build-sky.mjs` from NASA and XHIP data. Only the colours are ours.
+- On the Prayer Wall you circle a real Earth. The Sun, the Moon (in its real phase) and five planets are placed for this minute by `src/lib/sky/ephemeris.ts`, tested against NASA Horizons. Their sizes are larger than life; their places are not. No location is used.
+- This replaces "one galaxy per part" for Welcome, Study and Content (22 Dec 2026).
+- Videos the user makes with AI bring atmosphere only. They never stand in for real star or planet positions.
+- Matching a verse to a feeling still waits for a mental-health professional (CHK-007), so the check-in offers ways on, not verses.
