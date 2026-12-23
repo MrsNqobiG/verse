@@ -92,18 +92,31 @@ export function CardSettings({ uid, card, onChange }: { uid: string; card: Card;
   const [busy, setBusy] = useState(false);
   const [list] = useState(countriesByName);
   const save = async (change: Partial<Omit<Card, 'pid'>>, done: string) => {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     let kept = false;
-    try { onChange(await saveCard(uid, card, change, (c) => { kept = true; onChange(c); })); notify(done); }
-    catch { notify(kept ? "Saved, but the boards still show the old version. We'll finish the job when you're back online." : OFFLINE); }
+    try { onChange(await saveCard(uid, card, change, (c) => { kept = true; onChange(c); })); notify(done); return true; }
+    catch { notify(kept ? "Saved, but the boards still show the old version. We'll finish the job when you're back online." : OFFLINE); return kept; }
     finally { setBusy(false); }
+  };
+  // Asks the server first: discreet mode may have come on, on another phone, since this card was loaded. Only a yes to the
+  // question sends `hide: false`; without it the rules refuse the country (DISC-001).
+  const pickCountry = async (cc: string) => {
+    let change: Partial<Omit<Card, 'pid'>> = { cc };
+    if (cc) {
+      setBusy(true);
+      const now = await getCard(uid).catch(() => null); setBusy(false);
+      if (!now) { notify(OFFLINE); return; }
+      if (now.hide) {
+        if (!window.confirm('Discreet mode is on, on one of your phones. Show your country in the Arena anyway?')) { onChange(now); return; }
+        change = { cc, hide: false };
+      }
+    }
+    if (await save(change, 'Country changed. Points you already earned stay with your old country.')) setPlace((p) => ({ ...p, cc }));
   };
   return <div className="stack">
     <button className="btn-ghost block" disabled={busy} onClick={() => { const h = newHandle(); save(h, `You're ${handleName(h)} now.`); }}><Dices size={18} aria-hidden="true" /> Roll a new name</button>
-    <label><span className="field-label">Playing for</span><select className="field2" value={card.cc} disabled={busy || place.discreet} onChange={(e) => { const cc = e.target.value;
-      if (cc && card.hide && !window.confirm('Discreet mode is on, on one of your phones. Show your country in the Arena anyway?')) return;
-      setPlace({ ...place, cc }); save(cc ? { cc, hide: false } : { cc }, 'Country changed. Points you already earned stay with your old country.'); }}>
+    <label><span className="field-label">Playing for</span><select className="field2" value={card.cc} disabled={busy || place.discreet} onChange={(e) => { void pickCountry(e.target.value); }}>
       <option value="">Not saying</option>{list.map((c) => <option key={c.cc} value={c.cc}>{c.name}</option>)}</select></label>
     <label className="toggle-row"><input type="checkbox" checked={card.board} disabled={busy} onChange={(e) => {
       const on = e.target.checked;
