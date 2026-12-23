@@ -1,6 +1,8 @@
 # Verse usage Worker (ARC-012). Each deploy needs the user's yes.
-# 1. Set ORIGINS below to the app's address (several are separated by commas).
-# 2. npx wrangler deploy --config workers/usage/wrangler.toml
+# 1. ORIGINS below holds the app's own addresses. The test link is unlisted and this repo is public, so it isn't written here:
+#    pass it with every deploy, or its visits stop being counted (user decision 23 Dec 2026: count both).
+# 2. npx wrangler deploy --config workers/usage/wrangler.toml --var "ORIGINS:<the addresses below>,<the test link>"
+#    To try it on this computer: npx wrangler dev --config workers/usage/wrangler.toml --var ORIGINS:http://localhost:5175
 # 3. The team's numbers need two secrets. The user sets them; never put them in a file:
 #      npx wrangler secret put ACCOUNT_ID --config workers/usage/wrangler.toml
 #      npx wrangler secret put ANALYTICS_TOKEN --config workers/usage/wrangler.toml   (a token with only "Account Analytics: Read")
@@ -11,7 +13,7 @@ compatibility_date = "2026-12-01"
 workers_dev = true
 
 [vars]
-ORIGINS = "http://localhost:5175"
+ORIGINS = "https://verse-app-za.web.app,https://verse-app-za.firebaseapp.com"
 PROJECT = "verse-app-za"
 
 [observability]

@@ -10,7 +10,7 @@ Newest first. Each one names the spec IDs it changes.
 - City and country come from Cloudflare's reading of the connection. Places under five visits are grouped before the team sees them. Entries go after three months.
 - Super admins see it under Admin, Usage. It is a sample of people who said yes, never a headcount.
 - LEGAL_REVIEW: data handled outside South Africa (POPIA section 72) and under-18s (section 35).
-- Not live until the Worker is deployed, which needs the user's yes.
+- Not live until the Worker is deployed. The user said yes on 23 Dec 2026, once PR 12 has merged. It counts visits from the app's main address and from the test link.
 
 ## 22 Dec 2026: the Arena (GAM-001, GAM-008, STU-105, LEG-002)
 - The user: "allow for random members to be able to play against each other. Kind of like chess or chess.com." This lifts the 18 Dec "no matching with strangers yet" for games only. Partner matching stays closed.
