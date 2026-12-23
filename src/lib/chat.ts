@@ -60,7 +60,8 @@ export async function getGroup(gid: string) {
 /** One group, live. `null` once it is gone. A phone with no signal can't tell gone from out of reach, so that is a failure. */
 export async function watchGroup(gid: string, cb: (g: Group | null) => void, fail: () => void) {
   const [{ db }, f] = await fs();
-  return f.onSnapshot(f.doc(db, 'groups', gid), (s) => { if (s.exists()) cb(asGroup(s.id, s.data())); else if (s.metadata.fromCache) fail(); else cb(null); }, fail);
+  // Metadata too: when the signal comes back and the group is still missing, that is the only thing that changes.
+  return f.onSnapshot(f.doc(db, 'groups', gid), { includeMetadataChanges: true }, (s) => { if (s.exists()) cb(asGroup(s.id, s.data())); else if (s.metadata.fromCache) fail(); else cb(null); }, fail);
 }
 export async function watchGroups(uid: string, cb: (g: Group[]) => void, fail: () => void) {
   const [{ db }, f] = await fs();
@@ -118,6 +119,8 @@ export async function leaveGroup(gid: string, uid: string) {
   if (seated) b.delete(f.doc(db, 'groups', gid, 'quiet', uid));
   b.update(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
   await b.commit();
+  // They are out, whatever happens next. If this fails, the group can still take the study over, and deleting the account clears the id.
+  await (await import('./study/togetherCloud')).handBackLeft(gid, uid).catch(() => {});
 }
 
 export async function watchMessages(gid: string, cb: (m: Message[]) => void, fail: () => void) {
@@ -178,15 +181,13 @@ export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'f
   b.set(f.doc(db, 'cases', gid), { at: f.serverTimestamp(), open: true });
   await b.commit();
 }
-/** This person's own warning, suspension or ban, if any (SAFE-005). */
+/** This person's own warning, suspension or ban, if any (SAFE-005). `null` means there is none; a look-up that fails throws, so nobody mistakes one for the other. */
 export async function mySanction(uid: string): Promise<Sanction | null> {
   const [{ db }, f] = await fs();
-  try {
-    const s = await f.getDoc(f.doc(db, 'sanctions', uid));
-    if (!s.exists()) return null;
-    const d = s.data() as { kind: Sanction['kind']; until?: { toMillis(): number }; reason: string };
-    return { kind: d.kind, reason: d.reason, until: d.until?.toMillis() };
-  } catch { return null; }
+  const s = await f.getDoc(f.doc(db, 'sanctions', uid));
+  if (!s.exists()) return null;
+  const d = s.data() as { kind: Sanction['kind']; until?: { toMillis(): number }; reason: string };
+  return { kind: d.kind, reason: d.reason, until: d.until?.toMillis() };
 }
 export const blocks = (s: Sanction | null, now = Date.now()) => !!s && (s.kind === 'ban' || (s.kind === 'suspend' && (s.until ?? 0) > now));
 

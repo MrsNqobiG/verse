@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, arrayRemove, arrayUnion, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { Timestamp, arrayRemove, arrayUnion, collection, collectionGroup, deleteDoc, deleteField, disableNetwork, doc, enableNetwork, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 // Study together (STU-018, STU-032, STU-102 to STU-104, STU-107): the rules, then the app's own client code run against them.
 let env: RulesTestEnvironment;
@@ -303,9 +303,41 @@ describe('the app\'s own code against these rules', () => {
     await seed(`${S}/c2`, { from: 'ana', text: 'me', kind: 'comment', on: 's1', at: new Date() });
     await seed(`${S}/b1`, { from: 'ben', text: 'Ben', kind: 'share', what: 'insight', at: new Date() });
     await seed(`${S}/n1`, { from: 'ana', text: 'A note', kind: 'note', icon: 'person', on: 't1', at: new Date() });
+    await seed(`${S}/b1`, { from: 'ben', text: 'Ben', kind: 'share', what: 'insight', at: new Date(), amens: ['ana', 'tia'], prayed: ['ana'] });
+    await seed('groups/g2/shared/x1', { from: 'ana', text: 'Elsewhere', kind: 'share', what: 'insight', at: new Date() });
     await c.takeAllBack('g1', 'ana');
     for (const id of ['s1', 'c1', 'c2', 'n1']) expect(await peek(`${S}/${id}`), id).toBeUndefined();
-    expect(await peek(`${S}/b1`)).toBeDefined();
+    expect(await peek(`${S}/b1`)).toMatchObject({ amens: ['tia'], prayed: [] });
+    expect(await peek('groups/g2/shared/x1')).toBeDefined();
+  });
+  it('once I am out, still clears what another phone added while I was leaving', async () => {
+    const c = await load();
+    await c.takeAllBack('g1', 'ana');
+    await assertSucceeds(put('ana', 'late', { kind: 'share', what: 'journal', text: 'From my other phone' }));
+    await seed(`${G}/studies/t2`, { leader: 'ana', ref: 'Mark 1', length: '15', level: 2, step: 0, at: new Date() });
+    await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
+    await assertFails(put('ana', 'later', { kind: 'share', what: 'journal', text: 'Too late' }));
+    await c.takeAllBack('g1', 'ana');
+    expect(await peek(`${S}/late`)).toBeUndefined();
+    // Picked up again on that other phone in the last moment before the leave went through.
+    await seed(`${G}/studies/t2`, { leader: 'ana', ref: 'Mark 1', length: '15', level: 2, step: 0, at: new Date() });
+    await c.handBackLeft('g1', 'ana');
+    expect((await peek(`${G}/studies/t2`))?.leader).toBe('left');
+  });
+  it('never says "all gone" from what the phone has saved', async () => {
+    const c = await load(), { db: mine } = await (await import('../src/lib/cloud')).cloud();
+    await getDocs(collection(mine, S)); // now the phone has a copy
+    await disableNetwork(mine);
+    try { await expect(c.takeAllBack('g1', 'ana')).rejects.toThrow(); } finally { await enableNetwork(mine); }
+    expect(await peek(`${S}/s1`)).toBeDefined();
+  });
+  it('tells no signal from a group that is gone, once the signal is back', async () => {
+    const chat = await import('../src/lib/chat'), { db: mine } = await (await import('../src/lib/cloud')).cloud(), seen: string[] = [];
+    await disableNetwork(mine);
+    const off = await chat.watchGroup('nope', (x) => seen.push(x ? 'there' : 'gone'), () => seen.push('no signal'));
+    try { await vi.waitFor(() => expect(seen).toEqual(['no signal'])); } finally { await enableNetwork(mine); }
+    await vi.waitFor(() => expect(seen[seen.length - 1]).toBe('gone'), { timeout: 10000 });
+    off();
   });
   it('reaches shares older than the first page', async () => {
     const c = await load();

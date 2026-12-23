@@ -48,7 +48,7 @@ function Inside({ draft, wall, only, onClose }: { draft: Draft; wall?: boolean; 
       : m.state === 'young' ? <p className="hint">Partners and Circles are for grown-ups, 18 and up.</p>
       : m.state === 'setup' ? <button className="btn quiet block" onClick={() => go('/connect/partners')}>Set up Partners and Circles</button>
       : m.state === 'unreachable' ? <><p className="hint" role="status">We couldn't reach your account just now, so we can't show your groups. Check your connection.</p><button className="btn quiet block" onClick={m.retry}>Try again</button></>
-      : stopsChat(sanction) ? <SanctionNote s={sanction} />
+      : sanction.failed || stopsChat(sanction.s) ? <SanctionNote of={sanction} />
       : groups === null ? <p className="hint" role="status">Finding your groups…</p>
       : groups === 'err' ? <p className="hint">We couldn't fetch your groups. Check your connection, then open this again.</p>
       : !groups.length ? <button className="btn quiet block" onClick={() => go('/connect/partners')}>Start a Partner or a Circle</button>

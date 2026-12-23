@@ -43,7 +43,7 @@ export async function takeBack(gid: string, item: Pick<Shared, 'id' | 'kind'>) {
   const [{ db }, f] = await fs();
   const all = f.collection(db, 'groups', gid, 'shared');
   // Someone who has left the group can't see the comments any more, but can still delete their own share.
-  const under = item.kind === 'share' ? await f.getDocs(f.query(all, f.where('on', '==', item.id))).then((s) => s.docs).catch((e) => { if (denied(e)) return []; throw e; }) : [];
+  const under = item.kind === 'share' ? await f.getDocsFromServer(f.query(all, f.where('on', '==', item.id))).then((s) => s.docs).catch((e) => { if (denied(e)) return []; throw e; }) : [];
   for (let i = 0; i < under.length; i += 10) { const b = f.writeBatch(db); under.slice(i, i + 10).forEach((d) => b.delete(d.ref)); await b.commit(); }
   await f.deleteDoc(f.doc(all, item.id));
 }
@@ -130,17 +130,30 @@ async function handBack(ref: import('firebase/firestore').DocumentReference) {
 }
 /** Shares go last: taking one back clears the comments under it, and one of those may be my own. */
 const sharesLast = <T extends { data: () => Record<string, unknown> }>(docs: T[]) => [...docs].sort((a, b) => Number(a.data().kind === 'share') - Number(b.data().kind === 'share'));
-/** Everything I wrote in one group's Study together, for someone who wants to take it with them when they leave. */
-export async function takeAllBack(gid: string, uid: string) {
+/** Everything this person put in Study together: Amens, prayers, words, and their name on studies they lead. In one group,
+ *  or in every group they were ever in. The rules allow all of it after leaving too. Reads come from the server: what the
+ *  phone happens to have saved could miss something, and "all gone" has to be true. */
+async function clearMine(uid: string, gid?: string) {
   const [{ db }, f] = await fs();
-  const mine = (await f.getDocs(f.query(f.collection(db, 'groups', gid, 'shared'), f.where('from', '==', uid)))).docs;
-  for (const d of sharesLast(mine)) await takeBack(gid, { id: d.id, kind: d.data().kind });
+  const all = f.collectionGroup(db, 'shared');
+  const find = (q: import('firebase/firestore').Query) => orNone(f.getDocsFromServer(q).then((s) => s.docs.filter((d) => !gid || d.ref.parent.parent?.id === gid)));
+  for (const what of ['amens', 'prayed'] as const) for (const d of await find(f.query(all, f.where(what, 'array-contains', uid)))) await f.updateDoc(d.ref, { [what]: f.arrayRemove(uid) });
+  for (const d of sharesLast(await find(f.query(all, f.where('from', '==', uid))))) await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind });
+  for (const d of await find(f.query(f.collectionGroup(db, 'studies'), f.where('leader', '==', uid)))) await handBack(d.ref);
+}
+/** For someone who wants to take it all with them when they leave. Run it again once they are out: until then, another
+ *  phone they are signed in on could still have added something. */
+export const takeAllBack = (gid: string, uid: string) => clearMine(uid, gid);
+/** Once out: a study I picked up again on another phone while leaving. Nobody can lead from outside, so this is the last word. */
+export async function handBackLeft(gid: string, uid: string) {
+  const [{ db }, f] = await fs();
+  for (const d of (await f.getDocsFromServer(f.query(f.collectionGroup(db, 'studies'), f.where('leader', '==', uid)))).docs) if (d.ref.parent.parent?.id === gid) await handBack(d.ref);
 }
 /** Before leaving a group: hand back the studies I lead. True if I have a chair in the quiet room, which the leave itself must clear. */
 export async function beforeLeaving(gid: string, uid: string): Promise<boolean> {
   const [{ db }, f] = await fs();
-  for (const d of await orNone(f.getDocs(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await handBack(d.ref);
-  return (await orNone(f.getDoc(f.doc(db, 'groups', gid, 'quiet', uid)).then((s) => [s.exists()])))[0] ?? false;
+  for (const d of await orNone(f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await handBack(d.ref);
+  return (await orNone(f.getDocFromServer(f.doc(db, 'groups', gid, 'quiet', uid)).then((s) => [s.exists()])))[0] ?? false;
 }
 export async function exportTogether(uid: string) {
   const [{ db }, f] = await fs();
@@ -151,11 +164,4 @@ export async function exportTogether(uid: string) {
   return { shared: mine.map((d) => ({ group: d.ref.parent.parent?.id, kind: d.data().kind, text: d.data().text, ref: d.data().ref })), amens: amens.map((d) => d.ref.path), prayedFor: prayed.map((d) => d.ref.path) };
 }
 /** Everything this person put in Study together, in every group, including ones they have left. */
-export async function deleteTogether(uid: string) {
-  const [{ db }, f] = await fs();
-  const all = f.collectionGroup(db, 'shared');
-  const find = (q: import('firebase/firestore').Query) => orNone(f.getDocs(q).then((s) => s.docs));
-  for (const what of ['amens', 'prayed'] as const) for (const d of await find(f.query(all, f.where(what, 'array-contains', uid)))) await f.updateDoc(d.ref, { [what]: f.arrayRemove(uid) });
-  for (const d of sharesLast(await find(f.query(all, f.where('from', '==', uid))))) await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind });
-  for (const d of await find(f.query(f.collectionGroup(db, 'studies'), f.where('leader', '==', uid)))) await handBack(d.ref);
-}
+export const deleteTogether = (uid: string) => clearMine(uid);
