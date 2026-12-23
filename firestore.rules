@@ -647,6 +647,183 @@ service cloud.firestore {
         && m().hidden is bool && m().tag is string && m().tag.size() <= 40 && audited('media/' + key);
     }
 
+    // ==== Arena: duels between random members, boards, countries (GAM-001, GAM-008). Decision 22 Dec 2026.
+    // No free text anywhere: names are numbers into fixed lists, so there is nothing to moderate and under-18s stay
+    // anonymous. No public document holds a uid: boards and duels use a random player id (pid).
+    // There is no server to replay a game, so a determined cheat can invent a score. What they can't do is award
+    // themselves points for a duel they lost on the record, twice for one duel, or more than ten results a day.
+    function duelGames() { return ['quiz', 'who_said', 'timeline', 'book_order', 'sword']; }
+    function soloGames() { return ['versle', 'tribes', 'quiz', 'who_said', 'verse_builder', 'speak_it', 'book_order', 'timeline', 'spot_diff', 'spell', 'nhie', 'two_truths', 'most_likely', 'tall_tale', 'telephone', 'announce', 'spies', 'flock', 'martha_mary', 'stranger', 'charades', 'pictionary', 'hot_seat', 'connection', 'patience', 'snap', 'pairs', 'fishers', 'families', 'amen', 'serpents', 'refuge', 'manna', 'frogs', 'connect_verses', 'where', 'word_detective', 'sword', 'quiz_night', 'bingo', 'armour', 'wolves', 'holy_moly']; }
+    function dayNo() { return request.time.toMillis() / 86400000; }
+    function week() { return 'w' + string((dayNo() + 3) / 7); }
+    function arena() { return get(/databases/$(database)/documents/arena/$(me())).data; }
+    function dayPath() { return /databases/$(database)/documents/arena/$(me())/days/$(string(dayNo())); }
+    function dayWas(k) { return exists(dayPath()) ? get(dayPath()).data[k] : 0; }
+    function dayIs(k) { return getAfter(dayPath()).data[k]; }
+    // The day also names what its last step was for (lm: the duel entered, lc: the result counted), so one step can't
+    // pay for two duels, or for one game this week and another all-time.
+    function counted(k, what) { return dayIs(k) == dayWas(k) + 1 && dayIs('l' + k) == what; }
+    function handle(h) { return h == {'a': arena().a, 'b': arena().b, 'n': arena().n, 'cc': arena().cc}; }
+
+    // A duel shows a name and never a country: old duels can't all be rewritten if someone hides theirs later (DISC-001).
+    function named(h) { return h == {'a': arena().a, 'b': arena().b, 'n': arena().n}; }
+
+    // My player card. Private: it is the only link between an account and its player id.
+    match /arena/{uid} {
+      function card() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['pid', 'a', 'b', 'n', 'cc', 'board', 'study', 'at', 'tidy', 'owed', 'seasons', 'hide'])
+          && d.pid is string && d.pid.matches('^[a-z0-9]{20}$')
+          && d.a is int && d.a >= 0 && d.a < 20 && d.b is int && d.b >= 0 && d.b < 20
+          && d.n is int && d.n >= 10 && d.n <= 99 && cc(d.cc) && d.board is bool && d.study is bool
+          // tidy: rows still to be taken down or relabelled. owed: duels whose points aren't collected yet.
+          && d.get('tidy', false) is bool && d.get('owed', []) is list && d.get('owed', []).size() <= 500
+          // seasons: every week with a row, so clean-up never has to guess from a phone's clock.
+          && d.get('seasons', []) is list && d.get('seasons', []).size() <= 1000
+          // hide: discreet mode is on somewhere (DISC-001), so no phone may put a country back by accident.
+          && d.get('hide', false) is bool && (d.get('hide', false) == false || d.cc == '');
+      }
+      allow get: if signedIn() && me() == uid;
+      allow create: if me() == uid && connects() && card() && request.resource.data.at == request.time
+        && !exists(/databases/$(database)/documents/arenaIds/$(request.resource.data.pid))
+        && existsAfter(/databases/$(database)/documents/arenaIds/$(request.resource.data.pid));
+      allow update: if signedIn() && me() == uid && card() && request.resource.data.pid == resource.data.pid && request.resource.data.at == resource.data.at;
+      allow delete: if signedIn() && me() == uid;
+      // What I did today: results counted (c), duels entered (m), study minutes shared (s). The limits live here.
+      match /days/{day} {
+        function d() { return request.resource.data; }
+        allow read: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid && day == string(dayNo())
+          && d().keys().hasOnly(['c', 'm', 's', 'lc', 'lm']) && d().keys().hasAll(['c', 'm', 's'])
+          && d().get('lc', '') is string && d().get('lc', '').size() <= 40 && d().get('lm', '') is string && d().get('lm', '').size() <= 40
+          && d().c is int && d().c >= dayWas('c') && d().c <= dayWas('c') + 1 && d().c <= 10
+          && d().m is int && d().m >= dayWas('m') && d().m <= dayWas('m') + 1 && d().m <= 30
+          && d().s is int && d().s >= dayWas('s') && d().s <= dayWas('s') + 60 && d().s <= 240;
+        // Today's stays, so deleting and rejoining can't reset the limits. It holds three numbers and two ids.
+        allow delete: if signedIn() && me() == uid && day != string(dayNo());
+      }
+      function home() { return arena().cc; }
+      match /weeks/{w} { // 'w2971-ZA': "I studied for ZA this week", so a country's head count goes up once per person
+        allow read: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == uid && home() != '' && w == week() + '-' + home() && request.resource.data.keys().size() == 0;
+        // This week's stays, or deleting it would count the same person twice and fake the three-person minimum.
+        allow delete: if signedIn() && me() == uid && !w.matches('^' + week() + '-.*');
+      }
+      match /counted/{s} { // 'all-ZA': "I'm in ZA's player count for this season". Stays while the season can still be written.
+        allow read: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == uid && home() != '' && s in ['all-' + home(), week() + '-' + home()] && request.resource.data.keys().size() == 0;
+        allow delete: if signedIn() && me() == uid && !s.matches('^(all|' + week() + ')-.*');
+      }
+    }
+    // Taken player ids. Never readable: it would only say that an id exists. Never released either: old duels still name
+    // the id, so whoever took it next would inherit a stranger's duels and answers. It holds nothing and leads to nobody.
+    match /arenaIds/{pid} {
+      allow create: if signedIn() && request.resource.data.keys().size() == 0
+        && !exists(/databases/$(database)/documents/arena/$(me()))
+        && getAfter(/databases/$(database)/documents/arena/$(me())).data.pid == pid;
+    }
+
+    match /duels/{id} {
+      function o() { return resource.data; }
+      function n() { return request.resource.data; }
+      function pid() { return arena().pid; }
+      function changed(keys) { return n().diff(o()).affectedKeys().hasOnly(keys); }
+      allow read: if signedIn();
+      // An id of our own kind only: a duel called 'solo-versle' would share its name in `lc` with a solo result, and be paid twice.
+      allow create: if connects() && id.matches('^[A-Za-z0-9]{20}$') && counted('m', id)
+        && n().keys().hasOnly(['game', 'v', 'seed', 'p', 'h', 'done', 'open', 'at'])
+        && n().game in duelGames() && n().v is int && n().seed is int && n().seed >= 0 && n().seed < 4294967296
+        && n().p == [pid()] && n().h.size() == 1 && named(n().h[0])
+        && n().done == [] && n().open == true && n().at == request.time;
+      allow update: if joins() || submits();
+      function joins() {
+        return connects() && counted('m', id) && o().open == true && changed(['p', 'h', 'open', 'joined'])
+          && !(pid() in o().p) && n().p == o().p.concat([pid()])
+          && n().h.size() == 2 && n().h[0] == o().h[0] && named(n().h[1])
+          && n().open == false && n().joined == request.time && request.time < o().at + duration.value(1, 'd');
+      }
+      function submits() {
+        return signedIn() && free(me()) && pid() in o().p && !(pid() in o().done) && changed(['done']) && n().done == o().done.concat([pid()])
+          && existsAfter(/databases/$(database)/documents/duels/$(id)/sheets/$(pid()));
+      }
+      // My answers. The other player's stay closed until mine are in.
+      match /sheets/{who} {
+        function s() { return request.resource.data; }
+        function duel() { return get(/databases/$(database)/documents/duels/$(id)).data; }
+        allow get: if signedIn() && arena().pid in duel().p && (arena().pid == who || exists(/databases/$(database)/documents/duels/$(id)/sheets/$(arena().pid)));
+        allow create: if signedIn() && arena().pid == who && who in duel().p
+          && s().keys().hasOnly(['score', 'a', 'at']) && s().score is int && s().score >= 0 && s().score <= 19
+          && s().a is string && s().a.matches('^[-0-3]{10}$') && s().at == request.time
+          && (duel().open || request.time < duel().joined + duration.value(1, 'd'))
+          && who in getAfter(/databases/$(database)/documents/duels/$(id)).data.done;
+      }
+      // "I've had my points for this one." Win 5, draw 3, loss 1. A rival who never plays within a day hands you the win.
+      match /claims/{who} {
+        function duel() { return get(/databases/$(database)/documents/duels/$(id)).data; }
+        function rival() { return duel().p[0] == who ? duel().p[1] : duel().p[0]; }
+        function sheet(x) { return /databases/$(database)/documents/duels/$(id)/sheets/$(x); }
+        function mine() { return get(sheet(who)).data.score; }
+        function theirs() { return get(sheet(rival())).data.score; }
+        function due() {
+          return duel().done.size() == 2 ? (mine() > theirs() ? 5 : mine() == theirs() ? 3 : 1)
+            : (who in duel().done && request.time >= duel().joined + duration.value(1, 'd') ? 5 : 0);
+        }
+        allow get: if signedIn() && arena().pid == who;
+        allow create: if signedIn() && free(me()) && arena().pid == who && duel().open == false && who in duel().done && counted('c', id)
+          && request.resource.data.keys().hasOnly(['pts', 'at']) && request.resource.data.at == request.time
+          && request.resource.data.pts == due() && due() > 0;
+      }
+    }
+
+    // The boards. Season 'all' is for good; 'w2971' is one week. A row is one player, a land is one country.
+    // `src` names the duel these points came from, or is empty for one point for finishing any game.
+    match /seasons/{s} {
+      function row() { return getAfter(/databases/$(database)/documents/seasons/$(s)/rows/$(arena().pid)).data; }
+      function award() { return row().src == '' ? 1 : getAfter(/databases/$(database)/documents/duels/$(row().src)/claims/$(arena().pid)).data.pts; }
+      function fresh() {
+        return row().at == request.time && counted('c', row().src == '' ? 'solo-' + row().g : row().src) && (row().src == '' ? row().g in soloGames()
+          : (getAfter(/databases/$(database)/documents/duels/$(row().src)/claims/$(arena().pid)).data.at == request.time
+            && get(/databases/$(database)/documents/duels/$(row().src)).data.game == row().g));
+      }
+      function adds(was, now) {
+        return now.diff(was).affectedKeys() == [row().g, 'all'].toSet()
+          && now.all == was.get('all', 0) + award() && now[row().g] == was.get(row().g, 0) + award();
+      }
+      match /rows/{pid} {
+        function r() { return request.resource.data; }
+        allow read: if signedIn();
+        allow create, update: if connects() && arena().pid == pid && arena().board && s in ['all', week()]
+          && (s == 'all' || s in getAfter(/databases/$(database)/documents/arena/$(me())).data.get('seasons', []))
+          && r().keys().hasOnly(['h', 'cc', 'pts', 'g', 'src', 'at']) && handle(r().h) && r().cc == arena().cc
+          && r().g is string && r().src is string && fresh() && adds(resource == null ? {} : resource.data.pts, r().pts);
+        // A new name, or a country changed or hidden (DISC-001), reaches old rows too. Never the points.
+        allow update: if signedIn() && arena().pid == pid && arena().board && r().diff(resource.data).affectedKeys().hasOnly(['h', 'cc'])
+          && handle(r().h) && r().cc == arena().cc;
+        allow delete: if signedIn() && arena().pid == pid;
+      }
+      match /lands/{land} {
+        function l() { return request.resource.data; }
+        // Not the row: that can be deleted by leaving the board, and coming back would count twice.
+        function mark() { return /databases/$(database)/documents/arena/$(me())/counted/$(s + '-' + land); }
+        allow read: if signedIn();
+        allow create, update: if signedIn() && free(me()) && arena().board && land != '' && arena().cc == land && s in ['all', week()]
+          && l().keys().hasOnly(['pts', 'n']) && fresh() && adds(resource == null ? {} : resource.data.pts, l().pts)
+          && l().n == (resource == null ? 0 : resource.data.n) + (exists(mark()) && resource != null ? 0 : 1) && existsAfter(mark());
+      }
+      // Study minutes by country (STU-105): totals only. Nobody's own minutes are ever public.
+      match /study/{land} {
+        function t() { return request.resource.data; }
+        function wk() { return /databases/$(database)/documents/arena/$(me())/weeks/$(s + '-' + land); }
+        // Under three people a total could be one person's own minutes, so nobody can open it: the app adds blind,
+        // with increments. A modified app that adds minutes can still learn the sum; only a server could stop that.
+        allow read: if signedIn() && resource.data.n >= 3;
+        allow create, update: if signedIn() && free(me()) && arena().study && land != '' && arena().cc == land && s == week()
+          && t().keys().hasOnly(['min', 'n']) && dayIs('s') > dayWas('s')
+          && t().min == (resource == null ? 0 : resource.data.min) + dayIs('s') - dayWas('s') && existsAfter(wk())
+          && t().n == (resource == null ? 0 : resource.data.n) + (exists(wk()) ? 0 : 1);
+      }
+    }
+
     match /{document=**} { allow read, write: if false; }
   }
 }

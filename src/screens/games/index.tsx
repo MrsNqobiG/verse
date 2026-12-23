@@ -68,6 +68,8 @@ export const GAMES: GameDef[] = [
   { id: 'wolves', gam: 'GAM-023', title: "Wolves in Sheep's Clothing", blurb: 'Find the wolves. Five or more', kind: 'board', icon: Moon, C: from(big, 'WolvesGame') },
   { id: 'holy-moly', gam: 'GAM-020', title: 'Holy Moly', blurb: 'Fill the blank, win the judge', kind: 'board', icon: Quote, C: from(big, 'HolyMoly') },
 ];
+/** Games with a computer opponent. It runs on the phone: free, and it works with no signal. */
+export const VS_COMPUTER = new Set(['snap', 'pairs', 'fishers', 'families', 'amen', 'serpents', 'refuge', 'manna', 'frogs']);
 export const BookIcon = BookOpenCheck;
 
 /** A game that could not load (no signal, or a new version went out while this one was open) says so and offers a way on. */
@@ -102,6 +104,6 @@ export function GameHost({ id, onExit }: { id: string; onExit: () => void }) {
 export function GameShelf({ onOpen }: { onOpen: (id: string) => void }) {
   return <div className="shelf">{KINDS.map(([k, name]) => { const gs = GAMES.filter((g) => g.kind === k); if (!gs.length) return null;
     return <section key={k} aria-labelledby={`shelf-${k}`}><h2 id={`shelf-${k}`}>{name}</h2>
-      <div className="shelf-grid">{gs.map((g) => <button key={g.id} className="glass shelf-card" onClick={() => onOpen(g.id)}><g.icon size={22} aria-hidden="true" /><b>{g.title}</b><span>{g.blurb}</span></button>)}</div>
+      <div className="shelf-grid">{gs.map((g) => <button key={g.id} className="glass shelf-card" onClick={() => onOpen(g.id)}><g.icon size={22} aria-hidden="true" /><b>{g.title}</b><span>{g.blurb}</span>{VS_COMPUTER.has(g.id) && <em>Plays the computer</em>}</button>)}</div>
     </section>; })}</div>;
 }

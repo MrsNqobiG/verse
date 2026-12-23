@@ -3,6 +3,7 @@ dist
 .env.local
 .env*.local
 test-results
+test-results-online
 e2e-report
 playwright-report
 graphify-out/cache/
