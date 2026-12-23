@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Club, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword, Mic2, Shield, Moon, LayoutGrid, Quote } from 'lucide-react';
 import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser, Waves } from 'lucide-react';
 import { setAdults } from './kit';
+import { GameArt } from './art';
 import '../../styles/games.css';
 
 type Props = { onExit: () => void };
@@ -102,6 +103,6 @@ export function GameHost({ id, onExit }: { id: string; onExit: () => void }) {
 export function GameShelf({ onOpen }: { onOpen: (id: string) => void }) {
   return <div className="shelf">{KINDS.map(([k, name]) => { const gs = GAMES.filter((g) => g.kind === k); if (!gs.length) return null;
     return <section key={k} aria-labelledby={`shelf-${k}`}><h2 id={`shelf-${k}`}>{name}</h2>
-      <div className="shelf-grid">{gs.map((g) => <button key={g.id} className="glass shelf-card" onClick={() => onOpen(g.id)}><g.icon size={22} aria-hidden="true" /><b>{g.title}</b><span>{g.blurb}</span></button>)}</div>
+      <div className="shelf-grid">{gs.map((g) => <button key={g.id} className="shelf-card" title={g.blurb} aria-label={`${g.title}. ${g.blurb}`} onClick={() => onOpen(g.id)}><GameArt id={g.id} icon={g.icon} /><b>{g.title}</b></button>)}</div>
     </section>; })}</div>;
 }

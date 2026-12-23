@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Award, Clock, Flag, Globe, MapPin, SlidersHorizontal, Trash2, Flame, Lock } from 'lucide-react';
 import { Tip } from '../ui/Tip';
@@ -27,12 +27,20 @@ type View = 'wall' | 'answered' | 'mine' | 'list';
 
 export function ConnectHeader({ title, active }: { title: string; active: string }) {
   const go = useNavigate();
+  // Five names don't fit a phone: bring the one you're on into view.
+  const nav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    let gone = false;
+    const centre = () => { const n = nav.current, on = n?.querySelector<HTMLElement>('[aria-current]'); if (!gone && n && on) n.scrollLeft = on.offsetLeft - n.offsetLeft - (n.clientWidth - on.offsetWidth) / 2; };
+    centre(); document.fonts?.ready.then(centre); // the names grow when the font arrives
+    return () => { gone = true; };
+  }, [active]);
   return <>
     <header className="hdr3">
       <h1>{title === 'PLAY' ? 'Play' : 'Connect'}</h1>
       <div className="right"><TopActions /></div>
     </header>
-    <nav className="con-nav" aria-label="Connect sections">
+    <nav ref={nav} className="con-nav" aria-label="Connect sections">
       {CONNECT_CHIPS.map(([l, to]) => <button key={l} aria-current={l === active ? 'page' : undefined} onClick={() => go(to)}>{l}</button>)}
     </nav>
   </>;
@@ -150,7 +158,7 @@ export default function Connect() {
   const wallBody = () => {
     // Your own list lives on this phone, so it opens without an account.
     if (view === 'list') return <PrivateList lot={(req) => setLot({ kind: 'list', req })} onShare={ready?.canPost ? fromList : undefined} />;
-    if (!ready) return <div className="glass req"><CommunityGate c={c} what="the Prayer Wall" /></div>;
+    if (!ready) return <div className="gate"><CommunityGate c={c} what="the Prayer Wall" /></div>;
     if (posts === null) return <p className="set-hint" role="status">Loading the wall…</p>;
     if (view === 'mine') return <Mine posts={mine} log={log} witness={witness} onBadges={() => setSheet('badges')} reload={() => loadMine(ready.uid)} />;
     const shown = view === 'answered' ? answered : feed;

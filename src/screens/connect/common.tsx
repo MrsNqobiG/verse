@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { EyeOff, Flag, Globe, Trash2, Users } from 'lucide-react';
 import { usePersist } from '../../lib/store';
 import { useAccount } from '../../lib/useAccount';
+import { leaveFor } from '../../lib/wayBack';
 import { cloudConfigured } from '../../lib/cloud';
 import { CONSENT_DEFAULTS, type Consents } from '../../lib/privacy';
 import { REPORT_REASONS, URGENT_REASONS, ageOn, mySanction, blocks } from '../../lib/chat';
@@ -59,7 +60,7 @@ export function CommunityGate({ c, what }: { c: Community; what: string }) {
   if (c.state === 'sign-in') return <div className="join">
     <h2>Sign in to use {what}</h2>
     <p>It keeps the space safe for everyone in it. What you share is up to you.</p>
-    <button className="btn-sunset block" onClick={() => go('/you')}>Sign in</button>
+    <button className="btn-sunset block" onClick={() => { leaveFor(location.pathname + location.search); go('/you#account'); }}>Sign in</button>
   </div>;
   return <div className="join">
     <h2>Before you join in</h2>

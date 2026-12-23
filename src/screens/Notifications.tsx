@@ -18,6 +18,6 @@ export default function Notifications() {
       <p className="set-hint">Reminders you turn on in You will land here, and nothing else will.</p>
       <div className="set-actions"><button className="btn-ghost" onClick={() => go('/you')}>Reminder settings</button></div>
     </section> : <ul className="note-list">{items.map((n) =>
-      <li key={n.id}><button className="glass set-card note" onClick={() => go(n.to)}><span className="set-label">{n.title}</span><span className="set-hint">{n.body}</span><span className="set-hint">{n.at}</span></button></li>)}</ul>}
+      <li key={n.id}><button className="note" onClick={() => go(n.to)}><span className="set-label">{n.title}</span><span className="set-hint">{n.body}</span><span className="set-hint">{n.at}</span></button></li>)}</ul>}
   </div></div>;
 }

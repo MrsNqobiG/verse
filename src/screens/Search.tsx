@@ -42,8 +42,8 @@ export default function Search() {
         <div className="group tiles three">{PLACES.map(([n, to], i) => <Row key={to} icon={ICONS[i]} label={n} onClick={() => go(to)} />)}</div></section>
     </div>}
     <ul className="note-list" aria-live="polite">
-      {refs.map((r) => <li key={r.book}><button className="glass set-card note" onClick={() => go(`/bible?ref=${encodeURIComponent(refLabel(r))}`)}><span className="set-label">{refLabel(r)}</span><span className="set-hint">Open in the Bible</span></button></li>)}
-      {places.map(([n, to, k]) => <li key={to}><button className="glass set-card note" onClick={() => go(to)}><span className="set-label">{n}</span><span className="set-hint">{k}</span></button></li>)}
+      {refs.map((r) => <li key={r.book}><button className="note" onClick={() => go(`/bible?ref=${encodeURIComponent(refLabel(r))}`)}><span className="set-label">{refLabel(r)}</span><span className="set-hint">Open in the Bible</span></button></li>)}
+      {places.map(([n, to, k]) => <li key={to}><button className="note" onClick={() => go(to)}><span className="set-label">{n}</span><span className="set-hint">{k}</span></button></li>)}
       {q.trim() && !refs.length && !places.length && <li className="set-hint" style={{ padding: 12 }}>Nothing found for “{q}”. Try a Bible reference like Psalm 23.</li>}
     </ul>
   </div></div>;
