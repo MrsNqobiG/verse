@@ -1,0 +1,176 @@
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+// Watch and listen parties on a 375px phone (MED-060, MED-061, MED-065, MED-066). The cloud and YouTube's player are
+// swapped for the stand-ins below, in the browser only. What the server allows, and the app's own cloud code against it,
+// is tested in rules-tests/party.rules.test.ts.
+test.use({ viewport: { width: 375, height: 812 }, serviceWorkers: 'block' });
+const G = { id: 'g1', kind: 'circle', name: 'Tuesday Table', church: '', owner: 'me', memberIds: ['me', 'ben', 'cal'], names: { me: 'Thandi', ben: 'Ben', cal: 'Cal' } };
+const SONG = '9sE5kEnitqE', HYMN = 'ZdBVBLxEDJ0', JIREH = 'mC-zw0zCCtg';
+const FAKES: Record<string, string> = {
+  'src/lib/cloud.ts': `export const cloudConfigured = () => true; export const looksLikeEmailLink = () => false;
+    export const watchUser = async (cb) => { cb({ uid: 'me', email: null }); return () => {}; }; export const pullBackup = async () => null; export const pushBackup = async () => {};`,
+  'src/lib/content/catalog.ts': `export const listMedia = async () => [];`,
+  'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; let msgs = [{ id: 'm1', from: 'ben', text: 'This one takes me back', at: Date.now() - 6e4 }, { id: 'm2', from: 'cal', text: 'Pinned 1:05', ref: '${SONG}@65', kind: 'pin', at: Date.now() - 5e4 }]; const ls = new Set();
+    export const getProfile = async () => ({ name: 'Thandi', by: 1990, bm: 1 }); export const watchGroups = async (u, cb) => { cb([G]); return () => {}; }; export const getGroup = async () => G; export const mySanction = async () => null;
+    export const watchMessages = async (g, cb) => { const f = () => cb([...msgs]); ls.add(f); f(); return () => ls.delete(f); };
+    export const send = async (g, from, text, ref, kind) => { msgs = [...msgs, { id: 'm' + msgs.length + 1, from, text, ref, kind, at: Date.now() }]; window.__sent.push(['say', text, ref, kind]); ls.forEach((f) => f()); };
+    export const report = async (...a) => { window.__sent.push(['report', a[2].id, a[3]]); };`,
+  'src/lib/content/partyCloud.ts': `
+    const ls = new Set(); const now = () => Date.now(); window.__party ??= null; const tellAll = () => ls.forEach((f) => f(window.__party && structuredClone(window.__party)));
+    const did = (...a) => { window.__sent.push(a); tellAll(); }; window.__set = (o) => { window.__party = o && { ...window.__party, ...o }; tellAll(); };
+    export const serverNow = now; export const watchParty = async (g, cb) => { ls.add(cb); cb(window.__party && structuredClone(window.__party)); return () => ls.delete(cb); };
+    export const partiesIn = async () => window.__party ? { g1: window.__party } : {};
+    export const startParty = async (g, uid, o) => { window.__party = { ...o, host: uid, n: 0, playing: false, pos: 0, at: now(), until: now() + 9e5, played: [], here: { [uid]: { at: now() } }, asks: {}, votes: {} }; did('start', o); };
+    export const comeIn = async (g, u) => { window.__party.here[u] = { at: now() }; tellAll(); }; export const getUp = async (g, u) => { if (window.__party) delete window.__party.here[u]; did('up'); };
+    export const react = async (g, u, r) => { window.__party.here[u] = { at: now(), r }; did('react', r); }; export const ask = async (g, u, ids) => { window.__party.asks[u] = ids; did('ask', ids); };
+    export const vote = async (g, u, id) => { if (id) window.__party.votes[u] = id; else delete window.__party.votes[u]; did('vote', id); };
+    export const tell = async (g, playing, pos) => { Object.assign(window.__party, { playing, pos, at: now() }); did('tell', playing, Math.round(pos)); };
+    export const putOn = async (g, p, track) => { Object.assign(window.__party, { track, n: p.n + 1, playing: true, pos: 0, at: now(), played: [...p.played, p.track.id] }); did('putOn', track.id); };
+    export const passOver = async (g, p, id) => { window.__party.played.push(id); did('passOver', id); }; export const setHow = async (g, how) => { window.__party.how = how; did('how', how); };
+    export const takeOver = async (g, uid, pos) => { Object.assign(window.__party, { host: uid, playing: false, pos, at: now(), until: now() + 9e5 }); did('takeOver'); }; export const endParty = async () => { window.__party = null; did('end'); };`,
+};
+/** Stands in for YouTube's script: a player with a clock, driven by the page like the real one. */
+const YT = `window.YT = { Player: function (el, o) { let s = -1, pos = 0, t = Date.now(); const set = (n) => { if (s === 1) pos += (Date.now() - t) / 1000; t = Date.now(); s = n; o.events.onStateChange({ data: n }); };
+  const p = window.__yt = { playVideo: () => set(1), pauseVideo: () => set(2), seekTo: (x) => { window.__sent.push(['seek', Math.round(x)]); pos = x; t = Date.now(); }, loadVideoById: (v) => { window.__sent.push(['load', v.videoId]); pos = v.startSeconds; t = Date.now(); set(1); },
+    getCurrentTime: () => s === 1 ? pos + (Date.now() - t) / 1000 : pos, getDuration: () => 240, getPlayerState: () => s, end: () => set(0), fail: (n) => o.events.onError({ data: n }) };
+  Object.assign(this, p); setTimeout(() => { o.events.onReady(); set(window.__autoplay === false ? 5 : 1); }, 50); } }; window.onYouTubeIframeAPIReady?.();`;
+const on = (o: object = {}) => ({ host: 'ben', kind: 'listen', how: 'vote', track: { kind: 'video', id: SONG }, n: 1, playing: true, pos: 60, at: Date.now(), until: Date.now() + 9e6, played: [],
+  here: { ben: { at: Date.now() - 9e4 }, cal: { at: Date.now() - 8e4 } }, asks: { ben: [HYMN], cal: [JIREH] }, votes: { cal: JIREH }, ...o });
+const open = async (page: Page, path: string, party: object | null, theme = 'dark') => {
+  await page.addInitScript(([p, t]) => {
+    const w = window as any; w.__sent = []; w.__party = p;
+    for (const [k, v] of Object.entries({ onboarded: true, consents: { chat: true, community: true }, 'usage-days': [], a11y: { dwell: false, big: false, theme: t } })) localStorage.setItem(`verse:${k}`, JSON.stringify(v));
+  }, [party, theme] as const);
+  await page.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: YT }));
+  await page.route('https://www.youtube-nocookie.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<title>player</title>' }));
+  await page.route('https://i.ytimg.com/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#c47a3d"/><circle cx="11" cy="4" r="3" fill="#ffe2a8"/></svg>' }));
+  for (const [file, js] of Object.entries(FAKES)) await page.route((u) => u.pathname === `/${file}` && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/${file}?real';\n${js}` }));
+  await page.goto(path);
+};
+const sent = (page: Page) => page.evaluate(() => (window as any).__sent as unknown[][]);
+const did = (page: Page, what: string) => expect.poll(async () => (await sent(page)).filter((x) => x[0] === what).length).toBeGreaterThan(0);
+const clean = async (page: Page) => {
+  const bad = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).exclude('iframe').analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 120)).join(' | ')}`);
+  expect.soft(bad, 'accessibility').toEqual([]);
+  expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'sideways scroll (px)').toBeLessThanOrEqual(1);
+  for (const b of await page.locator('.scr-in button:visible').all()) { const r = await b.boundingBox(); if (r) expect.soft(r.height, await b.innerText()).toBeGreaterThanOrEqual(43.5); }
+};
+
+for (const theme of ['dark', 'light', 'sepia']) test(`every party screen is clean in ${theme}`, async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, '/content/party', on(), theme);
+  await expect(page.getByText('Listen party on now, hosted by Ben')).toBeVisible({ timeout: 20_000 });
+  await clean(page);
+  await page.getByRole('button', { name: /Tuesday Table/ }).click();
+  await expect(page.getByRole('heading', { name: 'Goodness of God' })).toBeVisible();
+  await clean(page);
+  await page.getByRole('button', { name: 'Join in' }).click();
+  await expect(page.getByRole('list', { name: 'Here now' })).toContainText('You');
+  await clean(page);
+  await page.screenshot({ path: `test-results/party-${theme}.png`, fullPage: true });
+  await page.evaluate(() => (window as any).__set(null));
+  await expect(page.getByRole('button', { name: 'Start the party' })).toBeVisible();
+  await clean(page);
+  expect(errors).toEqual([]);
+});
+
+test('a guest: nothing plays before the tap, then it lands where everyone is', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on());
+  await expect(page.getByRole('button', { name: 'Join in' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('iframe')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Join in' }).click();
+  await did(page, 'seek');
+  expect((await sent(page)).find((x) => x[0] === 'seek')![1]).toBeGreaterThanOrEqual(60);
+  // Ben pauses: so does this phone. Ben plays the next one: the same player swaps to it.
+  await page.evaluate(() => (window as any).__set({ playing: false, pos: 70, at: Date.now() }));
+  await expect(page.getByText('Ben paused it.')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).__yt.getPlayerState())).toBe(2);
+  await page.evaluate((id) => (window as any).__set({ playing: true, pos: 0, at: Date.now(), n: 2, track: { kind: 'video', id } }), JIREH);
+  await did(page, 'load');
+  await expect(page.getByRole('heading', { name: 'Jireh' })).toBeVisible();
+  // Pausing it myself is respected until I ask to catch up.
+  await page.waitForTimeout(1700);
+  await page.evaluate(() => (window as any).__yt.pauseVideo());
+  await expect(page.getByText('You paused it. The others carried on.')).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => (window as any).__yt.getPlayerState())).toBe(2);
+  await page.getByRole('button', { name: 'Catch up' }).click();
+  expect(await page.evaluate(() => (window as any).__yt.getPlayerState())).toBe(1);
+  expect((await sent(page)).some((x) => x[0] === 'tell' || x[0] === 'putOn')).toBe(false); // a guest never moves anyone
+});
+
+test('a guest: vote, ask, react, pin, chat and report', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  const line = page.locator('.pt-line li');
+  await expect(line.first()).toContainText('Jireh');
+  await page.getByRole('button', { name: 'Vote for What a Friend We Have in Jesus' }).click();
+  await expect(line.filter({ hasText: 'What a Friend' })).toContainText('1 vote');
+  await page.getByRole('button', { name: 'Ask for a song' }).click();
+  await page.getByLabel('Search, or paste a YouTube link').fill('https://www.youtube.com/playlist?list=PLabcdefghijklmnop');
+  await page.getByRole('button', { name: 'Use this link' }).click();
+  await expect(page.getByRole('alert')).toContainText("Playlists can't stay in step");
+  await page.getByLabel('Search, or paste a YouTube link').fill('soweto');
+  await clean(page);
+  await page.getByRole('button', { name: /Soweto Gospel Choir/ }).click();
+  await expect(line).toHaveCount(3);
+  await page.getByRole('button', { name: 'Take Emlanjeni/Yelele off the list' }).click();
+  await expect(line).toHaveCount(2);
+  await page.getByRole('button', { name: 'Amen' }).click();
+  await expect(page.getByRole('list', { name: 'Here now' })).toContainText('Amen');
+  await page.getByRole('button', { name: 'Pin this moment' }).click();
+  const pin = (await sent(page)).find((x) => x[0] === 'say')!;
+  expect(pin[1]).toMatch(/^Pinned \d:\d\d in Goodness of God$/); expect(pin[2]).toMatch(new RegExp(`^${SONG}@\\d+$`)); expect(pin[3]).toBe('pin');
+  await page.getByLabel('Message', { exact: true }).fill('ring me on 082 555 1234');
+  await expect(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+  await page.getByLabel('Message', { exact: true }).fill('Love this one'); await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('log')).toContainText('Love this one');
+  await page.getByRole('button', { name: 'Report or hide Ben' }).click(); await clean(page);
+  await page.getByRole('button', { name: 'Hate speech' }).click();
+  expect((await sent(page)).filter((x) => x[0] === 'report')).toEqual([['report', 'm1', 'Hate speech']]);
+  await page.getByRole('button', { name: 'Leave the party' }).click();
+  await did(page, 'up');
+});
+
+test('the host: starts, moves everyone, and the next one plays by itself', async ({ page }) => {
+  await open(page, '/content/party?g=g1', null);
+  await page.getByRole('button', { name: 'Pick the first song' }).click({ timeout: 20_000 });
+  await page.getByRole('button', { name: /Goodness of God/ }).click();
+  await page.getByRole('tab', { name: 'We vote' }).click();
+  await page.getByRole('button', { name: 'Start the party' }).click();
+  await did(page, 'tell'); // the video starting here is what starts everyone
+  expect((await sent(page)).find((x) => x[0] === 'say')![1]).toBe("I've started a listen party. Come through.");
+  await page.evaluate(([a, b]) => { const w = window as any; w.__set({ asks: { ben: [a], cal: [b] }, votes: { cal: b, ben: b } }); }, [HYMN, JIREH]);
+  await page.evaluate(() => (window as any).__yt.end());
+  await did(page, 'putOn');
+  await expect(page.getByRole('heading', { name: 'Jireh' })).toBeVisible();
+  await page.waitForTimeout(2500);
+  expect((await sent(page)).filter((x) => x[0] === 'putOn')).toEqual([['putOn', JIREH]]); // once, not once a second
+  await page.getByRole('button', { name: 'Go to 1:05' }).waitFor();
+  // A passing fault can be tried again, in the same place.
+  await page.evaluate(() => (window as any).__yt.fail(5));
+  await expect(page.locator('.player')).toContainText("didn't load");
+  await clean(page);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('iframe')).toHaveCount(1);
+  await expect(page.locator('iframe')).toHaveAttribute('src', new RegExp(JIREH));
+  await page.waitForFunction(() => (window as any).__yt.getPlayerState() === 1);
+  // One that won't play here says so, and the host can move on.
+  await page.evaluate(() => (window as any).__yt.fail(150));
+  await expect(page.locator('.player')).toContainText("can't play in other apps");
+  await page.getByRole('button', { name: 'Play next' }).click();
+  await expect(page.getByRole('heading', { name: 'What a Friend We Have in Jesus' })).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Host options' }).click(); await clean(page);
+  await page.getByRole('button', { name: 'End the party for everyone' }).click();
+  await did(page, 'end');
+});
+
+test('when the host has gone, someone else picks it up', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on({ here: { cal: { at: Date.now() } } }));
+  await page.getByRole('button', { name: 'Go in' }).click({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Take over as host' }).click();
+  await did(page, 'tell');
+  await expect(page.getByRole('list', { name: 'Here now' })).toContainText('Host');
+});

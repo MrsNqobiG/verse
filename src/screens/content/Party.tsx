@@ -1,0 +1,337 @@
+// Watch and listen parties (MED-060, MED-061, MED-065, MED-066) for the Partners and Circles someone already has: the same
+// invite link, the same 18+ check, the same chat and reporting. The video plays in YouTube's own player on every phone;
+// only "where we are" is shared. Nothing is drawn over the player, and nobody's sound starts without their own tap.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Check, Clapperboard, Crown, Flag, HeartHandshake, Link2, LogOut, MessageCircle, MoreHorizontal, Music2, Pin, Plus, Power, RefreshCw, Search, Send, SkipForward, Users, X } from 'lucide-react';
+import { REPORT_REASONS, blockedReason, blocks as stopsChat, getGroup, mySanction, report, send, watchGroups, watchMessages, type Group, type Message, type Sanction } from '../../lib/chat';
+import { SEED, listMedia, lookUp, matches } from '../../lib/content/catalog';
+import { parseLink, thumbUrl } from '../../lib/content/embeds';
+import { VIDEOS } from '../../lib/media';
+import { FAULT_TEXT, type MediaPlayer, type PlayFault, type PlayState } from '../../lib/content/player';
+import { MAX_ASKS, REACTIONS, REACT_MS, addAsk, clock, embedOf, follow, hostGone, hostMoved, lineUp, pinRef, readPin, seats, target, trackOf, waiting, type Party as TParty, type Reaction, type Track } from '../../lib/content/party';
+import { ask, comeIn, endParty, getUp, nameOf, partiesIn, passOver, putOn, react, serverNow, setHow, startParty, takeOver, tell, vote, watchParty, type Named } from '../../lib/content/partyCloud';
+import { usePersist } from '../../lib/store';
+import { Head, Row, Seg, Sheet, notify, tap } from '../../ui/kit';
+import { Go, Page } from '../study/bits';
+import { offline, useMember, useWatch } from '../study/useMember';
+import { Thumb, YouTubeFrame } from './Player';
+
+const FAILED = "That didn't go through. Try again in a bit.";
+const attempt = async (f: () => Promise<unknown>) => { if (offline()) return false; try { await f(); return true; } catch { notify(FAILED); return false; } };
+const who = (g: Group, u: string, me: string) => u === me ? 'You' : g.names[u] ?? 'Someone who left';
+const WORD = { listen: { one: 'song', party: 'Listen party' }, watch: { one: 'video', party: 'Watch party' } } as const;
+
+export default function Party() {
+  const [params] = useSearchParams(), go = useNavigate(), m = useMember(), gid = params.get('g');
+  if (m.state !== 'ready') return <Page title="Together" hint="The same song or video at the same time, with a friend or a Circle of up to twelve.">
+    {m.state === 'loading' ? <p className="hint" role="status">Loading…</p>
+      : m.state === 'off' ? <p className="hint">This needs the online part of the app, which isn't switched on in this build yet.</p>
+      : m.state === 'young' ? <p className="hint">Parties are for grown-ups, 18 and up. Everything else in Content is all yours.</p>
+      : <button className="btn-sunset block" onClick={() => go('/connect/partners')}>Set up Partners and Circles</button>}
+  </Page>;
+  return gid ? <Room key={gid} gid={gid} uid={m.uid} /> : <Pick uid={m.uid} />;
+}
+
+function Pick({ uid }: { uid: string }) {
+  const groups = useWatch<Group[]>((cb, no) => watchGroups(uid, cb, no), uid), go = useNavigate(), [params] = useSearchParams();
+  const [on, setOn] = useState<Record<string, TParty>>({});
+  const list = groups && groups !== 'err' ? groups : [], ids = list.map((g) => g.id).join();
+  useEffect(() => { let live = true; if (ids) partiesIn(ids.split(',')).then((x) => live && setOn(x)).catch(() => {}); return () => { live = false; }; }, [ids]);
+  const v = params.get('v');
+  return <Page title="Together" hint="Who's coming?" back={() => go('/content')}>
+    {groups === null ? <p className="hint" role="status">Loading…</p> : groups === 'err' ? <p className="hint">We couldn't fetch your groups. Check your connection, then open this again.</p>
+      : list.length ? <div className="group">{list.map((g) => { const p = on[g.id], now = p && !hostGone(p, g.memberIds, serverNow());
+        return <Go key={g.id} icon={g.kind === 'partner' ? HeartHandshake : Users} label={g.name} to={`/content/party?g=${g.id}${v ? `&v=${v}` : ''}`}
+          sub={now ? `${WORD[p.kind].party} on now, hosted by ${who(g, p.host, uid)}` : g.memberIds.filter((x) => x !== uid).map((x) => g.names[x]).join(', ') || 'Waiting for someone to join'} />; })}</div>
+      : <><p>Nobody here yet. Parties are better with people.</p><button className="btn-sunset block" onClick={() => go('/connect/partners')}>Start a Partner or a Circle</button></>}
+  </Page>;
+}
+
+type P = { g: Group; uid: string };
+function Room({ gid, uid }: { gid: string; uid: string }) {
+  const go = useNavigate(), [params] = useSearchParams();
+  const [g, setG] = useState<Group | null | undefined | 'err'>(undefined);
+  const [stop, setStop] = useState<Sanction | null>(null);
+  const [inside, setInside] = useState(false);
+  useEffect(() => { let live = true; getGroup(gid).then((x) => live && setG(x)).catch(() => live && setG('err')); mySanction(uid).then((s) => live && setStop(s)); return () => { live = false; }; }, [gid, uid]);
+  const p = useWatch<TParty | { off: true }>((cb, no) => watchParty(gid, (x) => cb(x ?? { off: true }), no), gid);
+  const stranger = !!g && g !== 'err' && !g.memberIds.includes(uid);
+  useEffect(() => { if (stranger) go(`/connect/partners?join=${gid}`, { replace: true }); }, [stranger, gid, go]);
+  // Someone who joined the group since I opened this has no name yet: fetch the group again.
+  const unknown = !!g && g !== 'err' && !!p && p !== 'err' && !('off' in p) && Object.keys(p.here).some((u) => !g.memberIds.includes(u));
+  useEffect(() => { if (unknown) getGroup(gid).then((x) => x && setG(x)).catch(() => {}); }, [unknown, gid]);
+  const back = () => go('/content/party');
+  if (g === null) return <Page title="Together" back={back}><p className="hint">This group doesn't exist any more.</p></Page>;
+  if (g === 'err' || p === 'err') return <Page title="Together" back={back}><p className="hint">We couldn't open this party. Check your connection, then try again.</p></Page>;
+  if (!g || !p || stranger) return <Page title="Together" back={back}><p className="hint" role="status">Loading…</p></Page>;
+  if (stopsChat(stop)) return <Page title={g.name} back={back}><p className="hint">Your chat is paused by the Verse team, and parties are part of chat. It opens again when chat does.</p></Page>;
+  if ('off' in p) return <Start g={g} uid={uid} first={params.get('v')} back={back} onStart={() => setInside(true)} />;
+  if (inside) return <Live p={p} g={g} uid={uid} onLeave={() => { setInside(false); go('/content/party'); }} />;
+  return <Door p={p} g={g} uid={uid} first={params.get('v')} back={back} onIn={() => { tap(); setInside(true); }} />;
+}
+
+function useName(t: Track): Named | null {
+  const [n, setN] = useState<{ id: string; is: Named | null }>({ id: '', is: null });
+  useEffect(() => { let live = true; nameOf(t).then((is) => live && setN({ id: t.id, is })); return () => { live = false; }; }, [t.id, t.kind]);
+  return n.id === t.id ? n.is : null;
+}
+
+/** The tap here is what lets the sound start, and why nothing plays before it. */
+function Door({ p, g, uid, first, back, onIn }: P & { p: TParty; first: string | null; back: () => void; onIn: () => void }) {
+  const name = useName(p.track), here = seats(p, g.memberIds), gone = hostGone(p, g.memberIds, serverNow()), [anew, setAnew] = useState(false);
+  if (anew) return <Start g={g} uid={uid} first={first} back={() => setAnew(false)} onStart={onIn} />;
+  return <Page title={g.name} back={back}>
+    <div className="pt-door"><Thumb embed={embedOf(p.track)} music={p.kind === 'listen'} />
+      <h2>{name?.title ?? WORD[p.kind].party}</h2>{name?.by && <p>{name.by}</p>}</div>
+    <p className="hint">{gone ? 'The host has gone. You can pick it up from here.' : `${who(g, p.host, uid)} ${p.host === uid ? 'are' : 'is'} hosting. ${here.length > 1 ? `Here now: ${here.map((u) => who(g, u, uid)).join(', ')}.` : ''}`}</p>
+    <button className="btn-sunset block" onClick={onIn}>{gone ? 'Go in' : 'Join in'}</button>
+    {gone && <button className="btn quiet block" onClick={() => { tap(); setAnew(true); }}>Start something new instead</button>}
+    <p className="row-sub">Sound starts when you go in. The video comes from YouTube, which may show ads and uses your data.</p>
+  </Page>;
+}
+
+function Start({ g, uid, first, back, onStart }: P & { first: string | null; back: () => void; onStart: () => void }) {
+  const song = SEED.some((s) => s.id === first);
+  const [kind, setKind] = useState<TParty['kind']>(first && !song ? 'watch' : 'listen'), [how, setHowTo] = useState<TParty['how']>('dj');
+  const [track, setTrack] = useState<Track | null>(first ? trackOf({ platform: 'youtube', kind: 'video', id: first }) : null), [picking, setPicking] = useState(false), [busy, setBusy] = useState(false);
+  const one = WORD[kind].one;
+  const start = async () => {
+    if (!track || busy) return; tap(); setBusy(true);
+    const ok = await attempt(() => startParty(g.id, uid, { kind, how, track }));
+    setBusy(false); if (!ok) return;
+    onStart();
+    send(g.id, uid, `I've started a ${WORD[kind].party.toLowerCase()}. Come through.`).catch(() => notify('The party is on, but the chat message didn\'t send. Tell them yourself.'));
+  };
+  return <Page title={g.name} hint="Nothing on yet. Put something on." back={back}>
+    <Seg label="Kind of party" value={kind} onChange={(k) => { setKind(k); setTrack(null); }} options={[{ id: 'listen', label: 'Listen', icon: Music2 }, { id: 'watch', label: 'Watch', icon: Clapperboard }]} />
+    <section className="stack" aria-label={`First ${one}`}>
+      {track ? <Chosen t={track} music={kind === 'listen'} onChange={() => setPicking(true)} /> : <button className="btn block" onClick={() => setPicking(true)}><Plus size={17} aria-hidden="true" />Pick the first {one}</button>}
+    </section>
+    <fieldset className="stack"><legend className="field-label">Who picks what's next?</legend>
+      <Seg label="Who picks what's next" value={how} onChange={setHowTo} options={[{ id: 'dj', label: 'I do' }, { id: 'vote', label: 'We vote' }]} />
+      <p className="row-sub">{how === 'dj' ? 'Everyone can ask for things. Yours go first.' : 'Everyone asks, everyone votes, and the one with the most votes plays next.'}</p></fieldset>
+    <button className="btn-sunset block" disabled={!track || busy} onClick={start}>Start the party</button>
+    <p className="row-sub">Your group gets a message in the chat. Everyone's phone plays it from YouTube, which may show ads and uses data.</p>
+    <PickSheet open={picking} kind={kind} onClose={() => setPicking(false)} onPick={(t) => { setTrack(t); setPicking(false); }} live />
+  </Page>;
+}
+function Chosen({ t, music, onChange }: { t: Track; music: boolean; onChange: () => void }) {
+  const n = useName(t);
+  return <button className="pod-row track" onClick={() => { tap(); onChange(); }}><Thumb embed={embedOf(t)} music={music} /><span><b>{n?.title ?? 'From YouTube'}</b><span>{n?.by ? `${n.by}. ` : ''}Tap to change</span></span></button>;
+}
+
+/** What Verse lists already, or any YouTube link. YouTube says whether a link may play here. */
+function PickSheet({ open, kind, live, onClose, onPick }: { open: boolean; kind: TParty['kind']; live?: boolean; onClose: () => void; onPick: (t: Track) => void }) {
+  type Item = { track: Track; title: string; by: string; tag: string };
+  type Pickable = Omit<Item, 'track'> & { track: Track | null };
+  const [listed, setListed] = useState<Item[]>([]), [q, setQ] = useState(''), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
+  useEffect(() => { if (!open) return; setQ(''); setProblem(''); let on = true;
+    listMedia().catch(() => []).then((m) => { if (!on) return;
+      const all: Pickable[] = [...m, ...SEED].filter((i) => i.section === (kind === 'listen' ? 'music' : 'watch')).map((i) => ({ ...i, track: trackOf(i) }));
+      const films: Pickable[] = kind === 'watch' ? VIDEOS.map((v) => ({ track: { kind: 'video', id: v.id }, title: v.title, by: v.by, tag: v.note })) : [];
+      const seen = new Set<string>();
+      setListed([...all, ...films].filter((i): i is Item => !!i.track && !seen.has(i.track.id) && !!seen.add(i.track.id)));
+    });
+    return () => { on = false; }; }, [open, kind]);
+  const link = /^https?:|youtu\.?be/i.test(q.trim()), shown = link ? [] : listed.filter((i) => matches(i, q));
+  const add = async () => {
+    const e = parseLink(/^https?:/i.test(q.trim()) ? q : `https://${q.trim()}`), t = trackOf(e);
+    if (e?.kind === 'playlist') return setProblem('Playlists can\'t stay in step on every phone. Paste one video at a time.');
+    if (!t || (t.kind === 'channel' && !live)) return setProblem('That isn\'t a link to one YouTube video.');
+    if (t.kind === 'channel') return onPick(t);
+    if (offline()) return;
+    setBusy(true); const r = await lookUp(`https://www.youtube.com/watch?v=${t.id}`).catch(() => ({ problem: FAILED })); setBusy(false);
+    if ('problem' in r) setProblem(r.problem); else onPick(t);
+  };
+  return <Sheet open={open} onClose={onClose} title={kind === 'listen' ? 'Pick a song' : 'Pick a video'} icon={kind === 'listen' ? Music2 : Clapperboard} tall>
+    <form className="stack pt-pick" onSubmit={(e) => { e.preventDefault(); if (link) void add(); }}>
+      <label className="con-search"><Search size={18} aria-hidden="true" /><input className="field2" type="search" aria-label="Search, or paste a YouTube link" placeholder="Search, or paste a YouTube link" value={q} onChange={(e) => { setQ(e.target.value); setProblem(''); }} /></label>
+      {problem && <p className="row-sub warn" role="alert">{problem}</p>}
+      {link && <button className="btn block" disabled={busy}>{busy ? 'Checking with YouTube…' : 'Use this link'}</button>}
+      <div className="pod-list">{shown.map((i) => <button type="button" key={i.track.id} className="pod-row track" onClick={() => { tap(); onPick(i.track); }}>
+        <Thumb embed={embedOf(i.track)} music={kind === 'listen'} /><span><b>{i.title}</b><span>{[i.by, i.tag].filter(Boolean).join(', ')}</span></span></button>)}</div>
+      {!link && !shown.length && <p className="hint">{q ? `Nothing listed for "${q}". Paste its YouTube link instead.` : 'Paste a YouTube link to start.'}</p>}
+    </form>
+  </Sheet>;
+}
+
+/** Keeps the screen on while a party plays: a locked phone stops YouTube. */
+function useAwake() {
+  useEffect(() => {
+    let lock: { release(): Promise<void> } | null = null, off = false;
+    const wake = async () => { if (document.hidden || !('wakeLock' in navigator)) return; try { const l = await navigator.wakeLock.request('screen'); if (off) void l.release(); else lock = l; } catch { /* low battery, or not allowed: the party still plays */ } };
+    void wake(); document.addEventListener('visibilitychange', wake);
+    return () => { off = true; document.removeEventListener('visibilitychange', wake); void lock?.release().catch(() => {}); };
+  }, []);
+}
+
+function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
+  const go = useNavigate(), host = p.host === uid, one = WORD[p.kind].one;
+  const [first, setFirst] = useState(p.track); // the iframe's own address; later videos load into the same player
+  const [fault, setFault] = useState<{ n: number; why: PlayFault } | null>(null);
+  const [held, setHeld] = useState(false), [slow, setSlow] = useState(false), [, again] = useState(0);
+  const [sheet, setSheet] = useState<'pick' | 'more' | null>(null), [rest, setRest] = useState(false);
+  const pl = useRef<MediaPlayer | null>(null), st = useRef<PlayState>('loading');
+  const now = useRef({ p, host, held }); now.current = { p, host, held };
+  const mem = useRef({ n: p.n, fix: 0, told: 0, next: -1, ours: 0, since: Date.now() });
+  const name = useName(p.track), line = lineUp(p, g.memberIds), gone = !host && hostGone(p, g.memberIds, serverNow());
+  useAwake();
+
+  // My seat: taken on the way in, and again if the party was restarted. Given back on the way out.
+  const seated = !!p.here[uid];
+  useEffect(() => { if (!seated) comeIn(g.id, uid).catch(() => {}); }, [seated, g.id, uid]);
+  useEffect(() => {
+    comeIn(g.id, uid).catch(() => {}); // also sets this phone's clock by the server's
+    const bye = () => { void getUp(g.id, uid).catch(() => {}); };
+    window.addEventListener('pagehide', bye);
+    return () => { window.removeEventListener('pagehide', bye); bye(); };
+  }, [g.id, uid]);
+
+  const step = () => {
+    const { p, host, held } = now.current, x = pl.current, m = mem.current, t = serverNow();
+    setSlow(st.current === 'loading' && p.playing && Date.now() - m.since > 8000);
+    if (!x) return;
+    const me = { state: st.current, pos: x.position(), dur: x.duration() };
+    if (host) {
+      if (me.state === 'ended') {
+        if (m.next === p.n) return;
+        const up = lineUp(p, g.memberIds)[0];
+        if (up) { m.next = p.n; putOn(g.id, p, { kind: 'video', id: up.id }).catch(() => { m.next = -1; }); }
+        else if (p.playing) tell(g.id, false, me.dur, me.dur).catch(() => {});
+      } else if (hostMoved(p, me, t) && Date.now() - m.told > ((me.state === 'playing') === p.playing ? 5000 : 800)) {
+        m.told = Date.now(); tell(g.id, me.state === 'playing', me.pos, me.dur).catch(() => {});
+      }
+      return;
+    }
+    const move = follow(p, me, t, m.fix, held);
+    if (move.do === 'none') return;
+    m.ours = Date.now();
+    if (move.to !== undefined) { x.seek(move.to); m.fix = t; }
+    if (move.do === 'play') x.play(); else if (move.do === 'pause') x.pause();
+  };
+  const run = useRef(step); run.current = step;
+  useEffect(() => { const i = window.setInterval(() => run.current(), 1000); return () => window.clearInterval(i); }, []);
+  // What the host just did reaches this phone's player at once, not on the next tick.
+  useEffect(() => {
+    const m = mem.current;
+    if (m.n !== p.n) {
+      m.n = p.n; m.fix = 0; m.since = Date.now(); st.current = 'loading'; setHeld(false); setFault(null);
+      if (first.kind === 'video' && p.track.kind === 'video' && pl.current && !fault) pl.current.load(p.track.id, target(p, serverNow()));
+      else { pl.current = null; setFirst(p.track); }
+    } else { m.fix = 0; run.current(); } // news from the host is always followed at once
+    if (!p.playing) setHeld(false);
+  }, [p.n, p.playing, p.at]);
+  // Reactions fade by themselves.
+  useEffect(() => { const i = window.setTimeout(() => again((x) => x + 1), REACT_MS); return () => window.clearTimeout(i); }, [p.here]);
+
+  const onState = (s: PlayState) => {
+    const was = st.current; st.current = s;
+    if (s !== 'loading') setSlow(false); else if (was !== 'loading') mem.current.since = Date.now();
+    const { p, host } = now.current;
+    if (!host && s === 'paused' && p.playing && Date.now() - mem.current.ours > 1500) setHeld(true); // they paused it themselves
+    if (s === 'playing') setHeld(false);
+    if (host) run.current();
+  };
+  const catchUp = () => { tap(); setHeld(false); now.current.held = false; mem.current.fix = 0; run.current(); };
+  const next = (id: string) => { tap(); void attempt(() => putOn(g.id, p, { kind: 'video', id })); };
+  const pin = async () => {
+    tap(); const at = pl.current?.position() ?? target(p, serverNow()), long = `Pinned ${clock(at)}${name ? ` in ${name.title}` : ''}`;
+    if (await attempt(() => send(g.id, uid, blockedReason(long) ? `Pinned ${clock(at)}` : long, pinRef(p.track.id, at), 'pin'))) notify(`Pinned ${clock(at)} in the chat.`);
+  };
+  const say = (r: Reaction) => { if (rest) return; tap(); setRest(true); window.setTimeout(() => setRest(false), 1500); void attempt(() => react(g.id, uid, r)); };
+  const invite = async () => {
+    const url = `${location.origin}/content/party?g=${g.id}`, text = `Come ${p.kind === 'listen' ? 'listen' : 'watch'} with ${g.name} on Verse`;
+    try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(url); notify('Link copied. Send it to them however you like.'); } } catch { /* share sheet closed */ }
+  };
+  const full = waiting(p, uid).length >= MAX_ASKS;
+  const askFor = (t: Track) => { setSheet(null); const list = t.kind === 'video' && addAsk(p, uid, t.id);
+    if (p.played.includes(t.id) || t.id === p.track.id) return notify('That one has already had its turn.');
+    if (list) void attempt(() => ask(g.id, uid, list)); };
+  const cover = thumbUrl(embedOf(p.track)), here = seats(p, g.memberIds), t = serverNow();
+
+  return <div className="scr st pt"><div className="pt-glow" aria-hidden="true" style={cover ? { backgroundImage: `url(${cover})` } : undefined} /><div className="scr-in">
+    <header className="pt-top"><h1>{g.name}</h1>
+      <button className="ibtn" aria-label="Invite someone" onClick={invite}><Link2 size={20} /></button>
+      {host && <button className="ibtn" aria-label="Host options" onClick={() => setSheet('more')}><MoreHorizontal size={20} /></button>}
+      <button className="ibtn" aria-label="Leave the party" onClick={() => { tap(); onLeave(); }}><LogOut size={20} /></button></header>
+
+    <div className="player">{fault?.n === p.n ? <div className="player-fault" role="alert"><p>{FAULT_TEXT[fault.why]}{fault.why === 'other' ? '' : host ? ' Play the next one.' : ' Hang on for the next one.'}</p>
+        {fault.why === 'other' && <button className="btn" onClick={() => { tap(); pl.current = null; st.current = 'loading'; mem.current.since = Date.now(); mem.current.fix = 0; setFirst(p.track); setFault(null); }}><RefreshCw size={16} aria-hidden="true" />Try again</button>}</div>
+      : <YouTubeFrame key={`${first.kind}-${first.id}`} embed={embedOf(first)} title={name?.title ?? WORD[p.kind].party} onReady={(x) => { pl.current = x; run.current(); }} onState={onState} onFault={(why) => setFault({ n: now.current.p.n, why })} />}</div>
+    <div className="pt-now"><div><h2>{name?.title ?? 'From YouTube'}</h2>{name?.by && <p>{name.by}</p>}</div>
+      {p.track.kind === 'video' && <button className="ibtn" aria-label="Pin this moment" onClick={pin}><Pin size={20} /></button>}</div>
+
+    <div role="status" className="pt-say">
+      {gone ? <><p>The host has gone quiet.</p><button className="btn" onClick={() => { tap(); void attempt(() => takeOver(g.id, uid, pl.current?.position() ?? 0)); }}><Crown size={16} aria-hidden="true" />Take over as host</button></>
+        : held ? <><p>You paused it. The others carried on.</p><button className="btn" onClick={catchUp}><RefreshCw size={16} aria-hidden="true" />Catch up</button></>
+        : slow ? <p>Not playing yet? Tap play on the video. An ad may be finishing.</p>
+        : !p.playing && !host ? <p>{who(g, p.host, uid)} paused it.</p> : null}
+    </div>
+
+    <ul className="pt-seats" aria-label="Here now">{here.map((u) => { const s = p.here[u], r = s.r && t - s.at < REACT_MS ? REACTIONS[s.r] : null;
+      return <li key={u} className={r ? 'lit' : undefined}><span className="pt-face" aria-hidden="true">{(g.names[u] ?? '?').slice(0, 1)}</span><b>{who(g, u, uid)}</b>
+        <span>{r ?? (u === p.host ? 'Host' : '')}</span></li>; })}</ul>
+    <p className="sr-only" role="status">{here.filter((u) => u !== uid && p.here[u].r && t - p.here[u].at < REACT_MS).map((u) => `${who(g, u, uid)}: ${REACTIONS[p.here[u].r!]}`).join('. ')}</p>
+    <div className="rail-x" role="group" aria-label="React">{(Object.keys(REACTIONS) as Reaction[]).map((r) => <button key={r} className="chip" aria-disabled={rest} onClick={() => say(r)}>{REACTIONS[r]}</button>)}</div>
+
+    <section className="stack" aria-labelledby="pt-next">
+      <Head id="pt-next" icon={p.kind === 'listen' ? Music2 : Clapperboard} title="Up next" />
+      {line.length === 0 ? <p className="hint">Nothing lined up. {host ? 'Add something' : `Ask for a ${one}`}, or this ends when it ends.</p>
+        : <ol className="pt-line">{line.map((a) => <Next key={a.id} a={a} p={p} g={g} uid={uid} host={host} onPlay={() => next(a.id)} />)}</ol>}
+      <div className="btn-row">
+        <button className="btn quiet" disabled={full} onClick={() => { tap(); setSheet('pick'); }}><Plus size={16} aria-hidden="true" />{host ? `Add a ${one}` : `Ask for a ${one}`}</button>
+        {host && line[0] && <button className="btn quiet" onClick={() => next(line[0].id)}><SkipForward size={16} aria-hidden="true" />Play next</button>}
+      </div>
+      {full && <p className="row-sub">You have {MAX_ASKS} waiting. Another place opens when one plays.</p>}
+    </section>
+
+    <Chat g={g} uid={uid} jump={host ? (x) => { if (x.id === p.track.id) { tap(); pl.current?.seek(x.s); } } : undefined} />
+    <button className="btn quiet block" onClick={() => go(`/connect/partners?g=${g.id}`)}><MessageCircle size={16} aria-hidden="true" />Open the full chat</button>
+    <p className="row-sub">Played by YouTube, which may show ads. It stops if your screen locks. Captions are on where the channel has them.</p>
+
+    <PickSheet open={sheet === 'pick'} kind={p.kind} onClose={() => setSheet(null)} onPick={askFor} />
+    <Sheet open={sheet === 'more'} onClose={() => setSheet(null)} title="Host options" icon={Crown}>
+      <div className="stack"><Seg label="Who picks what's next" value={p.how} onChange={(h) => void attempt(() => setHow(g.id, h))} options={[{ id: 'dj', label: 'I do' }, { id: 'vote', label: 'We vote' }]} />
+        <div className="group"><Row icon={Power} tint="gold" label="End the party for everyone" onClick={async () => { setSheet(null); if (await attempt(() => endParty(g.id))) onLeave(); }} /></div>
+        <p className="row-sub">If you only leave, someone else can take over.</p></div>
+    </Sheet>
+  </div></div>;
+}
+
+function Next({ a, p, g, uid, host, onPlay }: P & { a: ReturnType<typeof lineUp>[number]; p: TParty; host: boolean; onPlay: () => void }) {
+  const n = useName({ kind: 'video', id: a.id }), title = n?.title ?? 'From YouTube', voted = p.votes[uid] === a.id, mine = a.by.includes(uid);
+  return <li className="pt-item"><Thumb embed={embedOf({ kind: 'video', id: a.id })} music={p.kind === 'listen'} />
+    <span className="pt-what"><b>{title}</b><span>{a.by.map((u) => who(g, u, uid)).join(', ')}{p.how === 'vote' && `, ${a.votes.length} ${a.votes.length === 1 ? 'vote' : 'votes'}`}</span></span>
+    {p.how === 'vote' && <button className="chip" aria-pressed={voted} aria-label={`Vote for ${title}`} onClick={() => { tap(); void attempt(() => vote(g.id, uid, voted ? null : a.id)); }}><Check size={15} aria-hidden="true" />Vote</button>}
+    {host && <button className="ibtn" aria-label={`Play ${title} now`} onClick={onPlay}><SkipForward size={18} /></button>}
+    {(host || mine) && <button className="ibtn" aria-label={`Take ${title} off the list`} onClick={() => { tap(); void attempt(() => mine && a.by.length === 1 ? ask(g.id, uid, p.asks[uid].filter((x) => x !== a.id)) : host ? passOver(g.id, p, a.id) : ask(g.id, uid, p.asks[uid].filter((x) => x !== a.id))); }}><X size={18} /></button>}
+  </li>;
+}
+
+/** The group's own chat, newest 30. Reporting, hiding and number blocking work as they do there (SAFE-001, SAFE-003). */
+function Chat({ g, uid, jump }: P & { jump?: (x: { id: string; s: number }) => void }) {
+  const all = useWatch<Message[]>((cb, no) => watchMessages(g.id, cb, no, 30), g.id);
+  const [blocked, setBlocked] = usePersist<string[]>('chat-blocks', []);
+  const [text, setText] = useState(''), [about, setAbout] = useState<Message | null>(null), log = useRef<HTMLDivElement>(null);
+  const list = useMemo(() => all && all !== 'err' ? all.filter((m) => !blocked.includes(m.from)) : [], [all, blocked]), problem = blockedReason(text);
+  useEffect(() => { const l = log.current; if (l) l.scrollTop = l.scrollHeight; }, [list.length]);
+  const post = async (e: React.FormEvent) => { e.preventDefault(); const t = text.trim(); if (!t || problem) return; tap(); setText(''); if (!await attempt(() => send(g.id, uid, t))) setText(t); };
+  return <section className="stack" aria-labelledby="pt-chat"><Head id="pt-chat" icon={MessageCircle} title="Chat" />
+    {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- it scrolls, so the keyboard must be able to reach it */}
+    <div ref={log} className="pt-log" role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
+      {all === 'err' ? <p className="hint">We couldn't fetch the chat.</p> : list.length === 0 && <p className="hint">Quiet so far. Say something.</p>}
+      {list.map((m) => { const at = m.kind === 'pin' ? readPin(m.ref) : null; return <div key={m.id} className="pt-msg"><p><b>{who(g, m.from, uid)}</b> {m.hidden ? <i>Removed by a moderator.</i> : m.text}</p>
+        {at && jump && !m.hidden && <button className="chip" onClick={() => jump(at)}>Go to {clock(at.s)}</button>}
+        {m.from !== uid && !m.hidden && <button className="ibtn" aria-label={`Report or hide ${who(g, m.from, uid)}`} onClick={() => setAbout(m)}><MoreHorizontal size={16} /></button>}</div>; })}
+    </div>
+    <form className="pt-send" onSubmit={post}>
+      <input className="field2" aria-label="Message" placeholder="Message" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+      <button className="ibtn send" aria-label="Send" disabled={!text.trim() || !!problem}><Send size={20} /></button></form>
+    {problem && <p className="row-sub warn" role="alert">{problem}</p>}
+    <Sheet open={!!about} onClose={() => setAbout(null)} title="What's wrong?" icon={Flag}>{about && <div className="stack">
+      <p className="row-sub">A person on the Verse team will look at it. The sender isn't told who reported it. If you're in danger right now, call 10111, or Childline on 116 for free.</p>
+      <div className="group">{REPORT_REASONS.map((r) => <Row key={r} icon={Flag} label={r} onClick={async () => { const m = about; setAbout(null); if (await attempt(() => report(uid, g.id, m, r))) notify('Reported. Thank you for looking out for people.'); }} />)}
+        <Row icon={X} label={`Hide everything from ${who(g, about.from, uid)}`} onClick={() => { setBlocked([...blocked, about.from]); setAbout(null); notify('Hidden on this phone. They won\'t know.'); }} /></div></div>}</Sheet>
+  </section>;
+}

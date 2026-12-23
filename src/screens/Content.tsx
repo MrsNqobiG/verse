@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Church as ChurchIcon, Clapperboard, ExternalLink, Music2, Palette, Radio, Search } from 'lucide-react';
+import { BookOpen, Church as ChurchIcon, Clapperboard, ExternalLink, Music2, Palette, Radio, Search, Users } from 'lucide-react';
 import { Icon } from '../components/Icons';
 import TopActions from '../components/TopActions';
 import { Sheet, tap } from '../ui/kit';
@@ -71,6 +71,8 @@ export default function Content() {
               <button className="playcirc" aria-label={`Play ${hero.title}`} onClick={() => play({ platform: 'youtube', kind: 'video', id: hero.id }, hero.title, hero.by, filmQueue)}><Icon n="play" size={34} /></button>
             </div>
           </article>}
+
+          {show('WATCH') && <button className="more-art" onClick={() => { tap(); go('/content/party'); }}><Users size={18} aria-hidden="true" /> Watch or listen with friends</button>}
 
           {tab === 'WATCH' && <label className="con-search"><Search size={18} aria-hidden="true" />
             <input className="field2" type="search" aria-label="Search videos by title, channel, church or theme" placeholder="Title, channel, church or theme" value={q} onChange={(e) => setQ(e.target.value)} />

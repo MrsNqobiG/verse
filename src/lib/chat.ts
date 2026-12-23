@@ -6,7 +6,7 @@ import { cloud } from './cloud';
 
 export type Profile = { by: number; bm: number; name: string };
 export type Group = { id: string; kind: 'partner' | 'circle'; name: string; church: string; owner: string; memberIds: string[]; names: Record<string, string> };
-export type Message = { id: string; from: string; text: string; at: number; ref?: string; hidden?: boolean; kind?: 'nudge' | 'checkin' };
+export type Message = { id: string; from: string; text: string; at: number; ref?: string; hidden?: boolean; kind?: 'nudge' | 'checkin' | 'pin' };
 export type Sanction = { kind: 'warn' | 'suspend' | 'ban' | 'lifted'; until?: number; reason: string };
 
 export const CAP = { partner: 2, circle: 12 } as const;
@@ -78,15 +78,16 @@ export async function leaveGroup(gid: string, uid: string) {
   const [{ db }, f] = await fs();
   // STU-107: my chair in the quiet room goes in the same step, so nobody leaves their name behind.
   const seated = await (await import('./study/togetherCloud')).beforeLeaving(gid, uid);
+  await (await import('./content/partyCloud')).getUp(gid, uid); // MED-060: my seat, requests and vote go too
   const b = f.writeBatch(db);
   if (seated) b.delete(f.doc(db, 'groups', gid, 'quiet', uid));
   b.update(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
   await b.commit();
 }
 
-export async function watchMessages(gid: string, cb: (m: Message[]) => void, fail: () => void) {
+export async function watchMessages(gid: string, cb: (m: Message[]) => void, fail: () => void, newest = 100) {
   const [{ db }, f] = await fs();
-  const q = f.query(f.collection(db, 'groups', gid, 'messages'), f.orderBy('at', 'desc'), f.limit(100));
+  const q = f.query(f.collection(db, 'groups', gid, 'messages'), f.orderBy('at', 'desc'), f.limit(newest));
   return f.onSnapshot(q, (s) => cb(s.docs.map((d) => {
     const x = d.data({ serverTimestamps: 'estimate' }) as { from: string; text: string; at: { toMillis(): number }; ref?: string; hidden?: boolean; kind?: Message['kind'] };
     return { id: d.id, from: x.from, text: x.text, ref: x.ref, hidden: x.hidden, kind: x.kind, at: x.at?.toMillis?.() ?? Date.now() };
@@ -172,6 +173,7 @@ export async function deleteChat(uid: string) {
   for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs) {
     if (d.data().owner !== uid || d.data().memberIds.length > 1) { await leaveGroup(d.id, uid); continue; }
     const seated = await (await import('./study/togetherCloud')).beforeLeaving(d.id, uid), b = f.writeBatch(db);
+    await (await import('./content/partyCloud')).endParty(d.id).catch(() => {}); // only I was in it; refused means there was none
     if (seated) b.delete(f.doc(db, 'groups', d.id, 'quiet', uid));
     b.delete(d.ref);
     await b.commit();

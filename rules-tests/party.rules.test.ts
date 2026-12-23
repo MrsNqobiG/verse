@@ -1,0 +1,159 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { Timestamp, deleteDoc, deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+
+// Watch and listen parties (MED-060, MED-061): the rules, then the app's own code run against them.
+let env: RulesTestEnvironment;
+let as = 'ana';
+const conns = new Map<RulesTestEnvironment, Record<string, unknown>>();
+vi.mock('../src/lib/cloud', () => ({ cloud: async () => {
+  if (!conns.has(env)) conns.set(env, {});
+  return { db: (conns.get(env)![as] ??= env.authenticatedContext(as).firestore()), auth: {} };
+} }));
+const app = await import('../src/lib/content/partyCloud');
+const Y = new Date().getFullYear(), G = 'groups/g1', P = `${G}/party/now`;
+const db = (uid: string) => env.authenticatedContext(uid).firestore();
+const seed = (path: string, data: object) => env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), path), data); });
+const peek = async () => { let d: Record<string, any> | undefined; await env.withSecurityRulesDisabled(async (c) => { d = (await getDoc(doc(c.firestore(), P))).data(); }); return d; };
+const A = 'aaaaaaaaaaa', B = 'bbbbbbbbbbb', X = 'xxxxxxxxxxx', soon = () => Timestamp.fromMillis(Date.now() + 6e5);
+const fresh = (uid: string, o: object = {}) => ({ host: uid, kind: 'listen', how: 'dj', track: { kind: 'video', id: X }, n: 0, playing: false, pos: 0, at: serverTimestamp(), until: soon(), played: [], here: { [uid]: { at: serverTimestamp() } }, asks: {}, votes: {}, ...o });
+const on = (o: object = {}) => seed(P, { ...fresh('ana'), at: new Date(), here: { ana: { at: new Date() }, ben: { at: new Date() } }, ...o });
+const change = (uid: string, o: object) => updateDoc(doc(db(uid), P), o);
+const place = (o: object = {}) => ({ playing: true, pos: 12.5, at: serverTimestamp(), until: soon(), ...o });
+
+beforeAll(async () => { env = await initializeTestEnvironment({ projectId: 'demo-verse', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8085 } }); });
+afterAll(async () => { await env?.cleanup(); });
+beforeEach(async () => {
+  as = 'ana'; app.setAhead(0);
+  await env.clearFirestore();
+  for (const [u, by] of [['ana', Y - 30], ['ben', Y - 40], ['cal', Y - 45], ['tia', Y - 15]] as const) await seed(`profiles/${u}`, { by, bm: 1, name: u });
+  await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben', 'tia'], names: { ana: 'Ana', ben: 'Ben', tia: 'Tia' }, at: new Date() });
+});
+
+describe('starting one', () => {
+  it('is for members, 18 and up, who are not paused', async () => {
+    await assertFails(setDoc(doc(db('cal'), P), fresh('cal')));
+    await assertFails(setDoc(doc(db('tia'), P), fresh('tia')));
+    await seed('sanctions/ben', { kind: 'ban', reason: 'x', by: 'max', at: new Date() });
+    await assertFails(setDoc(doc(db('ben'), P), fresh('ben')));
+    await assertSucceeds(setDoc(doc(db('ana'), P), fresh('ana')));
+    await assertFails(getDoc(doc(db('cal'), P)));
+    await assertFails(getDoc(doc(db('tia'), P)));
+  });
+  it('takes YouTube ids and nothing else: no words, no extra fields, no other people', async () => {
+    const no = (o: object, id = P) => assertFails(setDoc(doc(db('ana'), id), fresh('ana', o)));
+    await no({ title: 'Come to my house' });
+    await no({ track: { kind: 'video', id: 'not an id!!' } });
+    await no({ track: { kind: 'video', id: A, note: 'hi' } });
+    await no({ track: { kind: 'playlist', id: A } });
+    await no({ here: { ana: { at: serverTimestamp() }, ben: { at: serverTimestamp() } } });
+    await no({ host: 'ben' });
+    await no({ until: Timestamp.fromMillis(Date.now() + 8 * 36e5) });
+    await no({}, `${G}/party/second`);
+  });
+  it('can\'t push out a host who is still there', async () => {
+    await on();
+    await assertFails(setDoc(doc(db('ben'), P), fresh('ben')));
+  });
+});
+
+describe('the host', () => {
+  beforeEach(() => on());
+  it('alone moves the player', async () => {
+    await assertSucceeds(change('ana', place()));
+    await assertFails(change('ben', place()));
+    await assertFails(change('ana', place({ pos: -1 })));
+    await assertFails(change('ana', place({ at: new Date() })));
+  });
+  it('puts on each number once', async () => {
+    await assertFails(change('ana', { ...place(), track: { kind: 'video', id: A } }));
+    await assertFails(change('ana', { ...place(), track: { kind: 'video', id: A }, n: 2 }));
+    await assertSucceeds(change('ana', { ...place(), track: { kind: 'video', id: A }, n: 1, played: [X] }));
+    await assertFails(change('ana', { ...place(), track: { kind: 'video', id: B }, n: 1 }));
+  });
+  it('can\'t hide words in what has played, or touch what others asked for', async () => {
+    await assertSucceeds(change('ana', { played: [A, B] }));
+    await assertFails(change('ana', { played: ['call me on this'] }));
+    await assertFails(change('ana', { 'asks.ben': [A] }));
+    await assertFails(change('ana', { 'here.ben': deleteField() }));
+  });
+});
+
+describe('everyone else', () => {
+  beforeEach(() => on());
+  it('has a seat, five requests and a vote of their own', async () => {
+    await assertSucceeds(change('ben', { 'here.ben': { at: serverTimestamp(), r: 'amen' } }));
+    await assertFails(change('ben', { 'here.ben': { at: serverTimestamp(), r: 'something rude' } }));
+    await assertFails(change('ben', { 'here.ana': { at: serverTimestamp() } }));
+    await assertSucceeds(change('ben', { 'asks.ben': [A, B] }));
+    await assertFails(change('ben', { 'asks.ben': [A, 'ring me 0825'] }));
+    await assertFails(change('ben', { 'asks.ben': [1, 2, 3, 4, 5, 6].map((n) => `aaaaaaaaaa${n}`) }));
+    await assertFails(change('ben', { 'asks.ana': [A] }));
+    await assertSucceeds(change('ben', { 'votes.ben': A }));
+    await assertFails(change('ben', { 'votes.ana': A }));
+    await assertFails(change('ben', { how: 'vote' }));
+    await assertFails(change('cal', { 'votes.cal': A }));
+  });
+  it('takes over only once the host has gone', async () => {
+    const take = { host: 'ben', ...place({ playing: false }) };
+    await assertFails(change('ben', take));
+    await assertFails(deleteDoc(doc(db('ben'), P)));
+    await on({ until: new Date(Date.now() - 1000) });
+    await assertFails(change('ben', { ...take, host: 'tia' }));
+    await assertFails(change('ben', { ...take, 'asks.ana': [A] }));
+    await assertSucceeds(change('ben', take));
+    await on({ here: { ben: { at: new Date() } } });
+    await assertSucceeds(setDoc(doc(db('ben'), P), fresh('ben')));
+    await on({ host: 'cal', here: { cal: { at: new Date() } } });
+    await assertSucceeds(deleteDoc(doc(db('ben'), P)));
+  });
+  it('can always get up, even after leaving the group or being paused (LEG-005)', async () => {
+    await on({ here: { ana: { at: new Date() }, cal: { at: new Date() } }, asks: { cal: [A] }, votes: { cal: A } });
+    await seed('sanctions/cal', { kind: 'ban', reason: 'x', by: 'max', at: new Date() });
+    await assertFails(change('cal', { 'here.cal': { at: serverTimestamp() } }));
+    await assertSucceeds(change('cal', { 'here.cal': deleteField(), 'asks.cal': deleteField(), 'votes.cal': deleteField() }));
+  });
+});
+
+it('a pinned moment is a chat message (MED-060)', async () => {
+  const msg = (kind: string) => setDoc(doc(db('ben'), `${G}/messages/${kind}`), { from: 'ben', text: 'Pinned 12:34', at: serverTimestamp(), ref: `${A}@754`, kind });
+  await assertSucceeds(msg('pin'));
+  await assertFails(msg('other'));
+});
+
+describe('the app\'s own code', () => {
+  it('runs a whole party between two people', async () => {
+    const me = async <T,>(uid: string, go: () => Promise<T>) => { as = uid; return go(); };
+    await me('ana', () => app.startParty('g1', 'ana', { kind: 'listen', how: 'vote', track: { kind: 'video', id: X } }));
+    await me('ana', () => app.comeIn('g1', 'ana'));
+    await me('ben', () => app.comeIn('g1', 'ben'));
+    await me('ben', () => app.ask('g1', 'ben', [A, B]));
+    await me('ana', () => app.vote('g1', 'ana', B));
+    await me('ben', () => app.react('g1', 'ben', 'amen'));
+    await me('ana', () => app.tell('g1', true, 3.2, 180));
+    const p = (await me('ana', () => app.partiesIn(['g1', 'nope']))).g1;
+    expect([p.playing, p.pos, p.asks.ben, p.votes.ana, p.here.ben.r]).toEqual([true, 3.2, [A, B], B, 'amen']);
+    await me('ana', () => app.putOn('g1', p, { kind: 'video', id: B }));
+    await expect(me('ana', () => app.putOn('g1', p, { kind: 'video', id: A }))).rejects.toThrow(); // the second tap
+    expect((await peek())!.played).toEqual([X]);
+    await me('ana', () => app.getUp('g1', 'ana'));
+    await me('ben', () => app.takeOver('g1', 'ben', 40));
+    const now = (await peek())!;
+    expect([now.host, now.pos, now.playing, now.here.ana, now.votes.ana]).toEqual(['ben', 40, false, undefined, undefined]);
+    await me('ben', () => app.endParty('g1'));
+    expect(await peek()).toBeUndefined();
+    await me('ben', () => app.getUp('g1', 'ben')); // nothing there is fine
+  });
+  it('sets the phone\'s clock by the server\'s', async () => {
+    await on(); app.setAhead(9e9);
+    await app.comeIn('g1', 'ana');
+    expect(Math.abs(app.serverNow() - Date.now())).toBeLessThan(3000);
+  });
+  it('leaving the group takes my seat with me', async () => {
+    const { leaveGroup } = await import('../src/lib/chat');
+    await on({ asks: { ben: [A] } }); as = 'ben';
+    await leaveGroup('g1', 'ben');
+    expect([(await peek())!.here.ben, (await peek())!.asks.ben]).toEqual([undefined, undefined]);
+  });
+});

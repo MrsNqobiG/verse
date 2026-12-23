@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CalendarCheck, Church, Hand, EyeOff, Flag, HeartHandshake, Link2, LogOut, MoreHorizontal, Send, Users, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarCheck, Church, Clapperboard, Hand, EyeOff, Flag, HeartHandshake, Link2, LogOut, MoreHorizontal, Pin, Send, Users, X } from 'lucide-react';
 import { usePersist } from '../lib/store';
 import { useAccount } from '../lib/useAccount';
 import { cloudConfigured } from '../lib/cloud';
@@ -11,6 +11,8 @@ import {
   send, unsend, watchGroups, watchMessages, type Group, type Message, type Profile, type Sanction,
 } from '../lib/chat';
 import { Head, Row, Seg, Sheet, notify, tap, TitleBar } from '../ui/kit';
+import { clock, readPin } from '../lib/content/party';
+import { PlayerSheet, type Playing } from './content/Player';
 
 // Partners and Circles (STU-100, STU-104), for adults 18 and up (decision 18 Dec 2026). Invite links only (STU-106).
 // No voice notes yet (needs the paid Firebase plan). Text works everywhere (ACC-015).
@@ -192,6 +194,12 @@ function Join({ uid, me, gid }: P & { gid: string }) {
   </div></div>;
 }
 
+/** A moment pinned at a watch or listen party (MED-060): opens the video there. */
+function PinnedAt({ m, onOpen }: { m: Message; onOpen: (p: Playing) => void }) {
+  const at = readPin(m.ref);
+  return at && <button className="chip" onClick={() => { tap(); onOpen({ embed: { platform: 'youtube', kind: 'video', id: at.id }, title: 'Pinned moment', by: '', start: at.s }); }}><Pin size={14} aria-hidden="true" />Play from {clock(at.s)}</button>;
+}
+
 function Thread({ uid, gid }: P & { gid: string }) {
   const go = useNavigate();
   const [params] = useSearchParams();
@@ -205,6 +213,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const [blocks, setBlocks] = usePersist<string[]>('chat-blocks', []);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const [pinned, setPinned] = useState<Playing | null>(null);
   const [checkin, setCheckin] = useState(false);
   const [nudging, setNudging] = useState(false);
   const sanction = useSanction(uid);
@@ -249,6 +258,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
     </>} />
     <p className="row-sub">{others.length ? `With ${others.map((m) => g.names[m]).join(', ')}` : 'Just you so far. Tap the link icon to invite someone.'}</p>
     <button className="btn quiet block" onClick={() => { tap(); go(`/study/together?g=${gid}`); }}><BookOpen size={16} aria-hidden="true" />Study together</button>
+    <button className="btn quiet block" onClick={() => { tap(); go(`/content/party?g=${gid}`); }}><Clapperboard size={16} aria-hidden="true" />Watch or listen together</button>
     <div className="note-card checkin-card">
       <span className="row-sub"><CalendarCheck size={14} aria-hidden="true" /> This week's check-in</span>
       <p>{question}</p>
@@ -264,7 +274,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
         {m.from !== uid && <b className="bubble-from">{g.names[m.from] ?? 'Former member'}</b>}
         {m.hidden ? <p className="removed">Removed by a moderator.</p> : <>
           {m.kind === 'checkin' && <span className="chip2 gold"><CalendarCheck size={12} aria-hidden="true" />Check-in</span>}
-          {m.ref && <span className="chip2 gold"><BookOpen size={12} aria-hidden="true" />{m.ref}</span>}
+          {m.kind === 'pin' ? <PinnedAt m={m} onOpen={setPinned} /> : m.ref && <span className="chip2 gold"><BookOpen size={12} aria-hidden="true" />{m.ref}</span>}
           <p>{m.text}</p>
         </>}
         <span className="bubble-meta"><time dateTime={new Date(m.at).toISOString()}>{new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
@@ -287,6 +297,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
       </div>
     </form>}
 
+    <PlayerSheet playing={pinned} onPlay={setPinned} onClose={() => setPinned(null)} />
     <Sheet open={!!menu} onClose={() => setMenu(null)} title="Message" icon={MoreHorizontal}>
       {menu && <div className="group">
         {menu.from === uid

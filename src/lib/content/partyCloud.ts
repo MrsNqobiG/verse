@@ -1,0 +1,104 @@
+// Parties on Firestore (MED-060, MED-061). firestore.rules enforce all of it.
+// COST_FLAG: Firestore, 50,000 reads a day free. One document per party and no heartbeat: each play, pause, jump, song,
+// reaction, vote or arrival is one write and one read per person there. A busy hour for 12 people is about 1,500 reads.
+import { cloud } from '../cloud';
+import { SEED, listMedia, lookUp } from './catalog';
+import { VIDEOS } from '../media';
+import { MAX_PLAYED, untilFor, type Party, type Reaction, type Track } from './party';
+
+const fs = () => Promise.all([cloud(), import('firebase/firestore')]);
+const PATH = (gid: string) => ['groups', gid, 'party', 'now'] as const;
+type T = { toMillis?: () => number } | null | undefined;
+
+/** How far the server's clock is ahead of this phone's, in ms, measured on my own writes. Phones are often seconds out. */
+let ahead = 0;
+export const serverNow = () => Date.now() + ahead;
+/** For tests. */
+export const setAhead = (ms: number) => { ahead = ms; };
+
+function toParty(x: Record<string, unknown>): Party {
+  const now = serverNow(), ms = (t: unknown) => (t as T)?.toMillis?.() ?? now; // a write still on its way has no server time yet
+  const here = Object.fromEntries(Object.entries((x.here ?? {}) as Record<string, { at: unknown; r?: Reaction }>).map(([u, s]) => [u, { at: ms(s.at), ...(s.r ? { r: s.r } : {}) }]));
+  return { ...x, at: ms(x.at), until: ms(x.until), here, asks: x.asks ?? {}, votes: x.votes ?? {}, played: x.played ?? [] } as Party;
+}
+
+export async function watchParty(gid: string, cb: (p: Party | null) => void, fail: () => void): Promise<() => void> {
+  const [{ db }, f] = await fs();
+  return f.onSnapshot(f.doc(db, ...PATH(gid)), (d) => cb(d.exists() ? toParty(d.data()) : null), fail);
+}
+/** Which of these groups have something on, for the list. One read each. */
+export async function partiesIn(gids: string[]): Promise<Record<string, Party>> {
+  const [{ db }, f] = await fs();
+  const all = await Promise.all(gids.map((g) => f.getDoc(f.doc(db, ...PATH(g))).then((d) => d.exists() ? [g, toParty(d.data())] as const : null).catch(() => null)));
+  return Object.fromEntries(all.filter((x) => x !== null));
+}
+
+/** Start one, or start afresh over one whose host has gone. */
+export async function startParty(gid: string, uid: string, o: Pick<Party, 'kind' | 'how' | 'track'>) {
+  const [{ db }, f] = await fs();
+  await f.setDoc(f.doc(db, ...PATH(gid)), {
+    ...o, host: uid, n: 0, playing: false, pos: 0, at: f.serverTimestamp(), until: f.Timestamp.fromMillis(untilFor(false, 0, 0, serverNow())),
+    played: [], here: { [uid]: { at: f.serverTimestamp() } }, asks: {}, votes: {},
+  });
+}
+/** Sit down. This write's own server time is also what sets this phone's clock against the server's. */
+export async function comeIn(gid: string, uid: string) {
+  const [{ db }, f] = await fs();
+  const ref = f.doc(db, ...PATH(gid)), t0 = Date.now();
+  await f.updateDoc(ref, { [`here.${uid}`]: { at: f.serverTimestamp() } });
+  const t1 = Date.now(), at = ((await f.getDoc(ref)).data()?.here?.[uid]?.at as T)?.toMillis?.();
+  if (at) ahead = at - (t0 + t1) / 2;
+}
+const mine = async (gid: string, change: (f: typeof import('firebase/firestore')) => Record<string, unknown>) => {
+  const [{ db }, f] = await fs();
+  await f.updateDoc(f.doc(db, ...PATH(gid)), change(f));
+};
+export const react = (gid: string, uid: string, r: Reaction) => mine(gid, (f) => ({ [`here.${uid}`]: { at: f.serverTimestamp(), r } }));
+export const ask = (gid: string, uid: string, ids: string[]) => mine(gid, (f) => ({ [`asks.${uid}`]: ids.length ? ids : f.deleteField() }));
+export const vote = (gid: string, uid: string, id: string | null) => mine(gid, (f) => ({ [`votes.${uid}`]: id ?? f.deleteField() }));
+
+// ---- The host
+/** Tell everyone where it is. Only on play, pause, a jump, or after an ad. */
+export const tell = (gid: string, playing: boolean, pos: number, dur: number) => mine(gid, (f) => ({
+  playing, pos, at: f.serverTimestamp(), until: f.Timestamp.fromMillis(untilFor(playing, pos, dur, serverNow())),
+}));
+/** Put on the next one. The rules take each number once, so two taps can't skip two songs. */
+export const putOn = (gid: string, p: Party, track: Track) => mine(gid, (f) => ({
+  track, n: p.n + 1, playing: true, pos: 0, at: f.serverTimestamp(), until: f.Timestamp.fromMillis(untilFor(true, 0, 0, serverNow())),
+  played: [...new Set([...p.played, p.track.id])].slice(-MAX_PLAYED),
+}));
+/** Take one off the list without playing it. */
+export const passOver = (gid: string, p: Party, id: string) => mine(gid, () => ({ played: [...p.played, id].slice(-MAX_PLAYED) }));
+export const setHow = (gid: string, how: Party['how']) => mine(gid, () => ({ how }));
+/** Pick up from a host who has gone, paused where I am. */
+export const takeOver = (gid: string, uid: string, pos: number) => mine(gid, (f) => ({
+  host: uid, at: f.serverTimestamp(), playing: false, pos, until: f.Timestamp.fromMillis(untilFor(false, 0, 0, serverNow())),
+}));
+export async function endParty(gid: string) {
+  const [{ db }, f] = await fs();
+  await f.deleteDoc(f.doc(db, ...PATH(gid)));
+}
+/** Get up: my seat, my requests and my vote all go. No party, or rules that aren't live yet, means nothing to clear. */
+export async function getUp(gid: string, uid: string) {
+  try { await mine(gid, (f) => ({ [`here.${uid}`]: f.deleteField(), [`asks.${uid}`]: f.deleteField(), [`votes.${uid}`]: f.deleteField() })); }
+  catch (e) { const code = (e as { code?: string }).code; if (code !== 'not-found' && code !== 'permission-denied') throw e; }
+}
+
+// ---- Names for what's playing. Only the YouTube id is stored; the title comes from our own list, or from YouTube.
+export type Named = { title: string; by: string };
+const known = new Map<string, Promise<Named | null>>();
+let listed: Promise<void> | null = null;
+export function nameOf(t: Track): Promise<Named | null> {
+  if (t.kind === 'channel') return Promise.resolve({ title: 'Live service', by: '' });
+  listed ??= (async () => {
+    for (const s of SEED) known.set(s.id, Promise.resolve({ title: s.title, by: s.by }));
+    for (const v of VIDEOS) known.set(v.id, Promise.resolve({ title: v.title, by: v.by }));
+    for (const m of await listMedia().catch(() => [])) known.set(m.id, Promise.resolve({ title: m.title, by: m.by }));
+  })();
+  return listed.then(() => {
+    const had = known.get(t.id); if (had) return had;
+    const asked = lookUp(`https://www.youtube.com/watch?v=${t.id}`).then((r) => 'problem' in r ? null : { title: r.title, by: r.by }).catch(() => { known.delete(t.id); return null; });
+    known.set(t.id, asked);
+    return asked;
+  });
+}
