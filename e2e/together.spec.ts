@@ -12,7 +12,7 @@ const FAKES: Record<string, string> = {
   'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; export const getProfile = async () => { if (window.__cut) throw new Error('offline'); return { name: 'Thandi', by: 1990, bm: 1 }; }; export const watchGroups = async (u, cb) => { cb([G]); return () => {}; };
     export const getGroup = async () => G; export const watchGroup = async (g, cb) => { cb(G); window.__join = () => cb({ ...G, memberIds: [...G.memberIds, 'dee'], names: { ...G.names, dee: 'Dee' } }); return () => {}; };
     export const mySanction = async () => { if (window.__noanswer) throw new Error('offline'); return window.__paused ? { kind: 'suspend', until: Date.now() + (window.__paused === true ? 9e7 : window.__paused), reason: 'Hate speech' } : null; }; export const watchMessages = async (g, cb) => { cb([]); return () => {}; };
-    export const leaveGroup = async () => { window.__sent.push(['leave']); }; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
+    export const freshGroup = async () => window.__alone ? { ...G, memberIds: ['me'], names: { me: 'Thandi' } } : G; export const leaveGroup = async (g, u, agreed) => { if (window.__alone && agreed !== 'close') return 'changed'; window.__sent.push(['leave']); }; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
   'src/lib/connect/member.ts': `export const getMember = async () => ({ name: 'Thandi', by: 1990, bm: 1, adult: true });`,
   'src/lib/connect/cloud.ts': `export const postPrayer = async (uid, p) => { window.__sent.push(['wall', p]); };`,
   'src/lib/study/togetherCloud.ts': `
@@ -300,5 +300,33 @@ test('one line of the log, and a map in words, can be shared by hand', async ({ 
   await page.getByRole('tab', { name: 'In words' }).click();
   await page.getByRole('button', { name: 'Share it' }).click();
   await expect(page.getByLabel(/This is all that gets sent/)).toHaveValue(/Zacchaeus/);
+  expect(await sent(page)).toEqual([]);
+});
+
+test('the last one there is told that leaving closes the group, however old their screen is', async ({ page }) => {
+  const asked: string[] = []; let answer = false;
+  page.on('dialog', async (d) => { asked.push(d.message()); await (answer ? d.accept() : d.dismiss()); });
+  await open(page, '/connect/partners?g=g1');
+  await expect(page.getByText('With Ben, Cal')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { (window as any).__alone = true; }); // the others have left; this screen still shows them
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain('closes Tuesday Table for good and deletes every message');
+  expect(await sent(page)).toEqual([]); // they said no
+  answer = true;
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await expect.poll(() => sent(page)).toEqual([['leave']]);
+});
+test('if the others leave after the question, it is asked again before anything closes', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('dialog', async (d) => { asked.push(d.message()); await d.dismiss(); });
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
+  const keep = page.getByRole('button', { name: 'Leave them here and go' });
+  await expect(keep).toBeVisible();
+  await page.evaluate(() => { (window as any).__alone = true; });
+  await keep.click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain('closes Tuesday Table for good');
   expect(await sent(page)).toEqual([]);
 });

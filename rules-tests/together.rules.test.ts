@@ -198,6 +198,7 @@ describe('reports and removal (SAFE-001, SAFE-002)', () => {
     return b.commit();
   };
   it('a report quotes the real item from the right place', async () => {
+    await seed('cases/g1', { at: new Date(), open: true });
     await assertSucceeds(setDoc(doc(db('ben'), 'reports/r1'), report()));
     await assertFails(setDoc(doc(db('ben'), 'reports/r2'), report({ text: 'made up' })));
     await assertFails(setDoc(doc(db('ben'), 'reports/r3'), report({ coll: 'messages' })));

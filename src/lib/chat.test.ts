@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHECKIN_QUESTIONS, NUDGE_GAP, ageOn, blockedReason, canNudge, checkinQuestion, clearPages, isAdult, joinBlock, weekStart, type Group } from './chat';
+import { CHECKIN_QUESTIONS, NUDGE_GAP, ageOn, blockedReason, canNudge, checkinQuestion, clearPages, isAdult, joinBlock, leaving, weekStart, type Group } from './chat';
 
 const g = (over: Partial<Group> = {}): Group => ({ id: 'g', kind: 'circle', name: 'C', church: 'Grace', owner: 'a', memberIds: ['a'], names: { a: 'A' }, ...over });
 
@@ -26,6 +26,11 @@ describe('chat rules in the app (mirror firestore.rules)', () => {
   it('says a closed or empty group is closed', () => {
     expect(joinBlock(g({ closing: true }), 'b')).toMatch(/closed/);
     expect(joinBlock(g({ memberIds: [] }), 'b')).toMatch(/closed/);
+  });
+  it('leaving closes the group only for the last person in it', () => {
+    expect(leaving(g({ memberIds: ['a', 'b'] }), 'a')).toBe('leave');
+    expect(leaving(g({ memberIds: ['a'] }), 'a')).toBe('close');
+    expect(leaving(g({ memberIds: ['a'] }), 'b')).toBeNull(); expect(leaving(null, 'a')).toBeNull();
   });
   it('clears page by page, and carries on after being cut off', async () => {
     let list = Array.from({ length: 7 }, (_, i) => i), cut = true;

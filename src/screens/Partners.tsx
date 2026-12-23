@@ -7,7 +7,7 @@ import { cloudConfigured } from '../lib/cloud';
 import { CONSENT_DEFAULTS, type Consents } from '../lib/privacy';
 import {
   CAP, NUDGES, REPORT_REASONS, ADULT, canNudge, checkinQuestion, weekStart, ageOn, blockedReason, createGroup, createProfile, getGroup, getProfile,
-  blocks as stopsChat, inviteLink, isAdult, joinBlock, joinGroup, leaveGroup, report,
+  blocks as stopsChat, inviteLink, isAdult, joinBlock, joinGroup, freshGroup, leaveGroup, leaving as howLeaving, report,
   send, unsend, watchGroups, watchMessages, type Group, type Message, type Profile,
 } from '../lib/chat';
 import { Head, Row, Seg, Sheet, notify, tap, TitleBar } from '../ui/kit';
@@ -224,20 +224,31 @@ function Thread({ uid, gid }: P & { gid: string }) {
     try { await send(gid, uid, line, undefined, 'nudge'); } catch { notify(OFFLINE); }
   };
   const nudgeOk = canNudge(msgs, uid);
+  // Asked of the server each time: whether this only leaves, or closes the group and deletes what's in it, depends on who is still here.
   const leave = async () => {
-    if (g.memberIds.length > 1) { tap(); setLeaving(true); return; }
-    if (!window.confirm(`You're the last one here. Leaving closes ${g.name} for good and deletes every message in it, and everything shared in Study. If something here was reported, our team keeps what people wrote, and nobody else can read it.`)) return;
-    await out(false);
+    tap();
+    let now: Group | null;
+    try { now = await freshGroup(gid); } catch { notify(OFFLINE); return; }
+    setG(now);
+    const how = howLeaving(now, uid);
+    if (!now || !how) return;
+    if (how === 'leave') { setLeaving(true); return; }
+    if (!window.confirm(`You're the last one here. Leaving closes ${now.name} for good and deletes every message in it, and everything shared in Study. If anything here was ever reported, what people wrote is kept. Only our team can read it, and only while they look into it.`)) return;
+    await out(false, 'close');
   };
   // STU-102: once someone is out, no screen can reach what they shared here, so this is the moment to take it along. It is
   // cleared before leaving, so a failure leaves them in and able to try again, and checked once more when nothing can be added.
-  const out = async (clear: boolean) => {
+  const out = async (clear: boolean, agreed: 'leave' | 'close' = 'leave') => {
     if (busy) return;
     setBusy(true);
     const mine = async () => { if (clear) await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid); };
     let gone = left;
     try {
-      if (!gone) { await mine(); await leaveGroup(gid, uid); gone = true; setLeft(true); }
+      if (!gone) {
+        await mine();
+        if (await leaveGroup(gid, uid, agreed) === 'changed') { setBusy(false); setLeaving(false); notify('Someone joined or left just now, so please check again.'); await leave(); return; }
+        gone = true; setLeft(true);
+      }
       await mine(); go('/connect/partners', { replace: true });
     } catch {
       if (!gone) notify(clear ? "That didn't finish, so you're still in the group. Check your connection and try again." : OFFLINE);

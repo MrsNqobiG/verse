@@ -181,6 +181,16 @@ Newest first. Each one names the spec IDs it changes.
 - What people share in Study together closes the same way: shares, comments, questions and map notes are kept if a report is open; goals, studies and quiet room chairs go at once.
 - LIVE since 23 Dec 2026, 03:19: these rules, deployed from main 0083a70 after the test link was refreshed, as reported by the session that deployed them. They went live before their CodeRabbit review (PR 23). An older copy of the app can't delete a group under them.
 
+## 24 Dec 2026: Closing a group, after CodeRabbit's review (STU-100, LEG-005, SAFE-002)
+- **Reported groups are never cleared.** This changes the 23 Dec choice, which kept messages only while a report was open. Once anything in a group has been reported, closing it keeps what people wrote, the last person's own words too, even after the case is closed. A moderator isn't shown reports about themselves, so a closed case can't prove that no report is still waiting. Choice made while building, open to the user's change. How long to keep it is still to be decided. LEGAL_REVIEW.
+- Deleting your own message works as before at every other time, also while a report is open. Changing that would be the user's decision.
+- Two people leaving at the same moment can't leave an empty group: the second one has to close it. If the group changes while someone is being asked, nothing happens and they are asked again.
+- **What can't be enforced:** rules can't see whether a collection is empty, so they can't prove the last person's app cleared everything. The app checks with the server and stops if there's no signal, but a tampered app could skip the clearing. The group still closes, and only staff with an open case could read what is left.
+- Someone who joined before chat became 18 and up may not read messages, so their app can't clear a group they are the last one in. It still closes, so they can delete their account.
+- When the app knows something was left behind, the marker says so: `groupGone` where `left` is true. An admin removes it by hand, checking `cases` and `reports` first. Groups closed by an app version from before this change have an empty marker either way.
+- **Never put back rules from before 23 Dec 2026 (main 0083a70).** Older rules ignore the marker, so a closed group could be made again and what was kept in it read. If these rules cause trouble, fix them forwards, or go back to 0083a70 at the earliest.
+- NOT LIVE: publish the app, then deploy these rules. The app works with the rules live since 23 Dec. The app version from then also works with these, except that deleting an account can stop if a reported group was cut off while closing; leaving that group finishes it.
+
 ## 23 Dec 2026: a real sky, and less to read
 
 - The user asked for the Milky Way, the Earth with the planets and the Sun where they really are, supernovas, and constellations "with a heavy emphasis on the Southern Cross". Welcome shows the Southern Cross. Today's sky changes daily and an ⓘ says what it is. Study looks at Orion, Content at an exploded star (Cassiopeia A).
