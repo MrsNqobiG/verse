@@ -126,7 +126,8 @@ test('live listening asks first, then lists the verses it hears (BIB-036)', asyn
   await settle(page); expect(await serious(page)).toEqual([]);
   await button(page, 'Save this list').click(); await button(page, 'Stop listening').first().click(); await expect(page.locator('.theme summary')).toContainText('1 verse');
   expect(await page.evaluate(() => localStorage.getItem('verse:heard'))).not.toContain('turn with me'); // only verses are kept, never the words
-  // Into Sermon Notes (STU-017), and back to listening from there.
+  // Into Sermon Notes (STU-017), and back to listening from there. It says first that notes can be backed up.
+  await expect(page.getByText(/Sermon notes are different: if you’ve turned on Back up and sync/)).toBeVisible(); await settle(page); await inside(page, 'heard list'); expect(await serious(page)).toEqual([]);
   await button(page, 'Put these in my sermon notes').first().click(); await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toHaveValue(/^1 Corinthians 13:4 \(0:0\d in\)$/);
   await settle(page); await fits(page, 'sermon notes'); expect(await serious(page)).toEqual([]); expect(await page.evaluate(() => localStorage.getItem('verse:study:sermons'))).not.toContain('turn with me');
   await page.goto('/study/sermon'); await button(page, 'Listen for the verses').click(); await expect(page.getByRole('dialog', { name: 'Listen for verses' })).toBeVisible(); await expect(page).not.toHaveURL(/listen/);
