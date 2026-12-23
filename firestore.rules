@@ -763,7 +763,7 @@ service cloud.firestore {
           && r().keys().hasOnly(['h', 'cc', 'pts', 'g', 'src', 'at']) && handle(r().h) && r().cc == arena().cc
           && r().g is string && r().src is string && fresh() && adds(resource == null ? {} : resource.data.pts, r().pts);
         // A new name, or a country changed or hidden (DISC-001), reaches old rows too. Never the points.
-        allow update: if signedIn() && arena().pid == pid && r().diff(resource.data).affectedKeys().hasOnly(['h', 'cc'])
+        allow update: if signedIn() && arena().pid == pid && arena().board && r().diff(resource.data).affectedKeys().hasOnly(['h', 'cc'])
           && handle(r().h) && r().cc == arena().cc;
         allow delete: if signedIn() && arena().pid == pid;
       }
@@ -780,8 +780,8 @@ service cloud.firestore {
       match /study/{land} {
         function t() { return request.resource.data; }
         function wk() { return /databases/$(database)/documents/arena/$(me())/weeks/$(s + '-' + land); }
-        // Under three people a total could be one person's own minutes, so nobody can open it, not even to add theirs:
-        // the app adds blind, with increments.
+        // Under three people a total could be one person's own minutes, so nobody can open it: the app adds blind,
+        // with increments. A modified app that adds minutes can still learn the sum; only a server could stop that.
         allow read: if signedIn() && resource.data.n >= 3;
         allow create, update: if signedIn() && free(me()) && arena().study && land != '' && arena().cc == land && s == week()
           && t().keys().hasOnly(['min', 'n']) && dayIs('s') > dayWas('s')

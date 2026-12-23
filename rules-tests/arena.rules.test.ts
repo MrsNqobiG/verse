@@ -242,14 +242,29 @@ describe('card changes that lost signal halfway', () => {
     const a = await join('ana'); await as('ana', () => A.postSolo('ana', a, 'versle'));
     await updateDoc(doc(db('ana'), 'arena/ana'), { board: false, tidy: true }); // the phone died before the rows followed
     const c = (await as('ana', () => A.getCard('ana')))!; expect(c.tidy).toBe(true);
-    await as('ana', () => A.tidyRows('ana', c));
+    await as('ana', () => A.tidyRows('ana'));
     expect(await read(`seasons/all/rows/${a.pid}`)).toBeUndefined(); expect((await read('arena/ana'))!.tidy).toBe(false);
   });
   it('and a hidden country is hidden later', async () => {
     const a = await join('ana'); await as('ana', () => A.postSolo('ana', a, 'versle'));
     await updateDoc(doc(db('ana'), 'arena/ana'), { cc: '', tidy: true });
-    await as('ana', async () => A.tidyRows('ana', (await A.getCard('ana'))!));
+    await as('ana', () => A.tidyRows('ana'));
     expect(await read(`seasons/all/rows/${a.pid}`)).toMatchObject({ cc: '', h: { cc: '' }, pts: { all: 1 } });
+  });
+});
+describe('two phones, one card', () => {
+  it('a rename that started before the board was left never ticks off the clean-up or relabels a row', async () => {
+    const a = await join('ana'); await as('ana', () => A.postSolo('ana', a, 'versle'));
+    const rename = as('ana', () => A.saveCard('ana', a, { a: 4, b: 4, n: 44 })), leave = as('ana', () => A.saveCard('ana', a, { board: false }));
+    await Promise.allSettled([rename, leave]);
+    const c = (await read('arena/ana'))!, rows = await Promise.all(['all', weekId()].map((s) => read(`seasons/${s}/rows/${a.pid}`)));
+    expect(c.board).toBe(false); if (!c.tidy) expect(rows).toEqual([undefined, undefined]); // finished means gone
+    await as('ana', () => A.tidyRows('ana')); expect(await read(`seasons/all/rows/${a.pid}`)).toBeUndefined();
+  });
+  it('a row cannot be relabelled once the board is off', async () => {
+    const a = await join('ana'); await as('ana', () => A.postSolo('ana', a, 'versle'));
+    await updateDoc(doc(db('ana'), 'arena/ana'), { board: false, tidy: true });
+    await assertFails(updateDoc(doc(db('ana'), `seasons/all/rows/${a.pid}`), { h: { ...h, cc: 'ZA' }, cc: 'ZA' }));
   });
 });
 describe('changing country', () => {

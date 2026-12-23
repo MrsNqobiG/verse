@@ -41,7 +41,7 @@ export default function ArenaBoot() {
       const { A, c } = await load();
       if (!c) return;
       if (place.discreet && c.cc) await A.saveCard(uid, c, { cc: '' });
-      else if (c.tidy) await A.tidyRows(uid, c);
+      else if (c.tidy) await A.tidyRows(uid);
       know(true, place.discreet);
     }, () => place.discreet && !known.current.hidden && "Your country may still be showing in the Arena. We'll hide it when you're back online.");
     mend();

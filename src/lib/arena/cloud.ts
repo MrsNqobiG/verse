@@ -60,15 +60,26 @@ export async function saveCard(uid: string, c: Card, change: Partial<Omit<Card, 
   const next: Card = { ...c, ...change, ...(rows ? { tidy: true } : {}) };
   await f.updateDoc(f.doc(db, 'arena', uid), { ...change, ...(rows ? { tidy: true } : {}) });
   saved(next); boards.clear();
-  return rows ? tidyRows(uid, next) : next;
+  return rows ? ((await tidyRows(uid)) ?? next) : next;
 }
-/** Makes every row match the card: gone if the board is off, otherwise the current name and country. Safe to repeat. */
-export async function tidyRows(uid: string, c: Card): Promise<Card> {
+/** Makes every row match the card: gone if the board is off, otherwise the current name and country. Safe to repeat.
+ *  It works from the card as it is now, not a copy, and only ticks the job off if the card hasn't changed meanwhile:
+ *  another phone may have left the board while this one was renaming. */
+export async function tidyRows(uid: string): Promise<Card | null> {
   const [{ db }, f] = await fs();
-  if (c.board) await relabelRows(uid, c); else await clearRows(uid, c.pid);
-  await f.updateDoc(f.doc(db, 'arena', uid), { tidy: false });
-  boards.clear();
-  return { ...c, tidy: false };
+  const ref = f.doc(db, 'arena', uid), look = (c: Card) => [c.a, c.b, c.n, c.cc, c.board].join();
+  for (let i = 0; i < 4; i++) {
+    const c = await getCard(uid); if (!c) return null;
+    if (c.board) await relabelRows(uid, c); else await clearRows(uid, c.pid);
+    const done = await f.runTransaction(db, async (t) => {
+      const now = (await t.get(ref)).data() as Card | undefined;
+      if (!now || look(now) !== look(c)) return false;
+      t.update(ref, { tidy: false }); return true;
+    });
+    boards.clear();
+    if (done) return { ...c, tidy: false };
+  }
+  throw new Error('The card kept changing'); // the flag stays on, so the next start tries again
 }
 /** A new name or country, on rows already there. Hiding a country has to hide it everywhere (DISC-001). */
 async function relabelRows(uid: string, c: Card) {
@@ -206,7 +217,8 @@ export async function postStudy(uid: string, c: Card, minutes: number) {
     if (add < 1) return;
     t.set(dayRef, { ...day, s: day.s + add });
     if (!k.exists()) t.set(wk, {});
-    // Added without reading it: under three people the total is closed, even to the person adding to it.
+    // Added without reading it: under three people the total is closed. That keeps it off every screen, but Firestore
+    // tells a writer the new sum, so a modified app could still learn it. Only a server could close that (decisions.md).
     t.set(land, { min: f.increment(add), n: f.increment(k.exists() ? 0 : 1) }, { merge: true });
   });
 }
