@@ -85,7 +85,6 @@ describe('closing', () => {
   });
 });
 describe('clearing what others wrote', () => {
-  const sayClear = (uid: string) => { const b = writeBatch(db(uid)), a = doc(collection(db(uid), 'audit')); b.set(a, { by: uid, action: 'clear closed group', target: 'cases/g1', at: serverTimestamp() }); b.set(doc(db(uid), 'cases/g1'), { at: serverTimestamp(), open: true, clear: true, audit: a.id }); return b.commit(); };
   const wipe = (uid: string) => deleteDoc(doc(db(uid), `${M}/b1`));
   it('never works in a group still in use', async () => {
     await assertFails(wipe('ana')); // alone in it, but not closing it
@@ -99,28 +98,17 @@ describe('clearing what others wrote', () => {
     await assertFails(wipe('cal')); await assertFails(wipe('max'));
     await assertSucceeds(wipe('ana'));
   });
-  it('waits while a report is being looked at; staff clear it once the group is gone (SAFE-002)', async () => {
+  it('waits while a report is open, and staff can never do it (SAFE-002)', async () => {
     await seed('cases/g1', { at: new Date(), open: true });
     await assertFails(wipe('max')); // the group is still there
     await updateDoc(doc(db('ana'), G), { closing: true });
-    await assertFails(wipe('ana'));
+    await assertFails(wipe('ana')); await assertFails(wipe('max'));
     await shut('ana');
     await assertFails(wipe('ana')); await assertFails(wipe('cal'));
     await assertSucceeds(getDocs(collection(db('max'), M)));
-    await assertFails(wipe('max')); // not without saying so on the audit log
-    await assertFails(setDoc(doc(db('max'), 'cases/g1'), { at: serverTimestamp(), open: true, clear: true }));
-    await assertFails(sayClear('ana'));
-    await assertSucceeds(sayClear('max'));
-    await assertSucceeds(wipe('max'));
-    await seed(`${M}/b2`, { from: 'ben', text: 'x', at: new Date() }); await seed('cases/g1', { at: new Date(), open: false });
-    await assertFails(deleteDoc(doc(db('max'), `${M}/b2`)));
-  });
-  it('staff can\'t start clearing a group that is still there, or a case that is closed', async () => {
-    await seed('cases/g1', { at: new Date(), open: true });
-    await assertFails(sayClear('max'));
-    await updateDoc(doc(db('ana'), G), { closing: true }); await shut('ana');
+    await assertFails(wipe('max')); // there may be a report about them that they can't see
     await seed('cases/g1', { at: new Date(), open: false });
-    await assertFails(sayClear('max'));
+    await assertFails(wipe('max')); await assertFails(getDocs(collection(db('max'), M)));
   });
   it('still lets people delete their own message after the group has gone (LEG-005)', async () => {
     await seed('cases/g1', { at: new Date(), open: true });
@@ -149,7 +137,7 @@ describe('the app\'s own code', () => {
     await (await chat()).deleteChat('ana');
     expect(await left()).toEqual([]); expect(await peek(G)).toBeUndefined(); expect(await peek('groupGone/g1')).toEqual({}); expect(await peek('profiles/ana')).toBeUndefined();
   });
-  it('keeps what a live report needs, then staff closing the case clears it', async () => {
+  it('keeps what a live report needs, and nobody can read it once the case is closed', async () => {
     await seed('cases/g1', { at: new Date(), open: true });
     await seed('reports/r1', { by: 'ana', gid: 'g1', mid: 'b1', about: 'ben', text: 'private to the group', reason: 'Something else', at: new Date(), status: 'open', priority: 'normal' });
     await (await chat()).deleteChat('ana');
@@ -157,13 +145,9 @@ describe('the app\'s own code', () => {
     as = 'max'; const m = await import('../src/lib/moderation');
     expect((await m.context('g1')).map((x) => x.text)).toEqual(['private to the group']);
     await m.closeCase('max', 'g1');
-    expect(await left()).toEqual([]); expect((await peek('cases/g1'))?.open).toBe(false);
+    expect(await left()).toEqual(['b1']); await assertFails(getDocs(collection(db('max'), M)));
+    expect((await peek('cases/g1'))?.open).toBe(false);
     expect((await peek('reports/r1'))?.text).toBe('private to the group'); // the report keeps its own copy
-  });
-  it('closing a case leaves a group that is still going alone', async () => {
-    await seed('cases/g1', { at: new Date(), open: true });
-    as = 'max'; await (await import('../src/lib/moderation')).closeCase('max', 'g1');
-    expect(await left()).toEqual(['a1', 'b1']);
   });
   it('someone from before chat went adults-only can still delete their account', async () => {
     await seed(G, group({ owner: 'tia', memberIds: ['tia'], names: { tia: 'Tia' } }));
@@ -174,17 +158,18 @@ describe('the app\'s own code', () => {
     const now = env;
     // The same rules with closing taken out: the owner may simply delete, nothing else is known.
     let old = readFileSync('firestore.rules', 'utf8');
-    for (const [from, to] of [[' || closes());', ');'], [' || clears());', ');'], ['/groupGone/{gid}', '/notYet/{gid}'], [", 'report', 'clear'])", ", 'report'])"],
+    for (const [from, to] of [[' || closes());', ');'], [' || clears());', ');'], ['/groupGone/{gid}', '/notYet/{gid}'],
       ['lastOne(g()) && closing(g()) && existsAfter(/databases/$(database)/documents/groupGone/$(gid));', 'g().owner == me() && lastOne(g());']]) {
       expect(old.split(from)).toHaveLength(2); old = old.replace(from, () => to);
     }
-    env = await start(old, 'demo-verse-old');
+    env = await start(process.env.LIVE_RULES ? readFileSync(process.env.LIVE_RULES, 'utf8') : old, 'demo-verse-old'); // LIVE_RULES: try a copy of what is really deployed
     try {
       await people(); await seed(G, group({ memberIds: ['ben'], names: { ben: 'Ben' } })); await seed('groups/g2', group());
+      await seed('groups/g2/quiet/ana', { at: new Date(), until: new Date(Date.now() + 36e5) }); // still sitting in the quiet room
       await seed('cases/gx', { at: new Date(), open: true }); await seed('groups/gx/messages/x', { from: 'ben', text: 'x', at: new Date() });
       as = 'max'; await (await import('../src/lib/moderation')).closeCase('max', 'gx'); expect((await peek('cases/gx'))?.open).toBe(false);
       as = 'ben'; await (await chat()).leaveGroup('g1', 'ben'); expect((await peek(G))?.memberIds).toEqual([]);
-      as = 'ana'; await (await chat()).deleteChat('ana'); expect(await peek('groups/g2')).toBeUndefined(); expect(await peek('profiles/ana')).toBeUndefined();
+      as = 'ana'; await (await chat()).deleteChat('ana'); expect(await peek('groups/g2')).toBeUndefined(); expect(await peek('groups/g2/quiet/ana')).toBeUndefined(); expect(await peek('profiles/ana')).toBeUndefined();
     } finally { await env.clearFirestore(); await env.cleanup(); env = now; }
   });
 });

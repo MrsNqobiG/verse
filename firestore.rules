@@ -106,18 +106,21 @@ service cloud.firestore {
       function leaves() {
         return me() in g().memberIds
           && n().memberIds == g().memberIds.removeAll([me()])
-          && n().names.diff(g().names).affectedKeys().hasOnly([me()]) && !(me() in n().names);
+          && n().names.diff(g().names).affectedKeys().hasOnly([me()]) && !(me() in n().names)
+          // Nobody leaves their name behind in the quiet room (STU-107).
+          && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()));
       }
 
-      allow delete: if signedIn() && lastOne(g()) && closing(g()) && existsAfter(/databases/$(database)/documents/groupGone/$(gid));
+      allow delete: if signedIn() && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()))
+        && lastOne(g()) && closing(g()) && existsAfter(/databases/$(database)/documents/groupGone/$(gid));
 
-      // Who may clear what other people wrote. The last person, while closing, unless a report has the case open: then it
-      // is evidence (SAFE-002). Staff clear that once the group is gone, after an audited step on the case says so.
+      // Who may clear what other people wrote: only the last person, while closing, and not while a report has the case
+      // open, because then it is evidence (SAFE-002). Staff can't: rules can't tell them about reports they aren't shown,
+      // such as one about themselves. What is kept that way stays unreadable, for an admin to remove by hand.
       function clears() {
-        let gone = !exists(/databases/$(database)/documents/groups/$(gid));
-        return gone ? isMod() && caseOpen(gid) && get(/databases/$(database)/documents/cases/$(gid)).data.get('clear', false) == true : closerClears(get(/databases/$(database)/documents/groups/$(gid)).data);
+        let x = get(/databases/$(database)/documents/groups/$(gid)).data;
+        return lastOne(x) && closing(x) && !caseOpen(gid);
       }
-      function closerClears(x) { return lastOne(x) && closing(x) && !caseOpen(gid); }
 
       // Messages: members only. Phone numbers and bank details are blocked here as well as in the app (SAFE-003).
       match /messages/{mid} {
@@ -138,16 +141,121 @@ service cloud.firestore {
         allow delete: if signedIn() && (resource.data.from == me() || clears());
         // Remove blanks the text for everyone; the report keeps the verified copy as evidence (ADM-001).
         // Restore puts back exactly that copy, from a report about this message.
-        function reportedCopy() {
-          let r = get(/databases/$(database)/documents/reports/$(auditOf().report)).data;
-          return r.gid == gid && r.mid == mid && request.resource.data.text == r.text;
-        }
         allow update: if isMod() && caseOpen(gid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'audit', 'text'])
           && request.resource.data.hidden is bool
           && audited('groups/' + gid + '/messages/' + mid)
-          && (request.resource.data.hidden ? request.resource.data.text == '' : reportedCopy());
+          && (request.resource.data.hidden ? request.resource.data.text == '' : reportedCopy('messages', gid, mid));
       }
+
+      // ==== Study together (STU-018, STU-032, STU-100, STU-102 to STU-104, STU-107). Same people as the chat: members, 18 and up.
+      function room() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
+      function belongs() { return signedIn() && exists(/databases/$(database)/documents/groups/$(gid)) && me() in room().memberIds && isAdult(me()); }
+      function takesPart() { return belongs() && !closing(room()) && free(me()); }
+      // The last person clears the rest while closing. None of it is anyone's words, so it never waits for a report.
+      function sweeps() { return signedIn() && lastOne(room()) && closing(room()); }
+
+      // Everything a person writes for the group, one author per document: a share in the feed, a comment on it, and the
+      // questions, map notes and links of a group study. Shaped like a message, so it is reported and removed the same way.
+      match /shared/{id} {
+        function s() { return request.resource.data; }
+        function was() { return resource.data; }
+        function item(x) { return get(/databases/$(database)/documents/groups/$(gid)/shared/$(x)).data; }
+        function study() { return get(/databases/$(database)/documents/groups/$(gid)/studies/$(s().on)).data; }
+        function id20(x) { return x is string && x.matches('^[A-Za-z0-9]{1,40}$'); }
+        function only(more) { return s().keys().hasOnly(['from', 'text', 'at', 'kind'].concat(more)); }
+        allow read: if belongs() || (isMod() && caseOpen(gid));
+        allow create: if takesPart() && s().from == me() && s().at == request.time && (shares() || comments() || studies());
+        function shares() {
+          return s().kind == 'share' && only(['ref', 'what']) && text(s().text, 3000)
+            && s().what in ['study', 'insight', 'journal', 'map'] && (!('ref' in s()) || short(s().ref, 40));
+        }
+        function comments() {
+          return s().kind == 'comment' && only(['on']) && text(s().text, 1000)
+            && id20(s().on) && item(s().on).kind == 'share' && item(s().on).get('hidden', false) == false;
+        }
+        // Only while the study is running: a leader's name on it means it is.
+        function studies() {
+          return id20(s().on) && study().leader != '' && (
+            (s().kind == 'question' && only(['on']) && text(s().text, 500))
+            || (s().kind == 'note' && only(['on', 'icon']) && text(s().text, 80) && s().icon in ['person', 'place', 'question', 'heart', 'warning', 'light'])
+            || (s().kind == 'link' && only(['on', 'a', 'b']) && text(s().text, 140) && s().a != s().b && noted(s().a) && noted(s().b)));
+        }
+        function noted(x) { return id20(x) && item(x).kind == 'note' && item(x).on == s().on; }
+        // "Amen" and "I prayed": each person adds or takes back only themselves. Taking back always works, even after leaving (LEG-005).
+        function mark(k) {
+          let a = was().get(k, []); let b = s().get(k, []);
+          return b == a || (me() in a && b == a.removeAll([me()]))
+            || (takesPart() && was().get('hidden', false) == false && !(me() in a) && b == a.concat([me()]));
+        }
+        allow update: if signedIn() && was().kind == 'share' && s().diff(was()).affectedKeys().hasOnly(['amens', 'prayed']) && mark('amens') && mark('prayed');
+        allow update: if isMod() && caseOpen(gid)
+          && s().diff(was()).affectedKeys().hasOnly(['hidden', 'audit', 'text']) && s().hidden is bool
+          && audited('groups/' + gid + '/shared/' + id)
+          && (s().hidden ? s().text == '' : reportedCopy('shared', gid, id));
+        // My own, always. Whoever shared something can also clear the comments under it, so nothing is left hanging.
+        allow delete: if signedIn() && (was().from == me() || clears() || (was().kind == 'comment' && item(was().on).from == me()));
+      }
+
+      // Group study (STU-018): one passage, one pace. Only the leader moves it. Ending it takes the leader's name off.
+      match /studies/{sid} {
+        function s() { return request.resource.data; }
+        function was() { return resource.data; }
+        function changes(keys) { return s().diff(was()).affectedKeys().hasOnly(keys); }
+        allow read: if belongs();
+        allow create: if takesPart() && s().keys().hasOnly(['leader', 'ref', 'length', 'level', 'step', 'at'])
+          && s().leader == me() && s().at == request.time && s().step == 0
+          && s().ref is string && s().ref.size() <= 40 && s().ref.matches('^([1-3] )?[A-Z][A-Za-z ]* [0-9]{1,3}$')
+          && s().length in ['5', '15', '30', 'deep'] && s().level is int && s().level >= 1 && s().level <= 5;
+        allow update: if (takesPart() && was().leader == me() && changes(['step', 'key', 'at']) && s().at == request.time
+            && s().step is int && s().step >= 0 && s().step <= 200 && (!('key' in s()) || (s().key is string && s().key.size() <= 40)))
+          || (signedIn() && was().leader == me() && changes(['leader']) && s().leader == '')
+          // The leader left, or nothing has moved for six hours: anyone in the group can take over or end it.
+          || (takesPart() && was().leader != '' && (!(was().leader in room().memberIds) || request.time > was().at + duration.value(6, 'h'))
+            && changes(['leader', 'at']) && s().leader in ['', me()] && s().at == request.time);
+        allow delete: if sweeps();
+      }
+
+      // Group goals (STU-103): a book to read between everyone. It holds chapters and no names at all, so nobody can be
+      // ranked or chased (STU-105). The id is the book, so starting it twice is one goal.
+      match /goals/{book} {
+        function s() { return request.resource.data; }
+        function was() { return resource.data; }
+        function last() { return s().read[s().read.size() - 1]; }
+        function ticks() { return s().read.size() > 0 && s().read == was().read.concat([last()]) && !(last() in was().read) && last() is int && last() >= 1 && last() <= was().total; }
+        function unticks() { return s().read.size() == was().read.size() - 1 && s().read == was().read.removeAll(was().read.removeAll(s().read)); }
+        allow read: if belongs();
+        allow create: if takesPart() && s().keys().hasOnly(['book', 'total', 'read', 'at']) && s().book == book
+          && book.size() <= 20 && book.matches('^([1-3] )?[A-Z][A-Za-z ]+$')
+          && s().total is int && s().total >= 1 && s().total <= 150 && s().read == [] && s().at == request.time;
+        allow update: if takesPart() && s().diff(was()).affectedKeys().hasOnly(['read']) && s().read is list
+          && (s().read == was().read || ticks() || unticks());
+        allow delete: if takesPart() || sweeps();
+      }
+
+      // The quiet room (STU-107, SUP-002): "I'm here until". Written once, so it costs one read each, and gone after.
+      match /quiet/{uid} {
+        allow read: if belongs();
+        allow create, update: if takesPart() && me() == uid && request.resource.data.keys().hasOnly(['at', 'until'])
+          && request.resource.data.at == request.time && request.resource.data.until is timestamp
+          && request.resource.data.until > request.time && request.resource.data.until <= request.time + duration.value(2, 'h');
+        // Anyone in the room may sweep up a chair whose time has passed.
+        allow delete: if signedIn() && (me() == uid || sweeps() || (belongs() && resource.data.until < request.time));
+      }
+    }
+    // LEG-005: a person finds what they shared, where they said Amen or prayed, and any study they lead, to take it all back.
+    match /{path=**}/shared/{id} {
+      allow list: if signedIn() && resource.data.from == me();
+      allow list: if signedIn() && me() in resource.data.amens;
+      allow list: if signedIn() && me() in resource.data.prayed;
+    }
+    match /{path=**}/studies/{sid} {
+      allow list: if signedIn() && resource.data.leader == me();
+    }
+    // The text a report holds, from the same place in the same group. Restoring can only put back exactly that.
+    function reportedCopy(coll, gid, mid) {
+      let r = get(/databases/$(database)/documents/reports/$(auditOf().report)).data;
+      return r.gid == gid && r.mid == mid && r.get('coll', 'messages') == coll && request.resource.data.text == r.text;
     }
     // The empty marker a closed group leaves behind. Written once, in the step that deletes the group; holds nobody's data.
     match /groupGone/{gid} {
@@ -165,16 +273,21 @@ service cloud.firestore {
     function reasons() { return ['Harassment or bullying', 'Something sexual', 'Asking to meet or move to another app', 'Scam or money', 'Hate speech', 'Violence or threats', 'Self-harm worry', 'Something else']; }
     function urgentReason(r) { return r in ['Something sexual', 'Asking to meet or move to another app', 'Violence or threats', 'Self-harm worry']; }
     match /reports/{id} {
+      // What was reported: a chat message, or something in Study together (coll: 'shared').
+      function said() {
+        return get(/databases/$(database)/documents/groups/$(request.resource.data.gid)/$(request.resource.data.get('coll', 'messages'))/$(request.resource.data.mid)).data;
+      }
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['by', 'gid', 'mid', 'about', 'text', 'reason', 'at', 'status', 'priority'])
+        && request.resource.data.keys().hasOnly(['by', 'gid', 'mid', 'about', 'text', 'reason', 'at', 'status', 'priority', 'coll'])
+        && request.resource.data.get('coll', 'messages') in ['messages', 'shared']
         && request.resource.data.by == me() && request.resource.data.at == request.time
         && me() in get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.memberIds
         && request.resource.data.about != me()
         // The quote must be the real message from the real sender, so nobody can be framed.
-        && get(/databases/$(database)/documents/groups/$(request.resource.data.gid)/messages/$(request.resource.data.mid)).data.from == request.resource.data.about
-        && get(/databases/$(database)/documents/groups/$(request.resource.data.gid)/messages/$(request.resource.data.mid)).data.text == request.resource.data.text
+        && said().from == request.resource.data.about
+        && said().text == request.resource.data.text
         && request.resource.data.reason in reasons()
-        && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+        && request.resource.data.text is string && request.resource.data.text.size() <= 3000
         && request.resource.data.status == 'open'
         && request.resource.data.priority == (urgentReason(request.resource.data.reason) ? 'urgent' : 'normal');
       // Nobody on staff sees reports about themselves, or who filed them.
@@ -199,16 +312,10 @@ service cloud.firestore {
           && request.resource.data.at == request.time && request.resource.data.open == true)
         // Moderators close a case, or open one only on the strength of a live report about this group.
         || (isMod()
-          && request.resource.data.keys().hasOnly(['at', 'open', 'audit', 'report', 'clear'])
+          && request.resource.data.keys().hasOnly(['at', 'open', 'audit', 'report'])
           && request.resource.data.at == request.time && request.resource.data.open is bool
           && audited('cases/' + gid)
-          && (startsClearing() || (!('clear' in request.resource.data)
-            && (request.resource.data.open == false || liveReport(request.resource.data.report, gid)))));
-      // The group is gone and staff are done with it: what was kept as evidence may go. On the audit log, like the rest.
-      function startsClearing() {
-        return request.resource.data.clear == true && request.resource.data.open == true && resource.data.open == true
-          && !exists(/databases/$(database)/documents/groups/$(gid));
-      }
+          && (request.resource.data.open == false || liveReport(request.resource.data.report, gid)));
     }
     match /sanctions/{uid} {
       allow get: if signedIn() && (me() == uid || isMod());

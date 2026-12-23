@@ -17,6 +17,7 @@ import { notify, tap } from '../../ui/kit';
 import { ConnectionsLens } from '../StudyLenses';
 import { BookFactsCard, EmpathyLens, PlacesAuto, ReadersCard } from './lenses';
 import { ButGod } from './Beyond';
+import ShareSheet from './ShareSheet';
 import { Draft, Listen, Page, Waiting, useLoad, useLog, useMinutes } from './bits';
 
 const LENS_NAME: Record<string, string> = { EMPATHY: 'The people in it', HISTORY: 'The world around it', CONNECTIONS: 'What it links to', LANGUAGE: 'The original words' };
@@ -72,11 +73,12 @@ export default function Session() {
   </div></div>;
 }
 
-function StepView({ step, book, chapter, verses, level, value, set, answers }: { step: Step; book: string; chapter: number; verses: Verse[] | null | 'err'; level: Level; value: string; set: (v: string) => void; answers: string[][] }) {
+export function StepView({ step, book, chapter, verses, level, value, set, answers }: { step: Step; book: string; chapter: number; verses: Verse[] | null | 'err'; level: Level; value: string; set: (v: string) => void; answers: string[][] }) {
   const go = useNavigate(), ref = `${book} ${chapter}`;
   const [last, setLast] = usePersist('beyond:last', 0);
   const [now] = useState(() => Date.now());
   const [journal, setJournal] = usePersist(`journal:${ref}`, { text: '', share: 'private' });
+  const [sharing, setSharing] = useState(false);
   if (step.kind === 'before') { const e = eraOf(book, chapter);
     const where = e === null ? 'Nobody can put a date on this part.' : `You're in: ${ERAS[e].name}. ${ERAS[e].about}`, look = "First, skim it for shape. Who's there, where are they, and what's different by the end?";
     return <><h2>Before you read</h2><p>{where}</p><p>{look}</p><div className="btn-row"><Listen texts={[where, look]} /></div><Draft /><p className="srcs">{WORLD_SOURCES}</p><BookFactsCard book={book} /></>; }
@@ -97,7 +99,9 @@ function StepView({ step, book, chapter, verses, level, value, set, answers }: {
   if (step.kind === 'map') return <><h2>Put it on one page</h2><p>Drop in the people, places and turning points. Join the ones that belong together, and mark the verse that holds it all up.</p><button className="btn block" onClick={() => go(`/study/map?ref=${encodeURIComponent(ref)}`)}><MapIcon size={18} aria-hidden="true" />Open a map for {ref}</button><p className="hint">Come back when you're done. This will still be here.</p></>;
   if (step.kind === 'review') return <><h2>Now without looking</h2><p>Tell the whole chapter in five sentences, out loud or to yourself. Then check what you said along the way.</p>{answers.length ? <dl className="facts">{answers.map(([q, a]) => <div key={q + a}><dt>{q}</dt><dd>{a}</dd></div>)}</dl> : <p className="hint">You didn't write anything down, which is allowed.</p>}</>;
   return <><h2><label htmlFor="after">What jumped off the page?</label></h2><textarea id="after" className="field2 area" rows={6} value={journal.text} onChange={(e) => setJournal({ ...journal, text: e.target.value })} /><p className="hint">Private. It's saved with your notes on {ref}.</p>
-    <div className="btn-row"><button className="chip" onClick={() => go(`/study/journals?ref=${encodeURIComponent(ref)}`)}>Try a guided journal</button><button className="chip" onClick={() => go(`/study/cards?add=${encodeURIComponent(ref)}`)}>Remember a verse</button></div></>;
+    <div className="btn-row"><button className="chip" onClick={() => go(`/study/journals?ref=${encodeURIComponent(ref)}`)}>Try a guided journal</button><button className="chip" onClick={() => go(`/study/cards?add=${encodeURIComponent(ref)}`)}>Remember a verse</button>
+      {journal.text.trim() && <button className="chip" onClick={() => { tap(); setSharing(true); }}>Share this thought</button>}</div>
+    <ShareSheet draft={sharing ? { what: 'insight', ref, text: journal.text } : null} wall onClose={() => setSharing(false)} /></>;
 }
 function Originals({ book, chapter }: { book: string; chapter: number }) {
   const go = useNavigate();

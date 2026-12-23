@@ -134,9 +134,19 @@ Newest first. Each one names the spec IDs it changes.
 - Chapter by chapter, confirmed by the user on 23 Dec 2026 ("Yes, version tabs"): on a phone, the whole chapter in one version, with the compared versions one tap away at the same place, instead of BIB-022's two columns. Screens of 1024px and wider still show the chapters next to each other, lined up by verse (BIB-023).
 - The app never says "side by side" for comparing versions.
 
+## 23 Dec 2026: Study build choices for studying together (made while building, open to the user's change)
+- This replaces two lines from 22 Dec: "Nothing in Study is posted anywhere", and the one leaving out group study, the feed and live rooms. Studying alone still sends nothing. A person can now share one thing at a time, by hand, after seeing and editing exactly what goes (STU-032, STU-102).
+- It uses the Partners and Circles people already have, so it is 18 and up and by invite link only, like the chat. No matching and no under-18s (STU-106, decided 18 Dec).
+- Group goals count chapters between everyone. No name is stored with a chapter, so nobody can be ranked or chased (STU-105).
+- The quiet room stores who is there and until when, for two hours at most, and no minutes. COST_FLAG: Firestore reads.
+- The Prayer Wall option in Study sends no name and no country.
+- LEGAL_REVIEW: the partner chat consent now also covers what someone shares in Study together.
+- LIVE since 23 Dec 2026: the Firestore rules and indexes for Study together, as reported by the session that deployed them.
+
 ## 23 Dec 2026: A closed group stays closed (STU-100, LEG-005, SAFE-002)
 - The user's go-ahead, passed on by another working session: "yes, fix it now". Before this, deleting a group left other people's messages behind, and anyone who kept its id could make it again and read them.
 - When the last person leaves, the group closes for good. Its messages are deleted, whoever wrote them, and an empty marker with no personal data stops the id being used again. The app says so before they confirm. It doesn't matter whether they started the group.
-- Deleting messages for privacy and keeping them as evidence conflict while a report is open. Choice made while building, open to the user's change: the messages wait, readable only by staff, and go when staff close the case, with an entry in the audit log. The report always keeps its own copy of the reported message. LEGAL_REVIEW.
+- Deleting messages for privacy and keeping them as evidence conflict while a report is open. Choice made while building, open to the user's change: the messages stay, readable only by staff until they close the case and by nobody after that. Staff can't delete them, because they aren't shown reports about themselves and could clear their own evidence unknowingly. Removing them later is a step for an admin, by hand; how long to keep them is still to be decided. The report always keeps its own copy of the reported message. LEGAL_REVIEW.
 - Nobody can join a group with no one left in it.
-- NOT LIVE: publish the app first, then deploy the rules once people have the new version. An older copy of the app can't delete a group under the new rules, so account deletion would fail there until it updates.
+- What people share in Study together closes the same way: shares, comments, questions and map notes are kept if a report is open; goals, studies and quiet room chairs go at once.
+- NOT LIVE: deploying these rules needs the user's yes. The app has never been publicly released, so the only older copy is a 7-day preview; refresh it first, because an older copy can't delete a group under the new rules.

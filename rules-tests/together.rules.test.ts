@@ -1,0 +1,372 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { Timestamp, arrayRemove, arrayUnion, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+
+// Study together (STU-018, STU-032, STU-102 to STU-104, STU-107): the rules, then the app's own client code run against them.
+let env: RulesTestEnvironment;
+let as = 'ana';
+// One connection per person, reused like the app's own cloud() does.
+const conns = new Map<RulesTestEnvironment, Record<string, unknown>>();
+vi.mock('../src/lib/cloud', () => ({ cloud: async () => {
+  if (!conns.has(env)) conns.set(env, {});
+  return { db: (conns.get(env)![as] ??= env.authenticatedContext(as).firestore()), auth: {} };
+} }));
+const Y = new Date().getFullYear();
+const db = (uid: string) => env.authenticatedContext(uid).firestore();
+const seed = (path: string, data: object) => env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), path), data); });
+const peek = async (path: string) => { let d: Record<string, unknown> | undefined; await env.withSecurityRulesDisabled(async (c) => { d = (await getDoc(doc(c.firestore(), path))).data(); }); return d; };
+const G = 'groups/g1', S = `${G}/shared`;
+const hour = 36e5;
+
+beforeAll(async () => { env = await initializeTestEnvironment({ projectId: 'demo-verse', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8085 } }); });
+afterAll(async () => { await env?.cleanup(); });
+beforeEach(async () => {
+  as = 'ana';
+  await env.clearFirestore();
+  for (const [u, by] of [['ana', Y - 30], ['ben', Y - 40], ['cal', Y - 45], ['max', Y - 35], ['tia', Y - 15]] as const) await seed(`profiles/${u}`, { by, bm: 1, name: u });
+  await seed('admins/max', { role: 'moderator', name: 'Max' });
+  await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben', 'tia'], names: { ana: 'Ana', ben: 'Ben', tia: 'Tia' }, at: new Date() });
+  await seed(`${S}/s1`, { from: 'ana', text: 'Joseph wept', kind: 'share', what: 'insight', at: new Date() });
+  await seed(`${G}/studies/t1`, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
+});
+const put = (uid: string, id: string, over: object) => setDoc(doc(db(uid), `${S}/${id}`), { from: uid, at: serverTimestamp(), ...over });
+const share = { kind: 'share', what: 'study', ref: 'Romans 8', text: 'Studied Romans 8 · 25 min · mapped 12 connections' };
+
+describe('the feed (STU-102)', () => {
+  it('takes one picked item from a member, and nothing hidden inside it', async () => {
+    await assertSucceeds(put('ana', 'a1', share));
+    await assertFails(put('ana', 'a2', { ...share, mins: 25 }));
+    await assertFails(put('ana', 'a3', { ...share, amens: ['ben'] }));
+    await assertFails(put('ana', 'a4', { ...share, what: 'log' }));
+    await assertFails(put('ana', 'a5', { ...share, from: 'ben' }));
+    await assertFails(put('ana', 'a6', { ...share, text: 'x'.repeat(3001) }));
+    await assertFails(put('ana', 'a7', { ...share, text: 'call me on 082 555 1234' }));
+    await assertFails(put('ana', 'a8', { ...share, ref: '082 555 1234' }));
+  });
+  it('is for members, 18 and up, who are not paused', async () => {
+    await assertFails(put('cal', 'c1', share));
+    await assertFails(put('tia', 't1', share));
+    await assertFails(getDocs(collection(db('cal'), S)));
+    await assertFails(getDocs(collection(db('tia'), S)));
+    await assertSucceeds(getDocs(query(collection(db('ben'), S), where('kind', '==', 'share'), orderBy('at', 'desc'))));
+    await seed('sanctions/ben', { kind: 'ban', reason: 'x', by: 'max', at: new Date() });
+    await assertFails(put('ben', 'b1', share));
+    await assertFails(updateDoc(doc(db('ben'), `${S}/s1`), { amens: arrayUnion('ben') }));
+  });
+  it('nobody edits a share, not even its writer', async () => {
+    await assertFails(updateDoc(doc(db('ana'), `${S}/s1`), { text: 'changed' }));
+    await assertFails(updateDoc(doc(db('ben'), `${S}/s1`), { text: 'changed' }));
+  });
+  it('Amen and "I prayed" are mine alone to give and take back (STU-104)', async () => {
+    const s = doc(db('ben'), `${S}/s1`);
+    await assertSucceeds(updateDoc(s, { amens: arrayUnion('ben') }));
+    await assertSucceeds(updateDoc(s, { prayed: arrayUnion('ben') }));
+    await assertFails(updateDoc(s, { amens: arrayUnion('ana') }));
+    await assertFails(updateDoc(s, { amens: ['ben', 'ben'] }));
+    await assertFails(updateDoc(doc(db('ana'), `${S}/s1`), { amens: [] }));
+    await assertFails(updateDoc(doc(db('cal'), `${S}/s1`), { amens: arrayUnion('cal') }));
+    await assertSucceeds(updateDoc(s, { amens: arrayRemove('ben') }));
+  });
+  it('comments sit on a share that is really there', async () => {
+    await assertSucceeds(put('ben', 'c1', { kind: 'comment', on: 's1', text: 'Same here' }));
+    await assertFails(put('ben', 'c2', { kind: 'comment', on: 'nope', text: 'x' }));
+    await assertFails(put('ben', 'c3', { kind: 'comment', on: 'c1', text: 'x' }));
+    await assertFails(put('ben', 'c4', { kind: 'comment', on: 's1', text: 'acc 6201234567' }));
+    await seed(`${S}/s2`, { from: 'ana', text: '', kind: 'share', what: 'insight', at: new Date(), hidden: true });
+    await assertFails(put('ben', 'c5', { kind: 'comment', on: 's2', text: 'x' }));
+  });
+  it('I delete my own; the sharer can clear comments under their share', async () => {
+    await seed(`${S}/c1`, { from: 'ben', text: 'hi', kind: 'comment', on: 's1', at: new Date() });
+    await assertFails(deleteDoc(doc(db('ben'), `${S}/s1`)));
+    await assertFails(deleteDoc(doc(db('tia'), `${S}/c1`)));
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${S}/c1`)));
+    await assertSucceeds(deleteDoc(doc(db('ana'), `${S}/s1`)));
+  });
+});
+
+describe('group study (STU-018)', () => {
+  const t = (uid: string) => doc(db(uid), `${G}/studies/t1`);
+  it('a member starts one as its leader', async () => {
+    const s = { leader: 'ben', ref: '1 Samuel 3', length: '5', level: 1, step: 0, at: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(db('ben'), `${G}/studies/n1`), s));
+    await assertFails(setDoc(doc(db('ben'), `${G}/studies/n2`), { ...s, leader: 'ana' }));
+    await assertFails(setDoc(doc(db('ben'), `${G}/studies/n3`), { ...s, ref: 'whatever I like' }));
+    await assertFails(setDoc(doc(db('ben'), `${G}/studies/n4`), { ...s, step: 3 }));
+    await assertFails(setDoc(doc(db('cal'), `${G}/studies/n5`), { ...s, leader: 'cal' }));
+  });
+  it('only the leader sets the pace', async () => {
+    await assertSucceeds(updateDoc(t('ana'), { step: 1, at: serverTimestamp() }));
+    await assertFails(updateDoc(t('ben'), { step: 2, at: serverTimestamp() }));
+    await assertFails(updateDoc(t('ben'), { leader: 'ben', at: serverTimestamp() }));
+    await assertFails(updateDoc(t('ben'), { leader: '', at: serverTimestamp() }));
+    await assertFails(updateDoc(t('ana'), { ref: 'John 3', at: serverTimestamp() }));
+    await assertSucceeds(updateDoc(t('ana'), { leader: '' }));
+  });
+  it('anyone can pick it up when the leader has gone or gone quiet', async () => {
+    await seed(`${G}/studies/t1`, { leader: 'cal', ref: 'Luke 19', length: '15', level: 2, step: 4, at: new Date() });
+    await assertSucceeds(updateDoc(t('ben'), { leader: 'ben', at: serverTimestamp() }));
+    await seed(`${G}/studies/t1`, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 4, at: new Date(Date.now() - 7 * hour) });
+    await assertFails(updateDoc(t('ben'), { leader: 'cal', at: serverTimestamp() }));
+    await assertFails(updateDoc(t('cal'), { leader: 'cal', at: serverTimestamp() }));
+    await assertSucceeds(updateDoc(t('ben'), { leader: '', at: serverTimestamp() }));
+    await assertFails(updateDoc(t('ben'), { leader: 'ben', at: serverTimestamp() }));
+  });
+  it('takes questions, notes and links while it runs, and not after', async () => {
+    await assertSucceeds(put('ben', 'q1', { kind: 'question', on: 't1', text: 'Why a tree?' }));
+    await assertSucceeds(put('ben', 'n1', { kind: 'note', on: 't1', text: 'Zacchaeus', icon: 'person' }));
+    await assertSucceeds(put('ana', 'n2', { kind: 'note', on: 't1', text: 'The crowd', icon: 'person' }));
+    await assertSucceeds(put('ana', 'l1', { kind: 'link', on: 't1', a: 'n1', b: 'n2', text: 'in his way' }));
+    await assertFails(put('ana', 'l2', { kind: 'link', on: 't1', a: 'n1', b: 'n1', text: 'x' }));
+    await assertFails(put('ana', 'l3', { kind: 'link', on: 't1', a: 'n1', b: 'q1', text: 'x' }));
+    await assertFails(put('ben', 'n3', { kind: 'note', on: 't1', text: 'x', icon: 'skull' }));
+    await assertFails(put('ben', 'q2', { kind: 'question', on: 'nope', text: 'x' }));
+    await assertFails(put('cal', 'q3', { kind: 'question', on: 't1', text: 'x' }));
+    await updateDoc(t('ana'), { leader: '' });
+    await assertFails(put('ben', 'q4', { kind: 'question', on: 't1', text: 'too late' }));
+    await assertSucceeds(getDocs(query(collection(db('ben'), S), where('on', '==', 't1'))));
+  });
+});
+
+describe('group goals (STU-103)', () => {
+  const g = (uid: string) => doc(db(uid), `${G}/goals/Mark`);
+  const mark = { book: 'Mark', total: 16, read: [], at: serverTimestamp() };
+  it('holds chapters and never a name (STU-105)', async () => {
+    await assertSucceeds(setDoc(g('ana'), mark));
+    await assertFails(setDoc(doc(db('ana'), `${G}/goals/Luke`), { ...mark, book: 'Luke', by: 'ana' }));
+    await assertFails(setDoc(doc(db('ana'), `${G}/goals/Luke`), mark));
+    await assertFails(setDoc(doc(db('cal'), `${G}/goals/Luke`), { ...mark, book: 'Luke' }));
+    await assertFails(updateDoc(g('ana'), { read: ['ana'] }));
+  });
+  it('moves one chapter at a time, inside the book', async () => {
+    await setDoc(g('ana'), mark);
+    await assertSucceeds(updateDoc(g('ana'), { read: arrayUnion(3) }));
+    await assertSucceeds(updateDoc(g('ben'), { read: arrayUnion(1) }));
+    await assertSucceeds(updateDoc(g('ben'), { read: arrayUnion(1) })); // the same tap from two phones
+    await assertFails(updateDoc(g('ben'), { read: arrayUnion(17) }));
+    await assertFails(updateDoc(g('ben'), { read: arrayUnion(4, 5) }));
+    await assertFails(updateDoc(g('ben'), { read: [] }));
+    await assertFails(updateDoc(g('ben'), { total: 2 }));
+    await assertSucceeds(updateDoc(g('ana'), { read: arrayRemove(1) }));
+    await assertFails(updateDoc(g('cal'), { read: arrayUnion(6) }));
+    await assertFails(deleteDoc(g('cal')));
+    await assertSucceeds(deleteDoc(g('ben')));
+  });
+});
+
+describe('the quiet room (STU-107)', () => {
+  const q = (uid: string, who = uid) => doc(db(uid), `${G}/quiet/${who}`);
+  const until = (mins: number) => Timestamp.fromMillis(Date.now() + mins * 60_000);
+  it('I take my own chair, for two hours at most', async () => {
+    await assertSucceeds(setDoc(q('ana'), { at: serverTimestamp(), until: until(25) }));
+    await assertFails(setDoc(q('ana', 'ben'), { at: serverTimestamp(), until: until(25) }));
+    await assertFails(setDoc(q('ben'), { at: serverTimestamp(), until: until(200) }));
+    await assertFails(setDoc(q('ben'), { at: serverTimestamp(), until: until(-1) }));
+    await assertFails(setDoc(q('ben'), { at: serverTimestamp(), until: until(25), mins: 25 }));
+    await assertFails(setDoc(q('cal'), { at: serverTimestamp(), until: until(25) }));
+    await assertSucceeds(getDocs(collection(db('ben'), `${G}/quiet`)));
+    await assertFails(getDocs(collection(db('cal'), `${G}/quiet`)));
+  });
+  it('others can clear a chair only once its time is up', async () => {
+    await seed(`${G}/quiet/ana`, { at: new Date(), until: until(10) });
+    await assertFails(deleteDoc(q('ben', 'ana')));
+    await seed(`${G}/quiet/ana`, { at: new Date(), until: until(-10) });
+    await assertSucceeds(deleteDoc(q('ben', 'ana')));
+  });
+  it('leaving the group takes my chair with me', async () => {
+    await seed(`${G}/quiet/ben`, { at: new Date(), until: until(10) });
+    const d = db('ben'), go = { memberIds: arrayRemove('ben'), 'names.ben': deleteField() };
+    await assertFails(updateDoc(doc(d, G), go));
+    const b = writeBatch(d); b.delete(doc(d, `${G}/quiet/ben`)); b.update(doc(d, G), go);
+    await assertSucceeds(b.commit());
+  });
+});
+
+describe('reports and removal (SAFE-001, SAFE-002)', () => {
+  const report = (over: object = {}) => ({ by: 'ben', gid: 'g1', mid: 's1', coll: 'shared', about: 'ana', text: 'Joseph wept', reason: 'Something else', at: serverTimestamp(), status: 'open', priority: 'normal', ...over });
+  const staff = async (path: string, data: object, rid = 'r1') => {
+    const d = db('max'), b = writeBatch(d), a = doc(collection(d, 'audit'));
+    b.set(a, { by: 'max', action: 'test', target: path, at: serverTimestamp(), report: rid }); b.update(doc(d, path), { ...data, audit: a.id });
+    return b.commit();
+  };
+  it('a report quotes the real item from the right place', async () => {
+    await assertSucceeds(setDoc(doc(db('ben'), 'reports/r1'), report()));
+    await assertFails(setDoc(doc(db('ben'), 'reports/r2'), report({ text: 'made up' })));
+    await assertFails(setDoc(doc(db('ben'), 'reports/r3'), report({ coll: 'messages' })));
+    await assertFails(setDoc(doc(db('ben'), 'reports/r4'), report({ coll: 'studies' })));
+    await assertFails(setDoc(doc(db('cal'), 'reports/r5'), report({ by: 'cal' })));
+  });
+  it('staff see and remove only what a report opens, and restore only what was there', async () => {
+    await assertFails(getDocs(collection(db('max'), S)));
+    await assertFails(staff(`${S}/s1`, { hidden: true, text: '' }));
+    await seed('reports/r1', { ...report(), at: new Date() }); await seed('cases/g1', { at: new Date(), open: true });
+    await seed('reports/r2', { ...report(), coll: 'messages', at: new Date() });
+    await assertSucceeds(getDocs(collection(db('max'), S)));
+    await assertSucceeds(staff(`${S}/s1`, { hidden: true, text: '' }));
+    await assertFails(updateDoc(doc(db('ben'), `${S}/s1`), { amens: arrayUnion('ben') }));
+    await assertFails(staff(`${S}/s1`, { hidden: false, text: 'edited' }));
+    await assertFails(staff(`${S}/s1`, { hidden: false, text: 'Joseph wept' }, 'r2'));
+    await assertSucceeds(staff(`${S}/s1`, { hidden: false, text: 'Joseph wept' }));
+    await assertFails(getDocs(collection(db('max'), `${G}/quiet`)));
+  });
+});
+
+describe('the app\'s own code against these rules', () => {
+  const load = () => import('../src/lib/study/togetherCloud');
+  const next = <T,>(watch: (cb: (x: T) => void, fail: () => void) => Promise<() => void>) => new Promise<T>((res, rej) => { let off: (() => void) | undefined; watch((x) => { res(x); off?.(); }, () => rej(new Error('refused'))).then((o) => { off = o; }, rej); });
+  it('shares, says Amen, prays, comments and takes it all back', async () => {
+    const c = await load();
+    const id = await c.put('g1', 'ana', { kind: 'share', what: 'insight', ref: '', text: ' He ran. ' });
+    expect(await peek(`${S}/${id}`)).toMatchObject({ from: 'ana', text: 'He ran.', what: 'insight' });
+    expect(await peek(`${S}/${id}`)).not.toHaveProperty('ref');
+    as = 'ben';
+    await c.mark('g1', id, 'ben', 'amens', true); await c.mark('g1', id, 'ben', 'prayed', true);
+    const cid = await c.put('g1', 'ben', { kind: 'comment', on: id, text: 'Yes' });
+    const feed = await next<{ id: string; amens: string[]; prayed: string[] }[]>((cb, no) => c.watchFeed('g1', cb, no));
+    expect(feed.find((x) => x.id === id)).toMatchObject({ amens: ['ben'], prayed: ['ben'] });
+    expect((await next<{ id: string }[]>((cb, no) => c.watchOn('g1', id, cb, no))).map((x) => x.id)).toEqual([cid]);
+    await c.mark('g1', id, 'ben', 'amens', false);
+    expect((await peek(`${S}/${id}`))?.amens).toEqual([]);
+    as = 'ana'; await c.takeBack('g1', { id, kind: 'share' });
+    expect(await peek(`${S}/${id}`)).toBeUndefined(); expect(await peek(`${S}/${cid}`)).toBeUndefined();
+  });
+  it('leads a study, hands it over and ends it', async () => {
+    const c = await load();
+    const sid = await c.startStudy('g1', 'ana', { ref: 'Luke 19', length: '15', level: 2 });
+    const n = await c.put('g1', 'ana', { kind: 'note', on: sid, icon: 'person', text: 'Zacchaeus' });
+    await c.lead('g1', sid, { step: 2 }); await c.lead('g1', sid, { key: n });
+    expect(await next((cb, no) => c.watchStudy('g1', sid, cb, no))).toMatchObject({ step: 2, key: n, leader: 'ana' });
+    expect((await next<{ id: string }[]>((cb, no) => c.watchStudies('g1', cb, no))).map((s) => s.id)).toContain(sid);
+    await seed(`${G}/studies/${sid}`, { ...(await peek(`${G}/studies/${sid}`)), at: new Date(Date.now() - 7 * hour) });
+    as = 'ben'; await c.takeOver('g1', sid, 'ben'); await c.endStudy('g1', sid);
+    expect((await peek(`${G}/studies/${sid}`))?.leader).toBe('');
+  });
+  it('starting a goal twice keeps what was read', async () => {
+    const c = await load();
+    await c.startGoal('g1', 'Mark', 16); await c.tickGoal('g1', 'Mark', 1, true); await c.startGoal('g1', 'Mark', 16);
+    await c.tickGoal('g1', 'Mark', 2, true); await c.tickGoal('g1', 'Mark', 1, false);
+    expect(await next((cb, no) => c.watchGoals('g1', cb, no))).toMatchObject([{ book: 'Mark', total: 16, read: [2] }]);
+    await c.dropGoal('g1', 'Mark'); expect(await peek(`${G}/goals/Mark`)).toBeUndefined();
+  });
+  it('sits down and gets up', async () => {
+    const c = await load();
+    const until = await c.sitDown('g1', 'ana', 25);
+    expect(await next((cb, no) => c.watchQuiet('g1', cb, no))).toEqual([{ uid: 'ana', until }]);
+    await c.getUp('g1', 'ana'); expect(await peek(`${G}/quiet/ana`)).toBeUndefined();
+  });
+  it('reports a share through the same door as chat', async () => {
+    as = 'ben';
+    await (await import('../src/lib/chat')).report('ben', 'g1', { id: 's1', from: 'ana', text: 'Joseph wept' }, 'Something else', 'shared');
+    expect((await peek('cases/g1'))?.open).toBe(true);
+  });
+  it('staff remove and restore it from the report, even when it is old', async () => {
+    as = 'ben';
+    await (await import('../src/lib/chat')).report('ben', 'g1', { id: 's1', from: 'ana', text: 'Joseph wept' }, 'Something else', 'shared');
+    for (let i = 0; i < 41; i++) await seed(`${S}/later${i}`, { from: 'ben', text: 'later', kind: 'comment', on: 's1', at: new Date(Date.now() + 1000 + i) });
+    as = 'max';
+    const m = await import('../src/lib/moderation');
+    let r: import('../src/lib/moderation').Report | undefined;
+    await env.withSecurityRulesDisabled(async (x) => { const d = (await getDocs(collection(x.firestore(), 'reports'))).docs[0]; r = { ...d.data(), id: d.id } as typeof r; });
+    expect(r).toMatchObject({ coll: 'shared', mid: 's1' });
+    expect((await m.context('g1', 'shared', 's1')).filter((x) => x.id === 's1')).toMatchObject([{ text: 'Joseph wept' }]);
+    await m.setHidden('max', r!, true); expect(await peek(`${S}/s1`)).toMatchObject({ hidden: true, text: '' });
+    await m.setHidden('max', r!, false); expect(await peek(`${S}/s1`)).toMatchObject({ hidden: false, text: 'Joseph wept' });
+  });
+  it('posts to the Prayer Wall with no name and no country, with or without a verse (STU-032)', async () => {
+    const { postPrayer } = await import('../src/lib/connect/cloud');
+    const a = await postPrayer('ana', { name: '', tag: 'Faith', body: 'Still here.', verse: undefined, cc: '' });
+    const b = await postPrayer('ana', { name: '', tag: 'Faith', body: 'Still here.', verse: 'Psalm 13:5', cc: '' });
+    expect(await peek(`wall/${a}`)).toMatchObject({ name: '', cc: '', city: '', church: '' }); expect(await peek(`wall/${a}`)).not.toHaveProperty('verse');
+    expect((await peek(`wall/${b}`))?.verse).toBe('Psalm 13:5');
+    expect(JSON.stringify([await peek(`wall/${a}`), await peek(`wall/${b}`)])).not.toMatch(/ana/i);
+  });
+  it('leaving clears my chair and hands back my study', async () => {
+    const c = await load();
+    await c.sitDown('g1', 'ana', 25);
+    expect(await c.beforeLeaving('g1', 'ana')).toBe(true);
+    await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
+    expect(await peek(`${G}/quiet/ana`)).toBeUndefined(); expect((await peek(`${G}/studies/t1`))?.leader).toBe('');
+    expect((await peek(G))?.memberIds).toEqual(['ben', 'tia']);
+  });
+  it('exports my words, and only a pointer to other people\'s', async () => {
+    const c = await load();
+    await seed(`${S}/b1`, { from: 'ben', text: 'private to Ben', kind: 'share', what: 'journal', at: new Date(), amens: ['ana'] });
+    const out = await c.exportTogether('ana');
+    expect(out.shared).toMatchObject([{ group: 'g1', text: 'Joseph wept' }]); expect(out.amens).toEqual([`${S}/b1`]);
+    expect(JSON.stringify(out)).not.toContain('private to Ben');
+    expect((await (await import('../src/lib/chat')).exportChat('ana')).together).toEqual(out);
+  });
+  it('deleting an account leaves nothing of mine, even in groups I left or that are gone (LEG-005)', async () => {
+    const c = await load();
+    await c.sitDown('g1', 'ana', 25);
+    await seed(`${S}/c1`, { from: 'ben', text: 'hi', kind: 'comment', on: 's1', at: new Date() });
+    await seed(`${S}/b1`, { from: 'ben', text: 'Ben', kind: 'share', what: 'insight', at: new Date(), amens: ['ben', 'ana'], prayed: ['ana'] });
+    await seed('groups/g2', { kind: 'circle', name: 'Left', church: '', owner: 'ben', memberIds: ['ben'], names: { ben: 'Ben' }, at: new Date() });
+    await seed('groups/g2/shared/old', { from: 'ana', text: 'old', kind: 'share', what: 'insight', at: new Date() });
+    await seed('groups/g2/shared/b2', { from: 'ben', text: 'Ben', kind: 'share', what: 'insight', at: new Date(), prayed: ['ana'], hidden: true });
+    await seed('groups/g2/studies/t2', { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
+    await seed('groups/gone/shared/x', { from: 'ana', text: 'orphan', kind: 'question', on: 'z', at: new Date() });
+    await seed(`${S}/own`, { from: 'ana', text: 'me again', kind: 'comment', on: 's1', at: new Date() }); // my comment on my own share
+    await seed('groups/g3', { kind: 'partner', name: 'Alone', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date() });
+    await c.sitDown('g3', 'ana', 25); // a chair in a group that goes with me
+    await seed('sanctions/ana', { kind: 'ban', reason: 'x', by: 'max', at: new Date() });
+    await (await import('../src/lib/chat')).deleteChat('ana');
+    let left = '';
+    await env.withSecurityRulesDisabled(async (x) => { for (const n of ['shared', 'studies', 'quiet', 'groups']) for (const d of (await getDocs(collectionGroup(x.firestore(), n))).docs) left += `${d.ref.path} ${JSON.stringify(d.data())}\n`; });
+    left = left.replaceAll('"owner":"ana",', ''); // the group's own record of who started it, older than this feature
+    expect(left).not.toMatch(/"ana"|quiet\/ana/); expect(left).toContain('"Ben"');
+    expect(await peek('profiles/ana')).toBeUndefined();
+  });
+  it('a closed group takes everything in Study together with it, unless a report is open', async () => {
+    const fill = async () => {
+      await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'cal', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date() }); // the others have left
+      await seed(`${S}/b1`, { from: 'ben', text: 'from Ben', kind: 'share', what: 'journal', at: new Date() });
+      await seed(`${S}/c1`, { from: 'ben', text: 'x', kind: 'comment', on: 'gone', at: new Date() });
+      await seed(`${G}/goals/Mark`, { book: 'Mark', total: 16, read: [1], at: new Date() });
+      await seed(`${G}/studies/t2`, { leader: 'ben', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
+      await seed(`${G}/quiet/ben`, { at: new Date(), until: Timestamp.fromMillis(Date.now() + hour) });
+    };
+    const left = async () => { const out: string[] = []; await env.withSecurityRulesDisabled(async (x) => { for (const n of ['shared', 'studies', 'goals', 'quiet']) for (const d of (await getDocs(collection(x.firestore(), `${G}/${n}`))).docs) out.push(`${n}/${d.id}`); }); return out; };
+    const chat = await import('../src/lib/chat');
+    await fill();
+    for (const p of [`${S}/b1`, `${G}/studies/t2`, `${G}/quiet/ben`]) await assertFails(deleteDoc(doc(db('ana'), p))); // alone, but not closing it
+    await chat.leaveGroup('g1', 'ana');
+    expect(await left()).toEqual([]); expect(await peek('groupGone/g1')).toEqual({});
+    await assertFails(setDoc(doc(db('ben'), G), { kind: 'circle', name: 'C', church: '', owner: 'ben', memberIds: ['ben'], names: { ben: 'ben' }, at: serverTimestamp() }));
+
+    await env.clearFirestore();
+    for (const u of ['ana', 'ben', 'max']) await seed(`profiles/${u}`, { by: Y - 30, bm: 1, name: u });
+    await seed('admins/max', { role: 'moderator', name: 'Max' });
+    await fill(); await seed('cases/g1', { at: new Date(), open: true });
+    await chat.leaveGroup('g1', 'ana');
+    expect(await left()).toEqual(['shared/b1', 'shared/c1']);
+    await assertFails(getDocs(collection(db('ana'), S)));
+    as = 'max'; const m = await import('../src/lib/moderation');
+    expect((await m.context('g1', 'shared')).map((x) => x.text)).toContain('from Ben');
+    await assertFails(deleteDoc(doc(db('max'), `${S}/b1`))); // staff never clear evidence
+    await m.closeCase('max', 'g1'); await assertFails(getDocs(collection(db('max'), S))); expect(await left()).toEqual(['shared/b1', 'shared/c1']);
+  });
+  it('nothing new goes into a group that is closing', async () => {
+    await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date(), closing: true });
+    await assertFails(put('ana', 'n1', share));
+    await assertFails(setDoc(doc(db('ana'), `${G}/goals/Mark`), { book: 'Mark', total: 16, read: [], at: serverTimestamp() }));
+    await assertFails(setDoc(doc(db('ana'), `${G}/quiet/ana`), { at: serverTimestamp(), until: Timestamp.fromMillis(Date.now() + 6e5) }));
+  });
+  it('nobody can search for someone else\'s things', async () => {
+    await assertFails(getDocs(query(collectionGroup(db('ben'), 'shared'), where('from', '==', 'ana'))));
+    await assertFails(getDocs(query(collectionGroup(db('ben'), 'shared'), where('amens', 'array-contains', 'ana'))));
+    await assertFails(getDocs(query(collectionGroup(db('ben'), 'studies'), where('leader', '==', 'ana'))));
+  });
+  it('before the rules are deployed, leaving and deleting still work', async () => {
+    const old = readFileSync('firestore.rules', 'utf8').replace(/match \/(shared|studies|goals|quiet)\/\{/g, 'match /not_yet_$1/{').replace(/\/\{path=\*\*\}\/(shared|studies)\//g, '/{path=**}/not_yet_$1/');
+    const now = env;
+    env = await initializeTestEnvironment({ projectId: 'demo-verse-old', firestore: { rules: old, host: '127.0.0.1', port: 8085 } });
+    try {
+      for (const u of ['ana', 'ben']) await seed(`profiles/${u}`, { by: Y - 30, bm: 1, name: u });
+      await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, at: new Date() });
+      const chat = await import('../src/lib/chat');
+      as = 'ben'; await chat.leaveGroup('g1', 'ben'); expect((await peek(G))?.memberIds).toEqual(['ana']);
+      as = 'ana'; await chat.deleteChat('ana'); expect(await peek('profiles/ana')).toBeUndefined();
+    } finally { await env.clearFirestore(); await env.cleanup(); env = now; }
+  });
+});

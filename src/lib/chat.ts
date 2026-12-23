@@ -81,11 +81,15 @@ const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-de
 export async function clearPages<T>(page: () => Promise<T[]>, remove: (x: T) => Promise<unknown>): Promise<number> {
   for (let n = 0; ;) { const xs = await page(); if (!xs.length) return n; await Promise.all(xs.map(remove)); n += xs.length; }
 }
-/** What people write in a group, by collection. Whoever closes the group clears these. COST_FLAG: a read and a delete each. */
-const WRITTEN = ['messages'] as const;
-export async function clearWritten(gid: string) {
+/** What people wrote for the group. It may be evidence, so the rules hold it back while a report is open (SAFE-002). */
+const WRITTEN = ['messages', 'shared'] as const;
+/** The rest of a group: chairs in the quiet room, goals, and studies with who led them. */
+const REST = ['quiet', 'goals', 'studies'] as const;
+/** Clears a closed group. Anything the rules refuse is skipped and stays unreadable: it is evidence, or those rules
+ *  aren't live yet. Any other failure stops here, to be picked up again. COST_FLAG: a read and a delete each. */
+async function clearWritten(gid: string) {
   const [{ db }, f] = await fs();
-  for (const c of WRITTEN) await clearPages(async () => (await f.getDocs(f.query(f.collection(db, 'groups', gid, c), f.limit(50)))).docs, (d) => f.deleteDoc(d.ref));
+  for (const c of [...REST, ...WRITTEN]) await clearPages(async () => (await f.getDocs(f.query(f.collection(db, 'groups', gid, c), f.limit(50)))).docs, (d) => f.deleteDoc(d.ref)).catch((e) => { if (!denied(e)) throw e; });
 }
 /** The last person out: shut the door, clear what was written, then delete the group and leave the marker that stops its
  *  id being used again. False if the rules refuse, because someone joined just now or because they aren't deployed yet. */
@@ -93,8 +97,7 @@ async function closeGroup(gid: string): Promise<boolean> {
   const [{ db }, f] = await fs();
   const ref = f.doc(db, 'groups', gid);
   try { await f.updateDoc(ref, { closing: true }); } catch (e) { if (denied(e)) return false; throw e; }
-  // Refused while a report is being looked at: the messages wait for staff, unreadable to everyone else (SAFE-002).
-  try { await clearWritten(gid); } catch (e) { if (!denied(e)) throw e; }
+  await clearWritten(gid);
   const b = f.writeBatch(db);
   b.delete(ref); b.set(f.doc(db, 'groupGone', gid), {});
   await b.commit();
@@ -104,7 +107,12 @@ export async function leaveGroup(gid: string, uid: string) {
   const [{ db }, f] = await fs();
   const g = await getGroup(gid);
   if (g?.memberIds.length === 1 && g.memberIds[0] === uid && await closeGroup(gid)) return;
-  await f.updateDoc(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
+  // STU-107: my chair in the quiet room goes in the same step, so nobody leaves their name behind.
+  const seated = await (await import('./study/togetherCloud')).beforeLeaving(gid, uid);
+  const b = f.writeBatch(db);
+  if (seated) b.delete(f.doc(db, 'groups', gid, 'quiet', uid));
+  b.update(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
+  await b.commit();
 }
 
 export async function watchMessages(gid: string, cb: (m: Message[]) => void, fail: () => void) {
@@ -157,10 +165,11 @@ export async function unsend(gid: string, mid: string) {
 export const REPORT_REASONS = ['Harassment or bullying', 'Something sexual', 'Asking to meet or move to another app', 'Scam or money', 'Hate speech', 'Violence or threats', 'Self-harm worry', 'Something else'] as const;
 /** SAFE-002: the urgent queue covers child safety, violence and self-harm. Must match urgentReason() in firestore.rules. */
 export const URGENT_REASONS: readonly string[] = ['Something sexual', 'Asking to meet or move to another app', 'Violence or threats', 'Self-harm worry'];
-export async function report(by: string, gid: string, m: Message, reason: string) {
+/** `coll` says where it was said: the chat, or Study together. */
+export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'from' | 'text'>, reason: string, coll: 'messages' | 'shared' = 'messages') {
   const [{ db }, f] = await fs();
   const b = f.writeBatch(db); // the report, and the group opened to moderators until they close the case
-  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: (REPORT_REASONS as readonly string[]).includes(reason) ? reason : 'Something else', at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal' });
+  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: (REPORT_REASONS as readonly string[]).includes(reason) ? reason : 'Something else', at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal', ...(coll === 'shared' ? { coll } : {}) });
   b.set(f.doc(db, 'cases', gid), { at: f.serverTimestamp(), open: true });
   await b.commit();
 }
@@ -182,19 +191,26 @@ export async function exportChat(uid: string) {
   const profile = await getProfile(uid);
   const groups = (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs.map((d) => ({ id: d.id, name: d.data().name, kind: d.data().kind }));
   const mine = (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs.map((d) => ({ group: d.ref.parent.parent?.id, text: d.data().text, ref: d.data().ref }));
-  return { profile, groups, messages: mine };
+  return { profile, groups, messages: mine, together: await (await import('./study/togetherCloud')).exportTogether(uid) };
 }
 /** LEG-005 / POPIA s.24: remove this person's chat data before the account goes. */
 export async function deleteChat(uid: string) {
   // Someone who never set up chat has nothing here, and must never be blocked from deleting their account.
   if (!(await getProfile(uid).catch(() => null))) return;
   const [{ db }, f] = await fs();
+  await (await import('./study/togetherCloud')).deleteTogether(uid); // shares, comments, study notes, Amens
   for (const d of (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
   for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs) {
     const { owner, memberIds } = d.data();
     if (memberIds.length === 1 && await closeGroup(d.id)) continue;
     // Refused: either the rules for closing aren't live yet, where the old delete still works, or someone just joined.
-    const gone = owner === uid && memberIds.length === 1 && await f.deleteDoc(d.ref).then(() => true, (e) => { if (denied(e)) return false; throw e; });
+    let gone = false;
+    if (owner === uid && memberIds.length === 1) {
+      const seated = await (await import('./study/togetherCloud')).beforeLeaving(d.id, uid), b = f.writeBatch(db); // STU-107: my chair goes too
+      if (seated) b.delete(f.doc(db, 'groups', d.id, 'quiet', uid));
+      b.delete(d.ref);
+      gone = await b.commit().then(() => true, (e) => { if (denied(e)) return false; throw e; });
+    }
     if (!gone) await leaveGroup(d.id, uid);
   }
   const b = f.writeBatch(db); // an empty marker stops the profile being re-made with a new birth date

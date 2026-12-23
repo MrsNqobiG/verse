@@ -239,7 +239,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const nudgeOk = canNudge(msgs, uid);
   const leave = async () => {
     const last = g.memberIds.length === 1;
-    if (!window.confirm(last ? `You're the last one here. Leaving closes ${g.name} for good and deletes every message in it. If something here was reported, our team keeps the messages until they've finished looking.` : `Leave ${g.name}? Your messages stay unless you delete them first.`)) return;
+    if (!window.confirm(last ? `You're the last one here. Leaving closes ${g.name} for good and deletes every message in it, and everything shared in Study. If something here was reported, our team keeps what people wrote, and nobody else can read it.` : `Leave ${g.name}? Your messages stay unless you delete them first.`)) return;
     try { await leaveGroup(gid, uid); go('/connect/partners', { replace: true }); } catch { notify(OFFLINE); }
   };
   return <div className="scr chat-scr"><div className="scr-in">
@@ -250,6 +250,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
     </>} />
     <p className="row-sub">{others.length ? `With ${others.map((m) => g.names[m]).join(', ')}` : 'Just you so far. Tap the link icon to invite someone.'}</p>
     {g.closing && <p className="note-card">This group was closing when something cut it off. Nobody can post in it any more. Tap Leave, at the top, to finish.</p>}
+    <button className="btn quiet block" onClick={() => { tap(); go(`/study/together?g=${gid}`); }}><BookOpen size={16} aria-hidden="true" />Study together</button>
     <div className="note-card checkin-card">
       <span className="row-sub"><CalendarCheck size={14} aria-hidden="true" /> This week's check-in</span>
       <p>{question}</p>
