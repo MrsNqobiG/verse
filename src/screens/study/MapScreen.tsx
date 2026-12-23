@@ -11,7 +11,9 @@ import { encode } from '../../lib/study/data';
 import { versesIn } from '../../lib/study/plans';
 import { usePlans } from '../../lib/study/usePlans';
 import { Head, Seg, notify, tap } from '../../ui/kit';
-import { Page, shareText, useLoad, useLog, useMinutes } from './bits';
+import { mapDraft } from '../../lib/study/together';
+import ShareSheet from './ShareSheet';
+import { Page, useLoad, useLog, useMinutes } from './bits';
 
 const GLYPH: Record<string, typeof User> = { person: User, place: MapPin, question: CircleHelp, heart: Heart, warning: TriangleAlert, light: Lightbulb };
 const WORD: Record<string, string> = { person: 'Person', place: 'Place', question: 'Question', heart: 'Feeling', warning: 'Trouble', light: 'Idea' };
@@ -34,7 +36,7 @@ export default function MapScreen() {
 function Edit({ m, set, remove, back }: { m: StudyMap; set: (m: StudyMap) => void; remove: () => void; back: () => void }) {
   const go = useNavigate();
   const { begin } = usePlans();
-  const [view, setView] = useState<'map' | 'words'>('map');
+  const [view, setView] = useState<'map' | 'words'>('map'), [sharing, setSharing] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [text, setText] = useState(''), [icon, setIcon] = useState<string>('person');
   const [to, setTo] = useState(''), [why, setWhy] = useState(''), [check, setCheck] = useState(false);
@@ -63,7 +65,8 @@ function Edit({ m, set, remove, back }: { m: StudyMap; set: (m: StudyMap) => voi
         onPointerMove={(e) => { const d = drag.current, w = box.current?.clientWidth; if (!d || !w || d.id !== n.id) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 6) return; drag.current = { ...d, x: e.clientX, y: e.clientY, moved: true }; set(nudge(m, n.id, (dx / w) * 100, dy / 3.4)); }}
         onPointerUp={() => { window.setTimeout(() => { drag.current = null; }, 0); }} onPointerCancel={() => { drag.current = null; }}
         onClick={() => { if (drag.current?.moved) return; tap(); setSel(sel === n.id ? null : n.id); }}><G size={14} aria-hidden="true" />{n.text}{m.key === n.id && <Star size={13} aria-hidden="true" />}</button>; })}
-    </div> : <><ol className="outline-words">{outline(m).map((l) => <li key={l}>{l}</li>)}</ol><div className="btn-row"><button className="chip" onClick={() => { tap(); speak(outline(m).join(' ')); }}><Volume2 size={15} aria-hidden="true" />Read it to me</button><button className="chip" onClick={() => void shareText(m.title, outline(m).join('\n'))}>Share it</button></div></>}
+    </div> : <><ol className="outline-words">{outline(m).map((l) => <li key={l}>{l}</li>)}</ol><div className="btn-row"><button className="chip" onClick={() => { tap(); speak(outline(m).join(' ')); }}><Volume2 size={15} aria-hidden="true" />Read it to me</button><button className="chip" onClick={() => { tap(); setSharing(true); }}>Share it</button></div></>}
+    <ShareSheet draft={sharing ? mapDraft(m) : null} onClose={() => setSharing(false)} />
 
     {node ? <section className="card stack" aria-label={`Change ${node.text}`}><h2 className="sec-h">{node.text}</h2>
       <div className="btn-row" role="group" aria-label="Move it"><button className="ibtn" aria-label="Move left" onClick={() => move(-8, 0)}><ArrowLeft size={18} /></button><button className="ibtn" aria-label="Move right" onClick={() => move(8, 0)}><ArrowRight size={18} /></button><button className="ibtn" aria-label="Move up" onClick={() => move(0, -8)}><ArrowUp size={18} /></button><button className="ibtn" aria-label="Move down" onClick={() => move(0, 8)}><ArrowDown size={18} /></button></div>
