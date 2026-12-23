@@ -1,9 +1,10 @@
 // Study together on Firestore (free Spark plan, no Cloud Functions). firestore.rules enforce everything here.
-// COST_FLAG: Firestore reads, 50,000 a day free. The feed listens to the newest 30 shares; comments load only when opened;
+// COST_FLAG: Firestore reads, 50,000 a day free. The feed listens to the newest 30 shares, and 30 more each time
+// someone asks for older ones; comments load only when opened;
 // a study listens to its own items; a quiet room costs one write and one read per person, with no heartbeat.
 import { cloud } from '../cloud';
 import { token } from '../chat';
-import type { Chair, Goal, GroupStudy, Share, Shared } from './together';
+import { LEFT, type Chair, type Goal, type GroupStudy, type Share, type Shared } from './together';
 import type { Length, Level } from './session';
 
 const fs = () => Promise.all([cloud(), import('firebase/firestore')]);
@@ -15,9 +16,10 @@ const toStudy = (d: Snap) => { const x = d.data(EST); return { ...x, id: d.id, a
 type Off = () => void;
 
 // ---- Feed (STU-102) and everything written on a share or a study
-export async function watchFeed(gid: string, cb: (s: Share[]) => void, fail: Off): Promise<Off> {
+export const FEED_PAGE = 30, STUDY_PAGE = 12;
+export async function watchFeed(gid: string, cb: (s: Share[]) => void, fail: Off, max = FEED_PAGE): Promise<Off> {
   const [{ db }, f] = await fs();
-  return f.onSnapshot(f.query(f.collection(db, 'groups', gid, 'shared'), f.where('kind', '==', 'share'), f.orderBy('at', 'desc'), f.limit(30)), (s) => cb(s.docs.map(toShared) as Share[]), fail);
+  return f.onSnapshot(f.query(f.collection(db, 'groups', gid, 'shared'), f.where('kind', '==', 'share'), f.orderBy('at', 'desc'), f.limit(max)), (s) => cb(s.docs.map(toShared) as Share[]), fail);
 }
 /** Comments on one share, or the questions, notes and links of one study. Oldest first. */
 export async function watchOn(gid: string, on: string, cb: (s: Shared[]) => void, fail: Off): Promise<Off> {
@@ -47,9 +49,9 @@ export async function takeBack(gid: string, item: Pick<Shared, 'id' | 'kind'>) {
 }
 
 // ---- Group study (STU-018)
-export async function watchStudies(gid: string, cb: (s: GroupStudy[]) => void, fail: Off): Promise<Off> {
+export async function watchStudies(gid: string, cb: (s: GroupStudy[]) => void, fail: Off, max = STUDY_PAGE): Promise<Off> {
   const [{ db }, f] = await fs();
-  return f.onSnapshot(f.query(f.collection(db, 'groups', gid, 'studies'), f.orderBy('at', 'desc'), f.limit(12)), (s) => cb(s.docs.map(toStudy)), fail);
+  return f.onSnapshot(f.query(f.collection(db, 'groups', gid, 'studies'), f.orderBy('at', 'desc'), f.limit(max)), (s) => cb(s.docs.map(toStudy)), fail);
 }
 export async function watchStudy(gid: string, sid: string, cb: (s: GroupStudy | null) => void, fail: Off): Promise<Off> {
   const [{ db }, f] = await fs();
@@ -120,10 +122,24 @@ export async function getUp(gid: string, uid: string) {
 const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
 const orNone = async <T,>(q: Promise<T[]>): Promise<T[]> => { try { return await q; } catch (e) { if (denied(e)) return []; throw e; } };
 
+/** Take my name off a study I lead, and let someone else pick it up. Rules from before this was added only know how to end
+ *  one, and leaving must work with those too. */
+async function handBack(ref: import('firebase/firestore').DocumentReference) {
+  const f = await import('firebase/firestore');
+  try { await f.updateDoc(ref, { leader: LEFT }); } catch (e) { if (!denied(e)) throw e; await f.updateDoc(ref, { leader: '' }); }
+}
+/** Shares go last: taking one back clears the comments under it, and one of those may be my own. */
+const sharesLast = <T extends { data: () => Record<string, unknown> }>(docs: T[]) => [...docs].sort((a, b) => Number(a.data().kind === 'share') - Number(b.data().kind === 'share'));
+/** Everything I wrote in one group's Study together, for someone who wants to take it with them when they leave. */
+export async function takeAllBack(gid: string, uid: string) {
+  const [{ db }, f] = await fs();
+  const mine = (await f.getDocs(f.query(f.collection(db, 'groups', gid, 'shared'), f.where('from', '==', uid)))).docs;
+  for (const d of sharesLast(mine)) await takeBack(gid, { id: d.id, kind: d.data().kind });
+}
 /** Before leaving a group: hand back the studies I lead. True if I have a chair in the quiet room, which the leave itself must clear. */
 export async function beforeLeaving(gid: string, uid: string): Promise<boolean> {
   const [{ db }, f] = await fs();
-  for (const d of await orNone(f.getDocs(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await f.updateDoc(d.ref, { leader: '' });
+  for (const d of await orNone(f.getDocs(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await handBack(d.ref);
   return (await orNone(f.getDoc(f.doc(db, 'groups', gid, 'quiet', uid)).then((s) => [s.exists()])))[0] ?? false;
 }
 export async function exportTogether(uid: string) {
@@ -140,8 +156,6 @@ export async function deleteTogether(uid: string) {
   const all = f.collectionGroup(db, 'shared');
   const find = (q: import('firebase/firestore').Query) => orNone(f.getDocs(q).then((s) => s.docs));
   for (const what of ['amens', 'prayed'] as const) for (const d of await find(f.query(all, f.where(what, 'array-contains', uid)))) await f.updateDoc(d.ref, { [what]: f.arrayRemove(uid) });
-  // Shares go last: taking one back clears the comments under it, and one of those may be my own.
-  const mine = (await find(f.query(all, f.where('from', '==', uid)))).sort((a, b) => Number(a.data().kind === 'share') - Number(b.data().kind === 'share'));
-  for (const d of mine) await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind });
-  for (const d of await find(f.query(f.collectionGroup(db, 'studies'), f.where('leader', '==', uid)))) await f.updateDoc(d.ref, { leader: '' });
+  for (const d of sharesLast(await find(f.query(all, f.where('from', '==', uid))))) await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind });
+  for (const d of await find(f.query(f.collectionGroup(db, 'studies'), f.where('leader', '==', uid)))) await handBack(d.ref);
 }

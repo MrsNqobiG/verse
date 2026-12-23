@@ -101,7 +101,15 @@ describe('group study (STU-018)', () => {
     await assertFails(updateDoc(t('ben'), { leader: 'ben', at: serverTimestamp() }));
     await assertFails(updateDoc(t('ben'), { leader: '', at: serverTimestamp() }));
     await assertFails(updateDoc(t('ana'), { ref: 'John 3', at: serverTimestamp() }));
+    await assertFails(updateDoc(t('ana'), { leader: 'ben' }));
     await assertSucceeds(updateDoc(t('ana'), { leader: '' }));
+  });
+  it('a leader who leaves hands it over without ending it', async () => {
+    await assertFails(updateDoc(t('ben'), { leader: 'left' }));
+    await assertSucceeds(updateDoc(t('ana'), { leader: 'left' }));
+    await assertSucceeds(put('ben', 'q1', { kind: 'question', on: 't1', text: 'Still going?' }));
+    await assertFails(updateDoc(t('cal'), { leader: 'cal', at: serverTimestamp() }));
+    await assertSucceeds(updateDoc(t('ben'), { leader: 'ben', at: serverTimestamp() }));
   });
   it('anyone can pick it up when the leader has gone or gone quiet', async () => {
     await seed(`${G}/studies/t1`, { leader: 'cal', ref: 'Luke 19', length: '15', level: 2, step: 4, at: new Date() });
@@ -285,8 +293,48 @@ describe('the app\'s own code against these rules', () => {
     await c.sitDown('g1', 'ana', 25);
     expect(await c.beforeLeaving('g1', 'ana')).toBe(true);
     await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
-    expect(await peek(`${G}/quiet/ana`)).toBeUndefined(); expect((await peek(`${G}/studies/t1`))?.leader).toBe('');
+    expect(await peek(`${G}/quiet/ana`)).toBeUndefined(); expect((await peek(`${G}/studies/t1`))?.leader).toBe('left');
     expect((await peek(G))?.memberIds).toEqual(['ben', 'tia']);
+    as = 'ben'; await c.takeOver('g1', 't1', 'ben'); expect((await peek(`${G}/studies/t1`))?.leader).toBe('ben');
+  });
+  it('takes everything I wrote along before I leave, and nothing of anyone else\'s (STU-102)', async () => {
+    const c = await load();
+    await seed(`${S}/c1`, { from: 'ben', text: 'hi', kind: 'comment', on: 's1', at: new Date() });
+    await seed(`${S}/c2`, { from: 'ana', text: 'me', kind: 'comment', on: 's1', at: new Date() });
+    await seed(`${S}/b1`, { from: 'ben', text: 'Ben', kind: 'share', what: 'insight', at: new Date() });
+    await seed(`${S}/n1`, { from: 'ana', text: 'A note', kind: 'note', icon: 'person', on: 't1', at: new Date() });
+    await c.takeAllBack('g1', 'ana');
+    for (const id of ['s1', 'c1', 'c2', 'n1']) expect(await peek(`${S}/${id}`), id).toBeUndefined();
+    expect(await peek(`${S}/b1`)).toBeDefined();
+  });
+  it('reaches shares older than the first page', async () => {
+    const c = await load();
+    for (let i = 0; i < c.FEED_PAGE; i++) await seed(`${S}/later${i}`, { from: 'ben', text: 'later', kind: 'share', what: 'insight', at: new Date(Date.now() + 1000 + i) });
+    const ids = async (max?: number) => (await next<{ id: string }[]>((cb, no) => c.watchFeed('g1', cb, no, max))).map((x) => x.id);
+    expect(await ids()).not.toContain('s1'); expect(await ids(c.FEED_PAGE * 2)).toContain('s1');
+  });
+  it('sees people join while it is open, and says when the group is gone', async () => {
+    const chat = await import('../src/lib/chat'), seen: (string[] | null)[] = [];
+    const off = await chat.watchGroup('g1', (x) => seen.push(x && x.memberIds), () => seen.push(['failed']));
+    await vi.waitFor(() => expect(seen).toEqual([['ana', 'ben', 'tia']]));
+    await env.withSecurityRulesDisabled(async (x) => { await updateDoc(doc(x.firestore(), G), { memberIds: arrayUnion('cal') }); });
+    await vi.waitFor(() => expect(seen[seen.length - 1]).toContain('cal'));
+    await env.withSecurityRulesDisabled(async (x) => { await deleteDoc(doc(x.firestore(), G)); });
+    await vi.waitFor(() => expect(seen[seen.length - 1]).toBeNull());
+    off();
+  });
+  it('still hands back a study under the rules from before "left" was allowed', async () => {
+    const old = readFileSync('firestore.rules', 'utf8').replace("s().leader in ['', 'left']", "s().leader == ''");
+    expect(old).not.toContain("'left']");
+    const now = env;
+    env = await initializeTestEnvironment({ projectId: 'demo-verse-end', firestore: { rules: old, host: '127.0.0.1', port: 8085 } });
+    try {
+      await seed('profiles/ana', { by: Y - 30, bm: 1, name: 'ana' });
+      await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, at: new Date() });
+      await seed(`${G}/studies/t1`, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
+      await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
+      expect((await peek(`${G}/studies/t1`))?.leader).toBe(''); expect((await peek(G))?.memberIds).toEqual(['ben']);
+    } finally { await env.clearFirestore(); await env.cleanup(); env = now; }
   });
   it('exports my words, and only a pointer to other people\'s', async () => {
     const c = await load();

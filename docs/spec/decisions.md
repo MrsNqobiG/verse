@@ -150,3 +150,9 @@ Newest first. Each one names the spec IDs it changes.
 - Nobody can join a group with no one left in it.
 - What people share in Study together closes the same way: shares, comments, questions and map notes are kept if a report is open; goals, studies and quiet room chairs go at once.
 - NOT LIVE: deploying these rules needs the user's yes. The app has never been publicly released, so the only older copy is a 7-day preview; refresh it first, because an older copy can't delete a group under the new rules.
+
+## 23 Dec 2026: Study together, after a review (STU-018, STU-102, SAFE-005; made while building, open to the user's change)
+- A leader who leaves the group no longer ends the study for everyone. Their id comes off it, the word "left" goes in its place, and anyone in the group can pick it up.
+- Leaving a group now asks whether to delete what you put in Study together first, because nobody can reach it from the app afterwards.
+- Someone a moderator has paused sees why in Study together, and can still delete, report and leave.
+- NOT LIVE: the Firestore rules need the user's yes. Until they are deployed, a leader who leaves still ends the study, as before.

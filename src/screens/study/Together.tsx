@@ -1,22 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Armchair, BookOpen, Check, EyeOff, Flag, HandHeart, HeartHandshake, MessageCircle, MoreHorizontal, PenLine, Plus, Trash2, Users, X } from 'lucide-react';
 import { BOOKS, parseRef, refLabel } from '../../lib/bible';
-import { REPORT_REASONS, getGroup, report, watchGroups, type Group } from '../../lib/chat';
+import { REPORT_REASONS, blocks as stopsChat, report, watchGroup, watchGroups, type Group } from '../../lib/chat';
 import { usePersist } from '../../lib/store';
 import { LENGTHS, type Length, type Level } from '../../lib/study/session';
 import { LIMIT, QUIET_MINS, WHAT_LABEL, chaptersIn, goalLine, minsLeft, names, roleIn, seated, textProblem, visible, type Chair, type Goal, type GroupStudy, type Share, type Shared } from '../../lib/study/together';
-import { dropGoal, getUp, mark, put, sitDown, startGoal, startStudy, takeBack, tickGoal, watchFeed, watchGoals, watchOn, watchQuiet, watchStudies } from '../../lib/study/togetherCloud';
+import { FEED_PAGE, STUDY_PAGE, dropGoal, getUp, mark, put, sitDown, startGoal, startStudy, takeBack, tickGoal, watchFeed, watchGoals, watchOn, watchQuiet, watchStudies } from '../../lib/study/togetherCloud';
 import { Clamp, Fold, Head, Row, Seg, Sheet, notify, tap } from '../../ui/kit';
 import { ago } from '../connect/common';
+import { SanctionNote, useSanction } from '../connect/Sanction';
 import { Go, Page, RefLink } from './bits';
 import GroupStudyRoom from './GroupStudyRoom';
 import ShareSheet from './ShareSheet';
-import { offline, useMember, useWatch } from './useMember';
+import { Paused, offline, useMember, useWatch } from './useMember';
 
 export const FAILED = "That didn't go through. Try again in a bit.";
 /** Shown for a listener that was refused or couldn't connect. */
 export const Reach = ({ v, what }: { v: unknown; what: string }) => (v === null ? <p className="hint" role="status">Loading…</p> : v === 'err' ? <p className="hint">We couldn't fetch {what}. Check your connection, then open this again.</p> : null);
+/** The look-up failed, so we don't know whether they are set up. Never send them to sign up again. */
+export const Unreachable = ({ retry }: { retry: () => void }) => <><p className="hint" role="status">We couldn't reach your account just now. Check your connection.</p><button className="btn quiet block" onClick={() => { tap(); retry(); }}>Try again</button></>;
 /** Run one change, and say so if it fails. */
 export const attempt = async (f: () => Promise<unknown>) => { if (offline()) return false; try { await f(); return true; } catch { notify(FAILED); return false; } };
 type P = { g: Group; uid: string };
@@ -28,6 +31,7 @@ export default function Together() {
     {m.state === 'loading' ? <p className="hint" role="status">Loading…</p>
       : m.state === 'off' ? <p className="hint">This needs the online part of the app, which isn't switched on in this build yet.</p>
       : m.state === 'young' ? <p className="hint">Partners and Circles are for grown-ups, 18 and up. Everything else in Study is all yours.</p>
+      : m.state === 'unreachable' ? <Unreachable retry={m.retry} />
       : <button className="btn-sunset block" onClick={() => go('/connect/partners')}>Set up Partners and Circles</button>}
   </Page>;
   const gid = params.get('g');
@@ -48,36 +52,44 @@ const TABS = [{ id: 'feed', label: 'Feed' }, { id: 'study', label: 'Study' }, { 
 type Tab = (typeof TABS)[number]['id'];
 function Inside({ gid, uid }: { gid: string; uid: string }) {
   const [params, setParams] = useSearchParams(), go = useNavigate();
-  const [g, setG] = useState<Group | null | undefined | 'err'>(undefined);
-  useEffect(() => { let live = true; getGroup(gid).then((x) => live && setG(x)).catch(() => live && setG('err')); return () => { live = false; }; }, [gid]);
+  // Live, so people who join or leave while this is open are counted at once.
+  const g = useWatch<Group | 'gone'>((cb, no) => watchGroup(gid, (x) => cb(x ?? 'gone'), no), gid), sanction = useSanction(uid);
   const home = () => go('/study/together');
-  if (g === undefined || g === 'err') return <Page title="Study together" back={home}><Reach v={g ?? null} what="this group" /></Page>;
-  if (!g || !g.memberIds.includes(uid)) return <Page title="Study together" back={home}><p className="hint">You're not in this group any more.</p></Page>;
+  if (!g || g === 'err') return <Page title="Study together" back={home}><Reach v={g} what="this group" /></Page>;
+  if (g === 'gone' || !g.memberIds.includes(uid)) return <Page title="Study together" back={home}><p className="hint">You're not in this group any more.</p></Page>;
   const tab = TABS.find((t) => t.id === params.get('t'))?.id ?? 'feed', sid = params.get('s'), p = { g, uid };
-  if (sid) return <GroupStudyRoom key={sid} {...p} sid={sid} back={() => setParams({ g: gid, t: 'study' })} />;
-  return <Page title={g.name} hint={g.memberIds.length > 1 ? `With ${names(g.memberIds.filter((x) => x !== uid), g, uid)}` : 'Just you so far.'} back={home}>
+  const note = <SanctionNote s={sanction} />;
+  if (sid) return <Paused.Provider value={stopsChat(sanction)}><GroupStudyRoom key={sid} {...p} sid={sid} note={note} back={() => setParams({ g: gid, t: 'study' })} /></Paused.Provider>;
+  return <Paused.Provider value={stopsChat(sanction)}><Page title={g.name} hint={g.memberIds.length > 1 ? `With ${names(g.memberIds.filter((x) => x !== uid), g, uid)}` : 'Just you so far.'} back={home}>
+    {note}
     <Seg<Tab> label="What to do together" value={tab} onChange={(t) => setParams({ g: gid, t }, { replace: true })} options={TABS.map((t) => ({ ...t }))} />
     {tab === 'feed' ? <Feed {...p} /> : tab === 'study' ? <Studies {...p} /> : tab === 'goals' ? <Goals {...p} /> : <Quiet {...p} />}
     <button className="btn quiet block" onClick={() => go(`/connect/partners?g=${gid}`)}><MessageCircle size={16} aria-hidden="true" />Open the chat</button>
-  </Page>;
+  </Page></Paused.Provider>;
 }
 
 // ---- The feed (STU-102, STU-104)
 function Feed({ g, uid }: P) {
-  const all = useWatch<Share[]>((cb, no) => watchFeed(g.id, cb, no), g.id);
+  const [max, setMax] = useState(FEED_PAGE), paused = useContext(Paused);
+  const all = useWatch<Share[]>((cb, no) => watchFeed(g.id, cb, no, max), g.id, max);
   const [blocks] = usePersist<string[]>('chat-blocks', []);
   const [writing, setWriting] = useState(false);
   const list = all && all !== 'err' ? visible(all, blocks) : [];
   return <section className="stack" aria-label="Feed">
-    <button className="btn-sunset block" onClick={() => { tap(); setWriting(true); }}><PenLine size={17} aria-hidden="true" />Share something you noticed</button>
+    <button className="btn-sunset block" disabled={paused} onClick={() => { tap(); setWriting(true); }}><PenLine size={17} aria-hidden="true" />Share something you noticed</button>
     <Reach v={all} what="the feed" />
     {all && all !== 'err' && !list.length && <p className="hint">Quiet in here. Journals, maps and lines from your log each have a Share button, and nothing goes until you press it.</p>}
     <ul className="tg-feed">{list.map((s) => <li key={s.id}><Item s={s} g={g} uid={uid} /></li>)}</ul>
+    <Older all={all} max={max} label="Show older shares" onMore={() => setMax(max + FEED_PAGE)} />
     <ShareSheet draft={writing ? { what: 'insight', ref: '', text: '' } : null} only={g} onClose={() => setWriting(false)} />
   </section>;
 }
 
+/** There may be more than the list holds. Everything stays within reach, so anyone can still delete their own (STU-102). */
+const Older = ({ all, max, label, onMore }: { all: unknown[] | null | 'err'; max: number; label: string; onMore: () => void }) => (Array.isArray(all) && all.length >= max ? <button className="btn quiet block" onClick={() => { tap(); onMore(); }}>{label}</button> : null);
+
 function Item({ s, g, uid }: P & { s: Share }) {
+  const paused = useContext(Paused);
   const [open, setOpen] = useState(false), [menu, setMenu] = useState(false);
   const mine = s.from === uid, who = mine ? 'You' : g.names[s.from] ?? 'Someone who left';
   const verse = s.ref ? parseRef(s.ref.replace('–', '-'))[0] : undefined;
@@ -89,8 +101,8 @@ function Item({ s, g, uid }: P & { s: Share }) {
       <Clamp text={s.text} lines={8} className="tg-text" />
       {verse && <RefLink to={refLabel(verse)} />}
       <div className="btn-row">
-        <button className="chip" aria-pressed={s.amens.includes(uid)} onClick={() => flip('amens')}><Check size={15} aria-hidden="true" />Amen</button>
-        <button className="chip" aria-pressed={s.prayed.includes(uid)} onClick={() => flip('prayed')}><HandHeart size={15} aria-hidden="true" />I prayed</button>
+        <button className="chip" aria-pressed={s.amens.includes(uid)} disabled={paused && !s.amens.includes(uid)} onClick={() => flip('amens')}><Check size={15} aria-hidden="true" />Amen</button>
+        <button className="chip" aria-pressed={s.prayed.includes(uid)} disabled={paused && !s.prayed.includes(uid)} onClick={() => flip('prayed')}><HandHeart size={15} aria-hidden="true" />I prayed</button>
         <button className="chip" aria-expanded={open} onClick={() => { tap(); setOpen(!open); }}><MessageCircle size={15} aria-hidden="true" />Comments</button>
       </div>
       {s.amens.length > 0 && <p className="srcs">Amen from {names(s.amens, g, uid)}</p>}
@@ -122,8 +134,9 @@ export function Said({ items, g, uid, owner, empty }: P & { items: Shared[]; own
   </>;
 }
 export function Say({ label, max, send }: { label: string; max: number; send: (text: string) => Promise<unknown> }) {
-  const [text, setText] = useState(''), [busy, setBusy] = useState(false);
+  const [text, setText] = useState(''), [busy, setBusy] = useState(false), paused = useContext(Paused);
   const problem = text.trim() ? textProblem(text, max) : '';
+  if (paused) return null;
   return <form className="stack" onSubmit={async (e) => { e.preventDefault(); if (!text.trim() || problem || busy) return; tap(); setBusy(true); if (await attempt(() => send(text))) setText(''); setBusy(false); }}>
     <label><span className="field-label">{label}</span><textarea className="field2 area short" rows={2} value={text} onChange={(e) => setText(e.target.value)} /></label>
     {problem && <p className="hint" role="alert">{problem}</p>}
@@ -153,7 +166,8 @@ export function ItemMenu({ item, g, uid, owner, onClose }: P & { item: Shared | 
 
 // ---- Group study: the list (STU-018)
 function Studies({ g, uid }: P) {
-  const all = useWatch<GroupStudy[]>((cb, no) => watchStudies(g.id, cb, no), g.id), [, setParams] = useSearchParams();
+  const [max, setMax] = useState(STUDY_PAGE), paused = useContext(Paused);
+  const all = useWatch<GroupStudy[]>((cb, no) => watchStudies(g.id, cb, no, max), g.id, max), [, setParams] = useSearchParams();
   const [last] = usePersist('study:last', 'Luke 19'), [level] = usePersist<Level>('study:level', 2);
   const [ref, setRef] = useState(last), [length, setLength] = useState<Length>('15'), [busy, setBusy] = useState(false);
   const r = parseRef(ref)[0], open = (s: string) => setParams({ g: g.id, t: 'study', s });
@@ -171,15 +185,16 @@ function Studies({ g, uid }: P) {
       <label><span className="field-label">Chapter</span><input className="field2" value={ref} onChange={(e) => setRef(e.target.value)} aria-invalid={!r} /></label>
       {!r && <p className="hint" role="alert">We can't find that chapter. Try something like Luke 19.</p>}
       <fieldset><legend className="field-label">How long have you got?</legend><div className="chip-row">{LENGTHS.map((l) => <button key={l.id} type="button" className="chip" aria-pressed={length === l.id} onClick={() => { tap(); setLength(l.id); }}>{l.label}</button>)}</div></fieldset>
-      <button className="btn-sunset block" disabled={!r || busy}>Start and lead</button></form>
+      <button className="btn-sunset block" disabled={!r || busy || paused}>Start and lead</button></form>
     {done.length > 0 && <Fold icon={BookOpen} title="Finished studies"><div className="group">{done.map((s) => <Go key={s.id} icon={BookOpen} label={s.ref} sub={say(s)} onClick={() => open(s.id)} />)}</div></Fold>}
+    <Older all={all} max={max} label="Show older studies" onMore={() => setMax(max + STUDY_PAGE)} />
   </section>;
 }
 
 // ---- Group goals (STU-103)
 function Goals({ g }: P) {
   const all = useWatch<Goal[]>((cb, no) => watchGoals(g.id, cb, no), g.id);
-  const [book, setBook] = useState('Mark'), [busy, setBusy] = useState(false);
+  const [book, setBook] = useState('Mark'), [busy, setBusy] = useState(false), paused = useContext(Paused);
   const list = all && all !== 'err' ? all : [], going = list.some((x) => x.book === book);
   return <section className="stack" aria-label="Goals">
     <p className="hint">Read a book between you. Tick a chapter when you've read it. Nobody can see who ticked what, so there's nobody to be behind.</p>
@@ -187,19 +202,19 @@ function Goals({ g }: P) {
     {list.map((x) => <div key={x.book} className="tg-goal">
       <Head icon={BookOpen} title={x.book} /><p role="status">{goalLine(x)}</p>
       <div className="tg-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (new Set(x.read).size / x.total) * 100)}%` }} /></div>
-      <Fold icon={Check} title={`Chapters of ${x.book}`} defaultOpen={x.total <= 30}><div className="tg-chaps" role="group" aria-label={`Chapters of ${x.book}`}>{Array.from({ length: x.total }, (_, i) => i + 1).map((n) => <button key={n} aria-pressed={x.read.includes(n)} aria-label={`Chapter ${n}`} onClick={() => { tap(); void attempt(() => tickGoal(g.id, x.book, n, !x.read.includes(n))); }}>{n}</button>)}</div></Fold>
-      <button className="link" onClick={() => { if (window.confirm(`Stop reading ${x.book} together? The ticks go for everyone.`)) void attempt(() => dropGoal(g.id, x.book)); }}><X size={15} aria-hidden="true" />Stop this one</button>
+      <Fold icon={Check} title={`Chapters of ${x.book}`} defaultOpen={x.total <= 30}><div className="tg-chaps" role="group" aria-label={`Chapters of ${x.book}`}>{Array.from({ length: x.total }, (_, i) => i + 1).map((n) => <button key={n} aria-pressed={x.read.includes(n)} disabled={paused} aria-label={`Chapter ${n}`} onClick={() => { tap(); void attempt(() => tickGoal(g.id, x.book, n, !x.read.includes(n))); }}>{n}</button>)}</div></Fold>
+      <button className="link" disabled={paused} onClick={() => { if (window.confirm(`Stop reading ${x.book} together? The ticks go for everyone.`)) void attempt(() => dropGoal(g.id, x.book)); }}><X size={15} aria-hidden="true" />Stop this one</button>
     </div>)}
     {all && all !== 'err' && <form className="stack" onSubmit={async (e) => { e.preventDefault(); if (busy || going) return; setBusy(true); if (await attempt(() => startGoal(g.id, book, chaptersIn(book)))) notify(`${book} it is.`); setBusy(false); }}><Head icon={Plus} title="Pick a book" />
       <label><span className="field-label">Book</span><select className="field2" value={book} onChange={(e) => setBook(e.target.value)}>{BOOKS.map(([b, n]) => <option key={b} value={b}>{b} ({n})</option>)}</select></label>
-      <button className="btn block" disabled={busy || going}>{going ? `You're already reading ${book}` : 'Read it together'}</button></form>}
+      <button className="btn block" disabled={busy || going || paused}>{going ? `You're already reading ${book}` : 'Read it together'}</button></form>}
   </section>;
 }
 
 // ---- The quiet room (STU-107, SUP-002). No microphone, no camera, no minutes kept (STU-105).
 function Quiet({ g, uid }: P) {
   const all = useWatch<Chair[]>((cb, no) => watchQuiet(g.id, cb, no), g.id);
-  const [now, setNow] = useState(() => Date.now()), [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => Date.now()), [busy, setBusy] = useState(false), paused = useContext(Paused);
   const chairs = all && all !== 'err' ? all : [], here = seated(chairs, now).filter((c) => g.memberIds.includes(c.uid)), mine = here.find((c) => c.uid === uid);
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 15_000); return () => window.clearInterval(t); }, []);
   useEffect(() => { setNow(Date.now()); }, [all]);
@@ -217,7 +232,7 @@ function Quiet({ g, uid }: P) {
     {all && all !== 'err' && <>
       <div role="status">{here.length ? <ul className="tg-chairs">{here.map((c) => <li key={c.uid}><Armchair size={22} aria-hidden="true" /><span><b>{c.uid === uid ? 'You' : g.names[c.uid]}</b> until {clock(c.until)}</span></li>)}</ul> : <p>Every chair is empty. Somebody has to sit down first.</p>}</div>
       {mine ? <><p>About {minsLeft(mine.until, now)} {minsLeft(mine.until, now) === 1 ? 'minute' : 'minutes'} left. Go and open your Bible. Your chair is kept.</p><div className="btn-row"><button className="btn quiet" disabled={busy} onClick={() => void act(() => getUp(g.id, uid))}>Get up now</button></div></>
-        : <fieldset className="stack"><legend className="field-label">Sit down for</legend><div className="btn-row">{QUIET_MINS.map((n) => <button key={n} type="button" className="btn" disabled={busy} onClick={() => void act(() => sitDown(g.id, uid, n))}>{n} minutes</button>)}</div></fieldset>}
+        : <fieldset className="stack"><legend className="field-label">Sit down for</legend><div className="btn-row">{QUIET_MINS.map((n) => <button key={n} type="button" className="btn" disabled={busy || paused} onClick={() => void act(() => sitDown(g.id, uid, n))}>{n} minutes</button>)}</div></fieldset>}
     </>}
   </section>;
 }

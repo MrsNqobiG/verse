@@ -9,8 +9,10 @@ const G = { id: 'g1', kind: 'circle', name: 'Tuesday Table', church: '', owner: 
 const FAKES: Record<string, string> = {
   'src/lib/cloud.ts': `export const cloudConfigured = () => true; export const looksLikeEmailLink = () => false;
     export const watchUser = async (cb) => { cb({ uid: 'me', email: null }); return () => {}; }; export const pullBackup = async () => null; export const pushBackup = async () => {};`,
-  'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; export const getProfile = async () => ({ name: 'Thandi', by: 1990, bm: 1 }); export const watchGroups = async (u, cb) => { cb([G]); return () => {}; };
-    export const getGroup = async () => G; export const mySanction = async () => null; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
+  'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; export const getProfile = async () => { if (window.__cut) throw new Error('offline'); return { name: 'Thandi', by: 1990, bm: 1 }; }; export const watchGroups = async (u, cb) => { cb([G]); return () => {}; };
+    export const getGroup = async () => G; export const watchGroup = async (g, cb) => { cb(G); window.__join = () => cb({ ...G, memberIds: [...G.memberIds, 'dee'], names: { ...G.names, dee: 'Dee' } }); return () => {}; };
+    export const mySanction = async () => window.__paused ? { kind: 'suspend', until: Date.now() + 9e7, reason: 'Hate speech' } : null; export const watchMessages = async (g, cb) => { cb([]); return () => {}; };
+    export const leaveGroup = async () => { window.__sent.push(['leave']); }; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
   'src/lib/connect/member.ts': `export const getMember = async () => ({ name: 'Thandi', by: 1990, bm: 1, adult: true });`,
   'src/lib/connect/cloud.ts': `export const postPrayer = async (uid, p) => { window.__sent.push(['wall', p]); };`,
   'src/lib/study/togetherCloud.ts': `
@@ -27,8 +29,9 @@ const FAKES: Record<string, string> = {
       goals: [{ book: 'Mark', total: 16, read: [1, 2, 5], at: now }], quiet: [{ uid: 'ben', until: now + 14e5 }] };
     const live = (pick) => async (cb) => { const f = () => cb(structuredClone(pick())); ls.add(f); f(); return () => ls.delete(f); };
     const did = (...a) => { window.__sent.push(a); ls.forEach((f) => f()); };
-    window.__turn = (n) => { db.studies[0].step = n; ls.forEach((f) => f()); };
-    export const watchFeed = (g, cb) => live(() => db.shared.filter((s) => s.kind === 'share'))(cb); export const watchOn = (g, on, cb) => live(() => db.shared.filter((s) => s.on === on))(cb);
+    window.__turn = (n) => { db.studies[0].step = n; ls.forEach((f) => f()); }; window.__lead = (who) => { db.studies[0].leader = who; ls.forEach((f) => f()); };
+    export const takeAllBack = async () => { window.__sent.push(['takeAllBack']); };
+    export const watchFeed = (g, cb, no, max = 30) => live(() => db.shared.filter((s) => s.kind === 'share').slice(0, max))(cb); export const watchOn = (g, on, cb) => live(() => db.shared.filter((s) => s.on === on))(cb);
     export const watchStudies = (g, cb) => live(() => db.studies)(cb); export const watchStudy = (g, id, cb) => live(() => db.studies.find((s) => s.id === id) ?? null)(cb);
     export const watchGoals = (g, cb) => live(() => db.goals)(cb); export const watchQuiet = (g, cb) => live(() => db.quiet)(cb);
     export const put = async (g, uid, x) => { const id = 'x' + db.shared.length; db.shared.unshift({ ...x, id, from: uid, at: Date.now(), ...(x.kind === 'share' ? { amens: [], prayed: [] } : {}) }); did('put', x); return id; };
@@ -116,6 +119,87 @@ test('a group study follows its leader, and only the leader has the pages', asyn
   await page.getByRole('button', { name: 'Join them' }).click();
   await clean(page);
   expect((await sent(page)).map((s) => (s[1] as { kind: string }).kind)).toEqual(['question', 'note', 'link']);
+});
+test('when the leader finishes, everyone lands on the questions', async ({ page }) => {
+  await open(page, '/study/together?g=g1&t=study&s=t1');
+  await expect(page.getByText(/step 2 of/)).toBeVisible();
+  await page.evaluate(() => (window as any).__lead(''));
+  await expect(page.getByRole('tab', { name: 'Questions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Why a tree?')).toBeVisible();
+});
+test('when the leader leaves the group, someone else can lead', async ({ page }) => {
+  await open(page, '/study/together?g=g1&t=study&s=t1');
+  await expect(page.getByText(/step 2 of/)).toBeVisible();
+  await page.evaluate(() => (window as any).__lead('left'));
+  await clean(page);
+  await page.getByRole('button', { name: "I'll lead" }).click();
+  await expect(page.getByText("You're leading.")).toBeVisible();
+});
+test('no steps and no page to turn until the headings are here', async ({ page }) => {
+  let cut = true;
+  await page.route('**/data/study/headings.json', (r) => (cut ? r.abort() : r.continue()));
+  await open(page, '/study/together?g=g1&t=study&s=t1');
+  await expect(page.getByText(/couldn't fetch the steps/)).toBeVisible();
+  await page.evaluate(() => (window as any).__lead('me'));
+  await expect(page.getByText("You're leading.")).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
+  await expect(page.getByText(/step \d+ of/)).toHaveCount(0);
+  await clean(page);
+  cut = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText(/step 2 of/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
+});
+test('someone who joins while the screen is open is counted at once', async ({ page }) => {
+  await open(page, '/study/together?g=g1&t=study&s=t1');
+  await expect(page.getByText(/step 2 of/)).toBeVisible();
+  await page.evaluate(() => (window as any).__lead('dee'));
+  await expect(page.getByText('Nobody is leading right now.')).toBeVisible();
+  await page.evaluate(() => (window as any).__join());
+  await expect(page.getByText(/Dee is leading/)).toBeVisible();
+});
+test('older shares stay within reach', async ({ page }) => {
+  await open(page, '/study/together?g=g1');
+  await expect(page.getByRole('article').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show older shares' })).toHaveCount(0);
+  await page.evaluate(() => { const w = window as any; for (let i = 0; i < 30; i++) w.__db.shared.unshift({ id: `m${i}`, kind: 'share', what: 'insight', from: 'ben', at: Date.now(), text: `More ${i}`, amens: [], prayed: [] }); w.__turn(1); });
+  await expect(page.getByText('The crowd, in his way.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show older shares' }).click();
+  await expect(page.getByText('The crowd, in his way.')).toBeVisible();
+});
+test('someone who is paused is told why, and can still take things back', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__paused = true; });
+  await open(page, '/study/together?g=g1');
+  await expect(page.getByText(/Your chat is paused until .* Reason: Hate speech/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Share something you noticed' })).toBeDisabled();
+  await clean(page);
+  const first = page.getByRole('article', { name: 'Ben, Studied' });
+  await expect(first.getByRole('button', { name: 'Amen' })).toBeDisabled();
+  await first.getByRole('button', { name: 'Comments' }).click();
+  await expect(first).toContainText('Verse 26 kept me up.');
+  await expect(first.getByLabel('Add a comment')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More about your share' })).toBeEnabled();
+  await page.getByRole('tab', { name: 'Quiet' }).click();
+  await expect(page.getByRole('button', { name: '25 minutes' })).toBeDisabled();
+});
+test('a failed look-up never asks anyone to sign up again', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__cut = true; });
+  await open(page, '/study/together?g=g1');
+  await expect(page.getByText(/couldn't reach your account/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Set up Partners/ })).toHaveCount(0);
+  await clean(page);
+  await page.evaluate(() => { (window as any).__cut = false; });
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Tuesday Table' })).toBeVisible();
+});
+test('leaving offers to take my Study things along', async ({ page }) => {
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await expect(page.getByText(/So does everything you put in Study together/)).toBeVisible();
+  await clean(page);
+  expect(await sent(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect.poll(() => sent(page)).toEqual([['takeAllBack'], ['leave']]);
 });
 test('leading one from start to finish', async ({ page }) => {
   test.slow();

@@ -57,6 +57,11 @@ export async function getGroup(gid: string) {
   const s = await f.getDoc(f.doc(db, 'groups', gid));
   return s.exists() ? asGroup(s.id, s.data()) : null;
 }
+/** One group, live. `null` once it is gone. A phone with no signal can't tell gone from out of reach, so that is a failure. */
+export async function watchGroup(gid: string, cb: (g: Group | null) => void, fail: () => void) {
+  const [{ db }, f] = await fs();
+  return f.onSnapshot(f.doc(db, 'groups', gid), (s) => { if (s.exists()) cb(asGroup(s.id, s.data())); else if (s.metadata.fromCache) fail(); else cb(null); }, fail);
+}
 export async function watchGroups(uid: string, cb: (g: Group[]) => void, fail: () => void) {
   const [{ db }, f] = await fs();
   return f.onSnapshot(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)),

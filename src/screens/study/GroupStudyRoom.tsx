@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Star, Users, Volume2 } from 'lucide-react';
 import { getChapter, parseRef } from '../../lib/bible';
 import { speak } from '../../lib/a11y';
@@ -15,49 +15,55 @@ import { Seg, notify, tap } from '../../ui/kit';
 import { StepView } from './Session';
 import { Reach, Said, Say, attempt } from './Together';
 import { Page, useLoad } from './bits';
-import { useWatch } from './useMember';
+import { Paused, useWatch } from './useMember';
 
 const WORD: Record<Icon, string> = { person: 'Person', place: 'Place', question: 'Question', heart: 'Feeling', warning: 'Trouble', light: 'Idea' };
-type P = { g: Group; uid: string; sid: string; back: () => void };
+type P = { g: Group; uid: string; sid: string; back: () => void; note?: ReactNode };
 
 /** A group study (STU-018): everyone on the same step, one question log, one map. Only the leader turns the page.
  *  What someone writes under a step stays on their own phone. */
-export default function GroupStudyRoom({ g, uid, sid, back }: P) {
+export default function GroupStudyRoom({ g, uid, sid, back, note }: P) {
   const s = useWatch<GroupStudy | null | 'gone'>((cb, no) => watchStudy(g.id, sid, (x) => cb(x ?? 'gone'), no), sid);
   if (s === 'gone') return <Page title="Group study" back={back}><p className="hint">This study isn't here any more.</p></Page>;
   if (!s || s === 'err') return <Page title="Group study" back={back}><Reach v={s} what="this study" /></Page>;
-  return <Room s={s} g={g} uid={uid} sid={sid} back={back} />;
+  return <Room s={s} g={g} uid={uid} sid={sid} back={back} note={note} />;
 }
 
-function Room({ s, g, uid, sid, back }: P & { s: GroupStudy }) {
+function Room({ s, g, uid, sid, back, note }: P & { s: GroupStudy }) {
   const r = parseRef(s.ref)[0] ?? { book: 'Luke', chapter: 19 }, role = roleIn(s, g, uid);
-  const verses = useLoad(() => getChapter(r.book, r.chapter), [s.ref]), heads = useLoad(loadHeadings, []);
-  const steps = useMemo(() => buildSession({ length: s.length, level: s.level, sections: sections(r.chapter, versesIn(r.book, r.chapter), heads && heads !== 'err' ? heads[r.book] : undefined) }), [s.ref, s.length, s.level, heads]);
+  const verses = useLoad(() => getChapter(r.book, r.chapter), [s.ref]), [tries, setTries] = useState(0), heads = useLoad(loadHeadings, [tries]);
+  // Every phone must cut the chapter up the same way, or "step 4" is a different passage on each. So no steps, and no
+  // page to turn, until the headings are here.
+  const ready = !!heads && heads !== 'err';
+  const steps = useMemo(() => buildSession({ length: s.length, level: s.level, sections: sections(r.chapter, versesIn(r.book, r.chapter), ready ? heads[r.book] : undefined) }), [s.ref, s.length, s.level, heads]);
   const items = useWatch<Shared[]>((cb, no) => watchOn(g.id, sid, cb, no), sid);
   const [blocks] = usePersist<string[]>('chat-blocks', []);
   const [answers, setAnswers] = usePersist<Record<number, string>>(`study:group:${sid}`, {});
-  const [tab, setTab] = useState<'read' | 'ask' | 'map'>(role === 'ended' ? 'ask' : 'read'), [busy, setBusy] = useState(false);
+  const [picked, setTab] = useState<'read' | 'ask' | 'map'>('read'), [busy, setBusy] = useState(false), paused = useContext(Paused);
   const at = Math.min(s.step, steps.length - 1), step = steps[at], shown = items && items !== 'err' ? visible(items, blocks) : [], live = role !== 'ended';
+  const tab = picked === 'read' && !live ? 'ask' : picked; // the passage goes when the study ends, for everyone at once
   useEffect(() => { window.scrollTo({ top: 0 }); }, [at]);
   const act = async (f: () => Promise<unknown>) => { if (busy) return false; tap(); setBusy(true); const ok = await attempt(f); setBusy(false); return ok; };
   const end = async () => { if (window.confirm('End this study for everyone? The questions and the map stay.') && await act(() => (role === 'leading' ? endStudy(g.id, sid) : takeOver(g.id, sid, '')))) { notify('Finished. The questions and the map are kept.'); setTab('ask'); } };
   const who = { leading: "You're leading.", following: `${g.names[s.leader]} is leading. Your page turns when theirs does.`, stuck: 'Nobody is leading right now.', ended: 'This study has finished.' }[role];
   const word = stage(step).charAt(0) + stage(step).slice(1).toLowerCase();
   return <Page title={s.ref} hint={who} back={back}>
-    {live && <p className="srcs" aria-live="polite">{word} · step {at + 1} of {steps.length}</p>}
-    {live && at === 0 && headsUp(r.book, r.chapter) && <p className="note-card">{headsUp(r.book, r.chapter)}</p>}
-    {role === 'stuck' && <div className="card stack"><p>The leader has left, or nothing has moved for a few hours.</p><div className="btn-row"><button className="btn" disabled={busy} onClick={() => void act(() => takeOver(g.id, sid, uid))}>I'll lead</button><button className="btn quiet" disabled={busy} onClick={() => void end()}>End it</button></div></div>}
+    {note}
+    {live && ready && <p className="srcs" aria-live="polite">{word} · step {at + 1} of {steps.length}</p>}
+    {live && ready && at === 0 && headsUp(r.book, r.chapter) && <p className="note-card">{headsUp(r.book, r.chapter)}</p>}
+    {role === 'stuck' && <div className="card stack"><p>The leader has left, or nothing has moved for a few hours.</p><div className="btn-row"><button className="btn" disabled={busy || paused} onClick={() => void act(() => takeOver(g.id, sid, uid))}>I'll lead</button><button className="btn quiet" disabled={busy || paused} onClick={() => void end()}>End it</button></div></div>}
     <Seg label="Part of the study" value={tab} onChange={setTab} options={[...(live ? [{ id: 'read' as const, label: 'Passage' }] : []), { id: 'ask', label: 'Questions' }, { id: 'map', label: 'Map' }]} />
     {tab === 'read' && live && <><section className="session ses-body" aria-label="This step">{heads === null ? <p className="hint" role="status">Opening {s.ref}…</p>
+      : heads === 'err' ? <><p className="hint" role="status">We couldn't fetch the steps for this chapter. Check your connection, so you're on the same page as everyone else.</p><button className="btn quiet" onClick={() => { tap(); setTries(tries + 1); }}>Try again</button></>
       : step.kind === 'map' ? <><h2>Put it on one page, together</h2><p>Everyone adds the people, places and turning points they see. Then join the ones that belong together.</p><button className="btn block" onClick={() => setTab('map')}>Open our map</button></>
       : <StepView step={step} book={r.book} chapter={r.chapter} verses={verses} level={s.level} value={answers[at] ?? ''} set={(t) => setAnswers({ ...answers, [at]: t })} answers={steps.flatMap((x, i) => (x.kind === 'digest' && answers[i]?.trim() ? [[x.prompt, answers[i]]] : []))} />}
-      {step.kind === 'digest' && <p className="hint">Only you can see what you write here. Say it out loud, or put it in Questions, if you want the others to have it.</p>}</section>
-      {role === 'leading' && <nav className="ses-nav" aria-label="Turn the page for everyone"><button className="btn quiet" disabled={at === 0 || busy} onClick={() => void act(() => lead(g.id, sid, { step: at - 1 }))}><ArrowLeft size={16} aria-hidden="true" />Back</button>
-        {at === steps.length - 1 ? <button className="btn-sunset" disabled={busy} onClick={() => void end()}>Finish</button> : <button className="btn" disabled={busy} onClick={() => void act(() => lead(g.id, sid, { step: at + 1 }))}>Next<ArrowRight size={16} aria-hidden="true" /></button>}</nav>}</>}
+      {ready && step.kind === 'digest' && <p className="hint">Only you can see what you write here. Say it out loud, or put it in Questions, if you want the others to have it.</p>}</section>
+      {ready && role === 'leading' && <nav className="ses-nav" aria-label="Turn the page for everyone"><button className="btn quiet" disabled={at === 0 || busy || paused} onClick={() => void act(() => lead(g.id, sid, { step: at - 1 }))}><ArrowLeft size={16} aria-hidden="true" />Back</button>
+        {at === steps.length - 1 ? <button className="btn-sunset" disabled={busy} onClick={() => void end()}>Finish</button> : <button className="btn" disabled={busy || paused} onClick={() => void act(() => lead(g.id, sid, { step: at + 1 }))}>Next<ArrowRight size={16} aria-hidden="true" /></button>}</nav>}</>}
     {tab === 'ask' && <section className="stack" aria-label="Questions"><Reach v={items} what="the questions" />
       {items && items !== 'err' && <Said items={shown.filter((i) => i.kind === 'question')} g={g} uid={uid} empty={live ? 'No questions yet. The odd ones are usually the good ones.' : 'Nobody asked anything this time.'} />}
       {live && <Say label="Ask the group" max={LIMIT.question} send={(text) => put(g.id, uid, { kind: 'question', on: sid, text })} />}</section>}
-    {tab === 'map' && <><Reach v={items} what="the map" />{items && items !== 'err' && <OurMap items={shown} s={s} g={g} uid={uid} leading={role === 'leading'} live={live} />}</>}
+    {tab === 'map' && <><Reach v={items} what="the map" />{items && items !== 'err' && <OurMap items={shown} s={s} g={g} uid={uid} leading={role === 'leading' && !paused} live={live && !paused} />}</>}
     {role === 'leading' && tab !== 'read' && <button className="btn quiet block" disabled={busy} onClick={() => void end()}><Users size={16} aria-hidden="true" />End for everyone</button>}
   </Page>;
 }
