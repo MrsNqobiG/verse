@@ -6,7 +6,7 @@ import { GameFrame, Reveal, reduced, useAnnounce } from '../games/kit';
 import { play } from '../../lib/sound';
 import { usePersist } from '../../lib/store';
 import { recordGame } from '../../lib/games/records';
-import { BANK, BOTS, DUELS, ROUNDS, WORTH, botAnswers, duelRound, duelTitle, keyOf, right, scoreOf, type BotId, type DuelId } from '../../lib/arena/duel';
+import { BANK, BOTS, DUELS, ROUNDS, WORTH, botAnswers, duelRound, duelTitle, keepRun, keyOf, right, scoreOf, type BotId, type DuelId } from '../../lib/arena/duel';
 import { DAY, getSheet, sendSheet, settle, standing, watchDuel, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
 import { handleName } from '../../lib/arena/names';
 import { notify, tap } from '../../ui/kit';
@@ -30,7 +30,7 @@ export default function Duel({ match, onExit, onAgain }: { match: Match; onExit:
   const answer = (i: number) => {
     if (mine.length > at) return;
     const a = mine + i, ok = qs[at].options[i] === qs[at].answer;
-    setMine(a); if (online) setRuns((all) => Object.fromEntries([...Object.entries(all).filter(([id]) => id !== online.duel.id), [online.duel.id, a]].slice(-40)));
+    setMine(a); if (online) setRuns((all) => keepRun(all, online.duel.id, a));
     tap(ok ? [8, 30, 8] : 20); play(ok ? 'success' : 'tap');
     say(ok ? `Right. ${WORTH[at]} ${WORTH[at] === 1 ? 'point' : 'points'}.` : `Not this one. It was ${qs[at].answer}.`);
     requestAnimationFrame(() => next.current?.focus({ preventScroll: true }));

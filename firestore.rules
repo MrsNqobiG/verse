@@ -697,7 +697,8 @@ service cloud.firestore {
       function pid() { return arena().pid; }
       function changed(keys) { return n().diff(o()).affectedKeys().hasOnly(keys); }
       allow read: if signedIn();
-      allow create: if connects() && counted('m', id)
+      // An id of our own kind only: a duel called 'solo-versle' would share its name in `lc` with a solo result, and be paid twice.
+      allow create: if connects() && id.matches('^[A-Za-z0-9]{20}$') && counted('m', id)
         && n().keys().hasOnly(['game', 'v', 'seed', 'p', 'h', 'done', 'open', 'at'])
         && n().game in duelGames() && n().v is int && n().seed is int && n().seed >= 0 && n().seed < 4294967296
         && n().p == [pid()] && n().h.size() == 1 && named(n().h[0])

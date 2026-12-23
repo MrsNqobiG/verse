@@ -85,7 +85,14 @@ export function fingerprint(parts: readonly unknown[]): number {
 export const BANKS = [FACTS, SAID, EVENTS, GROUPS, SECTIONS, WORDS, BOOKS, DRILL_POOL] as const;
 /** Raise this when the way questions are dealt changes. The sample rounds below catch most changes someone forgets to mark. */
 const DEALING = 1;
-export const BANK = fingerprint([DEALING, ...BANKS, ...DUELS.flatMap((d) => [1, 7, 99].map((seed) => duelRound(d.id, seed)))]);
+export const SAMPLES = [1, 7, 99] as const;
+export const bankOf = (banks: readonly unknown[]) => fingerprint([DEALING, ...banks, ...DUELS.flatMap((d) => SAMPLES.map((seed) => duelRound(d.id, seed)))]);
+export const BANK = bankOf(BANKS);
+
+/** Answers so far, by duel. A duel can be picked up again for just under two days after it was entered, which touches three
+ *  dates at 30 a day, so the newest 90 always include every one that can still be played. */
+export const keepRun = (all: Record<string, string>, id: string, a: string): Record<string, string> =>
+  Object.fromEntries([...Object.entries(all).filter(([k]) => k !== id), [id, a]].slice(-90));
 
 /** Answers travel as one character per question: the option's number, or "-" for none. */
 export const NO_ANSWER = '-';

@@ -122,8 +122,8 @@ describe('duels and hidden countries (DISC-001)', () => {
     const { a, d1 } = await duel(3, 4);
     expect(JSON.stringify((await read(`duels/${d1.id}`))!.h)).not.toMatch(/cc|ZA|KE/);
     const D = db('ana'), b = writeBatch(D);
-    b.set(doc(D, `arena/ana/days/${dayNo()}`), { c: 0, m: 2, s: 0, lm: 'withcountry' });
-    b.set(doc(D, 'duels/withcountry'), { game: 'quiz', v: d1.v, seed: 1, p: [a.pid], h: [{ ...h, cc: 'ZA' }], done: [], open: true, at: serverTimestamp() });
+    b.set(doc(D, `arena/ana/days/${dayNo()}`), { c: 0, m: 2, s: 0, lm: 'w'.repeat(20) });
+    b.set(doc(D, `duels/${'w'.repeat(20)}`), { game: 'quiz', v: d1.v, seed: 1, p: [a.pid], h: [{ ...h, cc: 'ZA' }], done: [], open: true, at: serverTimestamp() });
     await assertFails(b.commit());
   });
 });
@@ -224,8 +224,11 @@ describe('one result, one count', () => {
   it('one entry cannot open two duels', async () => {
     const a = await join('ana'), D = db('ana'), b = writeBatch(D);
     const d = { game: 'quiz', v: 1, seed: 1, p: [a.pid], h: [h], done: [], open: true, at: serverTimestamp() };
-    b.set(doc(D, `arena/ana/days/${dayNo()}`), { c: 0, m: 1, s: 0, lm: 'one' }); b.set(doc(D, 'duels/one'), d); b.set(doc(D, 'duels/two'), d);
+    b.set(doc(D, `arena/ana/days/${dayNo()}`), { c: 0, m: 1, s: 0, lm: 'A'.repeat(20) }); b.set(doc(D, `duels/${'A'.repeat(20)}`), d); b.set(doc(D, `duels/${'B'.repeat(20)}`), d);
     await assertFails(b.commit());
+    const make = (id: string) => { const x = writeBatch(D); x.set(doc(D, `arena/ana/days/${dayNo()}`), { c: 0, m: 1, s: 0, lm: id }); x.set(doc(D, `duels/${id}`), d); return x.commit(); };
+    await assertFails(make('solo-versle')); // it would pass for a solo result later, and be paid twice
+    await assertFails(make('solo-verse_builder')); await assertSucceeds(make('A'.repeat(20)));
   });
   it('one result cannot pay for two games, or for a duel and a game', async () => {
     const { a, d1 } = await duel(12, 7), D = db('ana'), day = doc(D, `arena/ana/days/${dayNo()}`);
@@ -268,6 +271,19 @@ describe('two phones, one card', () => {
   });
 });
 describe('changing country', () => {
+  it('adds one to a country that already has players', async () => {
+    const b = await join('ben', 'KE'); await as('ben', () => A.postSolo('ben', b, 'versle')); await as('ben', () => A.postStudy('ben', b, 25));
+    let a = await join('ana'); await as('ana', () => A.postSolo('ana', a, 'versle')); await as('ana', () => A.postStudy('ana', a, 25));
+    a = await as('ana', () => A.saveCard('ana', a, { cc: 'KE' })); await as('ana', () => A.postSolo('ana', a, 'versle')); await as('ana', () => A.postStudy('ana', a, 25));
+    for (const s of ['all', weekId()]) expect((await read(`seasons/${s}/lands/KE`))!.n).toBe(2);
+    expect(await read(`seasons/${weekId()}/study/KE`)).toEqual({ min: 50, n: 2 });
+  });
+  it('opens no small study total, by switching to it or by leaving and joining again', async () => {
+    const b = await join('ben', 'KE'); await as('ben', () => A.postStudy('ben', b, 25));
+    const path = `seasons/${weekId()}/study/KE`, a = await join('ana');
+    await as('ana', () => A.saveCard('ana', a, { cc: 'KE' })); await assertFails(getDoc(doc(db('ana'), path)));
+    await as('ana', () => A.deleteArena('ana')); await join('ana', 'KE'); await assertFails(getDoc(doc(db('ana'), path)));
+  });
   it('counts the player once in each, and once again on coming back', async () => {
     let a = await join('ana');
     for (const cc of ['ZA', 'KE', 'ZA']) { a = await as('ana', () => A.saveCard('ana', a, { cc })); await as('ana', () => A.postSolo('ana', a, 'versle')); await as('ana', () => A.postStudy('ana', a, 25)); }

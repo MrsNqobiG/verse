@@ -91,7 +91,7 @@ function Mine({ uid, card, onOpen }: { uid: string; card: Card; onOpen: (d: Duel
     if (busy.current) return;
     busy.current = true; setFailed(false);
     try {
-      const fresh = (await getCard(uid)) ?? card, ds = await myDuels(fresh); setList(ds);
+      const fresh = (await getCard(uid)) ?? card, ds = await myDuels(fresh); setList(ds.slice(0, 12)); // older ones are only here to be settled
       const got: Record<string, Result> = {};
       for (const d of ds) if (results[d.id]) got[d.id] = results[d.id]; // only the ones still listed are kept
       for (const d of ds) if ((!got[d.id] || got[d.id].counted === 'full') && ['over', 'forfeit'].includes(standing(d, card.pid))) { const r = await settle(uid, card, d).catch(() => null); if (r) got[d.id] = r; }
