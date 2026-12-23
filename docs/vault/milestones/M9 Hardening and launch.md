@@ -1,6 +1,6 @@
 # M9 Hardening and launch
 
-11 not built, 1 partial
+10 not built, 2 partial
 
 Sections: [[12. Non-functional requirements (NFR)]]
 
@@ -12,7 +12,7 @@ Sections: [[12. Non-functional requirements (NFR)]]
 - [[NFR-006]] (not built) Reliability: graceful degradation when a Bible/music/video provider is down; retries; offline queues.
 - [[NFR-007]] (not built) Scalability: design for millions of users; Firestore data layout avoids hotspots (for example sharded prayer c…
 - [[NFR-008]] (not built) Cost: budget alerts per service; monthly cost report in admin (ADM-013); prefer client-side/on-device processi…
-- [[NFR-009]] (not built) Observability: error tracking (free tier), performance monitoring, audit logs.
+- [[NFR-009]] (partial) Observability: error tracking (free tier), performance monitoring, audit logs.
 - [[NFR-010]] (not built) Quality: unit, integration and end-to-end tests; accessibility tests in CI; visual regression for core screens…
 - [[NFR-011]] (not built) App-store readiness: store listings, privacy labels / data-safety forms accurate to actual data use, age ratin…
 - [[NFR-012]] (partial) Design: premium, modern, "coolest app on the block"; calm in Bible/Study; energetic in social sections; design…

@@ -2,10 +2,22 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 22 Dec 2026: Usage counts by country and city (ARC-012, LEG-002, LEG-012, NFR-009)
+- The user: "we should be able to track everything happening on the app, especially, the location, basically by city, for our analytics and improvements". The spec allows this only with consent, so it is off until someone says yes. The app asks once, on the second day. Usage and crash reports are separate yeses.
+- Replaces Firebase Analytics and PostHog in ARC-012 with our own Cloudflare Worker (`workers/usage`), because both of those put an ID on the phone and this doesn't.
+- What is counted, and why: visits (at most one a day, new or returning), screens opened and games finished (what to improve), opening time (slow countries), "didn't go through" messages (where flows break), crashes (error type and line of our code, never the message). The full list is `src/lib/usage/events.ts`, and the Worker refuses anything else.
+- Never counted: anything typed, prayers, moods, notes, verses read, names, account or phone IDs, IP addresses, exact location. Discreet mode (DISC-001) stops all of it.
+- City and country come from Cloudflare's reading of the connection. Places under five visits are grouped before the team sees them, counting only visits really kept, never Cloudflare's estimate. Every number for a place is rounded down to the nearest five, so comparing 7, 30 and 90 days can't reveal a small one. Entries go after three months.
+- A yes counts only once it's recorded, and only for wording that names the city and country (23 Dec 2026 or later). If the phone can't record a yes, nothing turns on. After discreet mode, sharing stays off through a sign-out or a restored backup until someone turns discreet mode off, or says yes again, on that phone.
+- Anyone can send the Worker false counts, because proving a visit is real would need an ID. So these numbers guide fixes; nothing is decided or awarded on them.
+- Super admins see it under Admin, Usage. It is a sample of people who said yes, never a headcount.
+- LEGAL_REVIEW: data handled outside South Africa (POPIA section 72) and under-18s (section 35).
+- Not live until the Worker is deployed. The user said yes on 23 Dec 2026, once PR 12 has merged. It counts visits from the app's main address and from the test link.
+
 ## 22 Dec 2026: the Arena (GAM-001, GAM-008, STU-105, LEG-002)
 - The user: "allow for random members to be able to play against each other. Kind of like chess or chess.com." This lifts the 18 Dec "no matching with strangers yet" for games only. Partner matching stays closed.
 - The user: a leaderboard "opted in by default, but you have the option to opt out". Overrides GAM-008's opt-in ranked divisions. The join screen shows both switches, on, and says what each one shows. LEGAL_REVIEW: LEG-002 says no pre-ticked boxes, and 13 to 17 year olds can join (POPIA section 35).
-- Players are strangers, so nobody types anything to anyone. Names are rolled from two fixed lists. No real names, ages, photos or messages, for adults too. Online play is 13 and up.
+- Players are strangers, so nobody types anything to anyone. Names are rolled from two fixed lists. No real names, ages, photos or messages, for adults too. Online play is 13 and up. CodeRabbit asked about a parent's consent for 13 to 17 year olds (POPIA section 35). Asked again on 23 Dec 2026, the user kept it at 13 and up, before a lawyer has checked it. LEGAL_REVIEW stays open.
 - A duel is ten questions from one seed, played whenever each person can. A rival who takes more than a day forfeits.
 - Points: 5 for a win, 3 for a draw, 1 for a loss, 1 for finishing any other game. Ten results a day count. Playing the computer never counts.
 - Scores come from the phone and there is no server to replay a game. The rules stop invented totals, double claims and more than ten results a day. They can't stop someone faking the answers in one duel, so nothing of value may ever hang on a rank (LEG-031).
@@ -167,7 +179,7 @@ Newest first. Each one names the spec IDs it changes.
 - Deleting messages for privacy and keeping them as evidence conflict while a report is open. Choice made while building, open to the user's change: the messages stay, readable only by staff until they close the case and by nobody after that. Staff can't delete them, because they aren't shown reports about themselves and could clear their own evidence unknowingly. Removing them later is a step for an admin, by hand; how long to keep them is still to be decided. The report always keeps its own copy of the reported message. LEGAL_REVIEW.
 - Nobody can join a group with no one left in it.
 - What people share in Study together closes the same way: shares, comments, questions and map notes are kept if a report is open; goals, studies and quiet room chairs go at once.
-- NOT LIVE: deploying these rules needs the user's yes. The app has never been publicly released, so the only older copy is a 7-day preview; refresh it first, because an older copy can't delete a group under the new rules.
+- LIVE since 23 Dec 2026, 03:19: these rules, deployed from main 0083a70 after the test link was refreshed, as reported by the session that deployed them. They went live before their CodeRabbit review (PR 23). An older copy of the app can't delete a group under them.
 
 ## 23 Dec 2026: a real sky, and less to read
 

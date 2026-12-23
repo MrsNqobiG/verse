@@ -45,7 +45,7 @@
   },
   "LEG-002": {
     "s": "partial",
-    "note": "Optional processing off by default in You; consent records not yet stored"
+    "note": "Optional processing off by default in You; each choice is logged on the device with its time and wording version"
   },
   "NOT-001": {
     "s": "mockup",
@@ -1082,5 +1082,13 @@
   "BIB-040": {
     "s": "built",
     "note": "Six backgrounds, three shapes, reference and version on the card, a description that goes along when shared, and a link back to the verse"
+  },
+  "ARC-012": {
+    "s": "partial",
+    "note": "Consent-gated usage counts by country and city through our own Worker (workers/usage), no IDs. Not deployed yet"
+  },
+  "NFR-009": {
+    "s": "partial",
+    "note": "Crash and failed-action counts, opening time by country, audit log. Waits for the usage Worker"
   }
 }
