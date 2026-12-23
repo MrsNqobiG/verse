@@ -17,6 +17,8 @@ import PrayerRoom from './screens/PrayerRoom';
 import ConnectMore, { ChurchFinder, Needs, PartnerNetwork } from './screens/ConnectMore';
 import RoomReminders from './components/RoomReminders';
 import Play from './screens/Play';
+import Arena from './screens/arena/Arena';
+import ArenaBoot from './components/ArenaBoot';
 import You from './screens/You';
 import Notifications from './screens/Notifications';
 import Search from './screens/Search';
@@ -35,6 +37,7 @@ export default function App() {
     <Sky />
     <CloudBoot />
     <RoomReminders />
+    <ArenaBoot />
     <Routes>
       <Route path="/" element={<Navigate to={onboarded ? '/today' : '/welcome'} replace />} />
       <Route path="/welcome" element={<Splash />} />
@@ -50,6 +53,7 @@ export default function App() {
         <Route path="/content/party" element={<Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening…</p>}><Party /></Suspense>} />
         <Route path="/connect" element={<Connect />} />
         <Route path="/connect/play" element={<Play />} />
+        <Route path="/connect/arena" element={<Arena />} />
         <Route path="/connect/partners" element={<Partners />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/connect/drop" element={<VerseDrop />} />

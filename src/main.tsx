@@ -20,6 +20,7 @@ import './styles/polish.css';
 import './styles/connect.css';
 import './styles/content.css';
 import './styles/party.css';
+import './styles/arena.css';
 import './styles/study.css';
 import '@fontsource-variable/playfair-display/wght.css';
 import '@fontsource-variable/playfair-display/wght-italic.css';

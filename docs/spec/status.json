@@ -200,8 +200,8 @@
     "note": "Answers private by default"
   },
   "GAM-001": {
-    "s": "mockup",
-    "note": "Games play on one shared phone or projector. Bible Bingo players join with a four-letter code that deals the same game locally, with nothing sent. No server rooms yet: they need Firestore rules tests and a deploy approval"
+    "s": "partial",
+    "note": "One shared phone or projector for every game, computer opponents in nine, and online duels between strangers in five (src/lib/arena). Duels need the new rules deployed. No live rooms with a big screen yet"
   },
   "MED-001": {
     "s": "partial",
@@ -505,7 +505,7 @@
   },
   "GAM-008": {
     "s": "partial",
-    "note": "Badges, points and rivalries on device (records.ts); seasons, ranked divisions and friend leaderboards need accounts sync"
+    "note": "Badges and rivalries on device; weekly seasons, divisions, player and country leaderboards and the Nations Cup built and tested on the emulator, waiting for the rules to be deployed. On by default with an opt-out (user decision 22 Dec 2026). No friend leaderboards"
   },
   "GAM-010": {
     "s": "partial",
@@ -849,7 +849,7 @@
   },
   "STU-105": {
     "s": "built",
-    "note": "Everything private by default, no leaderboards, no streaks to lose: days are counted and rest days count"
+    "note": "No personal leaderboards and no streaks to lose: days are counted and rest days count. Finished focus rounds add minutes to country totals only, for people with a player card who leave that switch on; a person's own minutes are never shown"
   },
   "STU-078": {
     "s": "built",
