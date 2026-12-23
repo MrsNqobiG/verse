@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AudioLines, Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronLeft, Columns3, Copy, Gauge, Headphones, Highlighter, ImageIcon, Languages, Library, Moon, NotebookPen, Eraser, Share2, Type } from 'lucide-react';
+import { AudioLines, Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronLeft, Columns3, Copy, Gauge, Headphones, Highlighter, ImageIcon, Languages, Layers, Library, Moon, NotebookPen, Eraser, Share2, Type } from 'lucide-react';
 import { Icon, Logo } from '../components/Icons';
 import { BOOKS, VERSIONS, getChapterText, parseRef, refLabel, chapterAudio, versesOf, type Ref, type Verse, type VersionId } from '../lib/bible';
 import { speakVerses, stopSpeaking } from '../lib/a11y';
 import { canHear, hearOnce, noticeGiven, TROUBLE } from '../lib/hearing';
 import { naturalOn, naturalReady, preferHuman, prepareNatural } from '../lib/naturalVoice';
 import { play } from '../lib/sound';
+import { FULL, kept } from '../lib/pending';
 import { usePersist } from '../lib/store';
 import { cardCredit, verseLink } from '../lib/scripture/card';
 import { chaptersOf, extraBooks, hasBook, info, langTag, nearest, notice, short, stepChapter, versionName, versionWith, type Canon } from '../lib/scripture/catalog';
@@ -16,6 +17,8 @@ import { cleanOptions, type ReadOptions } from '../lib/scripture/options';
 import { eventsIn } from '../lib/scripture/parallels';
 import type { ChapterText } from '../lib/scripture/provider';
 import { spokenRefs } from '../lib/scripture/spoken';
+import { cardRef, withCard, type Card as MemoryCard } from '../lib/study/cards';
+import { toDay } from '../lib/study/plans';
 import { notify, Row, Seg, Sheet, tap, useSwipe } from '../ui/kit';
 import { CardSheet } from './bible/Card';
 import { ChapterCompare } from './bible/Compare';
@@ -49,7 +52,7 @@ export default function Bible() {
   const o = useMemo(() => cleanOptions(rawOptions), [rawOptions]);
   const [marks, setMarks] = usePersist<Record<string, string>>('highlights', {});
   const [notes, setNotes] = usePersist<Record<string, string>>('notes', {});
-  const [bookmarks, setBookmarks] = usePersist<string[]>('bookmarks', []);
+  const [bookmarks, setBookmarks] = usePersist<string[]>('bookmarks', []), [, setDeck] = usePersist<MemoryCard[]>('study:cards', []);
   const [own, setOwn] = usePersist<Hue[]>('highlight-colours', []);
   const [, setLog] = usePersist<Log>(LOG_KEY, {});
   const [open, setOpen] = useState<Open>(null);
@@ -95,6 +98,7 @@ export default function Bible() {
   };
   /** Chapter by chapter: swap the version being read with one of the compared ones, at the same words. */
   const flip = (v: VersionId) => { if (v === version) return; setOthers((l) => [...l.filter((x) => x !== v && x !== version), version].slice(-3)); changeVersion(v); };
+  useEffect(() => { if (params.get('listen')) { setOpen('live'); setParams({}, { replace: true }); } }, [params]); // from Sermon Notes (STU-017)
   useEffect(() => {
     const r = parseRef(params.get('ref') ?? '')[0]; if (!r) return;
     const wanted = params.get('v') as VersionId | null, v = wanted && versionName(wanted)[0] === wanted && params.get('v') ? wanted : version;
@@ -290,6 +294,7 @@ export default function Bible() {
             <Row icon={NotebookPen} tint="rose" label={notes[selId] ? 'Edit your note' : 'Add a note'} value={notes[selId] ? <span className="note-peek">{notes[selId]}</span> : undefined} onClick={() => { setDraft(notes[selId] ?? ''); setPanel('note'); }} />
             <Row icon={Languages} tint="ocean" label="Compare translations, links and words" onClick={() => setPanel('compare')} />
             {BOOKS.some(([b]) => b === book) && <Row icon={BookOpen} tint="gold" label="Open in Study" onClick={() => go(`/study?ref=${encodeURIComponent(refLabel(selStd))}`)} />}
+            {BOOKS.some(([b]) => b === book) && <Row icon={Layers} tint="violet" label="Learn it by heart" onClick={() => { tap(10); let fresh = false; setDeck((now) => { const d = withCard(now, cardRef(selStd), toDay(new Date())); fresh = !!d; return d ?? now; }); setSel(null); notify(!kept('study:cards') ? FULL : fresh ? 'Added to your memory cards in Study.' : "You've already got that one."); }} />}
             <Row icon={ImageIcon} tint="rose" label="Make a card" onClick={() => { setCard({ text: sel!.text, std: selStd, label: selLabel }); setSel(null); setOpen('card'); }} />
             <Row icon={Copy} tint="violet" label="Copy" onClick={copy} />
             <Row icon={Share2} tint="ocean" label="Share" onClick={share} />

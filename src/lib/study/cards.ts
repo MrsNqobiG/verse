@@ -5,6 +5,10 @@ export type Day = string;
 export type Card = { id: string; ref: string; front: string; due: Day; every: number; right: number; wrong: number; seen: number; joined?: string };
 export const WEEK_CAP = 150;
 export const newCard = (ref: string, today: Day, front = ''): Card => ({ id: `${ref}|${front}`, ref, front, due: today, every: 0, right: 0, wrong: 0, seen: 0 });
+/** How a card names its verse. Every screen that adds one uses this, so the same verse is always the same card. */
+export const cardRef = (r: { book: string; chapter: number; verse?: number; verseEnd?: number }) => `${r.book} ${r.chapter}${r.verse ? `:${r.verse}${r.verseEnd ? `-${r.verseEnd}` : ''}` : ''}`;
+/** The deck with a verse added, or null when it's already there. */
+export const withCard = (cards: Card[], ref: string, today: Day): Card[] | null => { const c = newCard(ref, today); return cards.some((x) => x.id === c.id) ? null : [...cards, c]; };
 const add = (d: Day, n: number) => { const [y, m, k] = d.split('-').map(Number); const x = new Date(Date.UTC(y, m - 1, k + n)); return x.toISOString().slice(0, 10); };
 
 /** Mark a card. Right: the gap grows (1, 3, 7, then about double, up to half a year). Not yet: back tomorrow. */
