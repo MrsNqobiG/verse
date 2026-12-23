@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, Building2, Church as ChurchIcon, Clock, HandHeart, Handshake, MapPin, Share2, Gift, ChartPie, Store, FileText, SearchCheck } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Building2, Church as ChurchIcon, Clock, HandHeart, Handshake, MapPin, Share2, Gift, ChartPie, Store, FileText, SearchCheck, type LucideIcon } from 'lucide-react';
+import { GameArt } from './games/art';
 import { Steps, Tip } from '../ui/Tip';
-import { Head, Row, Seg, notify, TitleBar } from '../ui/kit';
+import { Head, Seg, notify, TitleBar } from '../ui/kit';
 import { countryName, countriesByName } from '../lib/connect/countries';
 import { AGREEMENT, KIND_LABEL, appProblem, deleteChurch, km, listChurches, listOrgs, myApp, needsMin, regionUnlock, safeLink, saveChurch, sortChurches, withdrawApp, apply,
   type Church, type ChurchInput, type Org, type OrgApp } from '../lib/connect/network';
@@ -18,6 +19,10 @@ const invite = async () => {
   try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); notify('Copied. Send it to them however you like.'); } } catch { /* closed */ }
 };
 
+const DOORS: [string, LucideIcon, string, string, string][] = [
+  ['churches', ChurchIcon, 'Church Finder', 'Listed, not endorsed', '/connect/churches'], ['prayer-room', Clock, 'Prayer Room', 'Take an hour', '/connect/room'],
+  ['needs', HandHeart, 'Needs', 'Opening region by region', '/connect/needs'], ['network', Handshake, 'Partner Network', 'For churches and non-profits', '/connect/network'],
+];
 export default function ConnectMore() {
   const go = useNavigate();
   return <div className="page px frame bg-twilight wall" style={{ minHeight: '100dvh' }}>
@@ -25,14 +30,11 @@ export default function ConnectMore() {
     <div className="page-inner">
       <ConnectHeader title="CONNECT" active="More" />
       <div className="stack" style={{ maxWidth: 720 }}>
-        <div className="group tiles">
-          <Row icon={ChurchIcon} label="Church Finder" value="Listed, not endorsed" onClick={() => go('/connect/churches')} />
-          <Row icon={Clock} label="Prayer Room" value="Take an hour" onClick={() => go('/connect/room')} />
-          <Row icon={HandHeart} label="Needs" value="Opening region by region" onClick={() => go('/connect/needs')} />
-          <Row icon={Handshake} label="Partner Network" value="For churches and non-profits" onClick={() => go('/connect/network')} />
+        <div className="doors">
+          {DOORS.map(([id, icon, label, about, to]) => <button key={id} className="shelf-card" title={about} aria-label={`${label}. ${about}`} onClick={() => go(to)}><GameArt id={id} icon={icon} /><b>{label}</b>{id === 'churches' && <span>Listed, not endorsed</span>}</button>)}
         </div>
-        <section className="glass set-card">
-          <h2 className="set-label">Coming later</h2>
+        <section className="later">
+          <h2>Coming later</h2>
           <ul className="later-list">
             <li><Gift size={20} aria-hidden="true" /><span>Giving to verified needs</span><Tip about="giving" text="This waits until Verse has a licensed payment provider, so money goes straight to a school, clinic or shop, never through us." /></li>
             <li><ChartPie size={20} aria-hidden="true" /><span>State of the Church</span><Tip about="State of the Church" text="This needs a private counting service first, so nobody can ever be picked out of the numbers. We'd rather wait than guess." /></li>

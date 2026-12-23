@@ -2,9 +2,10 @@
 // Names are working titles: every game name is LEGAL_REVIEW (GAM-010) and none uses a trademarked title or look.
 import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Club, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword, Mic2, Shield, Moon, LayoutGrid, Quote } from 'lucide-react';
+import { Club, Cpu, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword, Mic2, Shield, Moon, LayoutGrid, Quote } from 'lucide-react';
 import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser, Waves } from 'lucide-react';
 import { setAdults } from './kit';
+import { GameArt } from './art';
 import '../../styles/games.css';
 
 type Props = { onExit: () => void };
@@ -100,10 +101,11 @@ export function GameHost({ id, onExit }: { id: string; onExit: () => void }) {
   return <LoadGuard key={`${id}-${load.tries}`} title={g.title} onExit={onExit} onRetry={retry}><Suspense fallback={<div className="page px bg-twilight quizpg gamepg" style={{ minHeight: '100dvh' }}><p className="res-note" role="status">Setting up {g.title}…</p></div>}><load.C onExit={onExit} /></Suspense></LoadGuard>;
 }
 
+const about = (g: GameDef) => `${g.blurb}${VS_COMPUTER.has(g.id) ? '. Plays the computer' : ''}`;
 /** The games on the Play page, grouped. */
 export function GameShelf({ onOpen }: { onOpen: (id: string) => void }) {
   return <div className="shelf">{KINDS.map(([k, name]) => { const gs = GAMES.filter((g) => g.kind === k); if (!gs.length) return null;
     return <section key={k} aria-labelledby={`shelf-${k}`}><h2 id={`shelf-${k}`}>{name}</h2>
-      <div className="shelf-grid">{gs.map((g) => <button key={g.id} className="glass shelf-card" onClick={() => onOpen(g.id)}><g.icon size={22} aria-hidden="true" /><b>{g.title}</b><span>{g.blurb}</span>{VS_COMPUTER.has(g.id) && <em>Plays the computer</em>}</button>)}</div>
+      <div className="shelf-grid">{gs.map((g) => <button key={g.id} className="shelf-card" title={about(g)} aria-label={`${g.title}. ${about(g)}`} onClick={() => onOpen(g.id)}><GameArt id={g.id} icon={g.icon} /><b>{g.title}</b>{VS_COMPUTER.has(g.id) && <em className="vs"><Cpu size={15} aria-hidden="true" /></em>}</button>)}</div>
     </section>; })}</div>;
 }
