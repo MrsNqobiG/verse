@@ -75,6 +75,7 @@ describe('sending', () => {
     expect(await go(all, { 'usage-quiet': true as never })).toEqual([]);
     expect(await go(all, { 'usage-quiet': true as never, 'connect-place': { discreet: false } })).toEqual([]);
     expect(await go(all, { 'usage-quiet': false as never })).toEqual(['crash', 'view'].sort((a) => (a === 'view' ? -1 : 1)));
+    store.set('verse:usage-quiet', 'true'); const S = await import('./send'); expect(S.standing()).toEqual({ usage: false, crashReports: false }); // so a new yes to one can't revive the other
     const { syncable } = await import('../sync'); expect(syncable('verse:usage-quiet')).toBe(false);
   });
 });
@@ -116,7 +117,8 @@ describe('usage Worker', () => {
       use: [{ cc: 'ZA', kind: 'fail', what: 'bible', n: 3 }, { cc: 'TV', kind: 'view', what: 'bible', n: 4 }, { cc: 'NU', kind: 'view', what: 'bible', n: 2 }, { cc: 'NU', kind: 'view', what: 'you', n: 1 }], crash: [], speed: [{ cc: 'TV', ms: 900 }, { cc: 'ZA', ms: 812.4 }] });
     expect(s.countries).toEqual([{ cc: 'ZA', visits: 10, fresh: 0 }, { cc: 'ZZ', visits: 0, fresh: 0 }]);
     expect(s.cities).toEqual([{ cc: 'ZA', city: 'Durban', visits: 5 }, { cc: 'ZA', city: '', visits: 0 }, { cc: 'ZZ', city: '', visits: 0 }]);
-    expect(s.use).toEqual([{ cc: 'ZZ', kind: 'view', what: 'bible', n: 5 }, { cc: 'ZA', kind: 'fail', what: 'bible', n: 3 }]); expect(s.speed).toEqual([{ cc: 'ZA', ms: 812 }]);
+    // Three failures in South Africa are three somewhere in the world, and nothing under South Africa.
+    expect(s.use).toEqual([{ cc: '*', kind: 'view', what: 'bible', n: 6 }, { cc: 'ZZ', kind: 'view', what: 'bible', n: 5 }, { cc: '*', kind: 'fail', what: 'bible', n: 3 }, { cc: '*', kind: 'view', what: 'you', n: 1 }]); expect(s.speed).toEqual([{ cc: 'ZA', ms: 812 }]);
     expect(JSON.stringify(s)).not.toMatch(/Funafuti|Alice|"TV"|"NU"/);
   });
   it('gives no small number back when two periods are set side by side', () => {

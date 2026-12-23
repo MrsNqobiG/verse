@@ -14,6 +14,9 @@ export const QUIET = 'usage-quiet';
 const discreet = () => !!peek('connect-place', { discreet: false }).discreet;
 /** Whether this person's yes to sharing stands, whatever discreet mode says. The switches in You show this. */
 export const shares = (what: 'usage' | 'crashReports') => !!{ ...CONSENT_DEFAULTS, ...peek<Partial<Consents>>('consents', {}) }[what] && agreed(what, SINCE) && (discreet() || !peek(QUIET, false));
+/** Both switches as they really stand. A new yes to one lifts QUIET, so it's saved with these: a yes to the other that
+ *  discreet mode had silenced must be given again, not come back on its own. */
+export const standing = () => ({ usage: shares('usage'), crashReports: shares('crashReports') });
 /** Discreet mode is for places where using this app is a risk, so it wins over any consent (DISC-001). */
 export function mayCount(kind: Kind) {
   return !!USAGE_URL && !discreet() && shares(kind === 'crash' ? 'crashReports' : 'usage');

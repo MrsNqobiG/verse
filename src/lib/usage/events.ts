@@ -53,6 +53,8 @@ export function parseBatch(raw: string): Batch | null {
 // ------------------------------------------------------------------ What the team sees ----------
 /** A place with fewer visits than this is folded into "Smaller places", so no number can point at one person. */
 export const FLOOR = 5;
+/** Where a country code would be, for what everyone everywhere used. */
+export const WORLD = '*';
 export type Stats = {
   /** Exact, for the whole world. Every number for a place below is rounded down to the nearest FLOOR. */
   days: { day: string; visits: number }[];

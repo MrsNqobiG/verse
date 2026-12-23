@@ -4,7 +4,7 @@ import { Head, Seg } from '../ui/kit';
 import { cloud } from '../lib/cloud';
 import { countryName } from '../lib/connect/countries';
 import { USAGE_URL } from '../lib/usage/send';
-import { FLOOR, type Stats } from '../lib/usage/events';
+import { FLOOR, WORLD, type Stats } from '../lib/usage/events';
 import { everyDay, loadStats } from '../lib/usage/stats';
 import { GAMES } from './games';
 
@@ -43,7 +43,7 @@ export default function StaffUsage({ getToken = myToken }: { getToken?: () => Pr
   }, [days, tries]);
   const use = useMemo(() => {
     const sum = new Map<string, number>();
-    for (const u of s?.use ?? []) if (!cc || u.cc === cc) sum.set(`${u.kind}|${u.what}`, (sum.get(`${u.kind}|${u.what}`) ?? 0) + u.n);
+    for (const u of s?.use ?? []) if (u.cc === (cc || WORLD)) sum.set(`${u.kind}|${u.what}`, (sum.get(`${u.kind}|${u.what}`) ?? 0) + u.n);
     const pick = (k: string, name: (w: string) => string) => [...sum].filter(([x]) => x.startsWith(k + '|')).map(([x, n]) => ({ id: x, label: name(x.slice(k.length + 1)), n })).sort((a, b) => b.n - a.n);
     return { view: pick('view', screen), game: pick('game', game), fail: pick('fail', screen) };
   }, [s, cc]);

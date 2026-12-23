@@ -5,7 +5,7 @@
 // COST_FLAG: Workers Free allows 100,000 requests and 100,000 written events a day, and 10,000 team queries a day.
 // Over that, counting stops until tomorrow. Nothing in the app depends on it.
 // LEGAL_REVIEW: POPIA section 72 (Cloudflare handles this outside South Africa) and section 35 (under-18s).
-import { FLOOR, parseBatch, type Batch, type Kind, type Stats } from '../../src/lib/usage/events';
+import { FLOOR, WORLD, parseBatch, type Batch, type Kind, type Stats } from '../../src/lib/usage/events';
 
 type Point = { blobs: string[]; doubles: number[]; indexes: [string] };
 export type Env = { USAGE: { writeDataPoint: (p: Point) => void }; ORIGINS: string; PROJECT: string; ACCOUNT_ID?: string; ANALYTICS_TOKEN?: string };
@@ -76,7 +76,9 @@ export function tidy(x: Record<'day' | 'land' | 'city' | 'use' | 'crash' | 'spee
     days: x.day.map((r) => ({ day: String(r.day), visits: +r.n })),
     countries: add([...total].map(([c, t]) => ({ cc: cc(c), visits: t.visits, fresh: t.fresh })), (r) => r.cc, (a, b) => { a.visits += b.visits; a.fresh += b.fresh; }).map((r) => ({ cc: r.cc, visits: about(r.visits), fresh: about(r.fresh) })).sort((a, b) => b.visits - a.visits),
     cities: add(x.city.map((r) => ({ cc: cc(r.cc), city: cc(r.cc) !== 'ZZ' && r.city && +r.seen >= FLOOR ? String(r.city) : '', visits: +r.n })), (r) => `${r.cc}|${r.city}`, (a, b) => { a.visits += b.visits; }).map((r) => ({ ...r, visits: about(r.visits) })).sort((a, b) => b.visits - a.visits),
-    use: add(x.use.map((r) => ({ cc: cc(r.cc), kind: String(r.kind) as Kind, what: String(r.what), n: +r.n })), (r) => `${r.cc}|${r.kind}|${r.what}`, (a, b) => { a.n += b.n; }).map((r) => (r.cc === 'ZZ' ? { ...r, n: about(r.n) } : r)).filter((r) => r.n > 0).sort((a, b) => b.n - a.n),
+    // Exact for the whole world, rounded for each country, and left out where that leaves nothing to show.
+    use: add(x.use.flatMap((r) => [WORLD, cc(r.cc)].map((c) => ({ cc: c, kind: String(r.kind) as Kind, what: String(r.what), n: +r.n }))), (r) => `${r.cc}|${r.kind}|${r.what}`, (a, b) => { a.n += b.n; })
+      .map((r) => (r.cc === WORLD ? r : { ...r, n: about(r.n) })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n),
     crashes: x.crash.map((r) => ({ what: String(r.what), device: String(r.device), n: +r.n })),
     speed: x.speed.filter((r) => cc(r.cc) !== 'ZZ').map((r) => ({ cc: String(r.cc), ms: Math.round(+r.ms) })),
   };

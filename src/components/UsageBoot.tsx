@@ -6,7 +6,7 @@ import { dayKey } from '../lib/games/lots';
 import { peek } from '../lib/pending';
 import { NO_PLACE } from '../lib/connect/wall';
 import { CONSENT_COPY, CONSENT_DEFAULTS, NOT_KEPT, logConsent, type Consents } from '../lib/privacy';
-import { QUIET, USAGE_URL, count, flush, mayCount } from '../lib/usage/send';
+import { QUIET, USAGE_URL, count, flush, mayCount, standing } from '../lib/usage/send';
 import { crashOf, screenOf } from '../lib/usage/events';
 import { Sheet, notify } from '../ui/kit';
 
@@ -57,8 +57,9 @@ export default function UsageBoot() {
     setAsked(true); setOpen(false);
     // Written down before it's acted on (LEG-002). A yes the phone can't write down doesn't count.
     const ok = logConsent('usage', yes) && yes, crashes = yes && crash && logConsent('crashReports', true);
+    const before = standing().crashReports;
     if (ok && !place.discreet) setQuiet(false);
-    setConsents({ ...consents, usage: ok, crashReports: crashes || consents.crashReports });
+    setConsents({ ...consents, usage: ok, crashReports: crashes || before });
     if (yes && !ok) notify(NOT_KEPT);
     if (ok) { count('view', screenOf(pathname)); }
   };

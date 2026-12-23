@@ -44,13 +44,15 @@ test('the team view reads well on a phone, and a country narrows it down', async
   const stats = {
     days: Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-${16 + i}`, visits: 40 + i * 9 })), countries: [{ cc: 'ZA', visits: 320, fresh: 80 }, { cc: 'KE', visits: 90, fresh: 60 }, { cc: 'ZZ', visits: 12, fresh: 3 }],
     cities: [{ cc: 'ZA', city: 'Johannesburg', visits: 200 }, { cc: 'ZA', city: '', visits: 9 }, { cc: 'KE', city: 'Nairobi', visits: 70 }],
-    use: [{ cc: 'ZA', kind: 'view', what: 'bible', n: 300 }, { cc: 'KE', kind: 'view', what: 'connect', n: 60 }, { cc: 'ZA', kind: 'game', what: 'versle', n: 44 }, { cc: 'ZA', kind: 'fail', what: 'connect/drop', n: 3 }],
+    use: [{ cc: '*', kind: 'view', what: 'bible', n: 341 }, { cc: 'ZA', kind: 'view', what: 'bible', n: 300 }, { cc: 'KE', kind: 'view', what: 'connect', n: 60 }, { cc: 'ZA', kind: 'game', what: 'versle', n: 44 }, { cc: 'ZA', kind: 'fail', what: 'connect/drop', n: 3 }],
     crashes: [{ what: 'TypeError@index-Bk2x9.js:12:5521', device: 'phone', n: 4 }], speed: [{ cc: 'ZA', ms: 2140 }],
   };
   await page.route('https://usage.example.workers.dev/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' }, contentType: 'application/json', body: JSON.stringify(stats) }));
   await page.goto('/e2e/pages/usage.html');
   await expect(page.getByText('Nairobi')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('341')).toBeVisible();
   await page.getByRole('button', { name: /South Africa/ }).click();
+  await expect(page.getByText('341')).toBeHidden();
   await expect(page.getByText('Nairobi')).toBeHidden(); await expect(page.getByText('Johannesburg')).toBeVisible();
   await expect(page.getByText(/opens in 2.1 s/)).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
@@ -59,7 +61,7 @@ test('the team view reads well on a phone, and a country narrows it down', async
 });
 test('discreet mode outlasts a cleared setting, until someone says yes again here (DISC-001)', async ({ page }) => {
   const yes = { what: 'usage', yes: true, at: '2026-12-23T08:00:00.000Z', version: '2026-12-23' };
-  const { sent, leave } = await start(page, { consents: { usage: true }, 'consent-log': [yes], 'usage-asked': true, 'connect-place': { cc: '', region: '', city: '', church: '', discreet: true } });
+  const { sent, leave } = await start(page, { consents: { usage: true, crashReports: true }, 'consent-log': [yes, { ...yes, what: 'crashReports' }], 'usage-asked': true, 'connect-place': { cc: '', region: '', city: '', church: '', discreet: true } });
   await expect.poll(() => page.evaluate(() => localStorage.getItem('verse:usage-quiet')), { timeout: 20_000 }).toBe('true');
   await page.evaluate(() => localStorage.removeItem('verse:connect-place')); // what signing out does
   await page.goto('/you');
@@ -67,5 +69,6 @@ test('discreet mode outlasts a cleared setting, until someone says yes again her
   await expect(share).toHaveAttribute('aria-checked', 'false', { timeout: 20_000 });
   await leave(); expect(sent).toEqual([]);
   await share.click(); await expect(share).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('switch', { name: 'Send crash reports' })).toHaveAttribute('aria-checked', 'false'); // one yes never revives the other
   await leave(); await expect.poll(() => sent.join()).toContain('visit');
 });

@@ -9,7 +9,7 @@ import { cloudConfigured, deleteCloudAccount, googleSignIn, sendEmailLink, signO
 import { useAccount } from '../lib/useAccount';
 import { wayBack } from '../lib/wayBack';
 import { lastSynced } from '../lib/sync';
-import { QUIET, USAGE_URL, shares } from '../lib/usage/send';
+import { QUIET, USAGE_URL, shares, standing } from '../lib/usage/send';
 import { peek, unsaved } from '../lib/pending';
 import { CONSENT_COPY, CONSENT_DEFAULTS, NOT_KEPT, type Consents, eraseData, exportData, logConsent, storedSummary } from '../lib/privacy';
 import { Images } from 'lucide-react';
@@ -100,8 +100,9 @@ export default function You() {
       if (p !== 'granted') { notify('Notifications are blocked for Verse in your browser settings, so reminders cannot show.'); return; }
     }
     if (!logConsent(k, v) && v) { notify(NOT_KEPT); return; } // written down first (LEG-002); turning something off always works
+    const now = { ...consents, ...standing(), [k]: v };
     if (v && (k === 'usage' || k === 'crashReports') && !peek('connect-place', { discreet: false }).discreet) setQuiet(false); // a new yes on this phone
-    setConsents({ ...consents, [k]: v });
+    setConsents(now);
     if (!v && unsaved.has('consents')) notify('Off for now. Your phone is out of space, so this may be on again next time you open the app. Free up some space, then switch it off again.');
   };
   const download = async () => {
