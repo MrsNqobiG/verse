@@ -76,7 +76,12 @@ export async function joinGroup(g: Group, uid: string, me: Profile) {
 }
 export async function leaveGroup(gid: string, uid: string) {
   const [{ db }, f] = await fs();
-  await f.updateDoc(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
+  // STU-107: my chair in the quiet room goes in the same step, so nobody leaves their name behind.
+  const seated = await (await import('./study/togetherCloud')).beforeLeaving(gid, uid);
+  const b = f.writeBatch(db);
+  if (seated) b.delete(f.doc(db, 'groups', gid, 'quiet', uid));
+  b.update(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
+  await b.commit();
 }
 
 export async function watchMessages(gid: string, cb: (m: Message[]) => void, fail: () => void) {
@@ -129,10 +134,11 @@ export async function unsend(gid: string, mid: string) {
 export const REPORT_REASONS = ['Harassment or bullying', 'Something sexual', 'Asking to meet or move to another app', 'Scam or money', 'Hate speech', 'Violence or threats', 'Self-harm worry', 'Something else'] as const;
 /** SAFE-002: the urgent queue covers child safety, violence and self-harm. Must match urgentReason() in firestore.rules. */
 export const URGENT_REASONS: readonly string[] = ['Something sexual', 'Asking to meet or move to another app', 'Violence or threats', 'Self-harm worry'];
-export async function report(by: string, gid: string, m: Message, reason: string) {
+/** `coll` says where it was said: the chat, or Study together. */
+export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'from' | 'text'>, reason: string, coll: 'messages' | 'shared' = 'messages') {
   const [{ db }, f] = await fs();
   const b = f.writeBatch(db); // the report, and the group opened to moderators until they close the case
-  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: (REPORT_REASONS as readonly string[]).includes(reason) ? reason : 'Something else', at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal' });
+  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: (REPORT_REASONS as readonly string[]).includes(reason) ? reason : 'Something else', at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal', ...(coll === 'shared' ? { coll } : {}) });
   b.set(f.doc(db, 'cases', gid), { at: f.serverTimestamp(), open: true });
   await b.commit();
 }
@@ -154,16 +160,21 @@ export async function exportChat(uid: string) {
   const profile = await getProfile(uid);
   const groups = (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs.map((d) => ({ id: d.id, name: d.data().name, kind: d.data().kind }));
   const mine = (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs.map((d) => ({ group: d.ref.parent.parent?.id, text: d.data().text, ref: d.data().ref }));
-  return { profile, groups, messages: mine };
+  return { profile, groups, messages: mine, together: await (await import('./study/togetherCloud')).exportTogether(uid) };
 }
 /** LEG-005 / POPIA s.24: remove this person's chat data before the account goes. */
 export async function deleteChat(uid: string) {
   // Someone who never set up chat has nothing here, and must never be blocked from deleting their account.
   if (!(await getProfile(uid).catch(() => null))) return;
   const [{ db }, f] = await fs();
+  await (await import('./study/togetherCloud')).deleteTogether(uid); // shares, comments, study notes, Amens
   for (const d of (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
   for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs) {
-    if (d.data().owner === uid && d.data().memberIds.length === 1) await f.deleteDoc(d.ref); else await leaveGroup(d.id, uid);
+    if (d.data().owner !== uid || d.data().memberIds.length > 1) { await leaveGroup(d.id, uid); continue; }
+    const seated = await (await import('./study/togetherCloud')).beforeLeaving(d.id, uid), b = f.writeBatch(db);
+    if (seated) b.delete(f.doc(db, 'groups', d.id, 'quiet', uid));
+    b.delete(d.ref);
+    await b.commit();
   }
   const b = f.writeBatch(db); // an empty marker stops the profile being re-made with a new birth date
   b.delete(f.doc(db, 'profiles', uid));

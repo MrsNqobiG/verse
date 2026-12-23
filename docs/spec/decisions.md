@@ -133,3 +133,12 @@ Newest first. Each one names the spec IDs it changes.
 - Verse by verse: each verse has one page with every version by full name, the verses around it, cross references with their words written out, the same event elsewhere, the original words and its themes. The layout idea is Bible Hub's. The texts and data are ours, from the open sources named on the page.
 - Chapter by chapter, confirmed by the user on 23 Dec 2026 ("Yes, version tabs"): on a phone, the whole chapter in one version, with the compared versions one tap away at the same place, instead of BIB-022's two columns. Screens of 1024px and wider still show the chapters next to each other, lined up by verse (BIB-023).
 - The app never says "side by side" for comparing versions.
+
+## 23 Dec 2026: Study build choices for studying together (made while building, open to the user's change)
+- This replaces two lines from 22 Dec: "Nothing in Study is posted anywhere", and the one leaving out group study, the feed and live rooms. Studying alone still sends nothing. A person can now share one thing at a time, by hand, after seeing and editing exactly what goes (STU-032, STU-102).
+- It uses the Partners and Circles people already have, so it is 18 and up and by invite link only, like the chat. No matching and no under-18s (STU-106, decided 18 Dec).
+- Group goals count chapters between everyone. No name is stored with a chapter, so nobody can be ranked or chased (STU-105).
+- The quiet room stores who is there and until when, for two hours at most, and no minutes. COST_FLAG: Firestore reads.
+- The Prayer Wall option in Study sends no name and no country.
+- LEGAL_REVIEW: the partner chat consent now also covers what someone shares in Study together.
+- NOT LIVE: the new Firestore rules and indexes wait for the user's yes to deploy: indexes first, then the rules once every index is built, then the app. Until then these screens say they couldn't load, and leaving a group or deleting an account works as before.

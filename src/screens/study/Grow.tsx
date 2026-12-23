@@ -6,7 +6,7 @@ import { usePersist } from '../../lib/store';
 import { SAFE_EXPERIMENT } from '../../lib/study/beyond';
 import type { Card } from '../../lib/study/cards';
 import { HEADINGS_SOURCE, loadHeadings } from '../../lib/study/data';
-import { REFLECT, SKILLS, learned, logLine, openSkills, refresher, rhythm, weekOf, yearRecap } from '../../lib/study/growth';
+import { REFLECT, SKILLS, learned, logLine, openSkills, refresher, rhythm, weekOf, yearRecap, type Activity } from '../../lib/study/growth';
 import { headsUp } from '../../lib/study/headsup';
 import type { StudyMap } from '../../lib/study/mapping';
 import { KINDS, LESSONS } from '../../lib/study/method';
@@ -15,6 +15,7 @@ import { QUESTIONS, sections, type Level } from '../../lib/study/session';
 import { toDay, versesIn } from '../../lib/study/plans';
 import { usePlans } from '../../lib/study/usePlans';
 import { Fold, Head, notify, tap } from '../../ui/kit';
+import ShareSheet from './ShareSheet';
 import { Draft, Go, Page, Passage, Waiting, shareText, useLoad, useLog } from './bits';
 
 /** How to study the Bible (STU-006), with what to do with each kind of material (STU-004). */
@@ -36,6 +37,7 @@ export function Growth() {
   const { log, add } = useLog(), today = toDay(new Date());
   const [cards] = usePersist<Card[]>('study:cards', []), [maps] = usePersist<StudyMap[]>('study:maps', []);
   const [refl, setRefl] = usePersist<Record<string, string[]>>('study:reflect', {});
+  const [sharing, setSharing] = useState<Activity | null>(null);
   const { mine } = usePlans(); const [year] = useState(today.slice(0, 4));
   const read = Object.values(mine).flatMap((u) => u.read ?? []) as string[];
   const got = learned(log, { cardsKnown: cards.filter((c) => c.every >= 7).length, maps: maps.length, connections: maps.reduce((n, m) => n + m.edges.length, 0), chaptersRead: read });
@@ -49,8 +51,9 @@ export function Growth() {
       <div className="group">{SKILLS.map((s, i) => <Go key={s.id} icon={open.includes(s.id) ? Check : GraduationCap} label={s.name} sub={open.includes(s.id) ? s.how : `${s.how} Best after a few goes at ${SKILLS[i - 1].name.toLowerCase()}, but help yourself.`} to={s.id === 'grouping' ? '/study/session' : '/study/map'} />)}</div></section>
     <section className="stack"><Head icon={NotebookPen} title="This week" />{REFLECT.map((q, i) => <label key={q} className="stack"><span className="field-label">{q}</span><textarea className="field2 area" rows={2} value={ans[i]} onChange={(e) => setRefl({ ...refl, [w]: ans.map((x, k) => (k === i ? e.target.value : x)) })} /></label>)}</section>
     <section className="stack"><Head icon={Sparkles} title={`Your ${year} in the Word`} />{y.days ? <><p>{y.days} {y.days === 1 ? 'day' : 'days'}, {y.books} {y.books === 1 ? 'book' : 'books'}{y.topBook && <>, and most of all {y.topBook}</>}.{y.rest > 0 && ` You also rested ${y.rest} ${y.rest === 1 ? 'time' : 'times'}, which is the bit people skip.`}</p><button className="btn quiet" onClick={() => void shareText('My year', text)}><Share2 size={16} aria-hidden="true" />Share it</button></> : <p className="hint">Nothing to look back on yet. Give it a week.</p>}</section>
-    {log.length > 0 && <section className="stack"><Head icon={BarChart3} title="Your log" /><ul className="log">{[...log].reverse().slice(0, 40).map((a) => <li key={a.at}><time dateTime={a.day}>{new Date(a.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</time>{logLine(a)}</li>)}</ul></section>}
-    <p className="srcs">Only you can see this. There's no leaderboard.</p>
+    {log.length > 0 && <section className="stack"><Head icon={BarChart3} title="Your log" /><ul className="log">{[...log].reverse().slice(0, 40).map((a) => <li key={a.at}><time dateTime={a.day}>{new Date(a.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</time><span>{logLine(a)}</span>{a.kind !== 'rest' && <button className="ibtn" aria-label={`Share: ${logLine(a)}`} onClick={() => { tap(); setSharing(a); }}><Share2 size={16} /></button>}</li>)}</ul></section>}
+    <ShareSheet draft={sharing ? { what: 'study', ref: sharing.ref, text: logLine(sharing) } : null} onClose={() => setSharing(null)} />
+    <p className="srcs">Only you can see this. There's no leaderboard. If you share a line, only that line goes.</p>
   </Page>;
 }
 
