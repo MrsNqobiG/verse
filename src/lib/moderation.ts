@@ -4,7 +4,8 @@ import { cloud } from './cloud';
 import { REPORT_REASONS, URGENT_REASONS, type Message, type Sanction } from './chat';
 
 export type Role = 'super' | 'moderator';
-export type Report = { id: string; by: string; gid: string; mid: string; about: string; text: string; reason: string; at: number; status: 'open' | 'escalated' | 'closed'; priority: 'urgent' | 'normal'; outcome?: string; note?: string; handledBy?: string; handledAt?: number };
+/** `coll` is 'shared' for something in Study together (STU-102, STU-018); chat reports have none. */
+export type Report = { id: string; by: string; gid: string; mid: string; coll?: 'shared'; about: string; text: string; reason: string; at: number; status: 'open' | 'escalated' | 'closed'; priority: 'urgent' | 'normal'; outcome?: string; note?: string; handledBy?: string; handledAt?: number };
 export type Staff = { uid: string; role: Role | 'removed'; name: string };
 export type AuditEntry = { id: string; by: string; action: string; target: string; note?: string; at: number };
 
@@ -49,10 +50,12 @@ export async function groupFor(gid: string) {
   return s.exists() ? (s.data() as { name: string; kind: string; church: string; names: Record<string, string>; memberIds: string[] }) : null;
 }
 /** Evidence: the group's recent messages, readable only while its case is open. */
-export async function context(gid: string): Promise<Message[]> {
+/** The newest 40, and always the reported one (`mid`), however old it is: removing it must never depend on how much came after. */
+export async function context(gid: string, coll: 'messages' | 'shared' = 'messages', mid?: string): Promise<Message[]> {
   const [{ db }, f] = await fs();
-  const s = await f.getDocs(f.query(f.collection(db, 'groups', gid, 'messages'), f.orderBy('at', 'desc'), f.limit(40)));
-  return s.docs.map((d) => { const x = d.data(); return { id: d.id, from: x.from, text: x.text, ref: x.ref, hidden: x.hidden, at: ms(x.at) }; }).reverse();
+  const s = await f.getDocs(f.query(f.collection(db, 'groups', gid, coll), f.orderBy('at', 'desc'), f.limit(40)));
+  const old = mid && !s.docs.some((d) => d.id === mid) ? await f.getDoc(f.doc(db, 'groups', gid, coll, mid)) : null;
+  return [...s.docs, ...(old?.exists() ? [old] : [])].map((d) => { const x = d.data()!; return { id: d.id, from: x.from, text: x.text, ref: x.ref, hidden: x.hidden, at: ms(x.at) }; }).reverse();
 }
 
 /** Runs one staff action with its audit entry in a single batch. */
@@ -68,7 +71,7 @@ const docRef = async (path: string) => { const [{ db }, f] = await fs(); return 
 
 /** Remove blanks the text for every member; restore puts back the copy the report holds (the rules check both). */
 export async function setHidden(uid: string, r: Report, hidden: boolean, note?: string) {
-  const ref = await docRef(`groups/${r.gid}/messages/${r.mid}`);
+  const ref = await docRef(`groups/${r.gid}/${r.coll ?? 'messages'}/${r.mid}`);
   await audited(uid, hidden ? 'remove message' : 'restore message', ref.path, note, (b, audit) => b.update(ref, { hidden, text: hidden ? '' : r.text, audit }), r.id);
 }
 export async function sanctionOf(who: string): Promise<Sanction | null> {

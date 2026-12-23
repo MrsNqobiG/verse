@@ -1,0 +1,188 @@
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+// Study together on a 375px phone (STU-018, STU-032, STU-102 to STU-104, STU-107), with an account and a Circle but no
+// server: the dev server's cloud modules are swapped for the small stand-ins below, in the browser only. What the server
+// really allows, and the app's own cloud code against it, is tested in rules-tests/together.rules.test.ts.
+test.use({ viewport: { width: 375, height: 812 }, serviceWorkers: 'block' });
+const G = { id: 'g1', kind: 'circle', name: 'Tuesday Table', church: '', owner: 'me', memberIds: ['me', 'ben', 'cal'], names: { me: 'Thandi', ben: 'Ben', cal: 'Cal' } };
+const FAKES: Record<string, string> = {
+  'src/lib/cloud.ts': `export const cloudConfigured = () => true; export const looksLikeEmailLink = () => false;
+    export const watchUser = async (cb) => { cb({ uid: 'me', email: null }); return () => {}; }; export const pullBackup = async () => null; export const pushBackup = async () => {};`,
+  'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; export const getProfile = async () => ({ name: 'Thandi', by: 1990, bm: 1 }); export const watchGroups = async (u, cb) => { cb([G]); return () => {}; };
+    export const getGroup = async () => G; export const mySanction = async () => null; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
+  'src/lib/connect/member.ts': `export const getMember = async () => ({ name: 'Thandi', by: 1990, bm: 1, adult: true });`,
+  'src/lib/connect/cloud.ts': `export const postPrayer = async (uid, p) => { window.__sent.push(['wall', p]); };`,
+  'src/lib/study/togetherCloud.ts': `
+    const now = Date.now(), ls = new Set(); window.__sent ??= [];
+    const db = window.__db ??= { shared: [
+        { id: 's1', kind: 'share', what: 'study', ref: 'Romans 8', from: 'ben', at: now - 7e6, text: 'Studied Romans 8 · 25 min · mapped 12 connections · 3 questions · 5 cards', amens: ['cal'], prayed: [] },
+        { id: 's2', kind: 'share', what: 'map', ref: 'Luke 19', from: 'me', at: now - 9e6, text: 'Zacchaeus.\\nThe crowd, in his way.', amens: [], prayed: ['ben'] },
+        { id: 's3', kind: 'share', what: 'journal', from: 'cal', at: now - 9.9e6, text: '', hidden: true, amens: [], prayed: [] },
+        { id: 'c1', kind: 'comment', on: 's1', from: 'cal', at: now - 6e6, text: 'Verse 26 kept me up.' },
+        { id: 'q1', kind: 'question', on: 't1', from: 'ben', at: now - 5e6, text: 'Why a tree?' },
+        { id: 'n1', kind: 'note', icon: 'person', on: 't1', from: 'ben', at: now - 5e6, text: 'Zacchaeus' }, { id: 'n2', kind: 'note', icon: 'person', on: 't1', from: 'cal', at: now - 4e6, text: 'The crowd' },
+        { id: 'l1', kind: 'link', on: 't1', a: 'n1', b: 'n2', from: 'cal', at: now - 3e6, text: 'they were in his way' }],
+      studies: [{ id: 't1', leader: 'ben', ref: 'Luke 19', length: '15', level: 2, step: 1, key: 'n1', at: now }, { id: 't0', leader: '', ref: 'Ruth 1', length: '5', level: 1, step: 3, at: now - 9e7 }],
+      goals: [{ book: 'Mark', total: 16, read: [1, 2, 5], at: now }], quiet: [{ uid: 'ben', until: now + 14e5 }] };
+    const live = (pick) => async (cb) => { const f = () => cb(structuredClone(pick())); ls.add(f); f(); return () => ls.delete(f); };
+    const did = (...a) => { window.__sent.push(a); ls.forEach((f) => f()); };
+    window.__turn = (n) => { db.studies[0].step = n; ls.forEach((f) => f()); };
+    export const watchFeed = (g, cb) => live(() => db.shared.filter((s) => s.kind === 'share'))(cb); export const watchOn = (g, on, cb) => live(() => db.shared.filter((s) => s.on === on))(cb);
+    export const watchStudies = (g, cb) => live(() => db.studies)(cb); export const watchStudy = (g, id, cb) => live(() => db.studies.find((s) => s.id === id) ?? null)(cb);
+    export const watchGoals = (g, cb) => live(() => db.goals)(cb); export const watchQuiet = (g, cb) => live(() => db.quiet)(cb);
+    export const put = async (g, uid, x) => { const id = 'x' + db.shared.length; db.shared.unshift({ ...x, id, from: uid, at: Date.now(), ...(x.kind === 'share' ? { amens: [], prayed: [] } : {}) }); did('put', x); return id; };
+    export const mark = async (g, id, uid, k, on) => { const s = db.shared.find((x) => x.id === id); s[k] = on ? [...s[k], uid] : s[k].filter((u) => u !== uid); did('mark', id, k, on); };
+    export const takeBack = async (g, x) => { db.shared = db.shared.filter((s) => s.id !== x.id && s.on !== x.id); did('takeBack', x.id); };
+    export const startStudy = async (g, uid, o) => { db.studies.unshift({ ...o, id: 'new', leader: uid, step: 0, at: Date.now() }); did('start', o); return 'new'; };
+    export const lead = async (g, id, c) => { Object.assign(db.studies.find((s) => s.id === id), c); did('lead', c); }; export const endStudy = async (g, id) => { db.studies.find((s) => s.id === id).leader = ''; did('end'); };
+    export const takeOver = async (g, id, uid) => { db.studies.find((s) => s.id === id).leader = uid; did('takeOver'); };
+    export const startGoal = async (g, book, total) => { db.goals.unshift({ book, total, read: [], at: Date.now() }); did('goal', book, total); }; export const dropGoal = async () => did('drop');
+    export const tickGoal = async (g, book, n, on) => { const x = db.goals.find((y) => y.book === book); x.read = on ? [...x.read, n] : x.read.filter((r) => r !== n); did('tick', book, n, on); };
+    export const sitDown = async (g, uid, m) => { db.quiet.push({ uid, until: Date.now() + m * 6e4 }); did('sit', m); }; export const getUp = async (g, uid) => { db.quiet = db.quiet.filter((c) => c.uid !== uid); did('up', uid); };`,
+};
+const clean = async (page: Page) => {
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+  const bad = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => `${n.target.join(' ')} ${n.any[0]?.message ?? ''}`).join(' | ')}`);
+  expect.soft(bad, 'accessibility').toEqual([]);
+  expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'sideways scroll (px)').toBeLessThanOrEqual(1);
+};
+const open = async (page: Page, path: string, store: Record<string, unknown> = {}) => {
+  await page.addInitScript((s) => {
+    (window as any).__sent = [];
+    if (sessionStorage.getItem('set')) return; sessionStorage.setItem('set', '1');
+    for (const [k, v] of Object.entries(s)) localStorage.setItem(`verse:${k}`, JSON.stringify(v));
+  }, { onboarded: true, consents: { chat: true, community: true }, 'usage-days': [], ...store });
+  for (const [file, js] of Object.entries(FAKES)) await page.route((u) => u.pathname === `/${file}` && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/${file}?real';\n${js}` }));
+  await page.goto(path);
+};
+const sent = (page: Page) => page.evaluate(() => (window as any).__sent as unknown[][]);
+
+const SCREENS: [string, string][] = [['', 'Tuesday Table'], ['?g=g1', 'Studied Romans 8'], ['?g=g1&t=study', 'Going on now'], ['?g=g1&t=study&s=t1', 'Ben is leading'], ['?g=g1&t=study&s=t0', 'This study has finished'], ['?g=g1&t=goals', '3 of 16 chapters'], ['?g=g1&t=quiet', 'until']];
+for (const theme of ['dark', 'light', 'sepia']) for (const [q, says] of SCREENS) test(`/study/together${q} is clean in ${theme}`, async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, `/study/together${q}`, { a11y: { dwell: false, big: false, theme } });
+  await expect(page.getByText(says).first()).toBeVisible({ timeout: 20_000 });
+  await clean(page);
+  for (const b of await page.locator('.scr-in button:visible').all()) { const r = await b.boundingBox(); if (r) expect.soft(r.height, await b.innerText()).toBeGreaterThanOrEqual(43.5); }
+  expect(errors).toEqual([]);
+});
+
+test('the feed: Amen, praying, a comment, and reporting', async ({ page }) => {
+  await open(page, '/study/together?g=g1');
+  const first = page.getByRole('article', { name: 'Ben, Studied' });
+  await first.getByRole('button', { name: 'Amen' }).click();
+  await expect(first).toContainText('Amen from You and Cal');
+  await first.getByRole('button', { name: 'I prayed' }).click();
+  await expect(first).toContainText('Prayed: You');
+  await first.getByRole('button', { name: 'Comments' }).click();
+  await expect(first).toContainText('Verse 26 kept me up.');
+  await first.getByLabel('Add a comment').fill('Ring me on 082 555 1234');
+  await expect(first.getByRole('alert')).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Send' })).toBeDisabled();
+  await first.getByLabel('Add a comment').fill('Same');
+  await clean(page);
+  await first.getByRole('button', { name: 'Send' }).click();
+  await expect(first.locator('.tg-said')).toContainText('You Same');
+  await first.getByRole('button', { name: "More about Ben's share" }).click();
+  await page.getByRole('button', { name: 'Report this' }).click();
+  await clean(page);
+  await page.locator('.sheet .row').last().click();
+  await expect.poll(async () => (await sent(page)).filter((s) => s[0] === 'report').map((s) => [(s[3] as { id: string }).id, s[5]])).toEqual([['s1', 'shared']]);
+  await expect(page.getByText('Removed by a moderator.')).toBeVisible();
+});
+test('hiding someone hides what they shared', async ({ page }) => {
+  await open(page, '/study/together?g=g1');
+  await page.getByRole('button', { name: "More about Ben's share" }).click();
+  await page.getByRole('button', { name: 'Hide everything from Ben' }).click();
+  await expect(page.getByRole('article', { name: 'Ben, Studied' })).toHaveCount(0);
+});
+test('a group study follows its leader, and only the leader has the pages', async ({ page }) => {
+  await open(page, '/study/together?g=g1&t=study&s=t1');
+  await expect(page.getByText(/step 2 of/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
+  await page.evaluate(() => (window as any).__turn(2));
+  await expect(page.getByText(/step 3 of/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Questions' }).click();
+  await page.getByLabel('Ask the group').fill('Who else was up there?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('.tg-said')).toContainText('Who else was up there?');
+  await page.getByRole('tab', { name: 'Map' }).click();
+  await page.getByLabel('Add to our map').fill('The tree');
+  await page.getByRole('button', { name: 'Place', exact: true }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('.outline-words')).toContainText('The tree');
+  await page.getByLabel('Because…').fill('it held him up');
+  await page.getByRole('button', { name: 'Join them' }).click();
+  await clean(page);
+  expect((await sent(page)).map((s) => (s[1] as { kind: string }).kind)).toEqual(['question', 'note', 'link']);
+});
+test('leading one from start to finish', async ({ page }) => {
+  test.slow();
+  page.on('dialog', (d) => void d.accept());
+  await open(page, '/study/together?g=g1&t=study');
+  await page.getByLabel('Chapter').fill('Ruth 1');
+  await page.getByRole('button', { name: 'Start and lead' }).click();
+  await expect(page.getByText("You're leading.")).toBeVisible();
+  for (let i = 0; i < 40 && !(await page.getByRole('button', { name: 'Finish' }).isVisible()); i++) { const now = await page.getByText(/step \d+ of/).innerText(); await clean(page); await page.getByRole('button', { name: 'Next' }).click(); await expect(page.getByText(now, { exact: true })).toHaveCount(0); }
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await expect(page.getByText('This study has finished.')).toBeVisible();
+  // What someone writes under a step never leaves their phone.
+  expect((await sent(page)).some((s) => s[0] === 'put')).toBe(false);
+});
+test('a goal counts chapters, not people', async ({ page }) => {
+  await open(page, '/study/together?g=g1&t=goals');
+  await page.getByRole('button', { name: 'Chapter 3', exact: true }).click();
+  await expect(page.getByText('4 of 16 chapters read between you.')).toBeVisible();
+  await expect(page.getByRole('button', { name: "You're already reading Mark" })).toBeDisabled();
+  await page.getByLabel('Book').selectOption('Ruth');
+  await page.getByRole('button', { name: 'Read it together' }).click();
+  await expect(page.getByText('4 chapters to share out.')).toBeVisible();
+});
+test('the quiet room: sit down, be seen, get up', async ({ page }) => {
+  await open(page, '/study/together?g=g1&t=quiet');
+  await page.getByRole('button', { name: '25 minutes' }).click();
+  await expect(page.locator('.tg-chairs')).toContainText('You until');
+  await expect(page.getByText(/About 25 minutes left/)).toBeVisible();
+  await clean(page);
+  await page.getByRole('button', { name: 'Get up now' }).click();
+  await expect(page.locator('.tg-chairs')).not.toContainText('You');
+});
+test('a journal page goes nowhere until I send it, and then only what I saw goes', async ({ page }) => {
+  const entry = { id: 'j1', kind: 'gratitude', ref: 'Psalm 13', at: Date.now(), lines: [{ q: 'A prompt', a: 'Still here.' }, { q: 'Another', a: 'And glad.' }] };
+  await open(page, '/study/journals?e=j1', { 'study:journals': [entry, { ...entry, id: 'j2', openOn: '2999-01-01' }] });
+  await page.getByRole('button', { name: 'Share this one' }).click();
+  const box = page.getByLabel(/This is all that gets sent/);
+  await expect(box).toHaveValue('Still here.\n\nAnd glad.');
+  await box.fill('Still here.');
+  await page.getByRole('button', { name: /Post anonymously/ }).click();
+  await clean(page);
+  expect(await sent(page)).toEqual([]);
+  await page.getByRole('button', { name: /Share with Tuesday Table/ }).click();
+  await expect.poll(() => sent(page)).toEqual([['put', { kind: 'share', what: 'journal', ref: 'Psalm 13', text: 'Still here.' }]]);
+  await page.getByRole('button', { name: 'Share this one' }).click();
+  await page.getByRole('button', { name: /Post anonymously/ }).click();
+  await expect(page.getByText(/so Psalm 13 won't go with it/)).toBeVisible();
+  await page.getByLabel('Passage (you can leave this out)').fill('Psalm 13:5');
+  await expect(page.getByText('Psalm 13:5 goes with it.')).toBeVisible();
+  await page.getByRole('button', { name: 'Post without my name' }).click();
+  await expect.poll(async () => (await sent(page))[1]).toEqual(['wall', { name: '', tag: 'Faith', body: 'Still here.\n\nAnd glad.', verse: 'Psalm 13:5', cc: '' }]);
+  await page.goto('/study/journals?e=j2');
+  await expect(page.getByText('No peeking.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Share this one' })).toHaveCount(0);
+});
+test('one line of the log, and a map in words, can be shared by hand', async ({ page }) => {
+  await open(page, '/study/growth', {
+    'study:log': [{ day: '2026-12-20', kind: 'session', ref: 'Romans 8', at: Date.now(), mins: 25 }],
+    'study:maps': [{ id: 'm1', ref: 'Luke 19', title: 'Luke 19', at: 1, edges: [], nodes: [{ id: 'a', text: 'Zacchaeus', x: 50, y: 10 }] }],
+  });
+  await page.getByRole('button', { name: /^Share: / }).click();
+  await expect(page.getByLabel(/This is all that gets sent/)).toHaveValue('Studied Romans 8 · 25 min');
+  await clean(page);
+  expect(await sent(page)).toEqual([]);
+  await page.goto('/study/map?id=m1');
+  await page.getByRole('tab', { name: 'In words' }).click();
+  await page.getByRole('button', { name: 'Share it' }).click();
+  await expect(page.getByLabel(/This is all that gets sent/)).toHaveValue(/Zacchaeus/);
+  expect(await sent(page)).toEqual([]);
+});

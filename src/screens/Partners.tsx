@@ -248,6 +248,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
       <button className="ibtn" aria-label={`Leave ${g.name}`} onClick={leave}><LogOut size={20} /></button>
     </>} />
     <p className="row-sub">{others.length ? `With ${others.map((m) => g.names[m]).join(', ')}` : 'Just you so far. Tap the link icon to invite someone.'}</p>
+    <button className="btn quiet block" onClick={() => { tap(); go(`/study/together?g=${gid}`); }}><BookOpen size={16} aria-hidden="true" />Study together</button>
     <div className="note-card checkin-card">
       <span className="row-sub"><CalendarCheck size={14} aria-hidden="true" /> This week's check-in</span>
       <p>{question}</p>

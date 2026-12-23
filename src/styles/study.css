@@ -149,3 +149,31 @@
 
 .focus-scr .btn-ghost, .scr .btn-ghost.block { min-height: 48px; }
 @media (max-width: 360px) { .pass-two { grid-template-columns: 1fr; } }
+
+/* study together (STU-018, STU-102, STU-103, STU-107) */
+.log li { align-items: center; }
+.log li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.log li .ibtn, .tg-said .ibtn, .tg-item header .ibtn { flex: none; min-width: 44px; min-height: 44px; }
+.tg-feed, .tg-said, .tg-chairs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tg-item { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-bottom: 1px solid var(--border-subtle); }
+.tg-item header { display: flex; align-items: center; gap: 0 10px; flex-wrap: wrap; font: 400 14px/1.4 var(--font-body); color: var(--text-secondary); }
+.tg-item header b { font: 600 16px var(--font-body); color: var(--text-primary); }
+.tg-item header .ibtn { margin-left: auto; }
+.tg-item .srcs, .tg-item .hint { margin: 0; }
+.tg-item .btn-row > .chip { flex: 1 1 auto; padding: 0 12px; }
+.tg-item > .ref-chip { align-self: flex-start; }
+.tg-text { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 16px/1.55 var(--font-body); }
+.tg-said li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border-subtle); }
+.tg-said p { flex: 1; min-width: 0; margin: 0; padding: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 15.5px/1.5 var(--font-body); }
+.st .area.short { min-height: 60px; }
+.tg-goal { display: flex; flex-direction: column; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--border-subtle); }
+.tg-goal p { margin: 0; }
+.tg-goal > .link { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.tg-bar { height: 8px; border-radius: 99px; overflow: hidden; background: rgba(122,140,190,.25); }
+.tg-bar i { display: block; height: 100%; border-radius: 99px; background: #F7B267; }
+.tg-chaps { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+.tg-chaps button { min-height: 48px; border-radius: 14px; border: 1.5px solid var(--border-subtle); background: none; color: var(--text-primary); font: 500 16px var(--font-body); }
+.tg-chaps button[aria-pressed=true] { background: #F7B267; border-color: #F7B267; color: #1E1440; }
+.tg-chairs { gap: 12px; }
+.tg-chairs li { display: flex; align-items: center; gap: 12px; font: 400 16px var(--font-body); }
+.map-box.still .map-node { touch-action: auto; cursor: default; }
