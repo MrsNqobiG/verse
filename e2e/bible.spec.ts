@@ -126,6 +126,17 @@ test('live listening asks first, then lists the verses it hears (BIB-036)', asyn
   await settle(page); expect(await serious(page)).toEqual([]);
   await button(page, 'Save this list').click(); await button(page, 'Stop listening').first().click(); await expect(page.locator('.theme summary')).toContainText('1 verse');
   expect(await page.evaluate(() => localStorage.getItem('verse:heard'))).not.toContain('turn with me'); // only verses are kept, never the words
+  // Into Sermon Notes (STU-017), and back to listening from there.
+  await button(page, 'Put these in my sermon notes').first().click(); await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toHaveValue(/^1 Corinthians 13:4 \(0:0\d in\)$/);
+  await settle(page); await fits(page, 'sermon notes'); expect(await serious(page)).toEqual([]); expect(await page.evaluate(() => localStorage.getItem('verse:study:sermons'))).not.toContain('turn with me');
+  await page.goto('/study/sermon'); await button(page, 'Listen for the verses').click(); await expect(page.getByRole('dialog', { name: 'Listen for verses' })).toBeVisible(); await expect(page).not.toHaveURL(/listen/);
+});
+
+test('a verse goes into the memory cards once, from its menu (BIB-014, STU-016)', async ({ page }) => {
+  await start(page, '/bible?ref=John%203'); const deck = () => page.evaluate(() => JSON.parse(localStorage.getItem('verse:study:cards') ?? '[]').map((c: { ref: string }) => c.ref));
+  await page.locator('#v16').click(); await button(page, 'Learn it by heart').click(); await expect(page.getByText('Added to your memory cards in Study.')).toBeVisible(); expect(await deck()).toEqual(['John 3:16']);
+  await page.locator('#v16').click(); await button(page, 'Learn it by heart').click(); await expect(page.getByText("You've already got that one.")).toBeVisible(); expect(await deck()).toEqual(['John 3:16']);
+  await page.goto('/study/cards'); await expect(page.getByRole('heading', { name: 'Your cards (1)' })).toBeVisible();
 });
 
 test('a verse card has the words as its description (BIB-040)', async ({ page }) => {

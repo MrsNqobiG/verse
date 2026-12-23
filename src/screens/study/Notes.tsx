@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Check, FileText, HelpCircle, Mic, Share2, Trash2 } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { AudioLines, Check, FileText, HelpCircle, Mic, Share2, Trash2 } from 'lucide-react';
 import { loadTranslation } from '../../lib/offlineBible';
 import { usePersist } from '../../lib/store';
 import { docxText, findQuotes, findRefs, type Found, type Quote } from '../../lib/study/document';
+import { newSermon, type Sermon } from '../../lib/study/sermons';
 import { KIND_LABEL, forGroup, kindOf, newQ, sortQs, type Q } from '../../lib/study/questions';
 import { versesIn, type Chapter, type PlanDef } from '../../lib/study/plans';
 import { usePlans } from '../../lib/study/usePlans';
@@ -24,12 +25,12 @@ export function Questions() {
   </Page>;
 }
 
-type Sermon = { id: string; title: string; at: number; notes: string; point: string; challenge: string; todo: string };
 const NUDGES = ["What's the main point so far?", 'Any verse worth writing down?', 'What would you ask the preacher?', 'Has anything landed?'];
 /** Sermon notes (STU-017): listen first, jot after. A quiet question every few minutes, never a sound. */
 export function SermonNotes() {
   const [all, setAll] = usePersist<Sermon[]>('study:sermons', []);
-  const [open, setOpen] = useState<string | null>(null);
+  const go = useNavigate(), [params] = useSearchParams();
+  const [open, setOpen] = useState<string | null>(() => params.get('open'));
   const [every, setEvery] = useState(5);
   const [started, setStarted] = useState(() => Date.now()), [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!open) return; const t = window.setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(t); }, [open]);
@@ -45,7 +46,8 @@ export function SermonNotes() {
     <button className="btn quiet block" onClick={() => { if (!window.confirm("Delete these notes? This can't be undone.")) return; setAll((l) => l.filter((x) => x.id !== s.id)); setOpen(null); }}><Trash2 size={16} aria-hidden="true" />Delete these notes</button>
   </Page>;
   return <Page title="Sermon notes" hint="Put the phone down for the good bits. We'll ask a small question now and then, silently.">
-    <button className="btn-sunset block" onClick={() => { const at = Date.now(), id = `s${at.toString(36)}`; setAll((l) => [{ id, at, title: '', notes: '', point: '', challenge: '', todo: '' }, ...l]); setStarted(at); setNow(at); setOpen(id); }}><Mic size={18} aria-hidden="true" />Start new notes</button>
+    <button className="btn-sunset block" onClick={() => { const at = Date.now(), n = newSermon(at); setAll((l) => [n, ...l]); setStarted(at); setNow(at); setOpen(n.id); }}><Mic size={18} aria-hidden="true" />Start new notes</button>
+    <button className="btn quiet block" onClick={() => { tap(); go('/bible?listen=1'); }}><AudioLines size={18} aria-hidden="true" />Listen for the verses</button>
     {all.length > 0 && <div className="group">{all.map((x) => <button key={x.id} className="row" onClick={() => { tap(); setStarted(Date.now()); setNow(Date.now()); setOpen(x.id); }}><span className="row-label">{x.title || 'Untitled'}<small className="row-sub">{new Date(x.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}{x.point ? ` · ${x.point}` : ''}</small></span></button>)}</div>}
   </Page>;
 }
