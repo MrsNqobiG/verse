@@ -156,4 +156,25 @@ describe('the app\'s own code', () => {
     await leaveGroup('g1', 'ben');
     expect([(await peek())!.here.ben, (await peek())!.asks.ben]).toEqual([undefined, undefined]);
   });
+  it('closing the group clears the party, whoever hosted it (LEG-005)', async () => {
+    const { leaveGroup } = await import('../src/lib/chat');
+    await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date() });
+    await on({ host: 'ben', until: soon() }); // Ben left the group and his phone never said goodbye
+    await leaveGroup('g1', 'ana');
+    expect(await peek()).toBeUndefined();
+  });
+});
+
+describe('a group that is closing', () => {
+  const shutting = () => seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date(), closing: true });
+  it('starts no party and carries none on', async () => {
+    await shutting();
+    await assertFails(setDoc(doc(db('ana'), P), fresh('ana')));
+    await on(); await assertFails(change('ana', place()));
+  });
+  it('lets only the last person clear one', async () => {
+    await shutting(); await on({ host: 'ben' });
+    await assertFails(deleteDoc(doc(db('cal'), P)));
+    await assertSucceeds(deleteDoc(doc(db('ana'), P)));
+  });
 });

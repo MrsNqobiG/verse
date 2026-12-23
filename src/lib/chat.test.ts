@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHECKIN_QUESTIONS, NUDGE_GAP, ageOn, blockedReason, canNudge, checkinQuestion, isAdult, joinBlock, weekStart, type Group } from './chat';
+import { CHECKIN_QUESTIONS, NUDGE_GAP, ageOn, blockedReason, canNudge, checkinQuestion, clearPages, isAdult, joinBlock, weekStart, type Group } from './chat';
 
 const g = (over: Partial<Group> = {}): Group => ({ id: 'g', kind: 'circle', name: 'C', church: 'Grace', owner: 'a', memberIds: ['a'], names: { a: 'A' }, ...over });
 
@@ -22,6 +22,20 @@ describe('chat rules in the app (mirror firestore.rules)', () => {
   it('explains why someone cannot join', () => {
     expect(joinBlock(g(), 'b')).toBe('');
     expect(joinBlock(g({ kind: 'partner', memberIds: ['a', 'c'] }), 'b')).toMatch(/two people/);
+  });
+  it('says a closed or empty group is closed', () => {
+    expect(joinBlock(g({ closing: true }), 'b')).toMatch(/closed/);
+    expect(joinBlock(g({ memberIds: [] }), 'b')).toMatch(/closed/);
+  });
+  it('clears page by page, and carries on after being cut off', async () => {
+    let list = Array.from({ length: 7 }, (_, i) => i), cut = true;
+    const page = async () => list.slice(0, 3);
+    const remove = async (x: number) => { if (x === 4 && cut) throw new Error('no signal'); list = list.filter((y) => y !== x); };
+    await expect(clearPages(page, remove)).rejects.toThrow('no signal');
+    expect(list).toEqual([4, 6]);
+    cut = false;
+    expect(await clearPages(page, remove)).toBe(2); expect(list).toEqual([]);
+    expect(await clearPages(page, remove)).toBe(0);
   });
   it('keeps the same check-in question all week and moves on each Monday (STU-104)', () => {
     const mon = Date.UTC(2026, 11, 14), sun = Date.UTC(2026, 11, 20, 23), next = Date.UTC(2026, 11, 21);
