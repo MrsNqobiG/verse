@@ -88,6 +88,7 @@ test('podcasts list Apple\'s chart, search it, follow a show, and say so when a 
 });
 
 test('an episode plays on across screens, keeps its place, and the queue follows it (MED-030)', async ({ page }) => {
+  test.slow(); // real playing, on a slow machine
   await feeds(page);
   await openShow(page);
   for (const n of [2, 3]) {

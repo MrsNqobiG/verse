@@ -171,3 +171,10 @@ Newest first. Each one names the spec IDs it changes.
 - This replaces "one galaxy per part" for Welcome, Study and Content (22 Dec 2026).
 - Videos the user makes with AI bring atmosphere only. They never stand in for real star or planet positions.
 - Matching a verse to a feeling still waits for a mental-health professional ([[CHK-007]]), so the check-in offers ways on, not verses.
+
+## 23 Dec 2026: how podcasts play (made while building, open to the user's change)
+
+- One podcast player for the whole app ([[MED-030]]). It carries on across screens and with the phone locked, and never starts by itself when the app opens. Bible audio, videos, voice control and podcasts never talk over each other.
+- [[LEG-001]]: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out. Shows someone follows are backed up like other settings, if they turned backup on.
+- Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
+- NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.

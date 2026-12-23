@@ -12,7 +12,7 @@
 .pod-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 10px; border-radius: 16px; text-align: left; color: inherit;
   background: rgba(16,12,40,.45); border: 1px solid rgba(250,248,255,.12); }
 .pod-row img, .pod-ph { flex: none; width: 56px; height: 56px; border-radius: 12px; object-fit: cover; background: #241d44; display: grid; place-items: center; }
-.pod-row > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pod-row > span:not([aria-hidden]) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pod-row b { font: 600 calc(15px * var(--type-scale, 1))/1.3 var(--font-body); overflow-wrap: anywhere; }
 .pod-row b + span { font: 400 calc(13px * var(--type-scale, 1))/1.3 var(--font-body); color: var(--text-secondary); }
 .pod-show { padding: 0 18px 24px; }
@@ -71,3 +71,5 @@ body:has(.listen-bar) .pod-bar { display: none; } /* the Bible is being read alo
 .pod-q b { font: 600 calc(14px * var(--type-scale, 1))/1.3 var(--font-body); overflow-wrap: anywhere; } .pod-q span { font: 400 calc(13px * var(--type-scale, 1)) var(--font-body); color: var(--text-secondary); }
 .pod-marks button { width: 100%; min-height: 44px; display: flex; gap: 12px; align-items: baseline; padding: 10px 4px; border: 0; background: none; color: inherit; text-align: left; font: 400 calc(14px * var(--type-scale, 1))/1.4 var(--font-body); }
 .pod-marks button span { min-width: 52px; font-variant-numeric: tabular-nums; color: var(--text-secondary); } .pod-marks [aria-current] { font-weight: 700; }
+:is(.pod-show .set-actions, .pod-full) .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.pod-next .link { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }

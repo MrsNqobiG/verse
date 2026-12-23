@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addLast, chapterAt, clock, keepPlace, keyOf, move, next, NOTHING, playNow, read, readLink, remove, shareLink, type Item } from './podQueue';
 import { chapters, parseFeed } from './rss';
+import { createPlayer, LISTENING_KEY } from './podPlayer';
+import { clearPersonal, syncable } from '../sync';
 
 const item = (n: number): Item => ({ show: { id: '7', title: 'Show', image: '' }, ep: { id: `e${n}`, title: `Ep ${n}`, date: 0, audio: `https://cdn.example.org/${n}.mp3`, type: 'audio/mpeg', seconds: 600, link: '', summary: '' } });
 const ids = (l: { queue: Item[] }) => l.queue.map((i) => i.ep.id);
@@ -73,56 +75,54 @@ describe('chapters, only where the show wrote them (MED-030)', () => {
 
 describe('the one player (MED-030)', () => {
   beforeEach(() => { vi.stubGlobal('window', new EventTarget()); });
-  const make = async (kept: string | null = null) => {
-    const { createPlayer } = await import('./podPlayer');
+  const make = (kept: string | null = null) => {
     type Fake = { currentTime: number; duration: number; paused: boolean; ended: boolean; src: string; playbackRate: number; removeAttribute(): void; play: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn> } & Record<'onpause' | 'onended' | 'onerror' | 'onplaying' | 'ontimeupdate' | 'onloadedmetadata', () => void>;
     const a = { currentTime: 0, duration: NaN, paused: true, ended: false, src: '', playbackRate: 1, removeAttribute: () => {},
       play: vi.fn(async () => { a.paused = false; }), pause: vi.fn(() => { if (!a.paused) { a.paused = true; a.onpause(); } }) } as unknown as Fake;
     const box = { v: kept }; let now = 0;
-    const p = createPlayer(a as unknown as HTMLAudioElement, { get: () => box.v, set: (s) => { box.v = s; } }, () => now);
+    const p = createPlayer(() => a as unknown as HTMLAudioElement, { get: () => box.v, set: (s) => { box.v = s; } }, () => now);
     return { p, a, box, tick: (t: number, ms = 0) => { now += ms; a.currentTime = t; a.ontimeupdate(); }, on: () => { (a.onloadedmetadata as (() => void) | null)?.(); a.onplaying(); } };
   };
   const kept = (b: { v: string | null }) => read(b.v);
 
-  it('opens silent, and carries on from where it was', async () => {
-    const { p, a, on } = await make(JSON.stringify({ now: item(1), queue: [], at: { [K(1)]: { t: 200, d: 600 } }, rate: 1.5 }));
+  it('opens silent, and carries on from where it was', () => {
+    const { p, a, on } = make(JSON.stringify({ now: item(1), queue: [], at: { [K(1)]: { t: 200, d: 600 } }, rate: 1.5 }));
     expect(a.play).not.toHaveBeenCalled(); expect(p.get().status).toBe('idle');
     p.toggle(); on();
     expect(a.currentTime).toBe(200); expect(a.playbackRate).toBe(1.5); expect(p.get().status).toBe('playing');
   });
-  it('saves the place every half minute, not every second, and when paused', async () => {
-    const { p, box, tick, on } = await make(); p.play(item(1)); on();
+  it('saves the place every half minute, not every second, and when paused', () => {
+    const { p, box, tick, on } = make(); p.play(item(1)); on();
     tick(20, 20_000); expect(kept(box).at).toEqual({});
     tick(31, 11_000); expect(kept(box).at[K(1)].t).toBe(31);
     tick(40, 9_000); expect(kept(box).at[K(1)].t).toBe(31);
     p.pause(); expect(kept(box).at[K(1)].t).toBe(40);
   });
-  it('goes to the next one when an episode ends, on the same audio element', async () => {
-    const { p, a, on } = await make(); p.play(item(1)); p.add(item(2)); on();
+  it('goes to the next one when an episode ends, on the same audio element', () => {
+    const { p, a, on } = make(); p.play(item(1)); p.add(item(2)); on();
     a.ended = true; a.onended(); a.ended = false;
     expect(p.get().now?.ep.id).toBe('e2'); expect(a.src).toContain('2.mp3'); expect(a.play).toHaveBeenCalledTimes(2);
     a.onended(); expect(p.get()).toMatchObject({ now: null, status: 'idle' });
   });
-  it('stops at the end of the episode when asked to', async () => {
-    const { p, a, on } = await make(); p.play(item(1)); p.add(item(2)); on(); p.sleep('end');
+  it('stops at the end of the episode when asked to', () => {
+    const { p, a, on } = make(); p.play(item(1)); p.add(item(2)); on(); p.sleep('end');
     a.onended(); expect(a.play).toHaveBeenCalledTimes(1); expect(p.get()).toMatchObject({ status: 'paused', sleep: 0, now: { ep: { id: 'e2' } } });
     p.toggle(); expect(a.src).toContain('2.mp3');
   });
-  it('says when it fails, and play tries again', async () => {
-    const { p, a, on } = await make(); p.play(item(1)); on(); a.onerror();
-    expect(p.get().status).toBe('failed'); p.toggle(); expect(p.get().status).toBe('loading'); expect(a.play).toHaveBeenCalledTimes(2);
+  it('says when it fails, and play tries again from there', () => {
+    const { p, a, on, tick } = make(); p.play(item(1)); on(); tick(25); a.onerror();
+    expect(p.get().status).toBe('failed'); expect(p.get().at[K(1)].t).toBe(25); p.toggle(); expect(p.get().status).toBe('loading'); expect(a.play).toHaveBeenCalledTimes(2);
   });
-  it('forgets everything when the phone is cleared for someone else (LEG-001)', async () => {
-    const { p, a, box, on } = await make(); p.play(item(1)); p.add(item(2)); on(); box.v = null; p.reload();
+  it('forgets everything when the phone is cleared for someone else (LEG-001)', () => {
+    const { p, a, box, on } = make(); p.play(item(1)); p.add(item(2)); on(); box.v = null; p.reload();
     expect(a.pause).toHaveBeenCalled(); expect(p.get()).toMatchObject({ now: null, queue: [], status: 'idle' }); expect(box.v).toBeNull();
   });
 });
 describe('what you listen to stays on the phone (LEG-001)', () => {
-  it('is never backed up, and goes at sign-out', async () => {
-    const { syncable } = await import('../sync'); const { LISTENING_KEY } = await import('./podPlayer');
+  it('is never backed up, and goes at sign-out', () => {
     expect(syncable('verse:' + LISTENING_KEY)).toBe(false);
     const m = new Map([['verse:' + LISTENING_KEY, '{}']]);
     const store = new Proxy({}, { ownKeys: () => [...m.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }), get: (_, k) => k === 'removeItem' ? (x: string) => m.delete(x) : undefined }) as unknown as Storage;
-    expect((await import('../sync')).clearPersonal(store, new Map())).toEqual([LISTENING_KEY]); expect(m.size).toBe(0);
+    expect(clearPersonal(store, new Map())).toEqual([LISTENING_KEY]); expect(m.size).toBe(0);
   });
 });

@@ -63,12 +63,12 @@ function Full() {
       <ol className="pod-marks">{ch.map((c, i) => <li key={c.at}><button aria-current={i === here || undefined} onClick={() => { tap(); p.seek(c.at); }}><span>{clock(c.at)}</span>{c.title}</button></li>)}</ol>
     </Fold>}
     <section aria-labelledby="pod-next">
-      <div className="pod-next"><h4 id="pod-next">Up next</h4>{s.queue.length > 0 && <button className="btn-ghost" onClick={() => { tap(); p.next(); }}><SkipForward size={16} aria-hidden="true" />Skip to next</button>}</div>
+      <div className="pod-next"><h4 id="pod-next">Up next</h4>{s.queue.length > 0 && <button className="link" onClick={() => { tap(); p.next(); }}><SkipForward size={16} aria-hidden="true" />Skip to next</button>}</div>
       {s.queue.length === 0 ? <p className="hint">Nothing queued. Add an episode from any show and it plays after this one.</p>
         : <ol className="pod-queue">{s.queue.map((q, i) => { const k = keyOf(q), name = q.ep.title; return <li key={k}>
             <button className="pod-q" onClick={() => { tap(); p.play(q); }} aria-label={`Play ${name}`}><b>{name}</b><span>{q.show.title}</span></button>
-            <button className="ibtn" disabled={i === 0} aria-label={`Move ${name} up`} onClick={() => p.move(k, -1)}><ChevronUp size={18} /></button>
-            <button className="ibtn" disabled={i === s.queue.length - 1} aria-label={`Move ${name} down`} onClick={() => p.move(k, 1)}><ChevronDown size={18} /></button>
+            {s.queue.length > 1 && <><button className="ibtn" disabled={i === 0} aria-label={`Move ${name} up`} onClick={() => p.move(k, -1)}><ChevronUp size={18} /></button>
+            <button className="ibtn" disabled={i === s.queue.length - 1} aria-label={`Move ${name} down`} onClick={() => p.move(k, 1)}><ChevronDown size={18} /></button></>}
             <button className="ibtn" aria-label={`Remove ${name}`} onClick={() => p.remove(k)}><Trash2 size={18} /></button>
           </li>; })}</ol>}
     </section>
