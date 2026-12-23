@@ -183,3 +183,9 @@ Newest first. Each one names the spec IDs it changes.
 - This replaces "one galaxy per part" for Welcome, Study and Content (22 Dec 2026).
 - Videos the user makes with AI bring atmosphere only. They never stand in for real star or planet positions.
 - Matching a verse to a feeling still waits for a mental-health professional (CHK-007), so the check-in offers ways on, not verses.
+- Boxes are for things you fill in, and for sheets. Lists sit on the sky with a hairline between them. Study and the Bible keep their own look, and their words.
+- Consent, age, safety, privacy and "Listed, not endorsed" wording stays in plain sight. Everything else can move behind an ⓘ.
+- Every game has a picture in the look of the first three thumbnails (`src/screens/games/art.tsx`). A game waiting for its artwork gets its symbol in a rose-gold frame. New artwork goes in `public/img/games/<id>.webp`.
+- "A verse for today" is now a list of 31, checked word for word against the KJV by a test.
+- After the check-in, everyone is offered the same three ways on: something gentle, write, pray.
+- Signing in from a Connect screen brings you back to it. On phones, a live microphone for voice control always shows, with the way to stop it.

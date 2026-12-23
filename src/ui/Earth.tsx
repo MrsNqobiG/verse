@@ -133,7 +133,7 @@ export default function Earth({ lights, focus = null, prayed = 0, still = false,
       const cx = ov.width / 2, cy = ov.height / 2, sun = seenAs(heavens[0].at), css = ov.width / el.clientWidth;
       ctx.globalCompositeOperation = 'source-over'; ctx.textAlign = 'center'; ctx.font = `500 ${12.5 * css}px "Inter Variable", system-ui, sans-serif`;
       const cross = seenAs(ray(CROSS, -65.5)), q = LENS * 2 / (1 - cross[2]);
-      if (chartIn && cross[2] < .2 && Math.hypot(cross[0], cross[1]) * q > 1.06) { ctx.fillStyle = 'rgba(247,196,142,.95)'; ctx.fillText('Southern Cross', cx + cross[0] * q * R, cy - cross[1] * q * R); }
+      if (chartIn && cross[2] < .2 && Math.hypot(cross[0], cross[1]) * q > 1.06) { ctx.shadowColor = '#050A1A'; ctx.shadowBlur = 7 * css; ctx.fillStyle = '#FFD9AE'; for (let i = 0; i < 2; i++) ctx.fillText('Southern Cross', cx + cross[0] * q * R, cy - cross[1] * q * R); ctx.shadowBlur = 0; }
       for (const b of heavens) {
         const p = seenAs(b.at); if (p[2] > .2) continue;
         const k = LENS * 2 / (1 - p[2]), X = p[0] * k, Y = p[1] * k, far = Math.hypot(X, Y), x = cx + X * R, y = cy - Y * R, r = (LOOK[b.name]?.[1] ?? .05) * R;

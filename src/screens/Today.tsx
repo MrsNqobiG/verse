@@ -9,11 +9,10 @@ import { usePersist } from '../lib/store';
 import { haptic, play } from '../lib/sound';
 import { QUIZZES, QUIZ_OF_THE_WEEK } from '../lib/vibe';
 import { ABOUT, skyOfDay } from '../lib/sky/places';
+import { verseOfDay } from '../lib/daily';
 import { Tip } from '../ui/Tip';
+import { Feather, HandHeart, Leaf } from 'lucide-react';
 
-// "A verse for today" (never "God's message"). Curated list; each fragment is re-checked against the corpus before it shows.
-// audio: pre-recorded with the natural voice (scripts/render-voice.mjs), so it plays instantly and offline.
-const DAILY = [{ book: 'Psalms', chapter: 46, verse: 10, label: 'Psalm 46:10', quote: 'Be still, and\nknow that I am God.', audio: 'ps46-10' }];
 // Eight check-in words on a bezel: four sit on the golden line, slide along it (like turning a watch bezel) for the rest.
 const MOODS = ['Still', 'Seeking', 'Weary', 'Grateful', 'Hopeful', 'Joyful', 'Stretched', 'Restless'];
 const N = MOODS.length;
@@ -40,7 +39,10 @@ export default function Today() {
   const onUp = () => { setTimeout(() => { drag.current = null; }, 0); }; // ignore values saved by older builds
   const [ok, setOk] = useState<boolean | null>(null);
   const [playing, setPlaying] = useState(false);
-  const d = DAILY[new Date().getDate() % DAILY.length];
+  const [d] = useState(() => verseOfDay(new Date()));
+  // Naming a feeling opens a few ways on. They are the same for every word: matching verses to feelings waits for a
+  // mental-health professional's review (CHK-007).
+  const [named, setNamed] = useState(false);
   // Pick up where you left off: your real place in the Bible reader, and how far through the chapter you are.
   const [pos] = usePersist('reader', { book: 'Psalms', chapter: 23 });
   const [place] = usePersist<{ key: string; verse: number }>('reader-place', { key: '', verse: 1 });
@@ -60,17 +62,19 @@ export default function Today() {
   useEffect(() => () => { clip.current?.pause(); }, []);
   const listen = () => {
     if (playing) { stopSpeaking(); clip.current?.pause(); setPlaying(false); return; }
+    const aloud = () => setPlaying(speak(`${d.quote.replace(/\n/g, ' ')} ${d.label}.`, () => setPlaying(false)));
+    if (!d.audio) { aloud(); return; }
     const voice = chosenVoice();
     const a = new Audio(`/audio/${d.audio}-${voice}.wav`); clip.current = a;
     a.onloadedmetadata = () => setSecs(Math.round(a.duration));
     a.onended = () => setPlaying(false);
-    a.play().then(() => setPlaying(true)).catch(() => setPlaying(speak(`${d.quote.replace(/\n/g, ' ')} ${d.label}.`, () => setPlaying(false))));
+    a.play().then(() => setPlaying(true)).catch(aloud);
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
     const next = ((mood ?? win) + (e.key === 'ArrowRight' ? 1 : -1) + N) % N;
-    setMood(next);
+    setMood(next); setNamed(true);
     if (!slots.includes(next)) setWin(e.key === 'ArrowRight' ? (next - 3 + N) % N : next);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-mood="${next}"]`)?.focus());
   };
@@ -90,10 +94,10 @@ export default function Today() {
           <div className="main-col">
             <div className="verse-hero">
               {ok === false ? <p className="muted" style={{ margin: '30px 0' }}>Today's verse is getting a quick double-check. Back shortly.</p> :
-                <blockquote>“{d.quote.replace(/.$/, '')}.”</blockquote>}
+                <blockquote>“{d.quote}”</blockquote>}
               <p className="cite">A verse for today, {d.label}</p>
               <button className="listen" onClick={listen} aria-pressed={playing}>
-                <Icon n="play" /><span>{playing ? 'Pause' : 'Listen'} <span className="muted">· 0:{String(secs ?? 5).padStart(2, '0')}</span></span>
+                <Icon n="play" /><span>{playing ? 'Stop' : 'Listen'}{d.audio && <span className="muted"> · 0:{String(secs ?? 5).padStart(2, '0')}</span>}</span>
                 <span className="wave" aria-hidden="true">{BARS.map((h, i) => <i key={i} style={{ height: `${h * 3.5}%` }} />)}</span>
               </button>
             </div>
@@ -107,24 +111,28 @@ export default function Today() {
                   <button key={`${k}-${i}`} className="bezel-word" role="radio" aria-checked={mood === i} data-mood={i} onKeyDown={onKey}
                     tabIndex={mood === i || (!slots.includes(mood ?? -1) && k === 0) ? 0 : -1}
                     style={at(DIAL[k].x, DIAL[k].label)} data-sound="none"
-                    onClick={() => { if (drag.current?.moved) return; play('success'); haptic(12); setMood(i); }}>{MOODS[i]}</button>
+                    onClick={() => { if (drag.current?.moved) return; play('success'); haptic(12); setMood(i); setNamed(true); }}>{MOODS[i]}</button>
                 ))}
                 <span className="bezel-ticks" aria-hidden="true">{MOODS.map((m, i) => <i key={m} className={slots.includes(i) ? 'on' : ''} />)}</span>
               </div>
+              {named && <nav className="ways" aria-label="Where to take that">
+                <button onClick={() => go('/study/gentle')}><Leaf size={24} strokeWidth={1.5} aria-hidden="true" />Something gentle</button>
+                <button onClick={() => go('/study/journals')}><Feather size={24} strokeWidth={1.5} aria-hidden="true" />Write it down</button>
+                <button onClick={() => go('/connect')}><HandHeart size={24} strokeWidth={1.5} aria-hidden="true" />Pray</button>
+              </nav>}
             </div>
           </div>
           <div className="side-col">
-            <div className="glass resume">
+            <div className="resume">
               <div style={{ flex: 1 }}>
                 <div className="t1">{refLabel(pos)} <span>· {atVerse > 1 ? `verse ${atVerse}` : 'start'}</span></div>
                 <div className="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${pct}% through ${refLabel(pos)}`}><i style={{ width: `${Math.max(pct, 3)}%` }} /></div>
-                <div className="t2">{atVerse > 1 ? 'Pick up where you left off' : 'Your next read'}</div>
               </div>
               <button className="play-btn" onClick={goRead}><Icon n="play" />Read</button>
             </div>
-            <button className="resume plain" style={{ textAlign: 'left' }} onClick={() => go(`/connect/play?quiz=${QUIZ_OF_THE_WEEK}`)}><div style={{ flex: 1 }}><div className="t1">{QUIZ_CARD[QUIZ_OF_THE_WEEK]} <span>· {QUIZZES[QUIZ_OF_THE_WEEK].minutes} min</span></div><div className="t2">Quiz of the week · solo or with friends</div></div><Icon n="arrow" size={22} /></button>
-            <div className="side-cards">
-              <button className="resume plain" style={{ textAlign: 'left' }} onClick={() => go('/connect/play')}><div style={{ flex: 1 }}><div className="t1">Game night, one phone</div><div className="t2">Add names, pass it round</div></div><Icon n="arrow" size={22} /></button>
+            <div className="tonight">
+              <button aria-label={`${QUIZ_CARD[QUIZ_OF_THE_WEEK]}, quiz of the week, ${QUIZZES[QUIZ_OF_THE_WEEK].minutes} min, solo or with friends`} onClick={() => go(`/connect/play?quiz=${QUIZ_OF_THE_WEEK}`)}><img src={`/img/quiz-${QUIZ_OF_THE_WEEK}.svg`} alt="" /><b>{QUIZ_CARD[QUIZ_OF_THE_WEEK]}</b></button>
+              <button aria-label="Games: play alone, or pass one phone round" onClick={() => go('/connect/play')}><img src="/img/game-wolves.webp" alt="" /><b>Game night</b></button>
             </div>
           </div>
         </div>

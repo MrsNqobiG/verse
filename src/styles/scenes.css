@@ -417,3 +417,40 @@ body { background: var(--st-space); }
 /* YouTube's stills carry black bars top and bottom: fill a true 16:9 window and they fall outside it. */
 .hub .hero-card.real::before { display: block; inset: 0 0 auto; height: 0; padding-top: 56.25%; background: inherit; background-size: cover !important; background-position: center !important; border-radius: 21px 21px 0 0; }
 .hub .hero-card.real > div { position: relative !important; inset: auto !important; background: linear-gradient(100deg, #35246A, #0E1A3F); }
+
+/* ---------- Fewer boxes (user, 23 Dec 2026: "not rely on cards for everything"). Lists sit on the sky and part with a hairline;
+   a box is kept for things you fill in, and for sheets. Study and the Bible keep their own. ---------- */
+.wall .req:not(.compose), .listing, .drop-card, .page:not(.st) > .page-inner > .set-card.glass, .scr .set-card.glass:not(details), .scr .group:not(.tiles):not(.sheet *) {
+  background: none !important; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.wall .req:not(.compose), .listing, .drop-card { margin: 0; padding: 18px 0; border-bottom: 1px solid var(--hair); }
+.page:not(.st) > .page-inner > .set-card.glass { padding: 8px 0 26px; margin-bottom: 26px; border-bottom: 1px solid var(--hair); }
+.scr .set-card.glass:not(details) { padding: 8px 0; }
+:is([data-theme=light], [data-theme=sepia]) :is(.listing, .drop-card, .req, .page-inner > .set-card.glass) { border-color: rgba(75,46,131,.2); }
+.gate { padding: 14px 0; }
+.note-list .note { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 15px 0; border-bottom: 1px solid var(--hair); text-align: left; }
+.doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
+.doors .shelf-card b { font: 600 calc(16px * var(--type-scale))/1.25 var(--font-brand); }
+.doors .shelf-card span:not(.game-art) { margin-top: -4px; font: 400 calc(14px * var(--type-scale))/1.35 var(--font-body); color: var(--text-secondary); }
+.doors .game-art { aspect-ratio: 1.25; }
+.later { margin-top: 30px; } .later h2 { margin: 0 0 6px; font: 500 calc(21px * var(--type-scale))/1.25 var(--font-display); color: var(--text-primary); }
+@media (min-width: 1024px) { .doors { grid-template-columns: repeat(4, minmax(0, 1fr)); } .doors .game-art { aspect-ratio: 1; } }
+/* Today: ways on after the check-in, and two pictures instead of two paragraphs. */
+.ways { display: flex; justify-content: center; gap: 8px; margin: -10px 0 14px; }
+.ways button { flex: 1; max-width: 130px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 8px; gap: 6px; text-align: center; font: 500 calc(14px * var(--type-scale))/1.25 var(--font-body); color: var(--text-primary); }
+.ways svg { color: var(--st-champagne); }
+.today .resume { padding: 12px 0; border-radius: 0; }
+.today .resume .t1 { color: var(--text-primary); }
+.tonight { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+.tonight button { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 64px; text-align: left; color: var(--text-primary); }
+.tonight img { flex: none; width: 60px; height: 60px; border-radius: 14px; object-fit: cover; background: #171B40; }
+.tonight b { min-width: 0; font: 600 calc(15px * var(--type-scale))/1.25 var(--font-body); }
+.mic-on { position: fixed; z-index: 40; top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 99px; background: #F7B267; color: #1B1236; font: 600 15px/1 var(--font-body); white-space: nowrap; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+@media (min-width: 1024px) { .mic-on { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .ways button { animation: settle 420ms var(--ease-out) both; } .ways button:nth-child(2) { animation-delay: 60ms; } .ways button:nth-child(3) { animation-delay: 120ms; } }
+/* Search: places as symbols on the sky, not nine boxes. */
+.group.tiles.three { gap: 18px 6px; }
+.group.tiles.three .row { min-height: 84px; padding: 6px 2px; align-items: center; justify-content: flex-start; gap: 10px; text-align: center; background: none; border: 0; box-shadow: none; }
+.group.tiles.three .ic { margin: 0; }
+.group.tiles.three .row-label { overflow-wrap: normal; text-align: center; }
+/* On a laptop the ways on rise into the space under the words, so they are never below the fold. */
+@media (min-width: 1024px) { .checkin:has(.ways) .bezel-ticks { display: none; } .ways { position: relative; margin-top: -92px; } }
