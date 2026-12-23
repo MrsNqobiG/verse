@@ -671,12 +671,16 @@ service cloud.firestore {
     match /arena/{uid} {
       function card() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['pid', 'a', 'b', 'n', 'cc', 'board', 'study', 'at', 'tidy', 'owed'])
+        return d.keys().hasOnly(['pid', 'a', 'b', 'n', 'cc', 'board', 'study', 'at', 'tidy', 'owed', 'seasons', 'hide'])
           && d.pid is string && d.pid.matches('^[a-z0-9]{20}$')
           && d.a is int && d.a >= 0 && d.a < 20 && d.b is int && d.b >= 0 && d.b < 20
           && d.n is int && d.n >= 10 && d.n <= 99 && cc(d.cc) && d.board is bool && d.study is bool
           // tidy: rows still to be taken down or relabelled. owed: duels whose points aren't collected yet.
-          && d.get('tidy', false) is bool && d.get('owed', []) is list && d.get('owed', []).size() <= 500;
+          && d.get('tidy', false) is bool && d.get('owed', []) is list && d.get('owed', []).size() <= 500
+          // seasons: every week with a row, so clean-up never has to guess from a phone's clock.
+          && d.get('seasons', []) is list && d.get('seasons', []).size() <= 1000
+          // hide: discreet mode is on somewhere (DISC-001), so no phone may put a country back by accident.
+          && d.get('hide', false) is bool && (d.get('hide', false) == false || d.cc == '');
       }
       allow get: if signedIn() && me() == uid;
       allow create: if me() == uid && connects() && card() && request.resource.data.at == request.time
@@ -687,7 +691,7 @@ service cloud.firestore {
       // What I did today: results counted (c), duels entered (m), study minutes shared (s). The limits live here.
       match /days/{day} {
         function d() { return request.resource.data; }
-        allow get: if signedIn() && me() == uid;
+        allow read: if signedIn() && me() == uid;
         allow create, update: if signedIn() && me() == uid && day == string(dayNo())
           && d().keys().hasOnly(['c', 'm', 's', 'lc', 'lm']) && d().keys().hasAll(['c', 'm', 's'])
           && d().get('lc', '') is string && d().get('lc', '').size() <= 40 && d().get('lm', '') is string && d().get('lm', '').size() <= 40
@@ -788,6 +792,7 @@ service cloud.firestore {
         function r() { return request.resource.data; }
         allow read: if signedIn();
         allow create, update: if connects() && arena().pid == pid && arena().board && s in ['all', week()]
+          && (s == 'all' || s in getAfter(/databases/$(database)/documents/arena/$(me())).data.get('seasons', []))
           && r().keys().hasOnly(['h', 'cc', 'pts', 'g', 'src', 'at']) && handle(r().h) && r().cc == arena().cc
           && r().g is string && r().src is string && fresh() && adds(resource == null ? {} : resource.data.pts, r().pts);
         // A new name, or a country changed or hidden (DISC-001), reaches old rows too. Never the points.

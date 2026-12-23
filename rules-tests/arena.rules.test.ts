@@ -18,6 +18,13 @@ const patch = (path: string, data: object) => env.withSecurityRulesDisabled(asyn
 const read = async (path: string) => { let out: DocumentData | undefined; await env.withSecurityRulesDisabled(async (c) => { out = (await getDoc(doc(c.firestore(), path))).data(); }); return out; };
 const h = { a: 1, b: 2, n: 33 };
 const join = (uid: string, cc = 'ZA') => as(uid, () => A.createCard(uid, cc, h, true, true));
+/** Nobody writes a country's points, a study total or a stranger's row directly, whatever else they have just done. */
+const noForging = async (uid: string) => {
+  const D = db(uid); await seed('seasons/all/rows/stranger', { h, cc: 'ZA', pts: { all: 1 } });
+  await assertFails(setDoc(doc(D, 'seasons/all/lands/ZA'), { pts: { all: 99, quiz: 99 }, n: 1 }));
+  await assertFails(setDoc(doc(D, `seasons/${weekId()}/study/ZA`), { min: 99, n: 1 }));
+  await assertFails(deleteDoc(doc(D, 'seasons/all/rows/stranger')));
+};
 const ago = (hrs: number) => new Date(Date.now() - hrs * 36e5);
 
 beforeAll(async () => { env = await initializeTestEnvironment({ projectId: 'demo-arena', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8085 } }); });
@@ -74,6 +81,7 @@ describe('duels', () => {
     expect((await read(`seasons/all/rows/${a.pid}`))!.pts.all).toBe(5);
     expect((await as('ana', () => A.topPlayers('all', 'quiz'))).map((r) => r.pts.quiz)).toEqual([5, 1]);
     expect((await as('ben', () => A.myRow('all', b.pid, 'all')))!.place).toBe(2);
+    await noForging('ana');
   });
   it('a third person opens a new duel, and nobody plays themselves', async () => {
     const a = await join('ana');
@@ -81,6 +89,7 @@ describe('duels', () => {
     expect((await as('ana', () => A.findDuel('ana', a, 'quiz'))).id).toBe(d.id);
     await as('ben', async () => A.findDuel('ben', await join('ben'), 'quiz'));
     expect((await as('cat', async () => A.findDuel('cat', await join('cat'), 'quiz'))).id).not.toBe(d.id);
+    const mine = await read(`duels/${d.id}`), D = db('cat'); await assertFails(updateDoc(doc(D, `duels/${d.id}`), { p: [...mine!.p, 'x'.repeat(20)] }));
   });
   it("keep a rival's answers closed until yours are in, and take each sheet once", async () => {
     const a = await join('ana'), b = await join('ben');
@@ -146,12 +155,14 @@ describe('head counts', () => {
   it('a finished week can be tidied away', async () => {
     await join('ana'); await seed('arena/ana/weeks/w1-ZA', {}); await seed('arena/ana/counted/w1-ZA', {});
     await assertSucceeds(deleteDoc(doc(db('ana'), 'arena/ana/weeks/w1-ZA'))); await assertSucceeds(deleteDoc(doc(db('ana'), 'arena/ana/counted/w1-ZA')));
+    await assertFails(setDoc(doc(db('ana'), 'arena/ana/weeks/w1-ZA'), {})); await assertFails(setDoc(doc(db('ana'), `arena/ana/counted/${weekId()}-KE`), {}));
   });
   it('a full win with a country stays inside the access limit, for a 13 to 17 year old too', async () => {
     const t = await join('tia'), b = await join('ben', 'KE');
     const d = await as('tia', () => A.findDuel('tia', t, 'quiz')); await as('tia', () => A.sendSheet(t, d, '0'.repeat(10), 9));
     await as('ben', () => A.findDuel('ben', b, 'quiz')); await as('ben', () => A.sendSheet(b, d, '1'.repeat(10), 3));
     expect(await as('tia', async () => A.settle('tia', t, (await A.myDuels(t))[0]))).toMatchObject({ kind: 'win', counted: 'counted' });
+    await noForging('tia');
   });
 });
 describe('boards', () => {
@@ -195,6 +206,7 @@ describe('boards', () => {
   it('someone with no country scores without one', async () => {
     const a = await join('ana', ''); expect(await as('ana', () => A.postSolo('ana', a, 'versle'))).toBe(true);
     expect((await read(`seasons/all/rows/${a.pid}`))!.cc).toBe('');
+    await noForging('ana');
   });
 });
 describe('study by country (STU-105)', () => {
@@ -232,6 +244,7 @@ describe('one result, one count', () => {
   });
   it('one result cannot pay for two games, or for a duel and a game', async () => {
     const { a, d1 } = await duel(12, 7), D = db('ana'), day = doc(D, `arena/ana/days/${dayNo()}`);
+    await patch('arena/ana', { seasons: [weekId()] });
     const two = writeBatch(D); two.set(day, { c: 1, m: 1, s: 0, lm: d1.id, lc: 'solo-versle' });
     two.set(doc(D, `seasons/all/rows/${a.pid}`), points('versle')); two.set(doc(D, `seasons/${weekId()}/rows/${a.pid}`), points('tribes'));
     await assertFails(two.commit());
@@ -247,12 +260,14 @@ describe('card changes that lost signal halfway', () => {
     const c = (await as('ana', () => A.getCard('ana')))!; expect(c.tidy).toBe(true);
     await as('ana', () => A.tidyRows('ana'));
     expect(await read(`seasons/all/rows/${a.pid}`)).toBeUndefined(); expect((await read('arena/ana'))!.tidy).toBe(false);
+    await noForging('ana');
   });
   it('and a hidden country is hidden later', async () => {
     const a = await join('ana'); await as('ana', () => A.postSolo('ana', a, 'versle'));
     await updateDoc(doc(db('ana'), 'arena/ana'), { cc: '', tidy: true });
     await as('ana', () => A.tidyRows('ana'));
     expect(await read(`seasons/all/rows/${a.pid}`)).toMatchObject({ cc: '', h: { cc: '' }, pts: { all: 1 } });
+    await noForging('ana');
   });
 });
 describe('two phones, one card', () => {
@@ -263,6 +278,7 @@ describe('two phones, one card', () => {
     const c = (await read('arena/ana'))!, rows = await Promise.all(['all', weekId()].map((s) => read(`seasons/${s}/rows/${a.pid}`)));
     expect(c.board).toBe(false); if (!c.tidy) expect(rows).toEqual([undefined, undefined]); // finished means gone
     await as('ana', () => A.tidyRows('ana')); expect(await read(`seasons/all/rows/${a.pid}`)).toBeUndefined();
+    await noForging('ana');
   });
   it('a row cannot be relabelled once the board is off', async () => {
     const a = await join('ana'); await as('ana', () => A.postSolo('ana', a, 'versle'));
@@ -291,6 +307,7 @@ describe('changing country', () => {
       expect(await read(`seasons/all/lands/${cc}`)).toEqual({ pts: { all: pts, versle: pts }, n: 1 });
       expect(await read(`seasons/${weekId()}/study/${cc}`)).toEqual({ min, n: 1 });
     }
+    await noForging('ana');
   });
 });
 describe('points still owed', () => {
@@ -302,6 +319,39 @@ describe('points still owed', () => {
     const d = (await as('ana', () => A.myDuels(c))).find((x) => x.id === d1.id)!;
     expect(await as('ana', () => A.settle('ana', c, d))).toMatchObject({ kind: 'win', counted: 'counted' });
     expect((await read('arena/ana'))!.owed).toEqual([]);
+    await noForging('ana');
+  });
+});
+describe('cleaning up without trusting the phone', () => {
+  it('finds every week with a row, however wrong the clock is, and every old day', async () => {
+    const a = await join('ana'); await as('ana', () => A.postSolo('ana', a, 'versle'));
+    await seed('seasons/w5/rows/' + a.pid, { h: { ...h, cc: 'ZA' }, cc: 'ZA', pts: { all: 1 } }); await seed('arena/ana/days/99', { c: 1, m: 0, s: 0 });
+    await patch('arena/ana', { seasons: ['w5', weekId()] });
+    const real = Date.now; Date.now = () => real() - 40 * 864e5; // forty days slow
+    try { await as('ana', () => A.deleteArena('ana')); } finally { Date.now = real; }
+    for (const p of [`seasons/w5/rows/${a.pid}`, `seasons/${weekId()}/rows/${a.pid}`, `seasons/all/rows/${a.pid}`, 'arena/ana/days/99', 'arena/ana']) expect(await read(p), p).toBeUndefined();
+  });
+  it('a weekly row has to be on the list first', async () => {
+    const a = await join('ana'), D = db('ana'), b = writeBatch(D);
+    const row = { h: { ...h, cc: 'ZA' }, cc: 'ZA', g: 'versle', src: '', at: serverTimestamp(), pts: { all: 1, versle: 1 } };
+    b.set(doc(D, `arena/ana/days/${dayNo()}`), { c: 1, m: 0, s: 0, lc: 'solo-versle' }); b.set(doc(D, `seasons/${weekId()}/rows/${a.pid}`), row);
+    await assertFails(b.commit());
+  });
+});
+describe('discreet mode on one phone (DISC-001)', () => {
+  it('stops another phone putting the country back, until the person says so', async () => {
+    const a = await join('ana'); const c = await as('ana', () => A.saveCard('ana', a, { cc: '', hide: true }));
+    await assertFails(as('ana', () => A.saveCard('ana', a, { cc: 'KE' }))); expect((await read('arena/ana'))!.cc).toBe('');
+    expect((await as('ana', () => A.saveCard('ana', c, { cc: 'KE', hide: false }))).cc).toBe('KE');
+  });
+});
+describe('another round', () => {
+  it('opens a new duel once mine is played, and uses the name as it is now', async () => {
+    const a = await join('ana'), d = await as('ana', () => A.findDuel('ana', a, 'quiz')); await as('ana', () => A.sendSheet(a, d, '0'.repeat(10), 3));
+    await as('ana', () => A.saveCard('ana', a, { a: 4, b: 4, n: 44 }));
+    const next = await as('ana', () => A.findDuel('ana', a, 'quiz')); // still holding the old card
+    expect(next.id).not.toBe(d.id); expect(next.h[0]).toEqual({ a: 4, b: 4, n: 44 });
+    await assertFails(as('ana', () => A.sendSheet(a, d, '1'.repeat(10), 9)));
   });
 });
 describe('leaving (LEG-005)', () => {
@@ -310,6 +360,7 @@ describe('leaving (LEG-005)', () => {
     expect((await as('ana', () => A.exportArena('ana')))!.points).toEqual({ all: 1, versle: 1 });
     await as('ana', () => A.deleteArena('ana'));
     for (const p of ['arena/ana', `seasons/all/rows/${a.pid}`, `seasons/${weekId()}/rows/${a.pid}`]) expect(await read(p), p).toBeUndefined();
+    await noForging('ana');
   });
   it('retires the player id, so nobody can inherit old duels and answers', async () => {
     const { a, d1 } = await duel(9, 4); await as('ana', () => A.deleteArena('ana'));

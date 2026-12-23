@@ -62,7 +62,7 @@
 .ar-ranks .line.me, .ar-mine { background: rgba(247,178,103,.14); border-radius: 14px; }
 .ar-ranks .orb.me .nm b { color: #FFD6A3; }
 .ar-mine { display: flex; align-items: center; gap: 14px; margin: 0; padding: 12px 14px; min-height: 60px; }
-.ar-mine span { flex: 1; } .ar-mine small { display: block; color: #C6C9EA; font-size: 13px; }
+.ar-mine span { flex: 1; } .ar-mine small { display: block; color: #C6C9EA; font-size: calc(13px * var(--type-scale, 1)); }
 .ar-skel { display: grid; gap: 10px; } .ar-skel i { height: 56px; border-radius: 14px; background: rgba(230,232,255,.08); }
 
 .ar-cup { display: flex; flex-direction: column; gap: 12px; padding: 22px 20px; border-radius: 26px; border: 1px solid rgba(247,178,103,.5);

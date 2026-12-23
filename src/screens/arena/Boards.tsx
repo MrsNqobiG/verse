@@ -27,7 +27,7 @@ function Show<T>({ l, empty, children }: { l: Loaded<T[]>; empty: ReactNode; chi
 const BOARDS = [{ id: 'all', title: 'All games' }, ...GAMES.map((g) => ({ id: keyOf(g.id), title: g.title }))];
 const Pick = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <label className="ar-pick"><span className="sr-only">Which game</span>
   <select className="field2" value={value} onChange={(e) => onChange(e.target.value)}>{BOARDS.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}</select></label>;
-const num = (n: number) => n.toLocaleString('en-GB');
+const num = (n: number) => n.toLocaleString();
 
 type Item = { id: string; place: number; mark: string; name: string; sub?: string; value: string; share: number; me?: boolean };
 /** First three as worlds hanging over the board, the rest as a list. One ordered list for screen readers. */
@@ -75,8 +75,8 @@ export function Nations({ card, onPlay }: { card: Card; onPlay: () => void }) {
   const [by, setBy] = useState<'total' | 'each'>('total');
   const season = when === 'all' ? 'all' : weekId(wk);
   const lands = useLoad<Land[]>(() => topLands(season, board, by === 'each' ? 676 : 50), [season, board, by]); // per player, the leader may be far down the totals, so every possible two-letter code is asked for
-  const champ = useLoad<Land[]>(() => topLands(weekId(wk - 1), cupGame(wk - 1), 1), []);
-  const study = useLoad<StudyLand[]>(() => studyLands(weekId(wk)), []);
+  const champ = useLoad<Land[]>(() => topLands(weekId(wk - 1), cupGame(wk - 1), 1), [wk]);
+  const study = useLoad<StudyLand[]>(() => studyLands(weekId(wk)), [wk]);
   const ranked = useMemo(() => rankLands((lands.v ?? []).filter((l) => COUNTRY_CODES.includes(l.cc)), board, by).slice(0, 50), [lands.v, by]);
   const books = useMemo(() => studyBoard(study.v ?? []), [study.v]);
   return <>
