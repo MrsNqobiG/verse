@@ -310,13 +310,20 @@ describe('the app\'s own code against these rules', () => {
   it('reaches shares older than the first page', async () => {
     const c = await load();
     for (let i = 0; i < c.FEED_PAGE; i++) await seed(`${S}/later${i}`, { from: 'ben', text: 'later', kind: 'share', what: 'insight', at: new Date(Date.now() + 1000 + i) });
-    const ids = async (max?: number) => (await next<{ id: string }[]>((cb, no) => c.watchFeed('g1', cb, no, max))).map((x) => x.id);
-    expect(await ids()).not.toContain('s1'); expect(await ids(c.FEED_PAGE * 2)).toContain('s1');
+    // A listener may hand over what the phone already has first, then the full list. Wait for the full one.
+    const list = async (size: number, max?: number) => {
+      let ids: string[] = [];
+      const off = await c.watchFeed('g1', (x) => { ids = x.map((y) => y.id); }, () => { ids = ['refused']; }, max);
+      try { await vi.waitFor(() => expect(ids).toHaveLength(size), { timeout: 8000 }); } finally { off(); }
+      return ids;
+    };
+    expect(await list(c.FEED_PAGE)).not.toContain('s1');
+    expect(await list(c.FEED_PAGE + 1, c.FEED_PAGE * 2)).toContain('s1');
   });
   it('sees people join while it is open, and says when the group is gone', async () => {
     const chat = await import('../src/lib/chat'), seen: (string[] | null)[] = [];
     const off = await chat.watchGroup('g1', (x) => seen.push(x && x.memberIds), () => seen.push(['failed']));
-    await vi.waitFor(() => expect(seen).toEqual([['ana', 'ben', 'tia']]));
+    await vi.waitFor(() => expect(seen[seen.length - 1]).toEqual(['ana', 'ben', 'tia']));
     await env.withSecurityRulesDisabled(async (x) => { await updateDoc(doc(x.firestore(), G), { memberIds: arrayUnion('cal') }); });
     await vi.waitFor(() => expect(seen[seen.length - 1]).toContain('cal'));
     await env.withSecurityRulesDisabled(async (x) => { await deleteDoc(doc(x.firestore(), G)); });
