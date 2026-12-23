@@ -86,6 +86,8 @@ type Meta = { uid?: string; dirty?: boolean; at?: number };
 const META = PREFIX + 'sync-meta';
 const readMeta = (): Meta => { try { return JSON.parse(localStorage.getItem(META) || '{}'); } catch { return {}; } };
 const writeMeta = (m: Meta) => { localStorage.setItem(META, JSON.stringify(m)); window.dispatchEvent(new CustomEvent('verse-sync', { detail: m })); };
+/** Whose data is on this phone, if anyone has signed in. */
+export const deviceOwner = () => readMeta().uid;
 export const lastSynced = () => readMeta().at;
 const backedUp = (m: Meta) => !!m.at && !m.dirty;
 const announce = (keys: string[]) => { for (const k of keys) window.dispatchEvent(new CustomEvent('verse-store', { detail: k })); };

@@ -2,7 +2,7 @@ import zlib from 'node:zlib';
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { docxText, findQuotes, findRefs, xmlText, type Corpus } from './document';
-import { due, hide, join, newCard, review, suggestion, thisWeek, withCard, type Card } from './cards';
+import { cardRef, due, hide, join, newCard, review, suggestion, thisWeek, withCard, type Card } from './cards';
 import { addNode, backing, connect, newMap, nudge, outline, place, removeNode } from './mapping';
 import { forGroup, kindOf, newQ, sortQs } from './questions';
 import { buildSession, LENGTHS, levelFor, QUESTIONS, resumeAt, sections, stage, type Level } from './session';
@@ -12,6 +12,7 @@ const T = '2026-12-22';
 describe('memory cards', () => {
   it('spaces right answers out and brings misses back tomorrow', () => {
     const one = withCard([], 'John 3:16', T)!; expect(one).toHaveLength(1); expect(withCard(one, 'John 3:16', '2030-01-01')).toBeNull(); expect(withCard(one, 'John 3:17', T)).toHaveLength(2);
+    expect(cardRef({ book: 'Psalms', chapter: 23, verse: 1, verseEnd: 3 })).toBe('Psalms 23:1-3');
     let c = newCard('John 3:16', T); const gaps: number[] = [];
     for (let i = 0; i < 12; i++) { c = review(c, true, T); gaps.push(c.every); }
     expect(gaps.slice(0, 4)).toEqual([1, 3, 7, 15]); expect(gaps[11]).toBe(180);

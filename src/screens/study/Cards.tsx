@@ -3,14 +3,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Layers, Plus, Trash2 } from 'lucide-react';
 import { parseRef } from '../../lib/bible';
 import { usePersist } from '../../lib/store';
-import { WEEK_CAP, due, hide, join, newCard, review, suggestion, thisWeek, type Card } from '../../lib/study/cards';
+import { WEEK_CAP, cardRef, due, hide, join, newCard, review, suggestion, thisWeek, type Card } from '../../lib/study/cards';
 import { CROSSREF_SOURCE, connections } from '../../lib/study/original';
 import { toDay, versesIn } from '../../lib/study/plans';
 import { play } from '../../lib/sound';
 import { Head, notify, tap } from '../../ui/kit';
 import { Page, RefLink, Waiting, useLoad, useLog, usePassage } from './bits';
 
-const cite = (r: { book: string; chapter: number; verse?: number; verseEnd?: number }) => `${r.book} ${r.chapter}${r.verse ? `:${r.verse}${r.verseEnd ? `-${r.verseEnd}` : ''}` : ''}`;
 /** Memory cards (STU-016). */
 export default function Cards() {
   const [params] = useSearchParams();
@@ -35,7 +34,7 @@ export default function Cards() {
       : full && !extra && ready.length > 0 ? <div className="card stack"><p>That's {week} reviews this week. Your memory is grand. Understanding might be the better use of today.</p><div className="btn-row"><RefLink to={ready[0].ref.split(';')[0]}>Read one in its chapter</RefLink><button className="chip" onClick={() => setExtra(true)}>Keep going anyway</button></div></div>
       : ready.length ? <Face key={ready[0].id + ready[0].seen} c={ready[0]} left={ready.length} mark={mark} />
       : <div className="empty"><span className="ic gold" aria-hidden="true"><Layers size={28} /></span><h2>{cards.length ? 'Nothing due today' : 'No cards yet'}</h2><p>{cards.length ? `Next one on ${[...cards].sort((a, b) => (a.due < b.due ? -1 : 1))[0].due}.` : 'Add a verse you want to keep.'}</p></div>}
-    <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!good) return; const c = newCard(cite(r), today); if (cards.some((x) => x.id === c.id)) notify("You've already got that one."); else { setCards((l) => [...l, c]); notify('Added.'); } setAdd(''); }}>
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!good) return; const c = newCard(cardRef(r), today); if (cards.some((x) => x.id === c.id)) notify("You've already got that one."); else { setCards((l) => [...l, c]); notify('Added.'); } setAdd(''); }}>
       <label><span className="field-label">Add a verse</span><input className="field2" value={add} onChange={(e) => setAdd(e.target.value)} placeholder="Romans 8:1 or Psalm 23:1-3" /></label>
       {add.trim().length > 3 && !good && <p className="hint" role="status">Name the verse too, like John 3:16.</p>}
       <button className="btn" disabled={!good}><Plus size={16} aria-hidden="true" />Add it</button></form>

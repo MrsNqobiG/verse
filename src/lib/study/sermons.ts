@@ -12,6 +12,7 @@ export function withHeard(all: Sermon[], heard: { ref: Ref; at: number }[], star
   const old = all.find((s) => sameDay(s.at, started)), s = old ?? newSermon(started);
   const have = new Set(s.notes.split('\n').map((l) => l.trim()));
   const lines = [...new Set(heard.map((h) => `${refLabel(h.ref)} (${clock(h.at)} in)`))].filter((l) => !have.has(l));
-  const next = { ...s, notes: [s.notes.trimEnd(), ...lines].filter(Boolean).join('\n') };
+  if (old && !lines.length) return { all, id: s.id, added: 0 };
+  const next = { ...s, notes: s.notes + (s.notes && !s.notes.endsWith('\n') ? '\n' : '') + lines.join('\n') };
   return { all: old ? all.map((x) => (x.id === s.id ? next : x)) : [next, ...all], id: s.id, added: lines.length };
 }

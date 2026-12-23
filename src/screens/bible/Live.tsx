@@ -9,7 +9,9 @@ import { downloadTranslation } from '../../lib/offlineBible';
 import { mayMatch, short } from '../../lib/scripture/catalog';
 import { findWords, matchable } from '../../lib/scripture/find';
 import { clock, Sermon } from '../../lib/scripture/sermon';
+import { FULL, kept } from '../../lib/pending';
 import { usePersist } from '../../lib/store';
+import { deviceOwner } from '../../lib/sync';
 import { withHeard, type Sermon as Notes } from '../../lib/study/sermons';
 import { Head, notify, Sheet, tap } from '../../ui/kit';
 import { hearOn, WHERE } from './Speech';
@@ -48,12 +50,25 @@ export function LiveSheet({ open, onClose, version, onGo }: { open: boolean; onC
     if (!off) { notify('This browser can’t turn speech into words. Chrome, Edge and Safari can.'); return; }
     stop.current = off; setOn(true);
   };
-  const keep = () => { if (!list.length) return; setSaved((s) => [{ id: started.current, items: list }, ...s.filter((x) => x.id !== started.current)].slice(0, 60)); notify('List saved on this phone.'); };
+  const keep = () => { if (!list.length) return; setSaved((s) => [{ id: started.current, items: list }, ...s.filter((x) => x.id !== started.current)].slice(0, 60)); notify(kept(HEARD_KEY) ? 'List saved on this phone.' : FULL); };
   const share = async (l: HeardList) => { const text = asText(l); try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); notify('Copied. Paste it anywhere.'); } } catch { /* closed */ } };
-  const go = useNavigate(), [notes, setNotes] = usePersist<Notes[]>('study:sermons', []);
+  const go = useNavigate(), [, setNotes] = usePersist<Notes[]>('study:sermons', []);
+  // A list belongs to whoever was signed in when it was heard. When the phone changes hands, here or in another tab, it goes
+  // before the next person can see it or put it in their notes (LEG-001, LEG-003).
+  const owner = useRef(deviceOwner());
+  const sameHands = () => { const is = deviceOwner(), same = !owner.current || owner.current === is; owner.current = is; if (!same) { halt(); setList([]); setSaved((s) => s); } return same; };
+  useEffect(() => {
+    const on = (e: Event) => { if (!(e instanceof StorageEvent) || e.key === null || e.key === 'verse:sync-meta') sameHands(); };
+    window.addEventListener('verse-sync', on); window.addEventListener('storage', on); return () => { window.removeEventListener('verse-sync', on); window.removeEventListener('storage', on); };
+  }, []);
   /** Into Sermon Notes (STU-017): the references and times only, as everywhere here. The list
    *  never leaves the phone, but notes are backed up when backup is on, so the sheet says so beside the button. */
-  const toNotes = (l: HeardList) => { tap(); const n = withHeard(notes, l.items, l.id); setNotes(n.all); notify(n.added ? 'In your sermon notes.' : 'Those are already in your sermon notes.'); go(`/study/sermon?open=${n.id}`); };
+  const toNotes = (l: HeardList) => {
+    tap(); if (!sameHands()) { notify('This phone has changed accounts, so that list is gone.'); return; }
+    let id = '', added = 0; setNotes((all) => { const n = withHeard(all, l.items, l.id); id = n.id; added = n.added; return n.all; });
+    if (!kept('study:sermons')) { notify(FULL); return; } // the list stays here, so it can be tried again
+    notify(added ? 'In your sermon notes.' : 'Those are already in your sermon notes.'); go(`/study/sermon?open=${id}`);
+  };
   const rows = (items: HeardVerse[]) => <ol className="heard">{items.map((h, i) => <li key={i}><button onClick={() => onGo(h.ref)}><time>{clock(h.at)}</time><b>{refLabel(h.ref)}</b><small>{h.how === 'named' ? 'Mentioned' : 'Sounds like this'}</small></button></li>)}</ol>;
   return <Sheet open={open} onClose={onClose} title="Listen for verses" icon={AudioLines} tall><div className="live">
     {!canHear() ? <p>This browser can’t turn speech into words yet. Open {APP_NAME} in Chrome, Edge or Safari to use this.</p> : <>
