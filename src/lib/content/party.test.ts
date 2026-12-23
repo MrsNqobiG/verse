@@ -28,6 +28,13 @@ describe('a guest following along', () => {
   });
   it('waits through ads and loading, and respects someone who paused it', () => {
     expect(follow(party(), at('loading', 0), T + 5000, 0, false).do).toBe('none');
+    // The host just did something: a player left loading by a pause and a jump is started again, in the right place.
+    expect(follow(party(), at('loading', 0), T + 5000, 0, false, true)).toEqual({ do: 'play', to: 15 });
+    expect(follow(party(), at('loading', 0), T + 5000, 0, true, true).do).toBe('none'); // unless they paused it themselves
+    // Paused together: no needless jump, but a real one is followed.
+    expect(follow(party({ playing: false }), at('playing', 11), T, 0, false)).toEqual({ do: 'pause' });
+    expect(follow(party({ playing: false, pos: 90 }), at('paused', 10), T, 0, false)).toEqual({ do: 'seek', to: 90 });
+    expect(follow(party({ playing: false }), at('paused', 11), T, 0, false).do).toBe('none');
     expect(follow(party(), at('paused', 12), T + 5000, 0, true).do).toBe('none');
   });
   it('never seeks a live stream, or past the end', () => {

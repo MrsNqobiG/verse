@@ -169,7 +169,7 @@ function useAwake() {
 function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
   const go = useNavigate(), host = p.host === uid, one = WORD[p.kind].one;
   const [first, setFirst] = useState(p.track); // the iframe's own address; later videos load into the same player
-  const [from, setFrom] = useState(0); // where a retry picks up, so a host's retry doesn't take everyone back to the start
+  const [from, setFrom] = useState(() => p.track.kind === 'video' ? target(p, serverNow()) : 0); // open where the party is: a host who comes back or tries again mustn't take everyone to the start
   const [fault, setFault] = useState<{ n: number; why: PlayFault } | null>(null);
   const [held, setHeld] = useState(false), [slow, setSlow] = useState(false), [, again] = useState(0);
   const [sheet, setSheet] = useState<'pick' | 'more' | null>(null), [rest, setRest] = useState(false);
@@ -189,7 +189,7 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
     return () => { window.removeEventListener('pagehide', bye); bye(); };
   }, [g.id, uid]);
 
-  const step = () => {
+  const step = (news = false) => {
     const { p, host, held } = now.current, x = pl.current, m = mem.current, t = serverNow();
     setSlow(st.current === 'loading' && p.playing && Date.now() - m.since > 8000);
     if (!x) return;
@@ -200,12 +200,12 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
         const up = lineUp(p, g.memberIds)[0];
         if (up) { m.next = p.n; putOn(g.id, p, { kind: 'video', id: up.id }).catch(() => { m.next = -1; }); }
         else if (p.playing) tell(g.id, false, me.dur, me.dur).catch(() => {});
-      } else if (hostMoved(p, me, t) && Date.now() - m.told > ((me.state === 'playing') === p.playing ? 5000 : 800)) {
+      } else if (hostMoved(p, me, t) && Date.now() - m.told > ((me.state === 'playing') === p.playing ? 2500 : 800)) {
         m.told = Date.now(); tell(g.id, me.state === 'playing', me.pos, me.dur).catch(() => {});
       }
       return;
     }
-    const move = follow(p, me, t, m.fix, held);
+    const move = follow(p, me, t, m.fix, held, news);
     if (move.do === 'none') return;
     m.ours = Date.now();
     if (move.to !== undefined) { x.seek(move.to); m.fix = t; }
@@ -220,7 +220,7 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
       m.n = p.n; m.fix = 0; m.since = Date.now(); st.current = 'loading'; setHeld(false); setFault(null);
       if (first.kind === 'video' && p.track.kind === 'video' && pl.current && !fault) pl.current.load(p.track.id, target(p, serverNow()));
       else { pl.current = null; setFrom(0); setFirst(p.track); }
-    } else { m.fix = 0; run.current(); } // news from the host is always followed at once
+    } else { m.fix = 0; run.current(true); } // news from the host is always followed at once
     if (!p.playing) setHeld(false);
   }, [p.n, p.playing, p.at]);
   // Reactions fade by themselves.
@@ -234,7 +234,7 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
     if (s === 'playing') setHeld(false);
     if (host) run.current();
   };
-  const catchUp = () => { tap(); setHeld(false); now.current.held = false; mem.current.fix = 0; run.current(); };
+  const catchUp = () => { tap(); setHeld(false); now.current.held = false; mem.current.fix = 0; run.current(true); };
   const next = (id: string) => { tap(); void attempt(() => putOn(g.id, p, { kind: 'video', id })); };
   const pin = async () => {
     tap(); const at = pl.current?.position() ?? target(p, serverNow()), long = `Pinned ${clock(at)}${name ? ` in ${name.title}` : ''}`;

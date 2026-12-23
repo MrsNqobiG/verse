@@ -39,11 +39,14 @@ const NONE: Move = { do: 'none' };
 export const DRIFT = 2.5;
 export const FIX_GAP = 15_000;
 
-/** What a guest's player should do. `held` means they paused it themselves, and only they undo that. */
-export function follow(p: Party, me: Local, now: number, lastFix: number, held: boolean): Move {
+/** What a guest's player should do. `held` means they paused it themselves, and only they undo that. `news` means the host
+ *  has just done something: then even a player that looks busy is told, because one that was paused and moved can sit there
+ *  loading until someone presses play. Between news a busy one is left alone, since that is also what an ad looks like. */
+export function follow(p: Party, me: Local, now: number, lastFix: number, held: boolean, news = false): Move {
   const live = p.track.kind === 'channel' || me.dur <= 0, to = target(p, now), off = Math.abs(to - me.pos);
-  if (!p.playing) return me.state === 'playing' ? { do: 'pause', ...(live ? {} : { to: p.pos }) } : NONE;
-  if (held || me.state === 'loading') return NONE; // loading is also what an ad looks like
+  if (!p.playing) return me.state === 'playing' ? { do: 'pause', ...(live || off <= DRIFT ? {} : { to: p.pos }) }
+    : me.state === 'paused' && !live && off > DRIFT && now - lastFix > FIX_GAP ? { do: 'seek', to: p.pos } : NONE;
+  if (held || (me.state === 'loading' && !news)) return NONE;
   if (!live && to >= me.dur) return NONE; // it has finished here or is about to
   if (me.state !== 'playing') return { do: 'play', ...(live ? {} : { to }) };
   return !live && off > DRIFT && now - lastFix > FIX_GAP ? { do: 'seek', to } : NONE;

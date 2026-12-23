@@ -178,3 +178,18 @@ describe('a group that is closing', () => {
     await assertSucceeds(deleteDoc(doc(db('ana'), P)));
   });
 });
+
+it('leaving still works where the rules for parties aren\'t live yet (LEG-005)', async () => {
+  const all = readFileSync('firestore.rules', 'utf8'), from = all.indexOf('match /party/{id} {'), to = all.indexOf('// The quiet room', from);
+  expect(from).toBeGreaterThan(0); expect(to).toBeGreaterThan(from);
+  const old = await initializeTestEnvironment({ projectId: 'demo-verse-old', firestore: { rules: all.slice(0, from) + all.slice(to), host: '127.0.0.1', port: 8085 } });
+  const now = env; env = old;
+  try {
+    for (const [u, by] of [['ana', Y - 30], ['ben', Y - 40]] as const) await seed(`profiles/${u}`, { by, bm: 1, name: u });
+    await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, at: new Date() });
+    as = 'ben'; await (await import('../src/lib/chat')).leaveGroup('g1', 'ben');
+    as = 'ana'; await (await import('../src/lib/chat')).leaveGroup('g1', 'ana'); // the last one out closes it
+    let there = true; await old.withSecurityRulesDisabled(async (c) => { there = (await getDoc(doc(c.firestore(), G))).exists(); });
+    expect(there).toBe(false);
+  } finally { env = now; await old.cleanup(); }
+});
