@@ -85,6 +85,7 @@ describe('closing', () => {
   });
 });
 describe('clearing what others wrote', () => {
+  const sayClear = (uid: string) => { const b = writeBatch(db(uid)), a = doc(collection(db(uid), 'audit')); b.set(a, { by: uid, action: 'clear closed group', target: 'cases/g1', at: serverTimestamp() }); b.set(doc(db(uid), 'cases/g1'), { at: serverTimestamp(), open: true, clear: true, audit: a.id }); return b.commit(); };
   const wipe = (uid: string) => deleteDoc(doc(db(uid), `${M}/b1`));
   it('never works in a group still in use', async () => {
     await assertFails(wipe('ana')); // alone in it, but not closing it
@@ -106,9 +107,20 @@ describe('clearing what others wrote', () => {
     await shut('ana');
     await assertFails(wipe('ana')); await assertFails(wipe('cal'));
     await assertSucceeds(getDocs(collection(db('max'), M)));
+    await assertFails(wipe('max')); // not without saying so on the audit log
+    await assertFails(setDoc(doc(db('max'), 'cases/g1'), { at: serverTimestamp(), open: true, clear: true }));
+    await assertFails(sayClear('ana'));
+    await assertSucceeds(sayClear('max'));
     await assertSucceeds(wipe('max'));
     await seed(`${M}/b2`, { from: 'ben', text: 'x', at: new Date() }); await seed('cases/g1', { at: new Date(), open: false });
     await assertFails(deleteDoc(doc(db('max'), `${M}/b2`)));
+  });
+  it('staff can\'t start clearing a group that is still there, or a case that is closed', async () => {
+    await seed('cases/g1', { at: new Date(), open: true });
+    await assertFails(sayClear('max'));
+    await updateDoc(doc(db('ana'), G), { closing: true }); await shut('ana');
+    await seed('cases/g1', { at: new Date(), open: false });
+    await assertFails(sayClear('max'));
   });
   it('still lets people delete their own message after the group has gone (LEG-005)', async () => {
     await seed('cases/g1', { at: new Date(), open: true });
@@ -162,7 +174,7 @@ describe('the app\'s own code', () => {
     const now = env;
     // The same rules with closing taken out: the owner may simply delete, nothing else is known.
     let old = readFileSync('firestore.rules', 'utf8');
-    for (const [from, to] of [[' || closes());', ');'], [' || clears());', ');'], ['/groupGone/{gid}', '/notYet/{gid}'],
+    for (const [from, to] of [[' || closes());', ');'], [' || clears());', ');'], ['/groupGone/{gid}', '/notYet/{gid}'], [", 'report', 'clear'])", ", 'report'])"],
       ['lastOne(g()) && closing(g()) && existsAfter(/databases/$(database)/documents/groupGone/$(gid));', 'g().owner == me() && lastOne(g());']]) {
       expect(old.split(from)).toHaveLength(2); old = old.replace(from, () => to);
     }

@@ -135,8 +135,8 @@ Newest first. Each one names the spec IDs it changes.
 - The app never says "side by side" for comparing versions.
 
 ## 23 Dec 2026: A closed group stays closed ([[STU-100]], [[LEG-005]], [[SAFE-002]])
-- The user: "yes, fix it now". Before this, deleting a group left other people's messages behind, and anyone who kept its id could make it again and read them.
+- The user's go-ahead, passed on by another working session: "yes, fix it now". Before this, deleting a group left other people's messages behind, and anyone who kept its id could make it again and read them.
 - When the last person leaves, the group closes for good. Its messages are deleted, whoever wrote them, and an empty marker with no personal data stops the id being used again. The app says so before they confirm. It doesn't matter whether they started the group.
-- Deleting messages for privacy and keeping them as evidence conflict while a report is open. Choice made while building, open to the user's change: the messages wait, readable only by staff, and go when staff close the case. The report always keeps its own copy of the reported message. LEGAL_REVIEW.
+- Deleting messages for privacy and keeping them as evidence conflict while a report is open. Choice made while building, open to the user's change: the messages wait, readable only by staff, and go when staff close the case, with an entry in the audit log. The report always keeps its own copy of the reported message. LEGAL_REVIEW.
 - Nobody can join a group with no one left in it.
 - NOT LIVE: publish the app first, then deploy the rules once people have the new version. An older copy of the app can't delete a group under the new rules, so account deletion would fail there until it updates.

@@ -249,6 +249,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
       <button className="ibtn" aria-label={`Leave ${g.name}`} onClick={leave}><LogOut size={20} /></button>
     </>} />
     <p className="row-sub">{others.length ? `With ${others.map((m) => g.names[m]).join(', ')}` : 'Just you so far. Tap the link icon to invite someone.'}</p>
+    {g.closing && <p className="note-card">This group was closing when something cut it off. Nobody can post in it any more. Tap Leave, at the top, to finish.</p>}
     <div className="note-card checkin-card">
       <span className="row-sub"><CalendarCheck size={14} aria-hidden="true" /> This week's check-in</span>
       <p>{question}</p>

@@ -96,8 +96,11 @@ export async function setStatus(uid: string, r: Report, status: Report['status']
 export async function closeCase(uid: string, gid: string) {
   // The group closed while this case was open, so its messages were kept as evidence. They go now, before the door shuts;
   // each report keeps its own copy. Refused only where these rules aren't live yet, and that must not hold up the case.
-  if (!(await getGroup(gid))) await clearWritten(gid).catch((e) => { if (e?.code !== 'permission-denied') throw e; });
   const ref = await docRef(`cases/${gid}`);
+  if (!(await getGroup(gid))) try {
+    await audited(uid, 'clear closed group', ref.path, undefined, (b, audit, now) => b.set(ref, { at: now, open: true, clear: true, audit }));
+    await clearWritten(gid);
+  } catch (e) { if ((e as { code?: string })?.code !== 'permission-denied') throw e; }
   await audited(uid, 'close case', ref.path, undefined, (b, audit, now) => b.set(ref, { at: now, open: false, audit }));
 }
 /** Opens a group to moderators on the strength of a live report (a reopened one, or one filed before cases existed). */

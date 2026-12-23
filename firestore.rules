@@ -112,10 +112,10 @@ service cloud.firestore {
       allow delete: if signedIn() && lastOne(g()) && closing(g()) && existsAfter(/databases/$(database)/documents/groupGone/$(gid));
 
       // Who may clear what other people wrote. The last person, while closing, unless a report has the case open: then it
-      // is evidence (SAFE-002). Staff clear that once the group is gone, before they close the case.
+      // is evidence (SAFE-002). Staff clear that once the group is gone, after an audited step on the case says so.
       function clears() {
         let gone = !exists(/databases/$(database)/documents/groups/$(gid));
-        return gone ? isMod() && caseOpen(gid) : closerClears(get(/databases/$(database)/documents/groups/$(gid)).data);
+        return gone ? isMod() && caseOpen(gid) && get(/databases/$(database)/documents/cases/$(gid)).data.get('clear', false) == true : closerClears(get(/databases/$(database)/documents/groups/$(gid)).data);
       }
       function closerClears(x) { return lastOne(x) && closing(x) && !caseOpen(gid); }
 
@@ -199,10 +199,16 @@ service cloud.firestore {
           && request.resource.data.at == request.time && request.resource.data.open == true)
         // Moderators close a case, or open one only on the strength of a live report about this group.
         || (isMod()
-          && request.resource.data.keys().hasOnly(['at', 'open', 'audit', 'report'])
+          && request.resource.data.keys().hasOnly(['at', 'open', 'audit', 'report', 'clear'])
           && request.resource.data.at == request.time && request.resource.data.open is bool
           && audited('cases/' + gid)
-          && (request.resource.data.open == false || liveReport(request.resource.data.report, gid)));
+          && (startsClearing() || (!('clear' in request.resource.data)
+            && (request.resource.data.open == false || liveReport(request.resource.data.report, gid)))));
+      // The group is gone and staff are done with it: what was kept as evidence may go. On the audit log, like the rest.
+      function startsClearing() {
+        return request.resource.data.clear == true && request.resource.data.open == true && resource.data.open == true
+          && !exists(/databases/$(database)/documents/groups/$(gid));
+      }
     }
     match /sanctions/{uid} {
       allow get: if signedIn() && (me() == uid || isMod());
