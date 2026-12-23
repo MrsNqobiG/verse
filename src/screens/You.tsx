@@ -8,6 +8,7 @@ import { getSoundPrefs, play, setSoundPrefs } from '../lib/sound';
 import { afterSignOut } from '../lib/sync';
 import { cloudConfigured, deleteCloudAccount, googleSignIn, sendEmailLink, signOutCloud } from '../lib/cloud';
 import { useAccount } from '../lib/useAccount';
+import { wayBack } from '../lib/wayBack';
 import { lastSynced } from '../lib/sync';
 import { CONSENT_COPY, CONSENT_DEFAULTS, type Consents, eraseData, exportData, storedSummary } from '../lib/privacy';
 import { Images } from 'lucide-react';
@@ -62,6 +63,11 @@ export default function You() {
     else { setNatural(false); notify("The natural voice didn't download. Check your connection and try again."); }
   };
   const user = useAccount();
+  // Someone sent here to sign in lands on the sign-in part, and goes back to where they were once it works.
+  useEffect(() => {
+    if (user === null) { if (location.hash === '#account') document.getElementById('h-account')?.scrollIntoView({ block: 'start' }); }
+    else if (user) { const to = wayBack(); if (to) go(to, { replace: true }); }
+  }, [user]);
   const [staff, setStaff] = useState(false);
   useEffect(() => { if (user) import('../lib/moderation').then((m) => m.roleOf(user.uid)).then((r) => setStaff(!!r)); else setStaff(false); }, [user]);
   const [email, setEmail] = useState('');
