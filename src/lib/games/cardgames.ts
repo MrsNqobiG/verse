@@ -95,6 +95,19 @@ export function pairsBoard(seed: number, odd = false, n = 6): { tiles: Tile[]; p
   return { tiles: lots.shuffle(tiles), pairs };
 }
 
+/** The computer's next flip: it only knows cards everyone has seen, and forgets some of those (`memory`, 0 to 1). */
+export function pairsBot(tiles: Tile[], hidden: number[], seen: number[], first: number | null, lots: Lots, memory = 0.75): number {
+  const known = hidden.filter((id) => seen.includes(id) && lots.next() < memory), pairOf = (id: number) => tiles.find((t) => t.id === id)!.pair;
+  if (first !== null) {
+    const mate = known.find((id) => id !== first && pairOf(id) === pairOf(first));
+    const fresh = hidden.filter((id) => id !== first && !seen.includes(id));
+    return mate ?? lots.draw(fresh.length ? fresh : hidden.filter((id) => id !== first));
+  }
+  const sure = known.find((id) => known.some((o) => o !== id && pairOf(o) === pairOf(id)));
+  const fresh = hidden.filter((id) => !seen.includes(id));
+  return sure ?? lots.draw(fresh.length ? fresh : hidden);
+}
+
 // ---------------------------------------------------------------- Fishers of Men / Bible Families ----------
 /** One engine for both: sets of four, ask someone for a card. Fishers asks by set and goes fishing on a miss;
  *  Families asks for one named person and the turn simply passes. */

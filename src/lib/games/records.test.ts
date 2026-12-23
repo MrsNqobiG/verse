@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as R from './records';
 
-let m: Map<string, string>, full = false, heard: string[];
+let m: Map<string, string>, full = false, heard: string[], done: { computer?: boolean }[];
 beforeEach(() => {
-  m = new Map(); full = false; heard = [];
+  m = new Map(); full = false; heard = []; done = [];
   vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { if (full) throw new Error('full'); m.set(k, v); }, removeItem: (k: string) => void m.delete(k) });
-  vi.stubGlobal('CustomEvent', class { detail: string; constructor(_: string, i: { detail: string }) { this.detail = i.detail; } });
-  vi.stubGlobal('window', { dispatchEvent: (e: { detail: string }) => heard.push(e.detail) });
+  vi.stubGlobal('CustomEvent', class { detail: string; constructor(public type: string, i: { detail: string }) { this.detail = i.detail; } });
+  vi.stubGlobal('window', { dispatchEvent: (e: { type: string; detail: unknown }) => (e.type === 'verse-store' ? heard.push(e.detail as string) : e.type === 'verse-game-done' && done.push(e.detail as { computer?: boolean })) });
 });
 
 describe('game records', () => {
@@ -56,6 +56,12 @@ describe('game records', () => {
     expect(ids(1)).toEqual(['linen', 'purple']); expect(ids(11)).toContain('christmas');
     expect(R.setBack('purple')).toBe(true); expect(R.backCss()).toBe(R.COSMETICS[1].css);
     R.setBack('gone'); expect(R.backCss()).toBe(R.COSMETICS[0].css);
+  });
+  it('tells the arena once for each saved game, and says when it was the computer', () => {
+    R.recordGame('snap', ['Ana'], ['Ben']); expect(done).toEqual([{ computer: false }]);
+    R.recordGame('snap', ['You'], ['Barnabas'], undefined, true); expect(done[1]).toEqual({ computer: true });
+    R.markDaily('versle', '2026-12-18'); R.markDaily('versle', '2026-12-18'); expect(done).toHaveLength(3);
+    full = true; R.recordGame('snap', ['Ana'], ['Ben']); R.markDaily('versle', '2026-12-19'); expect(done).toHaveLength(3);
   });
   it('adds points and a badge', () => { expect(R.addPoints(5, 'storyteller')).toBe(true); R.addPoints(5, 'storyteller'); expect(R.readRecords()).toMatchObject({ points: 10, badges: ['storyteller'] }); });
   it('promises nothing the phone could not store', () => {

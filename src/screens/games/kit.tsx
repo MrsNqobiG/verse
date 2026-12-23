@@ -199,15 +199,15 @@ export function StoryTime({ onDone, seed = 0 }: { onDone: () => void; seed?: num
 export type Score = [name: string, points: number];
 /** End of game: podium, narrator line, rivalry, badges, rematch and revenge (GAM-008, GAM-017, GAM-018). */
 // `winners` is for games won by something other than points. `onRevenge` gets the name of whoever came last, and must
-// start with them; games where everyone plays at once leave it out.
-export function Podium({ game, title, scores, onRematch, onRevenge, winners, note, unit = 'pts', lowWins }: { game: string; title: string; scores: Score[]; onRematch: () => void; onRevenge?: (first: string) => void; winners?: string[]; note?: ReactNode; unit?: string; lowWins?: boolean }) {
+// start with them; games where everyone plays at once leave it out. `computer` means the computer held a seat: no board points.
+export function Podium({ game, title, scores, onRematch, onRevenge, winners, note, unit = 'pts', lowWins, computer }: { game: string; title: string; scores: Score[]; onRematch: () => void; onRevenge?: (first: string) => void; winners?: string[]; note?: ReactNode; unit?: string; lowWins?: boolean; computer?: boolean }) {
   const { ranked, top, others, allTied } = podiumOrder(scores, { winners, lowWins });
   const [badges, setBadges] = useState<string[]>([]);
   const done = useRef(false);
   useEffect(() => {
     if (done.current) return; done.current = true;
     play('achievement'); tap([10, 40, 20]);
-    setBadges(recordGame(game, top, others).newBadges);
+    setBadges(recordGame(game, top, others, undefined, computer).newBadges);
   }, []);
   const [a, b] = ranked;
   const riv = a && b && a[0] && b[0] ? rivalry(game, title, a[0], b[0]) : null;
