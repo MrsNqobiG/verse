@@ -1,3 +1,4 @@
+import { peek } from './pending';
 import { forgetTranslations } from './offlineBible';
 import { forgetChapters } from './scripture/provider';
 // POPIA: everything optional starts OFF (s.11 consent, s.10 minimality). Data stays on this device unless the person turns sync on.
@@ -14,14 +15,24 @@ export const CONSENT_COPY: Record<keyof Consents, [string, string]> = {
 };
 
 /** When each choice was made, and under which wording (LEG-002). Bump the version when CONSENT_COPY changes meaning. */
-export const CONSENT_VERSION = '2026-12-22';
-export function logConsent(what: keyof Consents, yes: boolean) {
+export const CONSENT_VERSION = '2026-12-23';
+type Choice = { what: keyof Consents; yes: boolean; at: string; version: string };
+/** Keeps the newest 200 and always the last choice of each kind. False means the phone wouldn't store it, so a yes must
+ *  not be acted on: there would be nothing to show for it. A no always counts. */
+export function logConsent(what: keyof Consents, yes: boolean): boolean {
   const key = 'verse:consent-log';
   try {
-    const log = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown[];
-    localStorage.setItem(key, JSON.stringify([...log, { what, yes, at: new Date().toISOString(), version: CONSENT_VERSION }].slice(-200)));
+    const log = [...JSON.parse(localStorage.getItem(key) ?? '[]') as Choice[], { what, yes, at: new Date().toISOString(), version: CONSENT_VERSION }];
+    localStorage.setItem(key, JSON.stringify(log.filter((c, i) => i >= log.length - 200 || !log.slice(i + 1).some((x) => x.what === c.what))));
     window.dispatchEvent(new CustomEvent('verse-store', { detail: 'consent-log' }));
-  } catch { /* storage full or blocked: the choice itself still applies */ }
+    return true;
+  } catch { return false; } // storage full or blocked
+}
+export const NOT_KEPT = 'Your phone is out of space, so we couldn\'t record that yes. Nothing was turned on. Free up some space and try again.';
+/** Whether the last recorded choice was a yes to this wording or a later one. */
+export function agreed(what: keyof Consents, since: string): boolean {
+  const last = peek<Choice[]>('consent-log', []).filter((c) => c.what === what).at(-1);
+  return !!last?.yes && last.version >= since;
 }
 
 const PREFIX = 'verse:';

@@ -5,12 +5,14 @@ import { cloud } from '../lib/cloud';
 import { countryName } from '../lib/connect/countries';
 import { USAGE_URL } from '../lib/usage/send';
 import { FLOOR, type Stats } from '../lib/usage/events';
+import { everyDay, loadStats } from '../lib/usage/stats';
 import { GAMES } from './games';
 
 // Usage for the team (ARC-012, ADM-013): who opens the app where, what they use, and where it lets them down.
 // Super admins only, checked by the Worker. Counts only people who said yes, so read it as a sample, never a headcount.
-const num = (n: number) => Math.round(n).toLocaleString('en-GB');
-const short = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const num = (n: number) => Math.round(n).toLocaleString();
+const seconds = (ms: number) => new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ms / 1000);
+const short = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const land = (cc: string) => (cc === 'ZZ' ? 'Smaller countries' : cc === 'XX' ? 'Unknown' : countryName(cc));
 const NAMES: Record<string, string> = { connect: 'Prayer Wall', 'connect/drop': 'Verse Drop', 'connect/room': 'Prayer Room', 'connect/more': 'More in Connect' };
 const screen = (s: string) => NAMES[s] ?? s.split('/').at(-1)!.replace(/^./, (c) => c.toUpperCase());
@@ -20,8 +22,8 @@ function Bars({ rows, onPick, picked, empty }: { rows: { id: string; label: stri
   const [all, setAll] = useState(false);
   if (!rows.length) return <p className="hint">{empty}</p>;
   const top = Math.max(...rows.map((r) => r.n));
-  return <><ul className="us-bars">{rows.slice(0, all ? 200 : 8).map((r) => {
-    const inner = <><span className="us-l">{r.label}{r.note && <small>{r.note}</small>}</span><b>{num(r.n)}</b><i style={{ width: `calc(${Math.max(1, (r.n / top) * 100)}% - 12px)` }} aria-hidden="true" /></>;
+  return <><ul className="us-bars">{rows.slice(0, all ? rows.length : 8).map((r) => {
+    const inner = <><span className="us-l">{r.label}{r.note && <small>{r.note}</small>}</span><b>{r.n ? num(r.n) : `under ${FLOOR}`}</b><i style={{ width: `calc(${Math.max(1, (r.n / top) * 100)}% - 12px)` }} aria-hidden="true" /></>;
     return <li key={r.id}>{onPick ? <button aria-pressed={picked === r.id} onClick={() => onPick(r.id)}>{inner}</button> : <div>{inner}</div>}</li>;
   })}</ul>{rows.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}</>;
 }
@@ -36,12 +38,7 @@ export default function StaffUsage({ getToken = myToken }: { getToken?: () => Pr
   useEffect(() => {
     if (!USAGE_URL) return;
     let live = true; setS(null); setProblem('');
-    (async () => {
-      const token = await getToken();
-      const r = await fetch(`${USAGE_URL}/stats?days=${days}`, { headers: { authorization: `Bearer ${token}` } });
-      if (!r.ok) throw new Error(r.status === 403 ? 'Only a super admin can see these numbers.' : r.status === 503 ? 'The Worker still needs its two secrets. The steps are in workers/usage/wrangler.toml.' : 'The numbers didn\'t load. Try again in a minute.');
-      const v = await r.json() as Stats; if (live) setS(v);
-    })().catch((e: Error) => live && setProblem(e.message === 'Failed to fetch' ? 'The numbers didn\'t load. Check your connection.' : e.message));
+    loadStats(USAGE_URL, Number(days), getToken).then((v) => { if (live) setS({ ...v, days: everyDay(v.days, Number(days)) }); }, (e: Error) => { if (live) setProblem(e.message); });
     return () => { live = false; };
   }, [days, tries]);
   const use = useMemo(() => {
@@ -54,15 +51,15 @@ export default function StaffUsage({ getToken = myToken }: { getToken?: () => Pr
   const visits = s?.days.reduce((n, d) => n + d.visits, 0) ?? 0, speed = s?.speed.find((x) => x.cc === cc)?.ms;
   const peak = Math.max(1, ...(s?.days.map((d) => d.visits) ?? []));
   return <>
-    <p className="hint">Only people who said yes are counted, so this is a sample. Places with fewer than {FLOOR} visits are grouped together.</p>
+    <p className="hint">Only people who said yes are counted, so this is a sample. Places with fewer than {FLOOR} visits are grouped together, and numbers for a place are rounded down to the nearest {FLOOR}. Anyone set on it could send false counts, so look for patterns, not proof.</p>
     <Seg label="Period" value={days} onChange={setDays} options={[{ id: '7', label: '7 days' }, { id: '30', label: '30 days' }, { id: '90', label: '90 days' }]} />
     {problem ? <div className="note-card stack" role="alert"><p>{problem}</p><button className="btn-ghost" onClick={() => setTries(tries + 1)}>Try again</button></div> : !s ? <p className="hint" role="status">Loading…</p> : <>
       <Head icon={Activity} title={`${num(visits)} daily visits counted`} />
       <div className="us-days" role="img" aria-label={`Visits by day: ${s.days.map((d) => `${d.day} ${num(d.visits)}`).join(', ')}`}>{s.days.map((d) => <i key={d.day} title={`${d.day}: ${num(d.visits)}`} style={{ height: `${(d.visits / peak) * 100}%` }} />)}</div>
-      {s.days.length > 0 && <p className="us-span"><span>{short(s.days[0].day)}</span><span>busiest day: {num(peak)}</span><span>{short(s.days.at(-1)!.day)}</span></p>}
+      {visits > 0 && <p className="us-span"><span>{short(s.days[0].day)}</span><span>busiest day: {num(peak)}</span><span>{short(s.days.at(-1)!.day)}</span></p>}
       <Head icon={Globe} title="Countries" info="Tap a country to see its cities and what people use there. Tap it again for the whole world." />
-      <Bars empty="No visits counted yet." picked={cc} onPick={(id) => setCc(id === cc ? '' : id)} rows={s.countries.map((c) => ({ id: c.cc, label: land(c.cc), n: c.visits, note: `${num((c.fresh / c.visits) * 100)}% new to us` }))} />
-      <h3 className="us-h">Cities{cc && ` in ${land(cc)}`}{speed ? ` · opens in ${(speed / 1000).toFixed(1)} s on average` : ''}</h3>
+      <Bars empty="No visits counted yet." picked={cc} onPick={(id) => setCc(id === cc ? '' : id)} rows={s.countries.map((c) => ({ id: c.cc, label: land(c.cc), n: c.visits, note: c.visits >= 50 ? `about ${num((c.fresh / c.visits) * 100)}% new to us` : undefined }))} />
+      <h3 className="us-h">Cities{cc && ` in ${land(cc)}`}{speed ? ` · opens in ${seconds(speed)} s on average` : ''}</h3>
       <Bars empty="No cities yet." rows={s.cities.filter((c) => !cc || c.cc === cc).map((c) => ({ id: `${c.cc}|${c.city}`, label: c.city || 'Smaller places', note: cc ? undefined : land(c.cc), n: c.visits }))} />
       <h3 className="us-h">Most used screens{cc && ` in ${land(cc)}`}</h3><Bars empty="Nothing yet." rows={use.view} />
       <h3 className="us-h">Games finished{cc && ` in ${land(cc)}`}</h3><Bars empty="No games finished yet." rows={use.game} />

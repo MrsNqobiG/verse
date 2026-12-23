@@ -1,7 +1,8 @@
 import type { Card } from './cloud';
 
 export type Discreet = { discreet: boolean };
-/** Who turned the discreet switch off on this phone. Written by the switch alone, never backed up, and used once. */
+/** Who turned the discreet switch off on this phone. Written by the switch alone, never backed up, and spent on
+ *  the first try, even one that fails: by a second try, another of their phones may have gone discreet again. */
 export type Release = { uid: string };
 export const NO_RELEASE: Release = { uid: '' };
 type Hidden = Pick<Card, 'cc' | 'hide' | 'tidy'>;

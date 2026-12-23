@@ -56,25 +56,27 @@ async function stats(days: number, env: Env, f: typeof fetch): Promise<Stats> {
   };
   const [day, land, city, use, crash, speed] = await Promise.all([
     q(`SELECT formatDateTime(timestamp, '%Y-%m-%d') AS day, ${n} AS n FROM ${TABLE} WHERE blob1 = 'visit' AND ${since} GROUP BY day ORDER BY day LIMIT 100`),
-    q(`SELECT blob3 AS cc, blob2 AS what, ${n} AS n FROM ${TABLE} WHERE blob1 = 'visit' AND ${since} GROUP BY cc, what LIMIT 600`),
-    q(`SELECT blob3 AS cc, blob5 AS city, ${n} AS n FROM ${TABLE} WHERE blob1 = 'visit' AND ${since} GROUP BY cc, city ORDER BY n DESC LIMIT 2000`),
+    q(`SELECT blob3 AS cc, blob2 AS what, ${n} AS n, count() AS seen FROM ${TABLE} WHERE blob1 = 'visit' AND ${since} GROUP BY cc, what LIMIT 600`),
+    q(`SELECT blob3 AS cc, blob5 AS city, ${n} AS n, count() AS seen FROM ${TABLE} WHERE blob1 = 'visit' AND ${since} GROUP BY cc, city ORDER BY n DESC LIMIT 2000`),
     q(`SELECT blob3 AS cc, blob1 AS kind, blob2 AS what, ${n} AS n FROM ${TABLE} WHERE (blob1 = 'view' OR blob1 = 'game' OR blob1 = 'fail') AND ${since} GROUP BY cc, kind, what ORDER BY n DESC LIMIT 5000`),
     q(`SELECT blob2 AS what, blob6 AS device, ${n} AS n FROM ${TABLE} WHERE blob1 = 'crash' AND ${since} GROUP BY what, device ORDER BY n DESC LIMIT 50`),
     q(`SELECT blob3 AS cc, SUM(_sample_interval * double1) / ${n} AS ms FROM ${TABLE} WHERE blob1 = 'load' AND ${since} GROUP BY cc LIMIT 300`),
   ]);
   return tidy({ day, land, city, use, crash, speed });
 }
-/** Folds small places away before anything leaves the Worker: under FLOOR visits, a city joins "Smaller places" and a country joins "ZZ". */
+/** Folds small places away before anything leaves the Worker: under FLOOR visits, a city joins "Smaller places" and a country joins "ZZ".
+ *  The test uses `seen`, the rows really kept, because the total is an estimate once Cloudflare samples. Numbers for a place
+ *  are rounded down to the nearest FLOOR, so setting 7 days beside 30 can't bring a small number back. */
 export function tidy(x: Record<'day' | 'land' | 'city' | 'use' | 'crash' | 'speed', Cells[]>): Stats {
-  const total = new Map<string, { visits: number; fresh: number }>();
-  for (const r of x.land) { const t = total.get(String(r.cc)) ?? { visits: 0, fresh: 0 }; t.visits += +r.n; if (r.what === 'new') t.fresh += +r.n; total.set(String(r.cc), t); }
-  const cc = (c: string | number) => ((total.get(String(c))?.visits ?? 0) >= FLOOR ? String(c) : 'ZZ');
+  const total = new Map<string, { visits: number; fresh: number; seen: number }>();
+  for (const r of x.land) { const t = total.get(String(r.cc)) ?? { visits: 0, fresh: 0, seen: 0 }; t.visits += +r.n; t.seen += +r.seen; if (r.what === 'new') t.fresh += +r.n; total.set(String(r.cc), t); }
+  const cc = (c: string | number) => ((total.get(String(c))?.seen ?? 0) >= FLOOR ? String(c) : 'ZZ'), about = (v: number) => Math.floor(v / FLOOR) * FLOOR;
   const add = <T extends object>(rows: T[], same: (a: T) => string, sum: (a: T, b: T) => void) => { const m = new Map<string, T>(); for (const r of rows) { const k = same(r), had = m.get(k); if (had) sum(had, r); else m.set(k, { ...r }); } return [...m.values()]; };
   return {
     days: x.day.map((r) => ({ day: String(r.day), visits: +r.n })),
-    countries: add([...total].map(([c, t]) => ({ cc: cc(c), ...t })), (r) => r.cc, (a, b) => { a.visits += b.visits; a.fresh += b.fresh; }).sort((a, b) => b.visits - a.visits),
-    cities: add(x.city.map((r) => ({ cc: cc(r.cc), city: cc(r.cc) !== 'ZZ' && r.city && +r.n >= FLOOR ? String(r.city) : '', visits: +r.n })), (r) => `${r.cc}|${r.city}`, (a, b) => { a.visits += b.visits; }).sort((a, b) => b.visits - a.visits),
-    use: add(x.use.map((r) => ({ cc: cc(r.cc), kind: String(r.kind) as Kind, what: String(r.what), n: +r.n })), (r) => `${r.cc}|${r.kind}|${r.what}`, (a, b) => { a.n += b.n; }).sort((a, b) => b.n - a.n),
+    countries: add([...total].map(([c, t]) => ({ cc: cc(c), visits: t.visits, fresh: t.fresh })), (r) => r.cc, (a, b) => { a.visits += b.visits; a.fresh += b.fresh; }).map((r) => ({ cc: r.cc, visits: about(r.visits), fresh: about(r.fresh) })).sort((a, b) => b.visits - a.visits),
+    cities: add(x.city.map((r) => ({ cc: cc(r.cc), city: cc(r.cc) !== 'ZZ' && r.city && +r.seen >= FLOOR ? String(r.city) : '', visits: +r.n })), (r) => `${r.cc}|${r.city}`, (a, b) => { a.visits += b.visits; }).map((r) => ({ ...r, visits: about(r.visits) })).sort((a, b) => b.visits - a.visits),
+    use: add(x.use.map((r) => ({ cc: cc(r.cc), kind: String(r.kind) as Kind, what: String(r.what), n: +r.n })), (r) => `${r.cc}|${r.kind}|${r.what}`, (a, b) => { a.n += b.n; }).map((r) => (r.cc === 'ZZ' ? { ...r, n: about(r.n) } : r)).filter((r) => r.n > 0).sort((a, b) => b.n - a.n),
     crashes: x.crash.map((r) => ({ what: String(r.what), device: String(r.device), n: +r.n })),
     speed: x.speed.filter((r) => cc(r.cc) !== 'ZZ').map((r) => ({ cc: String(r.cc), ms: Math.round(+r.ms) })),
   };

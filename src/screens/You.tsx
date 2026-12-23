@@ -8,8 +8,9 @@ import { afterSignOut } from '../lib/sync';
 import { cloudConfigured, deleteCloudAccount, googleSignIn, sendEmailLink, signOutCloud } from '../lib/cloud';
 import { useAccount } from '../lib/useAccount';
 import { lastSynced } from '../lib/sync';
-import { USAGE_URL } from '../lib/usage/send';
-import { CONSENT_COPY, CONSENT_DEFAULTS, type Consents, eraseData, exportData, logConsent, storedSummary } from '../lib/privacy';
+import { QUIET, USAGE_URL, shares } from '../lib/usage/send';
+import { peek, unsaved } from '../lib/pending';
+import { CONSENT_COPY, CONSENT_DEFAULTS, NOT_KEPT, type Consents, eraseData, exportData, logConsent, storedSummary } from '../lib/privacy';
 import { Images } from 'lucide-react';
 import { Fold, notify } from '../ui/kit';
 import { Tip } from '../ui/Tip';
@@ -38,7 +39,7 @@ export default function You() {
   const toggleVoice = (on: boolean) => { if (!on) stopVoice(); else if (!startVoice({ go, onState: announceVoice, onTrouble: (t) => notify(TROUBLE[t]), stopTalking: stopSpeaking })) notify('Voice control needs speech recognition. Try Chrome, Edge or Safari.'); };
   const [a11y, setA11y] = usePersist<A11y>('a11y', { dwell: false, big: false, theme: 'auto' });
   const [sky, setSky] = usePersist<SkyMotion>('sky', 'full');
-  const [consents, setConsents] = usePersist<Consents>('consents', CONSENT_DEFAULTS);
+  const [consents, setConsents] = usePersist<Consents>('consents', CONSENT_DEFAULTS), [, setQuiet] = usePersist(QUIET, false);
   const [sound, setSound] = useState(getSoundPrefs);
   const [confirm, setConfirm] = useState(false);
   const sum = storedSummary();
@@ -92,7 +93,10 @@ export default function You() {
       const p = await Notification.requestPermission();
       if (p !== 'granted') { notify('Notifications are blocked for Verse in your browser settings, so reminders cannot show.'); return; }
     }
-    setConsents({ ...consents, [k]: v }); logConsent(k, v);
+    if (!logConsent(k, v) && v) { notify(NOT_KEPT); return; } // written down first (LEG-002); turning something off always works
+    if (v && (k === 'usage' || k === 'crashReports') && !peek('connect-place', { discreet: false }).discreet) setQuiet(false); // a new yes on this phone
+    setConsents({ ...consents, [k]: v });
+    if (!v && unsaved.has('consents')) notify('Off for now. Your phone is out of space, so this may be on again next time you open the app. Free up some space, then switch it off again.');
   };
   const download = async () => {
     let text = exportData();
@@ -190,7 +194,7 @@ export default function You() {
       <h2 id="h-privacy" className="set-title">Privacy</h2>
       <p className="set-hint" style={{ marginBottom: 8 }}>Everything Verse keeps is on this device: {sum.personal} saved settings and notes, and {sum.chapters} Bible chapters for offline reading (about {sum.kb} KB).{user && consents.sync ? ' A private copy of your settings and notes is backed up in Johannesburg.' : ''} You decide what else happens.</p>
       {(Object.keys(CONSENT_COPY) as (keyof Consents)[]).filter((k) => USAGE_URL || (k !== 'usage' && k !== 'crashReports')).map((k) => // no switch for something that can't send yet
-        <Toggle key={k} label={CONSENT_COPY[k][0]} hint={CONSENT_COPY[k][1]} on={consents[k]} set={(v) => setConsent(k, v)} disabled={(k === 'sync' || k === 'chat' || k === 'community') && !user && !consents[k]} />)}
+        <Toggle key={k} label={CONSENT_COPY[k][0]} hint={CONSENT_COPY[k][1]} on={k === 'usage' || k === 'crashReports' ? shares(k) : consents[k]} set={(v) => setConsent(k, v)} disabled={(k === 'sync' || k === 'chat' || k === 'community') && !user && !consents[k]} />)}
       <div className="set-actions">
         <button className="btn-ghost" onClick={download}>Download my data</button>
         <button className="btn-ghost danger" onClick={() => setConfirm(true)}>Delete everything</button>

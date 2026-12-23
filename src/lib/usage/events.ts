@@ -18,12 +18,18 @@ export type Batch = { d: 'phone' | 'computer'; i: 0 | 1; e: Event[] };
 export const MAX_EVENTS = 25;
 
 export const screenOf = (path: string) => { const p = path.replace(/^\/+|\/+$/g, ''); return (SCREENS as readonly string[]).includes(p) ? p : 'other'; };
-const CRASH = /^[A-Za-z]{1,40}@[\w.-]{1,60}:\d{1,7}:\d{1,7}$/;
-/** "TypeError@index-Bk2.js:1:5521". The message can quote what someone typed, so it stays on the phone. */
-export function crashOf(err: unknown): string {
-  const e = err instanceof Error ? err : null, name = (e?.name ?? 'Unknown').replace(/[^A-Za-z]/g, '').slice(0, 40) || 'Unknown';
-  const at = e?.stack?.match(/\/([\w.-]{1,60})(?:\?[^:\s)]*)?:(\d{1,7}):(\d{1,7})/);
-  return `${name}@${at ? `${at[1]}:${at[2]}:${at[3]}` : 'unknown:0:0'}`;
+const CRASH = /^(?:[A-Za-z]{0,31}(?:Error|Exception)|Unknown)@(?:unknown:0:0|[\w.-]{1,55}\.m?[jt]sx?:\d{1,7}:\d{1,7})$/;
+/** "TypeError@index-Bk2.js:1:5521". The message can quote what someone typed, so it stays on the phone. The place is read only from a
+ *  stack frame that ends in one of this app's own files, with the message cut out first, since the message can look like one. */
+export function crashOf(err: unknown, origin = globalThis.location?.origin ?? ''): string {
+  const e = err instanceof Error ? err : null, name = /^[A-Za-z]{0,31}(?:Error|Exception)$/.test(e?.name ?? '') ? e!.name : 'Unknown';
+  let frames = e?.stack ?? '';
+  if (e?.message) frames = frames.split(e.message).join('\n');
+  for (const line of frames.split('\n')) {
+    const at = line.match(/^(?:\s*at .*?|[^@]*@)\(?(https?:\/\/[^/\s]+)\/(?:[^\s:?]*\/)?([\w.-]{1,55}\.m?[jt]sx?)(?:\?[^:\s)]*)?:(\d{1,7}):(\d{1,7})\)?$/);
+    if (at && at[1] === origin) return `${name}@${at[2]}:${at[3]}:${at[4]}`;
+  }
+  return `${name}@unknown:0:0`;
 }
 export function allowed(e: unknown): e is Event {
   if (!Array.isArray(e) || e.length < 2 || e.length > 3) return false;
@@ -48,6 +54,7 @@ export function parseBatch(raw: string): Batch | null {
 /** A place with fewer visits than this is folded into "Smaller places", so no number can point at one person. */
 export const FLOOR = 5;
 export type Stats = {
+  /** Exact, for the whole world. Every number for a place below is rounded down to the nearest FLOOR. */
   days: { day: string; visits: number }[];
   countries: { cc: string; visits: number; fresh: number }[];
   cities: { cc: string; city: string; visits: number }[];

@@ -1,16 +1,22 @@
 // Sends usage counts, only for people who said yes (ARC-012). Nothing is sent, queued or kept for anyone else.
 // No id of any kind goes with it, not even a random one: the team can count visits, never follow a person.
-import { CONSENT_DEFAULTS, type Consents } from '../privacy';
+import { CONSENT_DEFAULTS, agreed, type Consents } from '../privacy';
+import { peek } from '../pending';
 import { MAX_EVENTS, allowed, type Event, type Kind } from './events';
 
 /** Empty until the Worker is deployed and VITE_USAGE_URL is set. Until then nothing asks and nothing sends. */
 export const USAGE_URL = String(import.meta.env.VITE_USAGE_URL ?? '').replace(/\/$/, '');
-const read = <T,>(key: string, init: T): T => { try { return { ...init, ...JSON.parse(localStorage.getItem('verse:' + key) ?? '{}') }; } catch { return init; } };
+/** The first wording that says a city and country go with both kinds. A yes from before it isn't a yes to that (LEG-002). */
+export const SINCE = '2026-12-23';
+/** Discreet mode as this phone last knew it, kept apart from the place setting, which signing out clears and a backup can
+ *  replace with an older one (DISC-001). Only a choice made on this phone lifts it: the discreet switch, or a new yes. */
+export const QUIET = 'usage-quiet';
+const discreet = () => !!peek('connect-place', { discreet: false }).discreet;
+/** Whether this person's yes to sharing stands, whatever discreet mode says. The switches in You show this. */
+export const shares = (what: 'usage' | 'crashReports') => !!{ ...CONSENT_DEFAULTS, ...peek<Partial<Consents>>('consents', {}) }[what] && agreed(what, SINCE) && (discreet() || !peek(QUIET, false));
 /** Discreet mode is for places where using this app is a risk, so it wins over any consent (DISC-001). */
 export function mayCount(kind: Kind) {
-  if (!USAGE_URL || read('connect-place', { discreet: false }).discreet) return false;
-  const c = read<Consents>('consents', CONSENT_DEFAULTS);
-  return kind === 'crash' ? c.crashReports : c.usage;
+  return !!USAGE_URL && !discreet() && shares(kind === 'crash' ? 'crashReports' : 'usage');
 }
 let queue: Event[] = [], timer: ReturnType<typeof setTimeout> | undefined;
 export function flush() {

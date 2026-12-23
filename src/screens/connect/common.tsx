@@ -12,6 +12,8 @@ import { reportPost } from '../../lib/connect/cloud';
 import { countriesByName } from '../../lib/connect/countries';
 import { NO_PLACE, type Place } from '../../lib/connect/wall';
 import { Sheet, notify, tap } from '../../ui/kit';
+import { QUIET } from '../../lib/usage/send';
+import { unsaved } from '../../lib/pending';
 import { NO_RELEASE, type Release } from '../../lib/arena/discreet';
 
 export const OFFLINE = 'That didn\'t go through. Check your connection and try again.';
@@ -105,9 +107,12 @@ export function AgeSetup({ uid, onDone }: { uid: string; onDone: (p: Member) => 
 export function PlaceSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [p, setP] = usePlace();
   const [list] = useState(countriesByName);
-  const uid = useAccount()?.uid ?? '', [, setReleased] = usePersist<Release>('arena-release', NO_RELEASE);
+  const uid = useAccount()?.uid ?? '', [, setReleased] = usePersist<Release>('arena-release', NO_RELEASE), [, setQuiet] = usePersist(QUIET, false);
   // Turning it off here is what lets this person's player card go. A setting that is only missing never does (DISC-001).
-  const discreet = (on: boolean) => { setP({ ...p, discreet: on }); setReleased(on ? NO_RELEASE : { uid }); };
+  const discreet = (on: boolean) => {
+    setQuiet(on); setP({ ...p, discreet: on }); setReleased(on ? NO_RELEASE : { uid });
+    if (on && unsaved.has('connect-place')) notify('Discreet mode is on until you close the app. Your phone is out of space, so free some up and switch it on again.');
+  };
   return <Sheet open={open} onClose={onClose} title="Where you are">
     <div className="stack">
       <p className="hint">Only what you type here, never your GPS. Your country tags your requests and adds to the count when you pray. Your region only shows how close Needs is to opening near you.</p>

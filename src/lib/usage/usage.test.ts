@@ -8,7 +8,7 @@ const batch = (e: unknown[]) => JSON.stringify({ d: 'phone', i: 0, e });
 describe('what may be counted (ARC-012)', () => {
   it('is the list and nothing else', () => {
     for (const e of [['view', 'today'], ['visit', 'new'], ['game', 'versle'], ['load', 'open', 900], ['fail', 'connect'], ['crash', 'TypeError@index-a1.js:1:20']]) expect(allowed(e), String(e)).toBe(true);
-    for (const e of [['view', '/connect/partners?join=abc'], ['prayer', 'x'], ['mood', 'sad'], ['view', 'today', 5], ['game', 'my name'], ['crash', 'Error: Thabo is ill'], ['load', 'open', -1], ['view'], 'view']) expect(allowed(e), String(e)).toBe(false);
+    for (const e of [['view', '/connect/partners?join=abc'], ['prayer', 'x'], ['mood', 'sad'], ['view', 'today', 5], ['game', 'my name'], ['crash', 'Error: Thabo is ill'], ['crash', 'TypeError@Thabo:12:55'], ['crash', 'Thabo@index-a1.js:1:20'], ['load', 'open', -1], ['view'], 'view']) expect(allowed(e), String(e)).toBe(false);
     expect(parseBatch(batch([['view', 'today'], ['note', 'secret']]))).toBeNull();
     expect(parseBatch(batch([]))).toBeNull(); expect(parseBatch('nope')).toBeNull();
     expect(parseBatch(batch(Array(26).fill(['view', 'today'])))).toBeNull();
@@ -16,8 +16,18 @@ describe('what may be counted (ARC-012)', () => {
   it('never carries what someone typed: addresses lose their query, crashes lose their message', () => {
     expect(screenOf('/connect/play')).toBe('connect/play'); expect(screenOf('/connect/partners/join/abc')).toBe('other');
     const e = new TypeError('cannot read "please pray for Thabo"'); e.stack = 'TypeError: please pray for Thabo\n  at x (https://app.example/assets/index-Bk2.js:12:55)';
-    expect(crashOf(e)).toBe('TypeError@index-Bk2.js:12:55'); expect(allowed(['crash', crashOf(e)])).toBe(true);
+    const O = 'https://app.example'; expect(crashOf(e, O)).toBe('TypeError@index-Bk2.js:12:55'); expect(allowed(['crash', crashOf(e, O)])).toBe(true);
     expect(allowed(['crash', crashOf('a string')])).toBe(true);
+  });
+  it('reads the place of a crash from the frames, never from a message that looks like one', () => {
+    const O = 'https://app.example', said = 'for /Thabo:12:55\n    at y (https://app.example/Thabo.js:1:2)';
+    const err = (stack: string, message = said, name = 'TypeError') => Object.assign(new Error(message), { stack, name });
+    expect(crashOf(err(`TypeError: ${said}\n    at x (https://app.example/assets/index-Bk2.js:12:55)`), O)).toBe('TypeError@index-Bk2.js:12:55'); // Chrome
+    expect(crashOf(err('x@https://app.example/assets/index-Bk2.js:12:55\n'), O)).toBe('TypeError@index-Bk2.js:12:55'); // Firefox and Safari leave the message out
+    expect(crashOf(err(`TypeError: ${said}`), O)).toBe('TypeError@unknown:0:0');
+    expect(crashOf(err('TypeError: pray for /Thabo:12:55', 'changed since'), O)).toBe('TypeError@unknown:0:0');
+    expect(crashOf(err('    at z (https://other.example/ext.js:1:2)', ''), O)).toBe('TypeError@unknown:0:0'); // not our file
+    expect(crashOf(err('', '', 'Thabo'), O)).toBe('Unknown@unknown:0:0');
   });
   it('knows every game on the shelf', () => {
     expect([...GAME_IDS].sort()).toEqual([...new Set([...readFileSync('src/screens/games/index.tsx', 'utf8').matchAll(/\{ id: '([^']+)', gam:/g)].map((m) => m[1]))].sort());
@@ -35,8 +45,9 @@ describe('sending', () => {
     vi.stubGlobal('fetch', vi.fn(async (_: string, i: { body: string }) => { sent.push(i); return new Response(null); }));
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  const yes = (...what: string[]) => store.set('verse:consent-log', JSON.stringify(what.map((w) => ({ what: w, yes: true, at: '', version: '2026-12-23' }))));
   const go = async (consents: object, extra: Record<string, object> = {}) => {
-    store.set('verse:consents', JSON.stringify(consents)); for (const [k, v] of Object.entries(extra)) store.set('verse:' + k, JSON.stringify(v));
+    yes(...Object.keys(consents)); store.set('verse:consents', JSON.stringify(consents)); for (const [k, v] of Object.entries(extra)) store.set('verse:' + k, JSON.stringify(v));
     const S = await import('./send'); S.count('view', 'today'); S.count('crash', 'TypeError@a.js:1:1'); S.flush(); return sent.flatMap((s) => JSON.parse(s.body).e as string[][]).map((e) => e[0]);
   };
   it('sends nothing at all until someone says yes', async () => { expect(await go({})).toEqual([]); });
@@ -44,7 +55,27 @@ describe('sending', () => {
   it('sends only crashes when only crashes were agreed to', async () => { expect(await go({ crashReports: true })).toEqual(['crash']); });
   it('sends nothing in discreet mode, whatever was agreed (DISC-001)', async () => { expect(await go({ usage: true, crashReports: true }, { 'connect-place': { discreet: true } })).toEqual([]); });
   it('drops what is waiting when someone changes their mind', async () => {
-    store.set('verse:consents', '{"usage":true}'); const S = await import('./send'); S.count('view', 'today'); store.set('verse:consents', '{"usage":false}'); S.flush(); expect(sent).toEqual([]);
+    yes('usage'); store.set('verse:consents', '{"usage":true}'); const S = await import('./send'); S.count('view', 'today'); store.set('verse:consents', '{"usage":false}'); S.flush(); expect(sent).toEqual([]);
+  });
+  it('needs a recorded yes to wording that names the city and country (LEG-002)', async () => {
+    const all = { usage: true, crashReports: true };
+    expect(await go(all, { 'consent-log': [] })).toEqual([]);
+    expect(await go(all, { 'consent-log': [{ what: 'crashReports', yes: true, at: '', version: '2026-12-22' }] })).toEqual([]);
+    expect(await go(all, { 'consent-log': [{ what: 'usage', yes: true, at: '', version: '2026-12-23' }, { what: 'usage', yes: false, at: '', version: '2026-12-23' }] })).toEqual([]);
+  });
+  it('obeys a no, or discreet mode, that the phone had no room to store', async () => {
+    for (const [k, v] of [['consents', '{"usage":false,"crashReports":false}'], ['connect-place', '{"discreet":true}']]) {
+      vi.resetModules(); sent = []; yes('usage', 'crashReports'); store.set('verse:consents', '{"usage":true,"crashReports":true}');
+      const { unsaved } = await import('../pending'), S = await import('./send'); S.count('view', 'today'); unsaved.set(k, v); S.count('crash', 'TypeError@a.js:1:1'); S.flush();
+      expect(sent, k).toEqual([]);
+    }
+  });
+  it('stays quiet after signing out of discreet mode, or a backup with an older setting (DISC-001)', async () => {
+    const all = { usage: true, crashReports: true };
+    expect(await go(all, { 'usage-quiet': true as never })).toEqual([]);
+    expect(await go(all, { 'usage-quiet': true as never, 'connect-place': { discreet: false } })).toEqual([]);
+    expect(await go(all, { 'usage-quiet': false as never })).toEqual(['crash', 'view'].sort((a) => (a === 'view' ? -1 : 1)));
+    const { syncable } = await import('../sync'); expect(syncable('verse:usage-quiet')).toBe(false);
   });
 });
 
@@ -78,13 +109,23 @@ describe('usage Worker', () => {
     expect(await get('super')).toBe(200); expect(await get('moderator')).toBe(403); expect(await get(null)).toBe(403); expect(await get('super', {})).toBe(403);
     expect(await get('super', undefined, env({ ANALYTICS_TOKEN: undefined }))).toBe(503);
   });
+  const none0 = { day: [], land: [], city: [], use: [], crash: [], speed: [] };
   it('folds small places away, so no number points at one person', () => {
-    const s = tidy({ day: [{ day: '2026-12-22', n: '15' }], land: [{ cc: 'ZA', what: 'new', n: '4' }, { cc: 'ZA', what: 'back', n: '8' }, { cc: 'TV', what: 'new', n: 2 }, { cc: 'NU', what: 'new', n: 1 }],
-      city: [{ cc: 'ZA', city: 'Durban', n: 9 }, { cc: 'ZA', city: 'Alice', n: 2 }, { cc: 'ZA', city: '', n: 1 }, { cc: 'TV', city: 'Funafuti', n: 2 }],
-      use: [{ cc: 'TV', kind: 'view', what: 'bible', n: 2 }, { cc: 'NU', kind: 'view', what: 'bible', n: 1 }], crash: [], speed: [{ cc: 'TV', ms: 900 }, { cc: 'ZA', ms: 812.4 }] });
-    expect(s.countries).toEqual([{ cc: 'ZA', visits: 12, fresh: 4 }, { cc: 'ZZ', visits: 3, fresh: 3 }]);
-    expect(s.cities).toEqual([{ cc: 'ZA', city: 'Durban', visits: 9 }, { cc: 'ZA', city: '', visits: 3 }, { cc: 'ZZ', city: '', visits: 2 }]);
-    expect(s.use).toEqual([{ cc: 'ZZ', kind: 'view', what: 'bible', n: 3 }]); expect(s.speed).toEqual([{ cc: 'ZA', ms: 812 }]);
+    const s = tidy({ day: [{ day: '2026-12-22', n: '15' }], land: [{ cc: 'ZA', what: 'new', n: '4', seen: '4' }, { cc: 'ZA', what: 'back', n: '8', seen: '8' }, { cc: 'TV', what: 'new', n: 2, seen: 2 }, { cc: 'NU', what: 'new', n: 1, seen: 1 }],
+      city: [{ cc: 'ZA', city: 'Durban', n: 9, seen: 9 }, { cc: 'ZA', city: 'Alice', n: 2, seen: 2 }, { cc: 'ZA', city: '', n: 1, seen: 1 }, { cc: 'TV', city: 'Funafuti', n: 2, seen: 2 }],
+      use: [{ cc: 'ZA', kind: 'fail', what: 'bible', n: 3 }, { cc: 'TV', kind: 'view', what: 'bible', n: 4 }, { cc: 'NU', kind: 'view', what: 'bible', n: 2 }, { cc: 'NU', kind: 'view', what: 'you', n: 1 }], crash: [], speed: [{ cc: 'TV', ms: 900 }, { cc: 'ZA', ms: 812.4 }] });
+    expect(s.countries).toEqual([{ cc: 'ZA', visits: 10, fresh: 0 }, { cc: 'ZZ', visits: 0, fresh: 0 }]);
+    expect(s.cities).toEqual([{ cc: 'ZA', city: 'Durban', visits: 5 }, { cc: 'ZA', city: '', visits: 0 }, { cc: 'ZZ', city: '', visits: 0 }]);
+    expect(s.use).toEqual([{ cc: 'ZZ', kind: 'view', what: 'bible', n: 5 }, { cc: 'ZA', kind: 'fail', what: 'bible', n: 3 }]); expect(s.speed).toEqual([{ cc: 'ZA', ms: 812 }]);
     expect(JSON.stringify(s)).not.toMatch(/Funafuti|Alice|"TV"|"NU"/);
+  });
+  it('gives no small number back when two periods are set side by side', () => {
+    const land = [{ cc: 'ZA', what: 'back', n: 50, seen: 50 }], cities = (durban: number, alice: number) => tidy({ ...none0, land, city: [{ cc: 'ZA', city: 'Durban', n: durban, seen: durban }, { cc: 'ZA', city: 'Alice', n: alice, seen: alice }] }).cities;
+    expect(cities(6, 4)).toEqual([{ cc: 'ZA', city: 'Durban', visits: 5 }, { cc: 'ZA', city: '', visits: 0 }]); // 7 days
+    expect(cities(9, 5)).toEqual([{ cc: 'ZA', city: 'Durban', visits: 5 }, { cc: 'ZA', city: 'Alice', visits: 5 }]); // 30 days
+  });
+  it('names a place by visits really kept, not by an estimate', () => {
+    const s = tidy({ ...none0, land: [{ cc: 'ZA', what: 'new', n: 60, seen: 6 }, { cc: 'TV', what: 'new', n: 50, seen: 1 }], city: [{ cc: 'ZA', city: 'Alice', n: 10, seen: 1 }] });
+    expect(s.countries.map((c) => c.cc)).toEqual(['ZA', 'ZZ']); expect(s.cities).toEqual([{ cc: 'ZA', city: '', visits: 10 }]);
   });
 });

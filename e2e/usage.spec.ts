@@ -57,3 +57,15 @@ test('the team view reads well on a phone, and a country narrows it down', async
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: 'test-results/usage.png', fullPage: true });
 });
+test('discreet mode outlasts a cleared setting, until someone says yes again here (DISC-001)', async ({ page }) => {
+  const yes = { what: 'usage', yes: true, at: '2026-12-23T08:00:00.000Z', version: '2026-12-23' };
+  const { sent, leave } = await start(page, { consents: { usage: true }, 'consent-log': [yes], 'usage-asked': true, 'connect-place': { cc: '', region: '', city: '', church: '', discreet: true } });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('verse:usage-quiet')), { timeout: 20_000 }).toBe('true');
+  await page.evaluate(() => localStorage.removeItem('verse:connect-place')); // what signing out does
+  await page.goto('/you');
+  const share = page.getByRole('switch', { name: 'Share how I use the app' });
+  await expect(share).toHaveAttribute('aria-checked', 'false', { timeout: 20_000 });
+  await leave(); expect(sent).toEqual([]);
+  await share.click(); await expect(share).toHaveAttribute('aria-checked', 'true');
+  await leave(); await expect.poll(() => sent.join()).toContain('visit');
+});
