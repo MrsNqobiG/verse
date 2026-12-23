@@ -11,6 +11,7 @@ import '@fontsource-variable/atkinson-hyperlegible-next';
 import '@fontsource/josefin-sans/300.css';
 import '@fontsource/josefin-sans/400.css';
 import '@fontsource/josefin-sans/600.css';
+import { startOffline } from './lib/offlineStart';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/phone.css';
@@ -27,4 +28,4 @@ import './styles/bible.css';
 import './styles/motion.css';
 
 createRoot(document.getElementById('root')!).render(<StrictMode><MovingRouter><App /></MovingRouter></StrictMode>);
-if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js');
+if (import.meta.env.PROD) startOffline();

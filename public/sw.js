@@ -1,6 +1,8 @@
 // Offline-first service worker. App shell is cached on install; the Bible corpus and
 // seed data are cached on first use (stale-while-revalidate) so reading works offline.
 const VERSION = 'verse-v1';
+// Our files are the same whoever asks, so a saved copy counts even if the server says "Vary: Origin" and the asking differs.
+const SAME = { ignoreVary: true };
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -12,6 +14,15 @@ self.addEventListener('activate', (e) => {
       .then(() => self.clients.claim()),
   );
 });
+// What the page loaded before this worker was running (src/lib/offlineStart.ts), so one visit is enough to work offline.
+self.addEventListener('message', (e) => {
+  const urls = Array.isArray(e.data?.keep) ? e.data.keep.filter((u) => new URL(u, location.origin).origin === location.origin) : [];
+  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(urls.map(async (u) => {
+    if (await c.match(u, SAME)) return;
+    const res = await fetch(u).catch(() => null);
+    if (res?.ok) await c.put(u, res);
+  }))));
+});
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
@@ -21,7 +32,7 @@ self.addEventListener('fetch', (e) => {
   }
   e.respondWith(
     caches.open(VERSION).then(async (cache) => {
-      const hit = await cache.match(req);
+      const hit = await cache.match(req, SAME);
       const net = fetch(req).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => hit);
       return hit || net;
     }),
