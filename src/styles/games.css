@@ -355,3 +355,4 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .wolf-roles li.won b { color: #F7B267; }
 .bingo-sq { overflow-wrap: anywhere; font-size: calc(10px * var(--type-scale, 1)); }
 .bingo-call .btn-ghost { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid rgba(250,248,255,.2); margin-top: 8px; }
+.shelf-card em.vs { padding: 5px; line-height: 0; }

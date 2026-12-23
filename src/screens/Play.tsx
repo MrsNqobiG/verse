@@ -1,5 +1,5 @@
-import { useSearchParams } from 'react-router-dom';
-import { EyeOff, PartyPopper, Smartphone, UserPlus } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ChevronRight, EyeOff, PartyPopper, Smartphone, Swords, UserPlus } from 'lucide-react';
 import Quiz from './Quiz';
 import { QUIZZES, QUIZ_OF_THE_WEEK } from '../lib/vibe';
 import { Steps, Tip } from '../ui/Tip';
@@ -13,6 +13,7 @@ const CARD: Record<string, string> = { character: 'Bible Character', trope: 'Chu
 
 export default function Play() {
   const [params, setParams] = useSearchParams();
+  const go = useNavigate();
   const quizId = params.get('quiz');
   if (quizId) return <Quiz id={quizId} onClose={() => setParams({})} />;
   const gameId = params.get('game');
@@ -23,6 +24,11 @@ export default function Play() {
       <div className="backdrop" aria-hidden="true" />
       <div className="page-inner">
         <ConnectHeader title="PLAY" active="Play" />
+        <button className="arena-door" onClick={() => { haptic(8); go('/connect/arena'); }}>
+          <Swords size={26} aria-hidden="true" />
+          <span><b>The Arena</b>Duel the computer, or the world</span>
+          <ChevronRight size={20} aria-hidden="true" />
+        </button>
         <section className="gn" aria-labelledby="gn">
           <div className="head-row"><h2 id="gn" className="gn-title">Game night</h2><Tip about="game night" text={`One phone between you. Everyone answers ${CARD[week.id]} in secret, then the whole group is revealed at the end. It works with no signal.`} /></div>
           <Steps label="How game night works" items={[[UserPlus, 'Add names'], [EyeOff, 'Answer in secret'], [Smartphone, 'Pass it on'], [PartyPopper, 'Big reveal']]} />

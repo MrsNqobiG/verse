@@ -105,6 +105,10 @@ export default function You() {
       try { const chat = await (await import('../lib/chat')).exportChat(user.uid); const j = JSON.parse(text); j.chat = chat; text = JSON.stringify(j, null, 2); }
       catch { notify('Your chat data could not be fetched, so this file has only what is on this phone.'); }
     }
+    if (user) {
+      try { const arena = await (await import('../lib/arena/cloud')).exportArena(user.uid); if (arena) { const j = JSON.parse(text); j.arena = arena; text = JSON.stringify(j, null, 2); } }
+      catch { notify('Your Arena data could not be fetched, so this file leaves it out.'); }
+    }
     if (user && consents.community) {
       try { const connect = await (await import('../lib/connect/member')).exportConnect(user.uid); const j = JSON.parse(text); j.connect = connect; text = JSON.stringify(j, null, 2); }
       catch { notify('Your Prayer Wall data could not be fetched, so this file leaves it out.'); }
@@ -119,7 +123,9 @@ export default function You() {
       try { await deleteCloudAccount(); }
       catch (e) {
         setConfirm(false);
-        notify((e as { code?: string }).code === 'auth/requires-recent-login'
+        const { code, started } = e as { code?: string; started?: boolean };
+        notify(started ? `We couldn't finish deleting your account, and some of it may already be gone. ${code === 'auth/requires-recent-login' ? 'Sign out, sign in again,' : 'Check your connection'} and tap delete again to finish.`
+          : code === 'auth/requires-recent-login'
           ? 'For your safety, sign out and sign in again, then delete. Nothing was deleted.'
           : 'Your online backup could not be deleted. Check your connection and try again. Nothing was deleted.');
         return;

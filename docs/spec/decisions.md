@@ -2,6 +2,19 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 22 Dec 2026: the Arena (GAM-001, GAM-008, STU-105, LEG-002)
+- The user: "allow for random members to be able to play against each other. Kind of like chess or chess.com." This lifts the 18 Dec "no matching with strangers yet" for games only. Partner matching stays closed.
+- The user: a leaderboard "opted in by default, but you have the option to opt out". Overrides GAM-008's opt-in ranked divisions. The join screen shows both switches, on, and says what each one shows. LEGAL_REVIEW: LEG-002 says no pre-ticked boxes, and 13 to 17 year olds can join (POPIA section 35).
+- Players are strangers, so nobody types anything to anyone. Names are rolled from two fixed lists. No real names, ages, photos or messages, for adults too. Online play is 13 and up.
+- A duel is ten questions from one seed, played whenever each person can. A rival who takes more than a day forfeits.
+- Points: 5 for a win, 3 for a draw, 1 for a loss, 1 for finishing any other game. Ten results a day count. Playing the computer never counts.
+- Scores come from the phone and there is no server to replay a game. The rules stop invented totals, double claims and more than ten results a day. They can't stop someone faking the answers in one duel, so nothing of value may ever hang on a rank (LEG-031).
+- Countries: the user asked for country tournaments and standings. The Nations Cup is one game a week, Monday to Sunday UTC. Standings show totals, or points per player once a country has three players.
+- Study by country: the user asked for "a public view thing that's country-based for the study sessions". STU-105 bars public boards that rank people by minutes, so only country totals are public, from three people up. The rules refuse to open a smaller total, not only the screen. One limit without a server: a modified app that adds minutes can still work out its own country's small total, so with two people it could learn the other's weekly minutes, though not whose they are. LEGAL_REVIEW: move the sums to a server when Firebase pay-as-you-go is on.
+- Discreet mode (DISC-001) takes the country off the player card and off every board row, and marks the card so no other phone can put it back without asking. Duels never store a country at all.
+- Deleting an account leaves a few empty markers ("already counted", each named after a country), today's limits, and the retired random player id. Without the markers one person could leave, rejoin and be counted twice; without the retired id a newcomer could take it and open old duels. LEGAL_REVIEW: LEG-005.
+- Not live until the new Firestore rules and indexes are deployed, which needs the user's yes.
+
 ## 20 Dec 2026: Spell or Sink, and the look
 - The user asked for **Spell or Sink**, a solo and multiplayer Christian spelling game. It has no spec ID; it lives in the games shelf as a solo game with a pass-the-phone mode. Online play comes with the Firestore rooms (GAM-001/005). The name is LEGAL_REVIEW.
 - How it plays: Peter walks on the water (Matthew 14:29); each wrong letter sinks him a step, and at six Jesus catches him (Matthew 14:31). Words come only from verse-checked lists, and each phrase must sit in its cited verse.
@@ -89,7 +102,6 @@ Newest first. Each one names the spec IDs it changes.
 - Music: "Spotify and Youtube music". Only official embeds, which load when someone taps play. Staff list playlists in Admin > Content; titles come from each platform's oEmbed. Spotify's own Top Christian & Gospel playlist is the only built-in pick. Replaced on 22 Dec 2026, below: YouTube only.
 - Podcasts: a Cloudflare Worker is fine ("coolio"). It fetches only feeds found through Apple's directory by id, never an arbitrary address. Which shows appear is Apple's Christianity chart for the person's country, plus Apple's search. LEGAL_REVIEW: Apple's terms for directory data.
 - Watch: verified Church Finder streams "and YouTube videos that are already on Youtube", chosen by staff.
-
 
 ## 22 Dec 2026: the whole app gets the Stellara look (ACC-016, ACC-018)
 - The user: "push the ui, ux, graphics, gui, design, visual design and graphic design to perfect mastery of the latest state of the art". Shown Welcome, Today and Connect first, they answered "Yes, roll it out".

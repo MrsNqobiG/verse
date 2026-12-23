@@ -2,7 +2,7 @@
 // Names are working titles: every game name is LEGAL_REVIEW (GAM-010) and none uses a trademarked title or look.
 import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Club, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword, Mic2, Shield, Moon, LayoutGrid, Quote } from 'lucide-react';
+import { Club, Cpu, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword, Mic2, Shield, Moon, LayoutGrid, Quote } from 'lucide-react';
 import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser, Waves } from 'lucide-react';
 import { setAdults } from './kit';
 import { GameArt } from './art';
@@ -69,6 +69,8 @@ export const GAMES: GameDef[] = [
   { id: 'wolves', gam: 'GAM-023', title: "Wolves in Sheep's Clothing", blurb: 'Find the wolves. Five or more', kind: 'board', icon: Moon, C: from(big, 'WolvesGame') },
   { id: 'holy-moly', gam: 'GAM-020', title: 'Holy Moly', blurb: 'Fill the blank, win the judge', kind: 'board', icon: Quote, C: from(big, 'HolyMoly') },
 ];
+/** Games with a computer opponent. It runs on the phone: free, and it works with no signal. */
+export const VS_COMPUTER = new Set(['snap', 'pairs', 'fishers', 'families', 'amen', 'serpents', 'refuge', 'manna', 'frogs']);
 export const BookIcon = BookOpenCheck;
 
 /** A game that could not load (no signal, or a new version went out while this one was open) says so and offers a way on. */
@@ -99,10 +101,11 @@ export function GameHost({ id, onExit }: { id: string; onExit: () => void }) {
   return <LoadGuard key={`${id}-${load.tries}`} title={g.title} onExit={onExit} onRetry={retry}><Suspense fallback={<div className="page px bg-twilight quizpg gamepg" style={{ minHeight: '100dvh' }}><p className="res-note" role="status">Setting up {g.title}…</p></div>}><load.C onExit={onExit} /></Suspense></LoadGuard>;
 }
 
+const about = (g: GameDef) => `${g.blurb}${VS_COMPUTER.has(g.id) ? '. Plays the computer' : ''}`;
 /** The games on the Play page, grouped. */
 export function GameShelf({ onOpen }: { onOpen: (id: string) => void }) {
   return <div className="shelf">{KINDS.map(([k, name]) => { const gs = GAMES.filter((g) => g.kind === k); if (!gs.length) return null;
     return <section key={k} aria-labelledby={`shelf-${k}`}><h2 id={`shelf-${k}`}>{name}</h2>
-      <div className="shelf-grid">{gs.map((g) => <button key={g.id} className="shelf-card" title={g.blurb} aria-label={`${g.title}. ${g.blurb}`} onClick={() => onOpen(g.id)}><GameArt id={g.id} icon={g.icon} /><b>{g.title}</b></button>)}</div>
+      <div className="shelf-grid">{gs.map((g) => <button key={g.id} className="shelf-card" title={about(g)} aria-label={`${g.title}. ${about(g)}`} onClick={() => onOpen(g.id)}><GameArt id={g.id} icon={g.icon} /><b>{g.title}</b>{VS_COMPUTER.has(g.id) && <em className="vs"><Cpu size={15} aria-hidden="true" /></em>}</button>)}</div>
     </section>; })}</div>;
 }
