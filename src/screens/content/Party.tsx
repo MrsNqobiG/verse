@@ -169,6 +169,7 @@ function useAwake() {
 function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
   const go = useNavigate(), host = p.host === uid, one = WORD[p.kind].one;
   const [first, setFirst] = useState(p.track); // the iframe's own address; later videos load into the same player
+  const [from, setFrom] = useState(0); // where a retry picks up, so a host's retry doesn't take everyone back to the start
   const [fault, setFault] = useState<{ n: number; why: PlayFault } | null>(null);
   const [held, setHeld] = useState(false), [slow, setSlow] = useState(false), [, again] = useState(0);
   const [sheet, setSheet] = useState<'pick' | 'more' | null>(null), [rest, setRest] = useState(false);
@@ -218,7 +219,7 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
     if (m.n !== p.n) {
       m.n = p.n; m.fix = 0; m.since = Date.now(); st.current = 'loading'; setHeld(false); setFault(null);
       if (first.kind === 'video' && p.track.kind === 'video' && pl.current && !fault) pl.current.load(p.track.id, target(p, serverNow()));
-      else { pl.current = null; setFirst(p.track); }
+      else { pl.current = null; setFrom(0); setFirst(p.track); }
     } else { m.fix = 0; run.current(); } // news from the host is always followed at once
     if (!p.playing) setHeld(false);
   }, [p.n, p.playing, p.at]);
@@ -257,8 +258,8 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
       <button className="ibtn" aria-label="Leave the party" onClick={() => { tap(); onLeave(); }}><LogOut size={20} /></button></header>
 
     <div className="player">{fault?.n === p.n ? <div className="player-fault" role="alert"><p>{FAULT_TEXT[fault.why]}{fault.why === 'other' ? '' : host ? ' Play the next one.' : ' Hang on for the next one.'}</p>
-        {fault.why === 'other' && <button className="btn" onClick={() => { tap(); pl.current = null; st.current = 'loading'; mem.current.since = Date.now(); mem.current.fix = 0; setFirst(p.track); setFault(null); }}><RefreshCw size={16} aria-hidden="true" />Try again</button>}</div>
-      : <YouTubeFrame key={`${first.kind}-${first.id}`} embed={embedOf(first)} title={name?.title ?? WORD[p.kind].party} onReady={(x) => { pl.current = x; run.current(); }} onState={onState} onFault={(why) => setFault({ n: now.current.p.n, why })} />}</div>
+        {fault.why === 'other' && <button className="btn" onClick={() => { tap(); pl.current = null; st.current = 'loading'; mem.current.since = Date.now(); mem.current.fix = 0; setFrom(p.track.kind === 'video' ? target(p, serverNow()) : 0); setFirst(p.track); setFault(null); }}><RefreshCw size={16} aria-hidden="true" />Try again</button>}</div>
+      : <YouTubeFrame key={`${first.kind}-${first.id}`} embed={embedOf(first)} start={from} title={name?.title ?? WORD[p.kind].party} onReady={(x) => { pl.current = x; run.current(); }} onState={onState} onFault={(why) => { pl.current = null; st.current = 'loading'; setFault({ n: now.current.p.n, why }); }} />}</div>
     <div className="pt-now"><div><h2>{name?.title ?? 'From YouTube'}</h2>{name?.by && <p>{name.by}</p>}</div>
       {p.track.kind === 'video' && <button className="ibtn" aria-label="Pin this moment" onClick={pin}><Pin size={20} /></button>}</div>
 

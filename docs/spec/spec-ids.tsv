@@ -278,13 +278,13 @@ MED-046	not built	M7 Content	8.5 Gallery	Artist controls for share/download.
 MED-047	not built	M7 Content	8.5 Gallery	Curated features: artwork of the week; themed exhibitions ("Psalms in colour", Easter gallery).	
 MED-050	not built	M7 Content	8.6 Creators	One creator profile for musicians, artists, filmmakers, podcasters and church media teams.	
 MED-051	not built	M7 Content	8.6 Creators	Creator stats, follower milestones, featured-creator slots, playlist placements.	
-MED-060	not built	M7 Content	8.7 Parties (all online)	Watch Parties: synced playback of streams, sermons or Shorts playlists (YouTube IFrame Player API); chat; reactions; "pin this moment".	
-MED-061	not built	M7 Content	8.7 Parties (all online)	Listen Parties: synced shared queue; host as DJ or group votes on the next song; requests; reactions.	
+MED-060	partial	M7 Content	8.7 Parties (all online)	Watch Parties: synced playback of streams, sermons or Shorts playlists (YouTube IFrame Player API); chat; reactions; "pin this moment".	Watch parties for Partners and Circles: one YouTube video at a time in step, chat, reactions, pinned moments. No playlists. Not live until the Firestore rules are deployed
+MED-061	partial	M7 Content	8.7 Parties (all online)	Listen Parties: synced shared queue; host as DJ or group votes on the next song; requests; reactions.	Listen parties for Partners and Circles: shared queue, host picks or everyone votes, requests, reactions. Not live until the Firestore rules are deployed
 MED-062	not built	M7 Content	8.7 Parties (all online)	View Parties: host-guided exhibitions with everyone on the same artwork; Artist Talks (artist live Q&A); comments pinned to a spot on the artwork.	
 MED-063	not built	M7 Content	8.7 Parties (all online)	Anyone can host; public or invite link; scheduling, reminders, RSVP; can be part of Game Night lineups.	
-MED-064	not built	M7 Content	8.7 Parties (all online)	Host tools: mute, remove; minors protected (no private parties between adults and minors unless connected through the same church); reports.	
-MED-065	not built	M7 Content	8.7 Parties (all online)	Chat + reactions at launch; voice/video rooms deferred (section 14).	
-MED-066	not built	M7 Content	8.7 Parties (all online)	Accessibility: captions, screen-reader-friendly chat, text alternatives to voice.	
+MED-064	partial	M7 Content	8.7 Parties (all online)	Host tools: mute, remove; minors protected (no private parties between adults and minors unless connected through the same church); reports.	Reports and hiding from the group chat; 18 and up only. No mute or remove at a party
+MED-065	partial	M7 Content	8.7 Parties (all online)	Chat + reactions at launch; voice/video rooms deferred (section 14).	Chat and reactions at watch and listen parties. No voice or video rooms
+MED-066	partial	M7 Content	8.7 Parties (all online)	Accessibility: captions, screen-reader-friendly chat, text alternatives to voice.	Captions asked for where the channel has them; chat and reactions announced to screen readers. Not tried with a screen reader on a phone
 MED-070	not built	M7 Content	8.8 Feed and engagement	For You / Following across Shorts, music, art and podcasts.	
 MED-071	not built	M7 Content	8.8 Feed and engagement	Ranking signals: watch time, completion, replays, shares, saves, follows, comments, skips; freshness; user interests. Start with a weighted heuristic; evolve to a learned model as data grows. COST_FLAG for any hosted ML.	
 MED-072	not built	M7 Content	8.8 Feed and engagement	Cold start from onboarding interests and first swipes.	

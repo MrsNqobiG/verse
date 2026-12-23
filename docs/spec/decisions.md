@@ -142,3 +142,14 @@ Newest first. Each one names the spec IDs it changes.
 - The Prayer Wall option in Study sends no name and no country.
 - LEGAL_REVIEW: the partner chat consent now also covers what someone shares in Study together.
 - NOT LIVE: the new Firestore rules and indexes wait for the user's yes to deploy: indexes first, then the rules once every index is built, then the app. Until then these screens say they couldn't load, and leaving a group or deleting an account works as before.
+
+## 23 Dec 2026: Watch and listen party choices (made while building, open to the user's change)
+- The user asked for watch and listen parties on 22 Dec, on YouTube's own player with its ads (MED-060, MED-061).
+- A party belongs to a Partner or Circle people already have, so it is 18 and up and by invite link only. No public parties, scheduling, reminders or RSVP (MED-063), and no View Parties yet (MED-062).
+- Any YouTube video or live channel can be played by link. Playlists are left out: phones would fall out of step.
+- The host plays, pauses and jumps for everyone. Someone who pauses their own phone stays paused until they tap Catch up. When the host goes quiet, anyone there can take over.
+- No mute or remove at a party yet (MED-064). Messages can be reported and hidden, as in the chat.
+- The party stores who is there, YouTube ids, votes, reactions and times. No free text: messages and pinned moments go in the group's chat. COST_FLAG: Firestore reads and writes.
+- Phones are pulled back into step when they are more than 2.5 seconds out. Playback stops when the screen locks, which is YouTube's rule for its player.
+- LEGAL_REVIEW: the partner chat consent now also covers parties.
+- NOT LIVE: the new Firestore rules wait for the user's yes to deploy.

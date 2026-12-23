@@ -31,7 +31,7 @@ const FAKES: Record<string, string> = {
     export const takeOver = async (g, uid, pos) => { Object.assign(window.__party, { host: uid, playing: false, pos, at: now(), until: now() + 9e5 }); did('takeOver'); }; export const endParty = async () => { window.__party = null; did('end'); };`,
 };
 /** Stands in for YouTube's script: a player with a clock, driven by the page like the real one. */
-const YT = `window.YT = { Player: function (el, o) { let s = -1, pos = 0, t = Date.now(); const set = (n) => { if (s === 1) pos += (Date.now() - t) / 1000; t = Date.now(); s = n; o.events.onStateChange({ data: n }); };
+const YT = `window.YT = { Player: function (el, o) { let s = -1, pos = Number(new URL(el.src).searchParams.get('start') ?? 0), t = Date.now(); const set = (n) => { if (s === 1) pos += (Date.now() - t) / 1000; t = Date.now(); s = n; o.events.onStateChange({ data: n }); };
   const p = window.__yt = { playVideo: () => set(1), pauseVideo: () => set(2), seekTo: (x) => { window.__sent.push(['seek', Math.round(x)]); pos = x; t = Date.now(); }, loadVideoById: (v) => { window.__sent.push(['load', v.videoId]); pos = v.startSeconds; t = Date.now(); set(1); },
     getCurrentTime: () => s === 1 ? pos + (Date.now() - t) / 1000 : pos, getDuration: () => 240, getPlayerState: () => s, end: () => set(0), fail: (n) => o.events.onError({ data: n }) };
   Object.assign(this, p); setTimeout(() => { o.events.onReady(); set(window.__autoplay === false ? 5 : 1); }, 50); } }; window.onYouTubeIframeAPIReady?.();`;
@@ -148,14 +148,19 @@ test('the host: starts, moves everyone, and the next one plays by itself', async
   await page.waitForTimeout(2500);
   expect((await sent(page)).filter((x) => x[0] === 'putOn')).toEqual([['putOn', JIREH]]); // once, not once a second
   await page.getByRole('button', { name: 'Go to 1:05' }).waitFor();
-  // A passing fault can be tried again, in the same place.
-  await page.evaluate(() => (window as any).__yt.fail(5));
+  // A passing fault can be tried again, in the same place: nobody is taken back to the start.
+  await page.evaluate(() => (window as any).__yt.seekTo(100));
+  await expect.poll(async () => (await sent(page)).some((x) => x[0] === 'tell' && (x[2] as number) >= 100)).toBe(true);
+  await page.evaluate(() => { (window as any).__sent = []; (window as any).__yt.fail(5); });
   await expect(page.locator('.player')).toContainText("didn't load");
   await clean(page);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('iframe')).toHaveCount(1);
   await expect(page.locator('iframe')).toHaveAttribute('src', new RegExp(JIREH));
+  await expect(page.locator('iframe')).toHaveAttribute('src', /start=1\d\d/);
   await page.waitForFunction(() => (window as any).__yt.getPlayerState() === 1);
+  await page.waitForTimeout(2500);
+  expect((await sent(page)).filter((x) => x[0] === 'tell' && (x[2] as number) < 100)).toEqual([]);
   // One that won't play here says so, and the host can move on.
   await page.evaluate(() => (window as any).__yt.fail(150));
   await expect(page.locator('.player')).toContainText("can't play in other apps");

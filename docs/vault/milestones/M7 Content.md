@@ -1,6 +1,6 @@
 # M7 Content
 
-6 partial, 36 not built, 1 built
+11 partial, 31 not built, 1 built
 
 Sections: [[8.1 Watch]] · [[8.2 Shorts]] · [[8.3 Music]] · [[8.4 Podcasts]] · [[8.5 Gallery]] · [[8.6 Creators]] · [[8.7 Parties (all online)]] · [[8.8 Feed and engagement]]
 
@@ -32,13 +32,13 @@ Sections: [[8.1 Watch]] · [[8.2 Shorts]] · [[8.3 Music]] · [[8.4 Podcasts]] �
 - [[MED-047]] (not built) Curated features: artwork of the week; themed exhibitions ("Psalms in colour", Easter gallery).
 - [[MED-050]] (not built) One creator profile for musicians, artists, filmmakers, podcasters and church media teams.
 - [[MED-051]] (not built) Creator stats, follower milestones, featured-creator slots, playlist placements.
-- [[MED-060]] (not built) Watch Parties: synced playback of streams, sermons or Shorts playlists (YouTube IFrame Player API); chat; reac…
-- [[MED-061]] (not built) Listen Parties: synced shared queue; host as DJ or group votes on the next song; requests; reactions.
+- [[MED-060]] (partial) Watch Parties: synced playback of streams, sermons or Shorts playlists (YouTube IFrame Player API); chat; reac…
+- [[MED-061]] (partial) Listen Parties: synced shared queue; host as DJ or group votes on the next song; requests; reactions.
 - [[MED-062]] (not built) View Parties: host-guided exhibitions with everyone on the same artwork; Artist Talks (artist live Q&A); comme…
 - [[MED-063]] (not built) Anyone can host; public or invite link; scheduling, reminders, RSVP; can be part of Game Night lineups.
-- [[MED-064]] (not built) Host tools: mute, remove; minors protected (no private parties between adults and minors unless connected thro…
-- [[MED-065]] (not built) Chat + reactions at launch; voice/video rooms deferred (section 14).
-- [[MED-066]] (not built) Accessibility: captions, screen-reader-friendly chat, text alternatives to voice.
+- [[MED-064]] (partial) Host tools: mute, remove; minors protected (no private parties between adults and minors unless connected thro…
+- [[MED-065]] (partial) Chat + reactions at launch; voice/video rooms deferred (section 14).
+- [[MED-066]] (partial) Accessibility: captions, screen-reader-friendly chat, text alternatives to voice.
 - [[MED-070]] (not built) For You / Following across Shorts, music, art and podcasts.
 - [[MED-071]] (not built) Ranking signals: watch time, completion, replays, shares, saves, follows, comments, skips; freshness; user int…
 - [[MED-072]] (not built) Cold start from onboarding interests and first swipes.
