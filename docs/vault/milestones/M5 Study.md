@@ -1,6 +1,6 @@
 # M5 Study
 
-49 built, 32 partial, 2 overridden
+50 built, 31 partial, 2 overridden
 
 Sections: [[6.1 Learning backbone (built in quietly)]] · [[6.2 Ways to study]] · [[6.3 The flow Before → Through → After]] · [[6.4 Lenses (depth set by level; any user can open any lens)]] · [[6.7 Theme plans]] · [[6.5 Journals (all use Before → Through → After)]] · [[6.6 But God cards and Beyond Nature]] · [[6.8 Planner and productivity]] · [[6.9 Accountability (Strava for Bible study, with substance)]] · [[6.10 Levels, growth and kids]] · [[6.11 Emotional support inside Study]]
 
@@ -19,7 +19,7 @@ Sections: [[6.1 Learning backbone (built in quietly)]] · [[6.2 Ways to study]] 
 - [[STU-014]] (built) Word Study: Hebrew, Aramaic and Greek via Strong's and the interlinear; every occurrence with context.
 - [[STU-015]] (partial) Book Overviews: who wrote it, when, to whom, why, structure map. Sourced.
 - [[STU-016]] (built) Smart Memory Cards (spaced repetition): 3 correct in a row → suggest merging with a related card (found throug…
-- [[STU-017]] (partial) Sermon Notes: "listen first, jot after" mode with gentle prompts every few minutes ("What's the main point so …
+- [[STU-017]] (built) Sermon Notes: "listen first, jot after" mode with gentle prompts every few minutes ("What's the main point so …
 - [[STU-018]] (built) Group Study: shared session, shared map, shared question log; leader controls the pace.
 - [[STU-019]] (partial) Find the verses in a document: upload sermon notes, an article or notes (PDF, DOCX, TXT, image via OCR); detec…
 - [[STU-020]] (built) Compare view: two passages or characters side by side, noting similarities and differences.

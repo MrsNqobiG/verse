@@ -6,7 +6,7 @@ import { usePersist } from '../../lib/store';
 import { useAccount } from '../../lib/useAccount';
 import { leaveFor } from '../../lib/wayBack';
 import { cloudConfigured } from '../../lib/cloud';
-import { CONSENT_DEFAULTS, type Consents } from '../../lib/privacy';
+import { CONSENT_DEFAULTS, NOT_KEPT, logConsent, type Consents } from '../../lib/privacy';
 import { REPORT_REASONS, URGENT_REASONS, ageOn, mySanction, blocks } from '../../lib/chat';
 import { MIN_AGE, createMember, getMember, type Member } from '../../lib/connect/member';
 import { reportPost } from '../../lib/connect/cloud';
@@ -73,7 +73,7 @@ export function CommunityGate({ c, what }: { c: Community; what: string }) {
       <li><Trash2 size={20} aria-hidden="true" />Posts are stored in Johannesburg. You can delete yours any time.</li>
       <li><Users size={20} aria-hidden="true" />Posting is for 13 and up. Reading is for everyone signed in.</li>
     </ul>
-    <button className="btn-sunset block" onClick={() => { tap(); setConsents({ ...consents, community: true }); }}>Turn on {what}</button>
+    <button className="btn-sunset block" onClick={() => { tap(); if (!logConsent('community', true)) { notify(NOT_KEPT); return; } setConsents({ ...consents, community: true }); }}>Turn on {what}</button>
     <p className="fine">You can switch it off again in You, under privacy. Community spaces are used at your own risk, as the Terms explain.</p>
   </div>;
 }

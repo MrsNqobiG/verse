@@ -1,6 +1,6 @@
 # M2 Bible core
 
-6 partial, 21 built
+5 partial, 22 built
 
 Sections: [[5.1 Versions and licensing]] · [[5.2 Reader]] · [[5.3 Compare]] · [[5.4 Search (Shazam for the Bible)]] · [[5.5 Sharing]]
 
@@ -15,7 +15,7 @@ Sections: [[5.1 Versions and licensing]] · [[5.2 Reader]] · [[5.3 Compare]] ·
 - [[BIB-011]] (built) Reading options: theme (light/dark/sepia), font, size, line spacing, margins; paragraph or verse-per-line; scr…
 - [[BIB-012]] (built) Highlights (custom colours), bookmarks, notes; all synced and exportable.
 - [[BIB-013]] (partial) Listen mode: narrated audio from Bible Brain with word highlighting where recordings exist; OS text-to-speech …
-- [[BIB-014]] (partial) Long-press a verse: copy, share card, highlight, note, compare, open in Study, add to memory cards.
+- [[BIB-014]] (built) Long-press a verse: copy, share card, highlight, note, compare, open in Study, add to memory cards.
 - [[BIB-020]] (built) Verse Compare: one verse stacked across user-chosen versions; pick versions and drag to reorder (tap/voice alt…
 - [[BIB-021]] (built) In Verse Compare, one arrow moves every version to the next/previous verse together.
 - [[BIB-022]] (built) Chapter Compare: the same chapter in side-by-side columns (2 on phone, 3–4 on tablet/desktop) or stacked mode …
