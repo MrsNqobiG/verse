@@ -141,4 +141,12 @@ Newest first. Each one names the spec IDs it changes.
 - The quiet room stores who is there and until when, for two hours at most, and no minutes. COST_FLAG: Firestore reads.
 - The Prayer Wall option in Study sends no name and no country.
 - LEGAL_REVIEW: the partner chat consent now also covers what someone shares in Study together.
-- NOT LIVE: the new Firestore rules and indexes wait for the user's yes to deploy: indexes first, then the rules once every index is built, then the app. Until then these screens say they couldn't load, and leaving a group or deleting an account works as before.
+- NOT LIVE: the new Firestore rules and indexes wait for the user's yes to deploy: indexes first, then the app, then the rules once every index is built and people have the new version. Until then these screens say they couldn't load, and leaving a group or deleting an account works as before.
+
+## 23 Dec 2026: A closed group stays closed (STU-100, LEG-005, SAFE-002)
+- The user: "yes, fix it now". Before this, deleting a group left other people's messages behind, and anyone who kept its id could make it again and read them.
+- When the last person leaves, the group closes for good. Its messages are deleted, whoever wrote them, and an empty marker with no personal data stops the id being used again. The app says so before they confirm. It doesn't matter whether they started the group.
+- Deleting messages for privacy and keeping them as evidence conflict while a report is open. Choice made while building, open to the user's change: the messages wait, readable only by staff, and go when staff close the case. The report always keeps its own copy of the reported message. LEGAL_REVIEW.
+- Nobody can join a group with no one left in it.
+- What people share in Study together closes the same way: shares, comments, questions and map notes wait for an open report; goals, studies and quiet room chairs go at once.
+- NOT LIVE: publish the app first, then deploy the rules once people have the new version. An older copy of the app can't delete a group under the new rules, so account deletion would fail there until it updates.

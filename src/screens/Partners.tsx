@@ -238,7 +238,8 @@ function Thread({ uid, gid }: P & { gid: string }) {
   };
   const nudgeOk = canNudge(msgs, uid);
   const leave = async () => {
-    if (!window.confirm(`Leave ${g.name}? Your messages stay unless you delete them first.`)) return;
+    const last = g.memberIds.length === 1;
+    if (!window.confirm(last ? `You're the last one here. Leaving closes ${g.name} for good and deletes every message in it. If something here was reported, our team keeps the messages until they've finished looking.` : `Leave ${g.name}? Your messages stay unless you delete them first.`)) return;
     try { await leaveGroup(gid, uid); go('/connect/partners', { replace: true }); } catch { notify(OFFLINE); }
   };
   return <div className="scr chat-scr"><div className="scr-in">

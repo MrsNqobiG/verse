@@ -1,7 +1,7 @@
 // Moderation console (ADM-001, SAFE-001, SAFE-002, SAFE-005). firestore.rules decide who can do what; every action
 // here writes its audit entry in the same batch, and the rules refuse the action without it.
 import { cloud } from './cloud';
-import { REPORT_REASONS, URGENT_REASONS, type Message, type Sanction } from './chat';
+import { REPORT_REASONS, URGENT_REASONS, clearWritten, getGroup, type Message, type Sanction } from './chat';
 
 export type Role = 'super' | 'moderator';
 /** `coll` is 'shared' for something in Study together (STU-102, STU-018); chat reports have none. */
@@ -97,6 +97,9 @@ export async function setStatus(uid: string, r: Report, status: Report['status']
 }
 /** Ends moderator access to a group's messages, once no report about it is still open. */
 export async function closeCase(uid: string, gid: string) {
+  // The group closed while this case was open, so its messages were kept as evidence. They go now, before the door shuts;
+  // each report keeps its own copy.
+  if (!(await getGroup(gid))) await clearWritten(gid);
   const ref = await docRef(`cases/${gid}`);
   await audited(uid, 'close case', ref.path, undefined, (b, audit, now) => b.set(ref, { at: now, open: false, audit }));
 }

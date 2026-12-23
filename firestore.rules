@@ -82,13 +82,22 @@ service cloud.firestore {
         && n().church is string && n().church.size() <= 80
         && n().owner == me() && n().memberIds == [me()]
         && n().names.keys().hasOnly([me()]) && validName(n().names[me()])
-        && n().at == request.time && free(me());
+        && n().at == request.time && free(me())
+        // A closed group's id is never used again, so nobody gets back into what was written there.
+        && !exists(/databases/$(database)/documents/groupGone/$(gid));
 
-      allow update: if signedIn() && same(['kind', 'name', 'church', 'owner', 'at'])
-        && ((joins() && free(me())) || leaves());
+      allow update: if signedIn() && ((same(['kind', 'name', 'church', 'owner', 'at', 'closing'])
+        && ((joins() && free(me())) || leaves())) || closes());
+
+      // Closing a group, for the last person in it: 1) mark it, which shuts the door, 2) clear what was written (each
+      // rule below), 3) delete it and leave the marker, together. Cut off half-way, they are still in it and can go on.
+      function lastOne(x) { return x.memberIds == [me()]; }
+      function closing(x) { return x.get('closing', false) == true; }
+      function closes() { return lastOne(g()) && n().diff(g()).affectedKeys().hasOnly(['closing']) && closing(n()); }
 
       function joins() {
         return isAdult(me()) && !(me() in g().memberIds)
+          && g().memberIds.size() > 0 && !closing(g()) // an empty group is over: nobody walks in on what was said
           && n().memberIds == g().memberIds.concat([me()])
           && n().memberIds.size() <= cap(g().kind)
           && n().names.diff(g().names).affectedKeys().hasOnly([me()])
@@ -102,17 +111,26 @@ service cloud.firestore {
           && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()));
       }
 
-      allow delete: if signedIn() && g().owner == me() && g().memberIds == [me()]
-        && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()));
+      allow delete: if signedIn() && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()))
+        && lastOne(g()) && closing(g()) && existsAfter(/databases/$(database)/documents/groupGone/$(gid));
+
+      // Who may clear what other people wrote. The last person, while closing, unless a report has the case open: then it
+      // is evidence (SAFE-002). Staff clear that once the group is gone, before they close the case.
+      function clears() {
+        let gone = !exists(/databases/$(database)/documents/groups/$(gid));
+        return gone ? isMod() && caseOpen(gid) : closerClears(get(/databases/$(database)/documents/groups/$(gid)).data);
+      }
+      function closerClears(x) { return lastOne(x) && closing(x) && !caseOpen(gid); }
 
       // Messages: members only. Phone numbers and bank details are blocked here as well as in the app (SAFE-003).
       match /messages/{mid} {
         function group() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
         // Moderators see a group's messages only while a report about it is open (SAFE-002).
         // A live profile is required too, so someone half-way through deleting their account can't stay in the chat.
-        allow read: if signedIn() && ((me() in group().memberIds && isAdult(me())) || (isMod() && caseOpen(gid)));
+        allow read: if signedIn() && ((exists(/databases/$(database)/documents/groups/$(gid)) && me() in group().memberIds && isAdult(me())) || (isMod() && caseOpen(gid)));
         allow create: if signedIn() && me() in group().memberIds && isAdult(me()) && free(me())
           && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'ref', 'kind'])
+          && !closing(group())
           && request.resource.data.from == me()
           && request.resource.data.at == request.time
           && request.resource.data.text is string
@@ -120,7 +138,7 @@ service cloud.firestore {
           && !request.resource.data.text.matches('(?s).*\\d[\\d .()/-]{7,}\\d.*')
           && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 40))
           && (!('kind' in request.resource.data) || request.resource.data.kind in ['nudge', 'checkin']); // STU-104
-        allow delete: if signedIn() && resource.data.from == me();
+        allow delete: if signedIn() && (resource.data.from == me() || clears());
         // Remove blanks the text for everyone; the report keeps the verified copy as evidence (ADM-001).
         // Restore puts back exactly that copy, from a report about this message.
         allow update: if isMod() && caseOpen(gid)
@@ -132,8 +150,10 @@ service cloud.firestore {
 
       // ==== Study together (STU-018, STU-032, STU-100, STU-102 to STU-104, STU-107). Same people as the chat: members, 18 and up.
       function room() { return get(/databases/$(database)/documents/groups/$(gid)).data; }
-      function belongs() { return signedIn() && me() in room().memberIds && isAdult(me()); }
-      function takesPart() { return belongs() && free(me()); }
+      function belongs() { return signedIn() && exists(/databases/$(database)/documents/groups/$(gid)) && me() in room().memberIds && isAdult(me()); }
+      function takesPart() { return belongs() && !closing(room()) && free(me()); }
+      // The last person clears the rest while closing. None of it is anyone's words, so it never waits for a report.
+      function sweeps() { return signedIn() && lastOne(room()) && closing(room()); }
 
       // Everything a person writes for the group, one author per document: a share in the feed, a comment on it, and the
       // questions, map notes and links of a group study. Shaped like a message, so it is reported and removed the same way.
@@ -174,7 +194,7 @@ service cloud.firestore {
           && audited('groups/' + gid + '/shared/' + id)
           && (s().hidden ? s().text == '' : reportedCopy('shared', gid, id));
         // My own, always. Whoever shared something can also clear the comments under it, so nothing is left hanging.
-        allow delete: if signedIn() && (was().from == me() || (was().kind == 'comment' && item(was().on).from == me()));
+        allow delete: if signedIn() && (was().from == me() || clears() || (was().kind == 'comment' && item(was().on).from == me()));
       }
 
       // Group study (STU-018): one passage, one pace. Only the leader moves it. Ending it takes the leader's name off.
@@ -193,6 +213,7 @@ service cloud.firestore {
           // The leader left, or nothing has moved for six hours: anyone in the group can take over or end it.
           || (takesPart() && was().leader != '' && (!(was().leader in room().memberIds) || request.time > was().at + duration.value(6, 'h'))
             && changes(['leader', 'at']) && s().leader in ['', me()] && s().at == request.time);
+        allow delete: if sweeps();
       }
 
       // Group goals (STU-103): a book to read between everyone. It holds chapters and no names at all, so nobody can be
@@ -209,7 +230,7 @@ service cloud.firestore {
           && s().total is int && s().total >= 1 && s().total <= 150 && s().read == [] && s().at == request.time;
         allow update: if takesPart() && s().diff(was()).affectedKeys().hasOnly(['read']) && s().read is list
           && (s().read == was().read || ticks() || unticks());
-        allow delete: if takesPart();
+        allow delete: if takesPart() || sweeps();
       }
 
       // The quiet room (STU-107, SUP-002): "I'm here until". Written once, so it costs one read each, and gone after.
@@ -219,7 +240,7 @@ service cloud.firestore {
           && request.resource.data.at == request.time && request.resource.data.until is timestamp
           && request.resource.data.until > request.time && request.resource.data.until <= request.time + duration.value(2, 'h');
         // Anyone in the room may sweep up a chair whose time has passed.
-        allow delete: if signedIn() && (me() == uid || (belongs() && resource.data.until < request.time));
+        allow delete: if signedIn() && (me() == uid || sweeps() || (belongs() && resource.data.until < request.time));
       }
     }
     // LEG-005: a person finds what they shared, where they said Amen or prayed, and any study they lead, to take it all back.
@@ -235,6 +256,12 @@ service cloud.firestore {
     function reportedCopy(coll, gid, mid) {
       let r = get(/databases/$(database)/documents/reports/$(auditOf().report)).data;
       return r.gid == gid && r.mid == mid && r.get('coll', 'messages') == coll && request.resource.data.text == r.text;
+    }
+    // The empty marker a closed group leaves behind. Written once, in the step that deletes the group; holds nobody's data.
+    match /groupGone/{gid} {
+      allow create: if signedIn() && request.resource.data.keys().size() == 0
+        && get(/databases/$(database)/documents/groups/$(gid)).data.memberIds == [me()]
+        && !existsAfter(/databases/$(database)/documents/groups/$(gid));
     }
     // Lets a person find and delete their own messages when they delete their account (LEG-005).
     match /{path=**}/messages/{mid} {

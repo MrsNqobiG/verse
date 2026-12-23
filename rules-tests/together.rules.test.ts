@@ -317,6 +317,40 @@ describe('the app\'s own code against these rules', () => {
     expect(left).not.toMatch(/"ana"|quiet\/ana/); expect(left).toContain('"Ben"');
     expect(await peek('profiles/ana')).toBeUndefined();
   });
+  it('a closed group takes everything in Study together with it, unless a report is open', async () => {
+    const fill = async () => {
+      await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'cal', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date() }); // the others have left
+      await seed(`${S}/b1`, { from: 'ben', text: 'from Ben', kind: 'share', what: 'journal', at: new Date() });
+      await seed(`${S}/c1`, { from: 'ben', text: 'x', kind: 'comment', on: 'gone', at: new Date() });
+      await seed(`${G}/goals/Mark`, { book: 'Mark', total: 16, read: [1], at: new Date() });
+      await seed(`${G}/studies/t2`, { leader: 'ben', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
+      await seed(`${G}/quiet/ben`, { at: new Date(), until: Timestamp.fromMillis(Date.now() + hour) });
+    };
+    const left = async () => { const out: string[] = []; await env.withSecurityRulesDisabled(async (x) => { for (const n of ['shared', 'studies', 'goals', 'quiet']) for (const d of (await getDocs(collection(x.firestore(), `${G}/${n}`))).docs) out.push(`${n}/${d.id}`); }); return out; };
+    const chat = await import('../src/lib/chat');
+    await fill();
+    for (const p of [`${S}/b1`, `${G}/studies/t2`, `${G}/quiet/ben`]) await assertFails(deleteDoc(doc(db('ana'), p))); // alone, but not closing it
+    await chat.leaveGroup('g1', 'ana');
+    expect(await left()).toEqual([]); expect(await peek('groupGone/g1')).toEqual({});
+    await assertFails(setDoc(doc(db('ben'), G), { kind: 'circle', name: 'C', church: '', owner: 'ben', memberIds: ['ben'], names: { ben: 'ben' }, at: serverTimestamp() }));
+
+    await env.clearFirestore();
+    for (const u of ['ana', 'ben', 'max']) await seed(`profiles/${u}`, { by: Y - 30, bm: 1, name: u });
+    await seed('admins/max', { role: 'moderator', name: 'Max' });
+    await fill(); await seed('cases/g1', { at: new Date(), open: true });
+    await chat.leaveGroup('g1', 'ana');
+    expect(await left()).toEqual(['shared/b1', 'shared/c1']);
+    await assertFails(getDocs(collection(db('ana'), S)));
+    as = 'max'; const m = await import('../src/lib/moderation');
+    expect((await m.context('g1', 'shared')).map((x) => x.text)).toContain('from Ben');
+    await m.closeCase('max', 'g1'); expect(await left()).toEqual([]);
+  });
+  it('nothing new goes into a group that is closing', async () => {
+    await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date(), closing: true });
+    await assertFails(put('ana', 'n1', share));
+    await assertFails(setDoc(doc(db('ana'), `${G}/goals/Mark`), { book: 'Mark', total: 16, read: [], at: serverTimestamp() }));
+    await assertFails(setDoc(doc(db('ana'), `${G}/quiet/ana`), { at: serverTimestamp(), until: Timestamp.fromMillis(Date.now() + 6e5) }));
+  });
   it('nobody can search for someone else\'s things', async () => {
     await assertFails(getDocs(query(collectionGroup(db('ben'), 'shared'), where('from', '==', 'ana'))));
     await assertFails(getDocs(query(collectionGroup(db('ben'), 'shared'), where('amens', 'array-contains', 'ana'))));
