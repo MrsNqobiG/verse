@@ -3,7 +3,7 @@ import { useAccount } from '../lib/useAccount';
 import { usePersist } from '../lib/store';
 import { NO_PLACE } from '../lib/connect/wall';
 import { countryName } from '../lib/connect/countries';
-import { cardFix, staysHidden } from '../lib/arena/discreet';
+import { cardFix, NO_RELEASE, staysHidden, type Release } from '../lib/arena/discreet';
 import { notify } from '../ui/kit';
 import type { MyPlace } from '../screens/connect/common';
 
@@ -17,10 +17,12 @@ export default function ArenaBoot() {
   // Whose card this phone last saw, and whether its country was confirmed hidden. With no signal we can't ask, and
   // someone who never joined, or is already hidden, shouldn't be worried about it.
   const [joined, setJoined] = usePersist<{ uid: string; hidden: boolean }>('arena-joined', { uid: '', hidden: false });
+  const [released, setReleased] = usePersist<Release>('arena-release', NO_RELEASE);
   const known = useRef(joined);
   const queue = useRef(Promise.resolve());
   useEffect(() => {
     if (!uid) return;
+    if (place.discreet && released.uid) setReleased(NO_RELEASE); // discreet again, so an earlier switch-off is spent
     // One at a time, and a failure never blocks the next. A lost point is not retried: we can't always tell whether the
     // first try got through, and counting it twice would be worse. So we say it plainly instead.
     const then = (f: () => Promise<unknown>, lost: () => string | false) => { queue.current = queue.current.then(f).then(() => {}, () => { const say = known.current.uid === uid && lost(); if (say) notify(say); }); };
@@ -43,15 +45,16 @@ export default function ArenaBoot() {
       const before = hidden(), { A, c } = await load();
       if (!c) return;
       let now: typeof c | null = c;
-      const fix = cardFix(place, before, c);
+      const fix = cardFix(place, before, c, released.uid === uid);
       if (fix) now = await A.saveCard(uid, c, fix); // `hide` stops a phone that isn't discreet putting the country back
       else if (c.tidy) now = await A.tidyRows(uid);
       if (place.discreet && now?.cc) throw new Error('Another phone chose a country meanwhile');
       know(!!now, staysHidden(place, before, now));
+      if (!place.discreet && released.uid === uid && now && !now.hide) setReleased(NO_RELEASE); // used once
     }, () => place.discreet && !known.current.hidden && "Your country may still be showing in the Arena. We'll hide it when you're back online.");
     mend();
     window.addEventListener('verse-game-done', game); window.addEventListener('verse-study-done', study); window.addEventListener('online', mend);
     return () => { window.removeEventListener('verse-game-done', game); window.removeEventListener('verse-study-done', study); window.removeEventListener('online', mend); };
-  }, [uid, place.discreet, place.off]);
+  }, [uid, place.discreet, released.uid]);
   return null;
 }

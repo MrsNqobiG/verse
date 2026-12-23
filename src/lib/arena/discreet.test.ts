@@ -17,6 +17,14 @@ describe('signing out and back in never ends discreet mode (DISC-001)', () => {
     expect(place().discreet).toBe(false); expect(before()).toBe(true); // the setting is gone, the memory of the card isn't
     expect(cardFix(place(), before(), card)).toBeNull(); expect(staysHidden(place(), before(), card)).toBe(true);
   });
+  it('an old backup that says discreet mode is off is not a new decision', () => {
+    clearPersonal(store, new Map()); apply({ 'connect-place': '{"cc":"ZA","discreet":false}', 'arena-release': '{"uid":"ana"}' }, store);
+    expect(place().discreet).toBe(false); expect(store.getItem('verse:arena-release')).toBeNull(); // never taken from a backup
+    expect(cardFix(place(), before(), card)).toBeNull();
+  });
+  it('and the switch being turned off is never backed up', () => {
+    store.setItem('verse:arena-release', '{"uid":"ana"}'); expect(snapshot(store, new Map())).not.toHaveProperty('arena-release');
+  });
   it('with a backup, it stays hidden before the backup is back and after', () => {
     const saved = snapshot(store, new Map()); clearPersonal(store, new Map());
     expect(cardFix(place(), before(), card)).toBeNull();
@@ -27,12 +35,12 @@ describe('signing out and back in never ends discreet mode (DISC-001)', () => {
 describe('the discreet switch and the card', () => {
   it('on hides the country, whatever the card says', () => {
     expect(cardFix({ discreet: true }, false, { cc: 'ZA' })).toEqual({ cc: '', hide: true });
-    expect(cardFix({ discreet: true, off: true }, true, { cc: '', hide: false })).toEqual({ cc: '', hide: true });
+    expect(cardFix({ discreet: true }, true, { cc: '', hide: false }, true)).toEqual({ cc: '', hide: true });
   });
   it('off lets the card go, but only on the phone that had hidden it', () => {
-    expect(cardFix({ discreet: false, off: true }, true, card)).toEqual({ hide: false });
-    expect(cardFix({ discreet: false, off: true }, false, card)).toBeNull(); // another phone is the discreet one
-    expect(cardFix({ discreet: false, off: true }, true, { cc: 'ZA', hide: false })).toBeNull();
+    expect(cardFix({ discreet: false }, true, card, true)).toEqual({ hide: false });
+    expect(cardFix({ discreet: false }, false, card, true)).toBeNull(); // another phone is the discreet one
+    expect(cardFix({ discreet: false }, true, { cc: 'ZA', hide: false }, true)).toBeNull();
   });
   it('a country, or rows still to be relabelled, is never called hidden', () => {
     for (const c of [{ cc: 'ZA', hide: false }, { cc: '', hide: false }, { ...card, tidy: true }, null]) expect(staysHidden({ discreet: true }, true, c)).toBe(false);

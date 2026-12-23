@@ -12,12 +12,12 @@ import { reportPost } from '../../lib/connect/cloud';
 import { countriesByName } from '../../lib/connect/countries';
 import { NO_PLACE, type Place } from '../../lib/connect/wall';
 import { Sheet, notify, tap } from '../../ui/kit';
+import { NO_RELEASE, type Release } from '../../lib/arena/discreet';
 
 export const OFFLINE = 'That didn\'t go through. Check your connection and try again.';
 
 /** Where I say I am, kept on this device. Discreet mode (DISC-001) blanks it everywhere and sends no country. */
-/** `off`: the person turned discreet mode off themself. A setting that is only missing never counts as that (DISC-001). */
-export type MyPlace = Place & { discreet: boolean; off?: boolean };
+export type MyPlace = Place & { discreet: boolean };
 export function usePlace() {
   const [p, setP] = usePersist<MyPlace>('connect-place', { ...NO_PLACE, discreet: false });
   const shared: Place = p.discreet ? NO_PLACE : { cc: p.cc, region: p.region, city: p.city, church: p.church };
@@ -105,10 +105,13 @@ export function AgeSetup({ uid, onDone }: { uid: string; onDone: (p: Member) => 
 export function PlaceSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [p, setP] = usePlace();
   const [list] = useState(countriesByName);
+  const uid = useAccount()?.uid ?? '', [, setReleased] = usePersist<Release>('arena-release', NO_RELEASE);
+  // Turning it off here is what lets this person's player card go. A setting that is only missing never does (DISC-001).
+  const discreet = (on: boolean) => { setP({ ...p, discreet: on }); setReleased(on ? NO_RELEASE : { uid }); };
   return <Sheet open={open} onClose={onClose} title="Where you are">
     <div className="stack">
       <p className="hint">Only what you type here, never your GPS. Your country tags your requests and adds to the count when you pray. Your region only shows how close Needs is to opening near you.</p>
-      <label className="toggle-row"><input type="checkbox" checked={p.discreet} onChange={(e) => setP({ ...p, discreet: e.target.checked, off: !e.target.checked })} />
+      <label className="toggle-row"><input type="checkbox" checked={p.discreet} onChange={(e) => discreet(e.target.checked)} />
         <span>Discreet mode. <span className="row-sub">For places where following Jesus is dangerous. Nothing about where you are is shown or sent.</span></span></label>
       <fieldset disabled={p.discreet} className="stack">
         <label><span className="field-label">Country</span><select className="field2" value={p.cc} onChange={(e) => setP({ ...p, cc: e.target.value })}>
