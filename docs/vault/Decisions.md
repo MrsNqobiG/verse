@@ -155,6 +155,12 @@ Newest first. Each one names the spec IDs it changes.
 - LEGAL_REVIEW: the partner chat consent now also covers what someone shares in Study together.
 - LIVE since 23 Dec 2026: the Firestore rules and indexes for Study together, as reported by the session that deployed them.
 
+## 23 Dec 2026: Study together, after a review ([[STU-018]], [[STU-102]], [[SAFE-005]]; made while building, open to the user's change)
+- A leader who leaves the group no longer ends the study for everyone. Their id comes off it, the word "left" goes in its place, and anyone in the group can pick it up.
+- Leaving a group now asks whether to delete what you put in Study together first, because nobody can reach it from the app afterwards.
+- Someone a moderator has paused sees why in Study together, and can still delete, report and leave.
+- NOT LIVE yet: the user has said yes to this rule going live together with the Arena rules. Until then a leader who leaves still ends the study, as before.
+
 ## 23 Dec 2026: A closed group stays closed ([[STU-100]], [[LEG-005]], [[SAFE-002]])
 - The user's go-ahead, passed on by another working session: "yes, fix it now". Before this, deleting a group left other people's messages behind, and anyone who kept its id could make it again and read them.
 - When the last person leaves, the group closes for good. Its messages are deleted, whoever wrote them, and an empty marker with no personal data stops the id being used again. The app says so before they confirm. It doesn't matter whether they started the group.
@@ -163,8 +169,11 @@ Newest first. Each one names the spec IDs it changes.
 - What people share in Study together closes the same way: shares, comments, questions and map notes are kept if a report is open; goals, studies and quiet room chairs go at once.
 - NOT LIVE: deploying these rules needs the user's yes. The app has never been publicly released, so the only older copy is a 7-day preview; refresh it first, because an older copy can't delete a group under the new rules.
 
-## 23 Dec 2026: Study together, after a review ([[STU-018]], [[STU-102]], [[SAFE-005]]; made while building, open to the user's change)
-- A leader who leaves the group no longer ends the study for everyone. Their id comes off it, the word "left" goes in its place, and anyone in the group can pick it up.
-- Leaving a group now asks whether to delete what you put in Study together first, because nobody can reach it from the app afterwards.
-- Someone a moderator has paused sees why in Study together, and can still delete, report and leave.
-- NOT LIVE: the Firestore rules need the user's yes. Until they are deployed, a leader who leaves still ends the study, as before.
+## 23 Dec 2026: a real sky, and less to read
+
+- The user asked for the Milky Way, the Earth with the planets and the Sun where they really are, supernovas, and constellations "with a heavy emphasis on the Southern Cross". Welcome shows the Southern Cross. Today's sky changes daily and an ⓘ says what it is. Study looks at Orion, Content at an exploded star (Cassiopeia A).
+- These skies are real: star positions, the Milky Way and the figures are baked by `scripts/build-sky.mjs` from NASA and XHIP data. Only the colours are ours.
+- On the Prayer Wall you circle a real Earth. The Sun, the Moon (in its real phase) and five planets are placed for this minute by `src/lib/sky/ephemeris.ts`, tested against NASA Horizons. Their sizes are larger than life; their places are not. No location is used.
+- This replaces "one galaxy per part" for Welcome, Study and Content (22 Dec 2026).
+- Videos the user makes with AI bring atmosphere only. They never stand in for real star or planet positions.
+- Matching a verse to a feeling still waits for a mental-health professional ([[CHK-007]]), so the check-in offers ways on, not verses.
