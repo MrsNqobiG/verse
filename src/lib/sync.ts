@@ -12,7 +12,7 @@ const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'c
 /** Other people's names, typed into a game on this phone, and what the phone heard at church (BIB-037 promises those lists
  *  stay here). Nobody named or heard agreed to a backup, so they stay on the device
  *  (LEG-001, LEG-003), but they are cleared with the rest when the person signs out or someone else takes over. */
-const GUESTS = ['games:names', 'games:people', 'heard'];
+const GUESTS = ['games:names', 'games:people', 'heard', 'pod-listening']; // and which podcasts you listen to (MED-030)
 const isGuest = (fullKey: string) => GUESTS.some((g) => fullKey === PREFIX + g);
 export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !isGuest(fullKey) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
 

@@ -8,6 +8,7 @@ import { usePersist } from '../lib/store';
 import { getSoundPrefs, play, setSoundPrefs } from '../lib/sound';
 import { installSoundWiring } from '../lib/soundWiring';
 import { notify, Toaster } from '../ui/kit';
+import PodBar from './PodBar';
 
 const TABS = [['/today', 'Today', 'home'], ['/bible', 'Bible', 'book'], ['/study', 'Study', 'open'], ['/content', 'Content', 'content'], ['/connect', 'Connect', 'people']] as const;
 
@@ -75,6 +76,7 @@ export default function Shell() {
       <main id="main" tabIndex={-1} style={{ flex: 1, minWidth: 0, outline: 'none' }}><Outlet /></main>
       <div className="dock-fade" aria-hidden="true" />
       <nav className="dock" aria-label="Main"><Tabs /></nav>
+      <PodBar />
       <Toaster />
     </div>
   );

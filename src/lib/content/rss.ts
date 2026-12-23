@@ -1,7 +1,9 @@
 // Podcast RSS to plain data (MED-030). Feed text is someone else's: everything comes out as plain text, links only
 // as https, and the app never renders feed HTML. Shared by the app and the feeds Worker, so it can't use DOMParser.
 
-export type Episode = { id: string; title: string; date: number; audio: string; type: string; seconds: number; link: string; summary: string };
+export type Episode = { id: string; title: string; date: number; audio: string; type: string; seconds: number; link: string; summary: string; chapters?: Chapter[] };
+/** at: seconds in. Only ever the show's own chapters, never guessed ones. */
+export type Chapter = { at: number; title: string };
 export type Feed = { title: string; by: string; image: string; link: string; summary: string; episodes: Episode[] };
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -52,6 +54,22 @@ export function seconds(d: string): number {
   return p.length > 1 && p.length <= 3 && p.every((n) => Number.isFinite(n) && n >= 0) ? p.reduce((a, n) => a * 60 + n, 0) : 0;
 }
 
+/** Chapters the show wrote itself: Podlove chapter tags in the feed, or a run of times in its notes ("12:30 Ruth goes home").
+ *  A file of chapters kept somewhere else (podcast:chapters) is not fetched: the Worker only visits addresses Apple lists. */
+export function chapters(item: string, notes: string): Chapter[] {
+  const out: Chapter[] = [], lower = item.toLowerCase();
+  const add = (at: number, title: string) => { if (title && out.length < 100 && (!out.length || at > out[out.length - 1].at)) out.push({ at, title }); };
+  for (let i = opening(lower, 'psc:chapter', 0), n = 0; i !== -1 && n < 200; n++, i = opening(lower, 'psc:chapter', i + 1)) {
+    const el = item.slice(i, i + 1200), start = attr(el, 'psc:chapter', 'start');
+    if (/^\d/.test(start)) add(seconds(start.replace(/\.\d+$/, '')), plain(attr(el, 'psc:chapter', 'title'), 120));
+  }
+  if (!out.length) for (const line of notes.split('\n')) {
+    const m = line.match(/^\W{0,3}((?:\d{1,2}:)?\d{1,2}:\d{2})\b[\s)\]:|–—-]*(\S.*)$/);
+    if (m) add(seconds(m[1]), m[2].slice(0, 120));
+  }
+  return out.length > 1 ? out : [];
+}
+
 export function parseFeed(xml: string, max = 50): Feed | null {
   if (!/<rss[\s>]/i.test(xml) || !/<channel[\s>]/i.test(xml)) return null;
   const lower = xml.toLowerCase();
@@ -65,12 +83,14 @@ export function parseFeed(xml: string, max = 50): Feed | null {
     at = opening(lower, 'item', close);
     const audio = safe(attr(it, 'enclosure', 'url'));
     if (!audio) continue; // an item with nothing to play isn't an episode
+    const notes = (tag(it, 'content:encoded') || tag(it, 'description')).slice(0, 60_000), marks = chapters(it, /\d:\d\d/.test(notes) ? plain(notes.replace(/<\/(li|div|h\d)>/gi, '\n'), 8000) : '');
     const date = Date.parse(plain(tag(it, 'pubDate')));
     episodes.push({
       id: plain(tag(it, 'guid'), 300) || audio, title: plain(tag(it, 'title'), 200) || 'Untitled episode',
       date: Number.isFinite(date) ? date : 0, audio, type: plain(attr(it, 'enclosure', 'type'), 60) || 'audio/mpeg',
       seconds: seconds(plain(tag(it, 'itunes:duration'), 20)), link: safe(tag(it, 'link')),
       summary: plain(tag(it, 'itunes:summary') || tag(it, 'description'), 400),
+      ...(marks.length ? { chapters: marks } : {}),
     });
   }
   return {

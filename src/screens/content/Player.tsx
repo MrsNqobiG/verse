@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Clapperboard, Music2 } from 'lucide-react';
 import { Sheet, tap } from '../../ui/kit';
 import { embedUrl, keyOf, thumbUrl, type Embed } from '../../lib/content/embeds';
+import { quiet } from '../../lib/quiet';
 import { attachYouTube, FAULT_TEXT, type PlayFault, type PlayerEvents } from '../../lib/content/player';
 
 export type Track = { embed: Embed; title: string; by: string };
@@ -14,8 +15,9 @@ export type Playing = Track & { music?: boolean; next?: Track[] };
 export function YouTubeFrame({ embed, title, muted, ...on }: { embed: Embed; title: string; muted?: boolean } & PlayerEvents) {
   const frame = useRef<HTMLIFrameElement>(null), latest = useRef(on);
   latest.current = on;
+  useEffect(() => quiet('video'), []);
   useEffect(() => frame.current ? attachYouTube(frame.current, {
-    onReady: (p) => latest.current.onReady?.(p), onState: (s) => latest.current.onState?.(s), onFault: (f) => latest.current.onFault?.(f),
+    onReady: (p) => latest.current.onReady?.(p), onState: (s) => { if (s === 'playing') quiet('video'); latest.current.onState?.(s); }, onFault: (f) => latest.current.onFault?.(f),
   }) : undefined, []);
   return <iframe ref={frame} src={embedUrl(embed, { muted, origin: window.location.origin })} title={`${title}, YouTube player`}
     allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;

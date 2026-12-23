@@ -6,6 +6,7 @@ import { getChapter, quoteMatches, refLabel } from '../lib/bible';
 import { speak, stopSpeaking } from '../lib/a11y';
 import { chosenVoice } from '../lib/naturalVoice';
 import { usePersist } from '../lib/store';
+import { onQuiet, quiet } from '../lib/quiet';
 import { haptic, play } from '../lib/sound';
 import { QUIZZES, QUIZ_OF_THE_WEEK } from '../lib/vibe';
 import { ABOUT, skyOfDay } from '../lib/sky/places';
@@ -58,8 +59,10 @@ export default function Today() {
   const clip = useRef<HTMLAudioElement | null>(null);
   const [secs, setSecs] = useState<number | null>(null);
   useEffect(() => () => { clip.current?.pause(); }, []);
+  useEffect(() => onQuiet('reading', () => { clip.current?.pause(); setPlaying(false); }), []);
   const listen = () => {
     if (playing) { stopSpeaking(); clip.current?.pause(); setPlaying(false); return; }
+    quiet('reading');
     const voice = chosenVoice();
     const a = new Audio(`/audio/${d.audio}-${voice}.wav`); clip.current = a;
     a.onloadedmetadata = () => setSecs(Math.round(a.duration));

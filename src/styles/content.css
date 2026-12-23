@@ -22,7 +22,6 @@
 .pod-ep b { font: 600 calc(15px * var(--type-scale, 1))/1.35 var(--font-body); }
 .pod-ep span { font: 400 calc(13px * var(--type-scale, 1)) var(--font-body); color: var(--text-secondary); }
 .pod-play { padding: 8px 4px 12px; display: grid; gap: 8px; }
-.pod-play audio { width: 100%; }
 
 .staff-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; list-style: none; padding: 6px 0; }
 .staff-row > span { display: flex; flex-direction: column; min-width: 0; }
@@ -38,3 +37,37 @@
 .player-next + .pod-list { margin: 8px 12px 18px; }
 .player-fault { height: 100%; margin: 0; padding: 0 28px; display: grid; place-items: center; text-align: center; color: #fff; font: 500 calc(16px * var(--type-scale, 1))/1.45 var(--font-body); }
 .track-img { flex: none; width: 104px; aspect-ratio: 16 / 9; border-radius: 10px; background: #241d44 center / cover; display: grid; place-items: center; box-shadow: 0 4px 14px rgba(5,10,26,.45); }
+
+/* The podcast player (MED-030): a bar above the tabs, on every screen and in every theme */
+.pod-line { display: flex; align-items: center; gap: 6px; } .pod-line .pod-ep { flex: 1; min-width: 0; } .pod-line .ibtn { flex: none; min-width: 48px; min-height: 48px; }
+.pod-row > svg:last-child { flex: none; margin-left: auto; }
+.pod-bar { position: fixed; z-index: 19; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 20.2vw + 8px); width: min(calc(100% - 10.8vw), 620px); display: flex; align-items: center; gap: 2px;
+  padding: 6px; border-radius: 18px; background: #1b2142; color: #F4F1FF; box-shadow: 0 8px 24px rgba(5,8,30,.45); }
+.pod-bar .ibtn { flex: none; min-width: 44px; min-height: 44px; color: inherit; background: none; border: 0; box-shadow: none; }
+.pod-bar-main { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.pod-bar-main :is(img, .pod-ph) { width: 44px; height: 44px; border-radius: 12px; }
+.pod-bar-main > span:last-child { min-width: 0; display: grid; gap: 1px; }
+.pod-bar-main b, .pod-bar-main b + span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pod-bar-main b { font: 600 calc(14px * var(--type-scale, 1))/1.3 var(--font-body); }
+.pod-bar-main b + span { font: 400 calc(12.5px * var(--type-scale, 1))/1.3 var(--font-body); color: #C9C5E6; }
+body:has(.listen-bar) .pod-bar { display: none; } /* the Bible is being read aloud, and the podcast is paused */
+@media (max-width: 1023px) { body:has(.pod-bar) #main { padding-bottom: 76px; } body:has(.pod-bar):not(:has(.listen-bar)) .toaster { bottom: calc(env(safe-area-inset-bottom) + 20.2vw + 84px); } }
+@media (min-width: 1024px) { .pod-bar { left: auto; right: 24px; bottom: 24px; transform: none; width: 420px; } body:has(.pod-bar) .toaster { bottom: 104px; } }
+.pod-full { padding: 0 18px 28px; display: grid; gap: 18px; }
+.pod-head { display: flex; gap: 16px; align-items: center; } .pod-head > div { min-width: 0; }
+.pod-head :is(img, .pod-ph) { flex: none; width: 112px; height: 112px; border-radius: 16px; object-fit: cover; }
+.pod-head h3 { margin: 0; font: 500 calc(20px * var(--type-scale, 1))/1.25 var(--font-display); overflow-wrap: anywhere; }
+.pod-head p { margin: 6px 0 0; font: 400 calc(14px * var(--type-scale, 1))/1.35 var(--font-body); color: var(--text-secondary); }
+.pod-seek input { width: 100%; min-height: 44px; accent-color: var(--accent-warm); }
+.pod-seek div { display: flex; justify-content: space-between; font: 500 calc(13px * var(--type-scale, 1)) var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.pod-keys { display: flex; justify-content: center; align-items: center; gap: 28px; }
+.pod-keys .ibtn { width: 56px; height: 56px; display: grid; place-items: center; align-content: center; gap: 1px; } .pod-keys .ibtn span { font: 600 11px var(--font-body); }
+.pod-go { width: 72px; height: 72px; border: 0; border-radius: 50%; display: grid; place-items: center; background: #F2C4A8; color: #1b2142; }
+.pod-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .pod-opts select { width: 100%; min-height: 48px; }
+.pod-next { display: flex; align-items: center; justify-content: space-between; min-height: 44px; } .pod-next h4 { margin: 0; font: 600 calc(15px * var(--type-scale, 1)) var(--font-body); }
+.pod-queue, .pod-marks { list-style: none; margin: 0; padding: 0; }
+.pod-queue li { display: flex; align-items: center; } .pod-queue .ibtn { flex: none; min-width: 44px; min-height: 44px; } .pod-queue .ibtn:disabled { opacity: .35; }
+.pod-q { flex: 1; min-width: 0; min-height: 56px; display: grid; align-content: center; gap: 2px; padding: 6px 0; border: 0; background: none; color: inherit; text-align: left; }
+.pod-q b { font: 600 calc(14px * var(--type-scale, 1))/1.3 var(--font-body); overflow-wrap: anywhere; } .pod-q span { font: 400 calc(13px * var(--type-scale, 1)) var(--font-body); color: var(--text-secondary); }
+.pod-marks button { width: 100%; min-height: 44px; display: flex; gap: 12px; align-items: baseline; padding: 10px 4px; border: 0; background: none; color: inherit; text-align: left; font: 400 calc(14px * var(--type-scale, 1))/1.4 var(--font-body); }
+.pod-marks button span { min-width: 52px; font-variant-numeric: tabular-nums; color: var(--text-secondary); } .pod-marks [aria-current] { font-weight: 700; }
