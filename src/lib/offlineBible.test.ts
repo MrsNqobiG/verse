@@ -24,4 +24,9 @@ describe('offline Bible', () => {
     expect(searchIn(data, 'God beginning').hits.map((h) => `${h.chapter}:${h.verse}`)).toEqual(['1:1', '1:2']);
     expect(searchIn(data, 'the beginning with').hits.map((h) => h.verse)).toEqual([2, 1]);
   });
+  it('finds words in any alphabet (BIB-032)', () => {
+    const other = { John: [['Ибо так возлюбил Бог мир', 'ἐν ἀρχῇ ἦν ὁ λόγος']] };
+    expect(searchIn(other, 'возлюбил мир').hits.map((h) => h.verse)).toEqual([1]);
+    expect(searchIn(other, 'λόγος').hits.map((h) => h.verse)).toEqual([2]);
+  });
 });

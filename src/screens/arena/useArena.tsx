@@ -94,7 +94,10 @@ export function CardSettings({ uid, card, onChange }: { uid: string; card: Card;
   const save = async (change: Partial<Omit<Card, 'pid'>>, done: string) => {
     if (busy) return;
     setBusy(true);
-    try { onChange(await saveCard(uid, card, change)); notify(done); } catch { notify(OFFLINE); } finally { setBusy(false); }
+    let kept = false;
+    try { onChange(await saveCard(uid, card, change, (c) => { kept = true; onChange(c); })); notify(done); }
+    catch { notify(kept ? "Saved, but the boards still show the old version. We'll finish the job when you're back online." : OFFLINE); }
+    finally { setBusy(false); }
   };
   return <div className="stack">
     <button className="btn-ghost block" disabled={busy} onClick={() => { const h = newHandle(); save(h, `You're ${handleName(h)} now.`); }}><Dices size={18} aria-hidden="true" /> Roll a new name</button>

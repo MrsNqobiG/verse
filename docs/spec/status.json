@@ -53,43 +53,43 @@
   },
   "BIB-001": {
     "s": "partial",
-    "note": "KJV and other public-domain versions loaded"
+    "note": "Reads through the Free Use Bible API and downloads whole versions to the phone: KJV, ASV, WEB, YLT, DRA, Geneva 1599, Tyndale and more, 27 in 14 languages. Not done: the Bishops' Bible. No openly licensed text of it was found (NEEDS_SOURCE)"
   },
   "BIB-010": {
-    "s": "partial",
-    "note": "Reader with chapter navigation and jump by reference"
+    "s": "built",
+    "note": "Book, chapter and verse sheet; swipe, buttons and arrows between chapters, across books; jump by reference"
   },
   "BIB-011": {
-    "s": "partial",
-    "note": "Some reading options (theme, size)"
+    "s": "built",
+    "note": "Reading options sheet: theme (auto, light, sepia, dark), three fonts, size, line spacing, margins, a line per verse or paragraphs, scroll or turn pages, focus, verse numbers, section headings, words of Jesus in red. Headings and red letters show where the version marks them"
   },
   "BIB-012": {
-    "s": "partial",
-    "note": "Highlights, notes, bookmarks on device"
+    "s": "built",
+    "note": "Highlights in four colours or your own named ones, bookmarks and notes. They sync with backup on, merged item by item so the latest change wins on every phone. Export everything as a text file"
   },
   "BIB-013": {
     "s": "partial",
-    "note": "Listen with device voice and optional natural voice"
+    "note": "Recorded narration for KJV and BSB, the Heart voice or the phone's voice for the rest in the version's own language, speed, and a sleep timer that reads on through chapters. Not done: word highlighting and Bible Brain recordings (needs their licence), and background playback, which waits for the phone builds"
   },
   "BIB-014": {
     "s": "partial",
-    "note": "Verse actions: copy, share, highlight, compare, listen"
+    "note": "Tap or long-press: copy, share, card, highlight, note, bookmark, compare, listen from here, open in Study. Memory cards wait for STU-016 in Study"
   },
   "BIB-020": {
     "s": "built",
-    "note": "Verse Compare stacks the verse in every translation, one arrow moves them all. Choose which versions show and their order: drag the grip, or Move earlier/later buttons with spoken results. Saved on the phone"
+    "note": "Verse by verse: one page per verse, modelled on Bible Hub's layout (user, 22 Dec 2026). Every version by full name under its language, chosen and reordered by drag or buttons; the verses around it; cross references with their words; the same event elsewhere; original words; themes"
   },
   "BIB-031": {
-    "s": "partial",
-    "note": "parseRef handles common reference formats"
+    "s": "built",
+    "note": "Any usual way of writing or saying a reference. Where a version numbers it differently, the other reading is offered"
   },
   "BIB-032": {
-    "s": "partial",
-    "note": "Keyword search"
+    "s": "built",
+    "note": "Half-remembered and exact words in downloaded versions; themes from Nave's Topical Bible (public domain) and OpenBible.info (CC BY 4.0)"
   },
   "BIB-035": {
-    "s": "partial",
-    "note": "Book and chapter browse. Book, chapter and version pickers open from the bottom"
+    "s": "built",
+    "note": "Book, chapter and verse sheet"
   },
   "TOD-001": {
     "s": "partial",
@@ -129,7 +129,7 @@
   },
   "STU-032": {
     "s": "partial",
-    "note": "Private note, nine guided journals, line-by-line prayer; share one entry by hand through the phone. No voice notes (COST_FLAG) or drawing; no direct post to a Circle yet"
+    "note": "Private note, nine guided journals, line-by-line prayer. Keep private is the default; one page at a time can go to a Partner, a Circle, the Prayer Wall without a name, or out through the phone, after the person has seen and edited exactly what is sent. No voice notes (COST_FLAG) or drawing. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-033": {
     "s": "partial",
@@ -168,8 +168,8 @@
     "note": "Year, 6 months, 3 months, 30 days, books, time order and 89 themes. Speed plans labelled big picture"
   },
   "STU-103": {
-    "s": "partial",
-    "note": "Mark in 30 days, Psalms in a month, Lent, Advent; plans shared and copied by link; Your Year in the Word. Circle goals need Firestore"
+    "s": "built",
+    "note": "Mark in 30 days, Psalms in a month, Lent, Advent; plans shared and copied by link; Your Year in the Word; Circle goals: a book read between everyone, counted in chapters with no record of who read what. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-013": {
     "s": "built",
@@ -272,20 +272,20 @@
     "note": "Quiet hours 21:00 to 07:00 on by default for study reminders; habit-tied reminders; second nudge. No push yet"
   },
   "STU-100": {
-    "s": "partial",
-    "note": "Partners (2) and Circles (up to 12) by invite link, live text chat. The study feed and group goals need Firestore work"
+    "s": "built",
+    "note": "Partners (2) and Circles (up to 12) by invite link, with chat, a study feed, group study, goals and a quiet room. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-104": {
     "s": "partial",
-    "note": "Passage-linked messages; nudge a partner (three one-tap lines, once every 12 hours, shown in the chat: no push yet, needs Cloud Functions); weekly check-in question shared by the group, answers tagged. Question and nudge copy is draft (PIPE-001). Voice notes wait for pay-as-you-go. Praying from the feed waits for the study feed (STU-102)"
+    "note": "Passage-linked messages; nudge a partner (three one-tap lines, once every 12 hours, shown in the chat: no push yet, needs Cloud Functions); weekly check-in question shared by the group, answers tagged; \"I prayed\" on anything in the study feed; comments under a shared passage. Question and nudge copy is draft (PIPE-001). Voice notes wait for pay-as-you-go."
   },
   "STU-106": {
     "s": "partial",
-    "note": "Invite links only, no matching. Adults only (18+)"
+    "note": "Invite links only. No matching and no under-18s, by the user's decision of 18 Dec 2026, so those parts of the spec are deliberately not built"
   },
   "SAFE-001": {
     "s": "partial",
-    "note": "Report on every chat message with legal categories. Not yet on other content. Nobody reads reports until ADM-001 exists"
+    "note": "Report on every chat message, and on everything in Study together, with legal categories. Nobody reads reports until ADM-001 exists"
   },
   "SAFE-003": {
     "s": "partial",
@@ -333,11 +333,11 @@
   },
   "BIB-022": {
     "s": "built",
-    "note": "Chapter Compare: up to three other versions, verse-by-verse stacked (default) or side by side. Side by side shows two columns on a phone (swipe for the rest) and all of them on a wide screen"
+    "note": "Compare up to four versions verse by verse, or chapter by chapter: the whole chapter in one version with the others a tap away at the same words (the user's choice, confirmed 23 Dec 2026, in place of two columns on a phone). Wide screens show the chapters next to each other"
   },
   "BIB-023": {
     "s": "built",
-    "note": "Chapter arrows move every version together. Side by side is one row per verse in a single scroll area, so columns stay on the same verse while scrolling either way; the version names stay pinned at the top"
+    "note": "Chapter arrows move every version together. On wide screens each verse is one row in a single scroll area, so the versions stay on the same verse"
   },
   "CON-002": {
     "s": "built",
@@ -808,8 +808,8 @@
     "note": "Apple's Christianity chart for your country, Apple search, follows on this device, episodes from each show's feed through the verse-feeds Worker (workers/feeds), audio straight from the publisher. Queue, share and chapters not built. The Worker was deployed on 21 Dec 2026; the live site needs a build with VITE_FEEDS_URL to use it"
   },
   "BIB-033": {
-    "s": "partial",
-    "note": "Say a reference in natural speech (number words, run-together numbers, misheard book names) and it opens; other words go to word search. No fuzzy or semantic matching of half-remembered verses yet"
+    "s": "built",
+    "note": "The mic uses the browser's speech-to-text, after telling people where the sound goes. What it hears is searched by words, theme and story. Not every browser has it. LEGAL_REVIEW: consent wording"
   },
   "ARC-008": {
     "s": "partial",
@@ -828,8 +828,8 @@
     "note": "7 to 90 days or any number, Bible or time order; a theme can be pointed out inside any other plan; threads (STU-046)"
   },
   "STU-018": {
-    "s": "not built",
-    "note": "Needs a shared Firestore session, new rules and the user's yes to deploy them. Raised as a follow-up"
+    "s": "built",
+    "note": "One passage and one pace: the leader turns the page and every phone follows. Shared question log and shared map, each note and link by its own author. If the leader leaves or nothing moves for six hours, anyone in the group can take over. What people write under a step stays on their own phone. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-046": {
     "s": "built",
@@ -936,8 +936,8 @@
     "note": "Verses known, connections, maps, books and sessions"
   },
   "STU-107": {
-    "s": "not built",
-    "note": "Live sessions need Firestore presence. Raised as a follow-up"
+    "s": "built",
+    "note": "Quiet room for a Partner or Circle: shows who is there and until what time, two hours at most. No microphone, camera or minutes kept. COST_FLAG: one write per sitting, no heartbeat. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-020": {
     "s": "built",
@@ -1000,8 +1000,8 @@
     "note": "No AI companion anywhere in Study. Everything is data, templates or the person's own words"
   },
   "STU-102": {
-    "s": "not built",
-    "note": "Needs Firestore, new rules and the user's yes to deploy them. Raised as a follow-up"
+    "s": "built",
+    "note": "Feed for one Partner or Circle: Amen, comments, and insights, maps, journal pages or one line of the log shared by hand. Nothing is posted automatically. Every item can be reported, removed by staff, or deleted by its writer. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-015": {
     "s": "partial",
@@ -1026,6 +1026,62 @@
   "STU-084": {
     "s": "partial",
     "note": "One safe experiment, 'Will it float?', with a grown-up. LEGAL_REVIEW: safety wording"
+  },
+  "SUP-002": {
+    "s": "partial",
+    "note": "Only the study-together part: the quiet room for a Partner or Circle (STU-107). The rest is not built"
+  },
+  "BIB-002": {
+    "s": "partial",
+    "note": "Provider layer built (src/lib/scripture/provider.ts and catalog.ts): one text shape for every source, licence and rules held per version. Only the Free Use Bible API is plugged in. NIV, NLT, NKJV, NASB, CSB and others need the owner's accounts with YouVersion, API.Bible or Bible Brain, with keys behind a Worker. LEGAL_REVIEW, COST_FLAG"
+  },
+  "BIB-003": {
+    "s": "partial",
+    "note": "Each version's name and licence show under the text, in the version list, on copies, cards and exports. All 27 allow offline copies. Usage reporting (FUMS) waits for a provider that asks for it. LEGAL_REVIEW"
+  },
+  "BIB-004": {
+    "s": "built",
+    "note": "Word matching and the story index run on public-domain versions only, unless a version is added to PERMITTED in the catalogue (empty today). A plain exact search still works in any version you downloaded. LEGAL_REVIEW"
+  },
+  "BIB-005": {
+    "s": "built",
+    "note": "Choose Protestant, Catholic or Orthodox in the book list. The extra books appear only when chosen, with the source of each list named"
+  },
+  "BIB-006": {
+    "s": "built",
+    "note": "Alignment table from STEPBible's versification data (CC BY 4.0). Changing version keeps the words, not the number. Highlights, notes and links are kept in one standard numbering"
+  },
+  "BIB-007": {
+    "s": "built",
+    "note": "Download or remove any of the 27 versions from the version list. Downloaded versions read, search and compare offline"
+  },
+  "BIB-024": {
+    "s": "built",
+    "note": "Compare lines verses up through the numbering table and shows what each version calls the verse. A verse a version leaves out shows as a gap with the reason"
+  },
+  "BIB-025": {
+    "s": "built",
+    "note": "Events told in more than one place, from the parallel references in the Berean Standard Bible (public domain): the Gospels, and Samuel, Kings and Chronicles. Next to each other or one after another"
+  },
+  "BIB-030": {
+    "s": "built",
+    "note": "Words, themes and stories each return a ranked list with the version named and the verses around it on request"
+  },
+  "BIB-034": {
+    "s": "built",
+    "note": "Tell the story in your own words, matched against 3,083 passages of the Berean Standard Bible on the phone: by words at once, and by meaning after one 27 MB download. On 32 retold stories the right place came first for 20 and in the top eight for 30, so the list always shows several"
+  },
+  "BIB-036": {
+    "s": "partial",
+    "note": "Listen for verses: named and read-out verses land in a live list with times, to save or share. The sound and words are never kept. It uses the browser's speech recognition, on the phone where offered, after consent. Tested with a stand-in for the mic, not in a real service. Saving to Sermon Notes and memory cards waits for STU-017 and STU-016. LEGAL_REVIEW"
+  },
+  "BIB-037": {
+    "s": "built",
+    "note": "all-MiniLM-L6-v2 (Apache 2.0) runs on the phone. The index is built from the public-domain Berean Standard Bible. No hosted model, no cost"
+  },
+  "BIB-040": {
+    "s": "built",
+    "note": "Six backgrounds, three shapes, reference and version on the card, a description that goes along when shared, and a link back to the verse"
   },
   "ARC-012": {
     "s": "partial",

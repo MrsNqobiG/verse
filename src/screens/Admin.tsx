@@ -90,10 +90,10 @@ function Detail({ uid, role, r, all, back }: { uid: string; role: Role; r: Repor
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [current, setCurrent] = useState<Sanction | null | undefined>(undefined);
-  const loadContext = () => context(r.gid).then(setMsgs).catch(async () => {
+  const loadContext = () => context(r.gid, r.coll, r.mid).then(setMsgs).catch(async () => {
     // Older reports have no open case yet; a live report lets a moderator open one (audited).
     if (r.status === 'closed') return setMsgs([]);
-    try { await openCase(uid, r); setMsgs(await context(r.gid)); } catch { setMsgs([]); }
+    try { await openCase(uid, r); setMsgs(await context(r.gid, r.coll, r.mid)); } catch { setMsgs([]); }
   });
   const loadSanction = () => sanctionOf(r.about).then(setCurrent).catch(() => setCurrent(null));
   useEffect(() => { groupFor(r.gid).then(setGroup).catch(() => setGroup(null)); loadContext(); loadSanction(); }, [r.gid]);
@@ -126,7 +126,7 @@ function Detail({ uid, role, r, all, back }: { uid: string; role: Role; r: Repor
     {r.reason === 'Self-harm worry' && <p className="note-card"><AlertTriangle size={16} aria-hidden="true" />If someone may be in danger right now, escalate at once and tell a super admin directly. Don't wait for the queue.</p>}
 
     <div className="stack">
-      <Head icon={Flag} title="Reported message" />
+      <Head icon={Flag} title={r.coll ? 'Reported in Study together' : 'Reported message'} />
       <div className="evidence">
         <b>{name(r.about)}</b>
         {show ? <p>{r.text}</p> : <button className="btn-ghost" onClick={() => setShow(true)}><Eye size={16} />Show the message</button>}

@@ -3,7 +3,7 @@
 // Every question comes from the verified banks and shows its verse (GAM-007). Tap only: players never type to each other.
 import { BOOKS } from '../bible';
 import { FACTS, type Level } from '../games/content/facts';
-import { EVENTS, SAID } from '../games/content/text';
+import { EVENTS, GROUPS, SAID, SECTIONS, WORDS } from '../games/content/text';
 import { DRILL_POOL } from '../games/datagames';
 import { Lots } from '../games/lots';
 import { dataQuestion, factQuestion, type Q } from '../games/solo';
@@ -76,12 +76,16 @@ const DEAL: Record<DuelId, (l: Lots) => Q[]> = { quiz, 'who-said': whoSaid, time
 export const duelRound = (game: DuelId, seed: number): Q[] => DEAL[game](new Lots(seed));
 
 /** Two phones only meet if they would deal the same questions. This changes whenever the question banks do. */
-export const BANK = (() => {
+export function fingerprint(parts: readonly unknown[]): number {
   let h = 2166136261;
-  for (const d of DUELS) for (const seed of [1, 7, 99]) for (const c of JSON.stringify(duelRound(d.id, seed))) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  for (const c of `${FACTS.length}|${SAID.length}|${DRILL_POOL.length}|${EVENTS.map((e) => e.events.length).join()}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  for (const p of parts) { const s = JSON.stringify(p); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); }
   return h >>> 0;
-})();
+}
+/** Every word a question can be built from, not a sample. */
+export const BANKS = [FACTS, SAID, EVENTS, GROUPS, SECTIONS, WORDS, BOOKS, DRILL_POOL] as const;
+/** Raise this when the way questions are dealt changes. The sample rounds below catch most changes someone forgets to mark. */
+const DEALING = 1;
+export const BANK = fingerprint([DEALING, ...BANKS, ...DUELS.flatMap((d) => [1, 7, 99].map((seed) => duelRound(d.id, seed)))]);
 
 /** Answers travel as one character per question: the option's number, or "-" for none. */
 export const NO_ANSWER = '-';

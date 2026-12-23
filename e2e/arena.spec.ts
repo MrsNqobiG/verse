@@ -45,8 +45,12 @@ test('Pairs takes turns with the computer', async ({ page }) => {
   await page.getByRole('button', { name: 'Play the computer' }).click();
   const tile = page.locator('.pair-tile:not(.up)');
   await expect(async () => { if (await page.getByText("Barnabas's turn").isVisible()) return; await tile.first().click({ timeout: 1000 }); await expect(page.getByText("Barnabas's turn")).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 25_000 });
-  // Barnabas turns two cards and, unless he found a pair, hands the turn back. He must never get stuck.
-  await expect(page.locator('.pair-tile.up').first()).toBeVisible();
-  await expect(page.locator('.pair-tile.up')).toHaveCount(2);
+  // Barnabas turns two cards, then either takes the pair or hands the turn back. Only his own two cards can bring about
+  // either, so pairs found before his turn don't count. He must never get stuck.
+  const got = page.locator('.pair-tile.got'), before = await got.count();
+  await expect(async () => {
+    const passed = await page.getByText('Your turn', { exact: true }).isVisible(), took = (await got.count()) > before, won = await page.getByRole('heading', { name: 'Bonus round' }).isVisible();
+    expect(passed || took || won).toBe(true);
+  }).toPass({ timeout: 15_000 });
   expect(errors, 'page errors').toEqual([]);
 });

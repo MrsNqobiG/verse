@@ -2,14 +2,17 @@
 // Only runs after sign-in AND the "Back up and sync" consent. Offline Bible text, audio links and device-only
 // choices (consents, pending sign-in email) never leave the device.
 import { pullBackup, pushBackup } from './cloud';
+import { MARK_KEYS, mergeMarks } from './scripture/marks';
+import { UPGRADED, upgradeMarks } from './scripture/upgrade';
 import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
 import { unsaved } from './pending';
 
 const PREFIX = 'verse:';
-const DEVICE_ONLY = ['bible:', 'audio:', 'consents', 'consent-log', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting', 'usage-', 'pace-samples'];
-/** Other people's names, typed into a game on this phone. They never agreed to a backup, so they stay on the device
+const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'consents', 'consent-log', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting', 'pace-samples', 'arena-joined', 'usage-'];
+/** Other people's names, typed into a game on this phone, and what the phone heard at church (BIB-037 promises those lists
+ *  stay here). Nobody named or heard agreed to a backup, so they stay on the device
  *  (LEG-001, LEG-003), but they are cleared with the rest when the person signs out or someone else takes over. */
-const GUESTS = ['games:names', 'games:people'];
+const GUESTS = ['games:names', 'games:people', 'heard'];
 const isGuest = (fullKey: string) => GUESTS.some((g) => fullKey === PREFIX + g);
 export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !isGuest(fullKey) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
 
@@ -24,15 +27,46 @@ export function snapshot(store: Storage = localStorage, pending: Map<string, str
 }
 
 /** Write a backup into this device. Returns the keys that changed. Keys only on this device are kept, and game progress
- *  is merged, so neither copy loses a streak, a badge or points. */
+ *  and Bible marks are merged, so neither copy loses a streak, a badge or points. */
 export function apply(data: Record<string, string>, store: Storage = localStorage): string[] {
   const changed: string[] = [];
-  for (const [k, theirs] of Object.entries(data)) {
+  // Highlights, notes, bookmarks and their colours come together verse by verse, so neither phone loses one (BIB-012).
+  const text = (r: Record<string, unknown>, k: string) => (typeof r[k] === 'string' ? r[k] as string : undefined);
+  const both = mergeMarks(Object.fromEntries([...MARK_KEYS].map((k) => [k, store.getItem(PREFIX + k)])), Object.fromEntries([...MARK_KEYS].map((k) => [k, text(data, k)])));
+  const touched = [...MARK_KEYS].some((k) => text(data, k) !== undefined);
+  for (const [k, theirs] of Object.entries(touched ? { ...data, ...both } : data)) {
     if (!syncable(PREFIX + k) || typeof theirs !== 'string') continue;
     const v = k === RECORDS_KEY ? mergeRecords(store.getItem(PREFIX + k), theirs) : theirs;
     if (store.getItem(PREFIX + k) !== v) { store.setItem(PREFIX + k, v); changed.push(k); }
   }
   return changed;
+}
+
+/** Bring in only what two phones can both add to: Bible marks and game progress. Other settings here may be newer, so they
+ *  are left alone. A value this phone has no room to store still counts, and still goes into the backup. */
+export function join(data: Record<string, string>, store: Storage = localStorage, pending: Map<string, string> = unsaved): string[] {
+  const mine = (k: string) => pending.get(k) ?? store.getItem(PREFIX + k);
+  const theirs = (k: string) => (typeof data[k] === 'string' ? data[k] : undefined);
+  const both = mergeMarks(Object.fromEntries([...MARK_KEYS].map((k) => [k, mine(k)])), Object.fromEntries([...MARK_KEYS].map((k) => [k, theirs(k)])));
+  if (theirs(RECORDS_KEY) !== undefined) both[RECORDS_KEY] = mergeRecords(mine(RECORDS_KEY), data[RECORDS_KEY]);
+  const changed: string[] = [];
+  for (const [k, v] of Object.entries(both)) {
+    if (mine(k) === v) continue;
+    try { store.setItem(PREFIX + k, v); pending.delete(k); changed.push(k); } catch { pending.set(k, v); }
+  }
+  return changed;
+}
+/** A backup from before standard numbering, brought up to date before it is merged with anything (BIB-012). */
+const current = async (data: Record<string, string>) => ({ ...data, ...await upgradeMarks(data) });
+/** The same for what is already on this phone. Safe to call more than once. */
+export async function upgradeDevice(store: Storage = localStorage) {
+  const read = () => Object.fromEntries(['version', UPGRADED, ...MARK_KEYS].map((k) => [k, store.getItem(PREFIX + k)]));
+  const was = read(), next = await upgradeMarks(was);
+  // Something saved in that moment wins: leave it, and finish next time.
+  if (JSON.stringify(read()) !== JSON.stringify(was)) return;
+  const changed = Object.entries(next).filter(([k, v]) => store.getItem(PREFIX + k) !== v);
+  try { for (const [k, v] of changed) store.setItem(PREFIX + k, v); } catch { /* no room: tried again next time */ }
+  announce(changed.map(([k]) => k));
 }
 
 /** Remove this device's personal data (everything that would be backed up, and guests' names). Device-only keys stay. */
@@ -99,17 +133,28 @@ export function afterSignOut() {
 let stop: (() => void) | null = null;
 
 /** Start syncing for this person, after claimDevice. The backup is only ever written once this device holds
- *  everything in it: either this device has backed up as this person before (so its unsaved changes are newer),
- *  or the backup has just been pulled and merged in. A failed pull never leads to a push, so an empty or new
+ *  everything in it: either this device has backed up as this person before (so its settings are newer), or the
+ *  backup has just been pulled and merged in. Bible marks and game progress another phone added since are joined in
+ *  before every write, so two phones never undo each other. A failed pull never leads to a push, so an empty or new
  *  phone can't overwrite someone's backup. */
 export async function startSync(uid: string) {
   stopSync();
+  if (readMeta().uid !== uid) return;
+  const stopped = () => { early = true; }; let early = false; stop = stopped;
+  await upgradeDevice();
   const meta = readMeta();
-  if (meta.uid !== uid) return;
+  if (early || meta.uid !== uid) return;
   let ready = !!meta.at && !!meta.dirty;
-  let timer: number | undefined, live = true;
+  let timer: number | undefined, live = true, fresh = false, joining = false;
   const push = async () => {
     try { if (!ready || readMeta().uid !== uid) return;
+      // COST_FLAG: one Firestore read for every write. The free plan allows 50,000 reads a day but 20,000 writes, so writes run out first.
+      if (!fresh) {
+        const remote = await pullBackup(uid), data = remote && await current(remote.data);
+        if (!live || readMeta().uid !== uid) return;
+        if (data) { joining = true; try { announce(join(data)); } finally { joining = false; } }
+      }
+      fresh = false;
       const sent = snapshot(); await pushBackup(uid, sent);
       if (readMeta().uid !== uid) return;
       // Something saved during the upload is not in the backup yet: stay unsaved, and send it next.
@@ -121,18 +166,18 @@ export async function startSync(uid: string) {
   };
   const onStore = (e: Event) => {
     const key = (e as CustomEvent).detail as string;
-    if (key === '*' || !syncable(PREFIX + key)) return;
+    if (joining || key === '*' || !syncable(PREFIX + key)) return;
     clearTimeout(timer); timer = window.setTimeout(push, 1500);
   };
   window.addEventListener('verse-store', onStore);
   stop = () => { live = false; clearTimeout(timer); window.removeEventListener('verse-store', onStore); };
   if (!ready) {
     try {
-      const remote = await pullBackup(uid);
+      const remote = await pullBackup(uid), data = remote && await current(remote.data);
       // Someone else may have signed in, or sync stopped, while this was loading: then it is not this phone's to keep.
       if (!live || readMeta().uid !== uid) return;
-      if (remote) announce(apply(remote.data));
-      ready = true;
+      if (data) announce(apply(data));
+      ready = fresh = true;
     } catch { return; /* offline: try again next time sync starts; nothing is written meanwhile */ }
   }
   await push();

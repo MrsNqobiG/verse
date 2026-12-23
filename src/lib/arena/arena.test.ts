@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BANK, BOTS, DUELS, MAX_SCORE, ROUNDS, botAnswers, duelRound, keyOf, right, scoreOf } from './duel';
+import { BANK, BANKS, BOTS, DUELS, MAX_SCORE, ROUNDS, botAnswers, duelRound, fingerprint, keyOf, right, scoreOf } from './duel';
 import { pairsBoard, pairsBot } from '../games/cardgames';
 import { Lots } from '../games/lots';
 import { FIRST, LAST, flag, handleName, newHandle } from './names';
@@ -30,6 +30,21 @@ describe('duel rounds (GAM-007)', () => {
     expect(scoreOf(qs, '-' + all.slice(1))).toBe(MAX_SCORE - 1);
     expect(right(qs, '')).toEqual(Array(ROUNDS).fill(false));
     expect(BANK).toBeGreaterThan(0);
+  });
+});
+describe('which phones may meet', () => {
+  it('changes with any edit to any bank, even one that keeps the length', () => {
+    const was = fingerprint(BANKS);
+    BANKS.forEach((bank, i) => {
+      const s = JSON.stringify(bank), at = s.length - 1 - [...s].reverse().findIndex((c) => /[a-z]/.test(c));
+      const edited = JSON.parse(s.slice(0, at) + (s[at] === 'x' ? 'y' : 'x') + s.slice(at + 1));
+      expect(JSON.stringify(edited)).toHaveLength(s.length);
+      expect(fingerprint(BANKS.map((b, j) => (j === i ? edited : b))), `bank ${i}`).not.toBe(was);
+    });
+  });
+  it('games with a computer seat all say so when they end', () => {
+    const src = ['cards', 'boards'].map((f) => readFileSync(`src/screens/games/${f}.tsx`, 'utf8')).join('');
+    for (const g of ['"snap"', '"pairs"', '{mode}', '"amen"', '"serpents"', '"refuge"', '"manna"', '"frogs"']) expect(src).toContain(`<Podium game=${g} computer={`);
   });
 });
 describe('the computer', () => {

@@ -10,12 +10,14 @@ import { AWARD, DAILY_CAP, MIN_PLAYERS, STUDY_CAP, dayNo, outcome, weekId, weekN
 
 const fs = () => Promise.all([cloud(), import('firebase/firestore')]);
 export const DAY = 864e5;
-export type Card = Handle & { pid: string; cc: string; board: boolean; study: boolean };
+/** `tidy`: rows still to be taken down or relabelled. `owed`: duels entered whose points aren't collected yet. */
+export type Card = Handle & { pid: string; cc: string; board: boolean; study: boolean; tidy?: boolean; owed?: string[] };
 export type Shown = Handle & { cc: string };
 export type Duel = { id: string; game: string; v: number; seed: number; p: string[]; h: Handle[]; done: string[]; open: boolean; at: number; joined?: number };
 export type Row = { pid: string; h: Shown; cc: string; pts: Pts };
 export type Sheet = { score: number; a: string };
-type Day = { c: number; m: number; s: number };
+/** `lm` and `lc` name the duel entered and the result counted last, so the rules can tie each step to one thing. */
+type Day = { c: number; m: number; s: number; lm?: string; lc?: string };
 
 const named = (c: Card): Handle => ({ a: c.a, b: c.b, n: c.n });
 const shown = (c: Card): Shown => ({ ...named(c), cc: c.cc });
@@ -42,22 +44,42 @@ export async function createCard(uid: string, cc: string, h: Handle, board: bool
 async function mySeasons(uid: string) {
   const [{ db }, f] = await fs();
   const s = await f.getDoc(f.doc(db, 'arena', uid)), from = weekNo(ms(s.data()?.at) || Date.now());
-  return ['all', ...Array.from({ length: weekNo() - from + 1 }, (_, i) => weekId(from + i))];
+  return ['all', ...Array.from({ length: weekNo() - from + 2 }, (_, i) => weekId(from + i))]; // one week spare, for a phone whose clock runs slow
 }
 async function clearRows(uid: string, pid: string) {
   const [{ db }, f] = await fs();
   const all = await mySeasons(uid);
   for (let i = 0; i < all.length; i += 400) { const b = f.writeBatch(db); all.slice(i, i + 400).forEach((s) => b.delete(f.doc(db, 'seasons', s, 'rows', pid))); await b.commit(); }
 }
-/** Leaving the boards takes the person's rows off them, past weeks too. Country totals are sums and stay. */
-export async function saveCard(uid: string, c: Card, change: Partial<Omit<Card, 'pid'>>): Promise<Card> {
+/** Leaving the boards takes the person's rows off them, past weeks too. Country totals are sums and stay.
+ *  The card changes first, because the rules check rows against it. If the signal drops before the rows follow, `tidy`
+ *  stays on the card and ArenaBoot finishes the job, on this phone or another. `saved` hears the new card at once. */
+export async function saveCard(uid: string, c: Card, change: Partial<Omit<Card, 'pid'>>, saved: (c: Card) => void = () => {}): Promise<Card> {
   const [{ db }, f] = await fs();
-  await f.updateDoc(f.doc(db, 'arena', uid), change);
-  const next = { ...c, ...change };
-  if (change.board === false) await clearRows(uid, c.pid);
-  else if (change.cc !== undefined || change.n !== undefined) await relabelRows(uid, next);
-  boards.clear();
-  return next;
+  const rows = change.board === false || change.cc !== undefined || change.n !== undefined;
+  const next: Card = { ...c, ...change, ...(rows ? { tidy: true } : {}) };
+  await f.updateDoc(f.doc(db, 'arena', uid), { ...change, ...(rows ? { tidy: true } : {}) });
+  saved(next); boards.clear();
+  return rows ? ((await tidyRows(uid)) ?? next) : next;
+}
+/** Makes every row match the card: gone if the board is off, otherwise the current name and country. Safe to repeat.
+ *  It works from the card as it is now, not a copy, and only ticks the job off if the card hasn't changed meanwhile:
+ *  another phone may have left the board while this one was renaming. */
+export async function tidyRows(uid: string): Promise<Card | null> {
+  const [{ db }, f] = await fs();
+  const ref = f.doc(db, 'arena', uid), look = (c: Card) => [c.a, c.b, c.n, c.cc, c.board].join();
+  for (let i = 0; i < 4; i++) {
+    const c = await getCard(uid); if (!c) return null;
+    if (c.board) await relabelRows(uid, c); else await clearRows(uid, c.pid);
+    const done = await f.runTransaction(db, async (t) => {
+      const now = (await t.get(ref)).data() as Card | undefined;
+      if (!now || look(now) !== look(c)) return false;
+      t.update(ref, { tidy: false }); return true;
+    });
+    boards.clear();
+    if (done) return { ...c, tidy: false };
+  }
+  throw new Error('The card kept changing'); // the flag stays on, so the next start tries again
 }
 /** A new name or country, on rows already there. Hiding a country has to hide it everywhere (DISC-001). */
 async function relabelRows(uid: string, c: Card) {
@@ -88,18 +110,20 @@ export async function findDuel(uid: string, c: Card, game: DuelId): Promise<Duel
       const now = await t.get(d.ref), day = await t.get(dayRef), x = now.data();
       if (!x?.open) return null;
       const n = (day.data() as Day | undefined) ?? { c: 0, m: 0, s: 0 };
-      t.set(dayRef, { ...n, m: n.m + 1 });
+      t.set(dayRef, { ...n, m: n.m + 1, lm: d.id }); t.update(f.doc(db, 'arena', uid), { owed: f.arrayUnion(d.id) });
       t.update(d.ref, { p: [...x.p, c.pid], h: [...x.h, named(c)], open: false, joined: f.serverTimestamp() });
       return asDuel(d.id, { ...x, p: [...x.p, c.pid], h: [...x.h, named(c)], open: false, joined: null });
     }).catch((e) => { if (e?.code === 'permission-denied') return null; throw e; });
     if (got) return { ...got, joined: Date.now() };
   }
   if (mine) return asDuel(mine.id, mine.data());
-  const ref = f.doc(f.collection(db, 'duels')), n = await today(uid), b = f.writeBatch(db);
-  const d = { game: g, v: BANK, seed: newSeed(), p: [c.pid], h: [named(c)], done: [], open: true };
-  b.set(dayRef, { ...n, m: n.m + 1 });
-  b.set(ref, { ...d, at: f.serverTimestamp() });
-  await b.commit();
+  const ref = f.doc(f.collection(db, 'duels')), d = { game: g, v: BANK, seed: newSeed(), p: [c.pid], h: [named(c)], done: [], open: true };
+  // A transaction, because a finished game may be counting itself on the same day at the same moment.
+  await f.runTransaction(db, async (t) => {
+    const n = ((await t.get(dayRef)).data() as Day | undefined) ?? { c: 0, m: 0, s: 0 };
+    t.set(dayRef, { ...n, m: n.m + 1, lm: ref.id }); t.update(f.doc(db, 'arena', uid), { owed: f.arrayUnion(ref.id) });
+    t.set(ref, { ...d, at: f.serverTimestamp() });
+  });
   return { ...d, id: ref.id, at: Date.now() };
 }
 export async function sendSheet(c: Card, d: Duel, a: string, score: number) {
@@ -113,10 +137,17 @@ export async function watchDuel(id: string, cb: (d: Duel) => void, fail: () => v
   const [{ db }, f] = await fs();
   return f.onSnapshot(f.doc(db, 'duels', id), (s) => { if (s.exists()) cb(asDuel(s.id, s.data({ serverTimestamps: 'estimate' }))); }, fail);
 }
+/** My last twelve duels, and any older one that still owes me points. */
 export async function myDuels(c: Card): Promise<Duel[]> {
   const [{ db }, f] = await fs();
   const s = await f.getDocs(f.query(f.collection(db, 'duels'), f.where('p', 'array-contains', c.pid), f.orderBy('at', 'desc'), f.limit(12)));
-  return s.docs.map((d) => asDuel(d.id, d.data()));
+  const older = await Promise.all((c.owed ?? []).filter((id) => !s.docs.some((d) => d.id === id)).map((id) => f.getDoc(f.doc(db, 'duels', id))));
+  return [...s.docs, ...older.filter((d) => d.exists())].map((d) => asDuel(d.id, d.data()!)).sort((a, b) => b.at - a.at);
+}
+/** These duels owe me nothing more: collected, or never finished in time. */
+export async function forget(uid: string, ids: string[]) {
+  const [{ db }, f] = await fs();
+  await f.updateDoc(f.doc(db, 'arena', uid), { owed: f.arrayRemove(...ids) });
 }
 export async function getSheet(id: string, pid: string): Promise<Sheet | null> {
   const [{ db }, f] = await fs();
@@ -141,14 +172,14 @@ async function count(uid: string, c: Card, game: string, src: string, pts: numbe
   const week = weekId();
   return f.runTransaction(db, async (t) => {
     const dayRef = f.doc(db, 'arena', uid, 'days', String(dayNo()));
-    const refs = ['all', week].flatMap((s) => [...(c.cc ? [f.doc(db, 'arena', uid, 'counted', s)] : []), f.doc(db, 'seasons', s, 'rows', c.pid), ...(c.cc ? [f.doc(db, 'seasons', s, 'lands', c.cc)] : [])]);
+    const refs = ['all', week].flatMap((s) => [...(c.cc ? [f.doc(db, 'arena', uid, 'counted', `${s}-${c.cc}`)] : []), f.doc(db, 'seasons', s, 'rows', c.pid), ...(c.cc ? [f.doc(db, 'seasons', s, 'lands', c.cc)] : [])]);
     const day = ((await t.get(dayRef)).data() as Day | undefined) ?? { c: 0, m: 0, s: 0 };
     const claim = src ? f.doc(db, 'duels', src, 'claims', c.pid) : null;
     if (claim && (await t.get(claim)).exists()) return 'had';
     if (day.c >= DAILY_CAP) return 'full';
     const was = c.board ? await Promise.all(refs.map((r) => t.get(r))) : [];
-    t.set(dayRef, { ...day, c: day.c + 1 });
-    if (claim) t.set(claim, { pts, at: f.serverTimestamp() });
+    t.set(dayRef, { ...day, c: day.c + 1, lc: src || `solo-${game}` });
+    if (claim) { t.set(claim, { pts, at: f.serverTimestamp() }); t.update(f.doc(db, 'arena', uid), { owed: f.arrayRemove(src) }); }
     const add = (p: Pts | undefined) => ({ ...p, all: (p?.all ?? 0) + pts, [game]: (p?.[game] ?? 0) + pts });
     let known = false; // already in the country's player count this season: `counted` comes just before its land
     was.forEach((s, i) => {
@@ -180,13 +211,15 @@ export async function postStudy(uid: string, c: Card, minutes: number) {
   const [{ db }, f] = await fs();
   const w = weekId();
   await f.runTransaction(db, async (t) => {
-    const dayRef = f.doc(db, 'arena', uid, 'days', String(dayNo())), wk = f.doc(db, 'arena', uid, 'weeks', w), land = f.doc(db, 'seasons', w, 'study', c.cc);
-    const [d, k, l] = await Promise.all([t.get(dayRef), t.get(wk), t.get(land)]);
+    const dayRef = f.doc(db, 'arena', uid, 'days', String(dayNo())), wk = f.doc(db, 'arena', uid, 'weeks', `${w}-${c.cc}`), land = f.doc(db, 'seasons', w, 'study', c.cc);
+    const [d, k] = await Promise.all([t.get(dayRef), t.get(wk)]);
     const day = (d.data() as Day | undefined) ?? { c: 0, m: 0, s: 0 }, add = Math.min(min, STUDY_CAP - day.s);
     if (add < 1) return;
     t.set(dayRef, { ...day, s: day.s + add });
     if (!k.exists()) t.set(wk, {});
-    t.set(land, { min: (l.data()?.min ?? 0) + add, n: (l.data()?.n ?? 0) + (k.exists() && l.exists() ? 0 : 1) });
+    // Added without reading it: under three people the total is closed. That keeps it off every screen, but Firestore
+    // tells a writer the new sum, so a modified app could still learn it. Only a server could close that (decisions.md).
+    t.set(land, { min: f.increment(add), n: f.increment(k.exists() ? 0 : 1) }, { merge: true });
   });
 }
 
@@ -228,18 +261,22 @@ export async function myRow(season: string, pid: string, board: string): Promise
 // ------------------------------------------------------------------ My data (LEG-005) ----------
 export async function exportArena(uid: string) {
   const c = await getCard(uid); if (!c) return null;
-  const all = await myRow('all', c.pid, 'all').catch(() => null);
-  return { card: c, points: all?.row.pts ?? {}, recentDuels: await myDuels(c).catch(() => []), today: await today(uid) };
+  const all = await myRow('all', c.pid, 'all'); // a failed read fails the export, so the person hears that it's missing
+  return { card: c, points: all?.row.pts ?? {}, recentDuels: await myDuels(c), today: await today(uid) };
 }
-/** Takes the card, the id and every board row. Old duels keep a made-up name that no longer leads to anyone. Today's
- *  limits and three empty "already counted" markers stay, or leaving and rejoining would count one person twice. */
+/** Takes the card and every board row. Switching the board off first means another phone can't put a row back halfway.
+ *  Old duels keep a made-up name that no longer leads to anyone, and the random player id is retired, not reused.
+ *  Today's limits and the empty "already counted" markers stay, or leaving and rejoining would count one person twice. */
 export async function deleteArena(uid: string) {
   const c = await getCard(uid); if (!c) return;
   const [{ db }, f] = await fs();
+  await f.updateDoc(f.doc(db, 'arena', uid), { board: false, study: false, tidy: true });
   await clearRows(uid, c.pid);
-  for (const part of ['days', 'weeks', 'counted']) for (const s of part !== 'days' ? (await mySeasons(uid)).slice(1, -1) : Array.from({ length: 60 }, (_, i) => String(dayNo() - 1 - i)))
-    await f.deleteDoc(f.doc(db, 'arena', uid, part, s)).catch(() => {});
-  const b = f.writeBatch(db);
-  b.delete(f.doc(db, 'arena', uid)); b.delete(f.doc(db, 'arenaIds', c.pid));
-  await b.commit();
+  // A phone with the wrong date can ask for a day the rules still keep. That must not block the rest of the deletion.
+  const gone = (ref: Parameters<typeof f.deleteDoc>[0]) => f.deleteDoc(ref).catch((e) => { if (e?.code !== 'permission-denied') throw e; });
+  // Markers still in use this week can't be deleted, by design, so those are left out rather than tried.
+  for (const part of ['weeks', 'counted']) for (const d of (await f.getDocs(f.collection(db, 'arena', uid, part))).docs)
+    if (!d.id.startsWith('all-') && !d.id.startsWith(`${weekId()}-`)) await gone(d.ref);
+  await Promise.all(Array.from({ length: 60 }, (_, i) => gone(f.doc(db, 'arena', uid, 'days', String(dayNo() - 1 - i)))));
+  await f.deleteDoc(f.doc(db, 'arena', uid));
 }

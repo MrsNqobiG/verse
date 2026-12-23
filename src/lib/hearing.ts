@@ -35,6 +35,9 @@ function tellOnce() {
   window.dispatchEvent(new CustomEvent('verse-note', { detail: MIC_NOTICE }));
 }
 
+/** The reader's own "Before you speak" sheet says the same and more, so it isn't said a second time. */
+export const noticeGiven = () => { try { localStorage.setItem('verse:mic-told', 'true'); } catch { /* storage off */ } };
+
 export type Dictation = { onPartial?: (text: string) => void; onText: (text: string) => void; onEnd: (trouble: Trouble | null) => void };
 let dictating = false;
 /** Listens for one phrase. Shows words as they come, hands back the best reading, and always calls onEnd exactly once. */
@@ -103,6 +106,11 @@ function listen() {
 const letGo = () => { window.clearTimeout(retry); const r = rec; rec = null; if (r) { r.onend = r.onresult = r.onerror = null; try { r.abort(); } catch { /* already over */ } } };
 const pauseVoice = letGo;
 const resumeVoice = () => { if (control) { window.clearTimeout(retry); retry = window.setTimeout(listen, 350); } };
+/** For something else that listens for a while (Listen for verses): voice control waits until the mic is given back. Null if it is in use. */
+export function borrowMic(): (() => void) | null {
+  if (dictating) return null; dictating = true; pauseVoice(); tellOnce(); let back = false;
+  return () => { if (back) return; back = true; dictating = false; resumeVoice(); };
+}
 const onHide = () => { if (document.hidden) letGo(); else resumeVoice(); };
 /** Switches voice control on. False if this browser can't listen. */
 export function startVoice(c: Control): boolean {

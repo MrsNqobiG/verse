@@ -79,11 +79,12 @@ function countBadges(r: Records) {
   if (Object.keys(r.plays).length >= 5) r.badges.push('allrounder');
   r.badges = [...new Set(r.badges)];
 }
-/** Tells the arena a game was finished (components/ArenaBoot). It decides whether that goes anywhere. */
-const finished = () => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('verse-game-done', { detail: null })); };
+/** Tells the arena a game was finished and saved (components/ArenaBoot). It decides whether that goes anywhere, and a
+ *  game against the computer never earns board points (GAM-008). */
+const finished = (computer = false) => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('verse-game-done', { detail: { computer } })); };
 /** Record a finished game. Everyone in `winners` won (more than one is a tie, and a tie is not a win over each other).
  *  `saved` is false, and there are no new badges, if this phone could not store the result. */
-export function recordGame(game: string, winners: string[], others: string[] = [], r = readRecords()): { r: Records; newBadges: string[]; saved: boolean } {
+export function recordGame(game: string, winners: string[], others: string[] = [], r = readRecords(), computer = false): { r: Records; newBadges: string[]; saved: boolean } {
   const before = new Set(r.badges);
   r.plays[game] = (r.plays[game] ?? 0) + 1;
   const top = winners.filter(Boolean), rest = others.filter(Boolean);
@@ -96,7 +97,7 @@ export function recordGame(game: string, winners: string[], others: string[] = [
   }
   countBadges(r);
   const saved = save(r);
-  finished();
+  if (saved) finished(computer);
   return { r, newBadges: saved ? r.badges.filter((b) => !before.has(b)) : [], saved };
 }
 /** "Thabo leads 7–5 in Jubilee" (GAM-017). */
@@ -109,14 +110,16 @@ export function rivalry(game: string, title: string, a: string, b: string, r = r
 /** Daily games (Versle, Tribes, Patience of Job): mark a day played and return the streak, or 0 if this phone
  *  could not store it. The first finish of a day counts as a game played; finishing again that day changes nothing. */
 export function markDaily(game: string, day: string, r = readRecords()): number {
-  const days = new Set(r.daily[game] ?? []);
-  if (!days.has(day)) { finished(); r.plays[game] = (r.plays[game] ?? 0) + 1; countBadges(r); }
+  const days = new Set(r.daily[game] ?? []), first = !days.has(day);
+  if (first) { r.plays[game] = (r.plays[game] ?? 0) + 1; countBadges(r); }
   days.add(day); r.daily[game] = [...days].sort().slice(-400);
   const s = streak(r.daily[game], day);
   if (s >= 3) r.badges.push('streak3');
   if (s >= 7) r.badges.push('streak7');
   r.badges = [...new Set(r.badges)];
-  return save(r) ? s : 0;
+  if (!save(r)) return 0;
+  if (first) finished();
+  return s;
 }
 /** Days in a row up to today. The dates are plain calendar days (see dayKey), so the sums are done in UTC throughout. */
 export function streak(days: string[], today: string): number {

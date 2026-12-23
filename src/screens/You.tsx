@@ -118,7 +118,9 @@ export default function You() {
       try { await deleteCloudAccount(); }
       catch (e) {
         setConfirm(false);
-        notify((e as { code?: string }).code === 'auth/requires-recent-login'
+        const { code, started } = e as { code?: string; started?: boolean };
+        notify(started ? `Your account is only partly deleted. ${code === 'auth/requires-recent-login' ? 'Sign out, sign in again,' : 'Check your connection'} and tap delete again to finish.`
+          : code === 'auth/requires-recent-login'
           ? 'For your safety, sign out and sign in again, then delete. Nothing was deleted.'
           : 'Your online backup could not be deleted. Check your connection and try again. Nothing was deleted.');
         return;
