@@ -67,7 +67,7 @@ function Join({ uid, onDone }: { uid: string; onDone: (c: Card) => void }) {
   const cc = place.discreet ? '' : place.cc;
   const join = async () => {
     setBusy(true);
-    try { onDone(await createCard(uid, cc, h, board, study)); tap(12); } catch { notify(OFFLINE); setBusy(false); }
+    try { onDone(await createCard(uid, cc, h, board, study, place.discreet)); tap(12); } catch { notify(OFFLINE); setBusy(false); }
   };
   return <section className="glass ar-card" aria-labelledby="ar-join">
     <h2 id="ar-join" className="ar-h">Pick your arena name</h2>
@@ -101,7 +101,9 @@ export function CardSettings({ uid, card, onChange }: { uid: string; card: Card;
   };
   return <div className="stack">
     <button className="btn-ghost block" disabled={busy} onClick={() => { const h = newHandle(); save(h, `You're ${handleName(h)} now.`); }}><Dices size={18} aria-hidden="true" /> Roll a new name</button>
-    <label><span className="field-label">Playing for</span><select className="field2" value={card.cc} disabled={busy || place.discreet} onChange={(e) => { const cc = e.target.value; setPlace({ ...place, cc }); save({ cc }, 'Country changed. Points you already earned stay with your old country.'); }}>
+    <label><span className="field-label">Playing for</span><select className="field2" value={card.cc} disabled={busy || place.discreet} onChange={(e) => { const cc = e.target.value;
+      if (cc && card.hide && !window.confirm('Discreet mode is on, on one of your phones. Show your country in the Arena anyway?')) return;
+      setPlace({ ...place, cc }); save(cc ? { cc, hide: false } : { cc }, 'Country changed. Points you already earned stay with your old country.'); }}>
       <option value="">Not saying</option>{list.map((c) => <option key={c.cc} value={c.cc}>{c.name}</option>)}</select></label>
     <label className="toggle-row"><input type="checkbox" checked={card.board} disabled={busy} onChange={(e) => {
       const on = e.target.checked;

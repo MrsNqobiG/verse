@@ -119,7 +119,7 @@ export default function You() {
       catch (e) {
         setConfirm(false);
         const { code, started } = e as { code?: string; started?: boolean };
-        notify(started ? `Your account is only partly deleted. ${code === 'auth/requires-recent-login' ? 'Sign out, sign in again,' : 'Check your connection'} and tap delete again to finish.`
+        notify(started ? `We couldn't finish deleting your account, and some of it may already be gone. ${code === 'auth/requires-recent-login' ? 'Sign out, sign in again,' : 'Check your connection'} and tap delete again to finish.`
           : code === 'auth/requires-recent-login'
           ? 'For your safety, sign out and sign in again, then delete. Nothing was deleted.'
           : 'Your online backup could not be deleted. Check your connection and try again. Nothing was deleted.');

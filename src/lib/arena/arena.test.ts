@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BANK, BANKS, BOTS, DUELS, MAX_SCORE, ROUNDS, botAnswers, duelRound, fingerprint, keyOf, right, scoreOf } from './duel';
+import { BANK, BANKS, BOTS, SAMPLES, bankOf, DUELS, MAX_SCORE, ROUNDS, botAnswers, duelRound, fingerprint, keepRun, keyOf, right, scoreOf } from './duel';
 import { pairsBoard, pairsBot } from '../games/cardgames';
 import { Lots } from '../games/lots';
 import { FIRST, LAST, flag, handleName, newHandle } from './names';
@@ -41,6 +41,20 @@ describe('which phones may meet', () => {
       expect(JSON.stringify(edited)).toHaveLength(s.length);
       expect(fingerprint(BANKS.map((b, j) => (j === i ? edited : b))), `bank ${i}`).not.toBe(was);
     });
+  });
+  it('changes the real fingerprint when a fact outside the sample rounds is edited', () => {
+    const sampled = new Set(SAMPLES.flatMap((s) => duelRound('quiz', s).map((q) => q.q)));
+    const facts = BANKS[0], i = facts.findIndex((f) => !sampled.has(f.q)), f = facts[i];
+    expect(i).toBeGreaterThanOrEqual(0); expect(bankOf(BANKS)).toBe(BANK);
+    const edited = facts.map((x, j) => (j === i ? { ...f, q: `${f.q.slice(0, -1)}!` } : x));
+    expect(JSON.stringify(edited)).toHaveLength(JSON.stringify(facts).length);
+    expect(bankOf([edited, ...BANKS.slice(1)])).not.toBe(BANK);
+  });
+  it('keeps every half-played duel that can still be finished, over three dates of 30', () => {
+    let runs = keepRun({}, 'first', '012');
+    for (let i = 1; i < 3 * DUELS_A_DAY; i++) runs = keepRun(runs, `d${i}`, '0');
+    expect(runs.first).toBe('012');
+    runs = keepRun(runs, 'first', '0123'); expect(Object.keys(runs).at(-1)).toBe('first'); expect(Object.keys(runs)).toHaveLength(90);
   });
   it('games with a computer seat all say so when they end', () => {
     const src = ['cards', 'boards'].map((f) => readFileSync(`src/screens/games/${f}.tsx`, 'utf8')).join('');

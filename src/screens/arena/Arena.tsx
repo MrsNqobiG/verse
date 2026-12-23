@@ -6,7 +6,7 @@ import { Head, Seg, Sheet, TitleBar, notify, tap } from '../../ui/kit';
 import { newSeed } from '../../lib/games/lots';
 import { usePersist } from '../../lib/store';
 import { BOTS, DUELS, duelTitle, isDuel, type BotId, type DuelId } from '../../lib/arena/duel';
-import { findDuel, forget, getCard, myDay, myDuels, myRow, settle, standing, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
+import { DAY, findDuel, forget, getCard, myDay, myDuels, myRow, settle, standing, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
 import { flag, handleName, initials } from '../../lib/arena/names';
 import { DUELS_A_DAY, cupGame, division } from '../../lib/arena/season';
 import { OFFLINE } from '../connect/common';
@@ -85,18 +85,20 @@ function Me({ card, onOpen }: { card: Card; onOpen: () => void }) {
 function Mine({ uid, card, onOpen }: { uid: string; card: Card; onOpen: (d: DuelDoc) => void }) {
   const [list, setList] = useState<DuelDoc[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [some, setSome] = useState(false); // the list loaded, but a result in it didn't
   const [results, setResults] = usePersist<Record<string, Result>>('arena-results', {});
   const busy = useRef(false);
   const load = async () => {
     if (busy.current) return;
-    busy.current = true; setFailed(false);
+    busy.current = true; setFailed(false); setSome(false);
     try {
-      const fresh = (await getCard(uid)) ?? card, ds = await myDuels(fresh); setList(ds);
+      const fresh = (await getCard(uid)) ?? card, ds = await myDuels(fresh); setList(ds.slice(0, 12)); // older ones are only here to be settled
       const got: Record<string, Result> = {};
       for (const d of ds) if (results[d.id]) got[d.id] = results[d.id]; // only the ones still listed are kept
-      for (const d of ds) if ((!got[d.id] || got[d.id].counted === 'full') && ['over', 'forfeit'].includes(standing(d, card.pid))) { const r = await settle(uid, card, d).catch(() => null); if (r) got[d.id] = r; }
+      for (const d of ds) if ((!got[d.id] || got[d.id].counted === 'full') && ['over', 'forfeit'].includes(standing(d, card.pid))) { const r = await settle(uid, fresh, d).catch(() => { setSome(true); return null; }); if (r) got[d.id] = r; }
       setResults(got);
-      const dead = ds.filter((d) => fresh.owed?.includes(d.id) && ['missed', 'expired'].includes(standing(d, card.pid))).map((d) => d.id);
+      // Let go only a week later, so a phone with a fast clock can't drop a duel that still counts.
+      const dead = ds.filter((d) => fresh.owed?.includes(d.id) && ['missed', 'expired'].includes(standing(d, card.pid, Date.now() - 7 * DAY))).map((d) => d.id);
       if (dead.length) await forget(uid, dead);
     } catch { setFailed(true); } finally { busy.current = false; }
   };
@@ -109,5 +111,5 @@ function Mine({ uid, card, onOpen }: { uid: string; card: Card; onOpen: (d: Duel
       : { play: 'Your turn', waiting: 'Waiting for someone to take it', 'their-turn': 'Their turn', over: 'Finished', forfeit: 'They never showed. Yours', missed: 'Ran out of time', expired: 'Nobody took it' }[st];
     const inner = <><span className="globe" aria-hidden="true">{rival ? initials(rival) : '✦'}</span><span className="nm"><b>{rival ? handleName(rival) : 'Open duel'}</b><small>{duelTitle(d.game)}</small></span><span className={`st ${r?.kind ?? st}`}>{text}</span></>;
     return <li key={d.id}>{st === 'play' ? <button onClick={() => onOpen(d)}>{inner}<ChevronRight size={18} aria-hidden="true" /></button> : <div>{inner}</div>}</li>;
-  })}</ul></section>;
+  })}</ul>{some && <p className="hint" role="status">Some results didn't load. <button className="link" onClick={load}>Try again</button></p>}</section>;
 }

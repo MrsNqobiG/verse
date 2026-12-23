@@ -21,7 +21,7 @@ Newest first. Each one names the spec IDs it changes.
 - Scores come from the phone and there is no server to replay a game. The rules stop invented totals, double claims and more than ten results a day. They can't stop someone faking the answers in one duel, so nothing of value may ever hang on a rank ([[LEG-031]]).
 - Countries: the user asked for country tournaments and standings. The Nations Cup is one game a week, Monday to Sunday UTC. Standings show totals, or points per player once a country has three players.
 - Study by country: the user asked for "a public view thing that's country-based for the study sessions". [[STU-105]] bars public boards that rank people by minutes, so only country totals are public, from three people up. The rules refuse to open a smaller total, not only the screen. One limit without a server: a modified app that adds minutes can still work out its own country's small total, so with two people it could learn the other's weekly minutes, though not whose they are. LEGAL_REVIEW: move the sums to a server when Firebase pay-as-you-go is on.
-- Discreet mode ([[DISC-001]]) takes the country off the player card and off every board row. Duels never store a country at all.
+- Discreet mode ([[DISC-001]]) takes the country off the player card and off every board row, and marks the card so no other phone can put it back without asking. Duels never store a country at all.
 - Deleting an account leaves a few empty markers ("already counted", each named after a country), today's limits, and the retired random player id. Without the markers one person could leave, rejoin and be counted twice; without the retired id a newcomer could take it and open old duels. LEGAL_REVIEW: [[LEG-005]].
 - Not live until the new Firestore rules and indexes are deployed, which needs the user's yes.
 
@@ -163,4 +163,12 @@ Newest first. Each one names the spec IDs it changes.
 - The quiet room stores who is there and until when, for two hours at most, and no minutes. COST_FLAG: Firestore reads.
 - The Prayer Wall option in Study sends no name and no country.
 - LEGAL_REVIEW: the partner chat consent now also covers what someone shares in Study together.
-- NOT LIVE: the new Firestore rules and indexes wait for the user's yes to deploy: indexes first, then the rules once every index is built, then the app. Until then these screens say they couldn't load, and leaving a group or deleting an account works as before.
+- LIVE since 23 Dec 2026: the Firestore rules and indexes for Study together, as reported by the session that deployed them.
+
+## 23 Dec 2026: A closed group stays closed ([[STU-100]], [[LEG-005]], [[SAFE-002]])
+- The user's go-ahead, passed on by another working session: "yes, fix it now". Before this, deleting a group left other people's messages behind, and anyone who kept its id could make it again and read them.
+- When the last person leaves, the group closes for good. Its messages are deleted, whoever wrote them, and an empty marker with no personal data stops the id being used again. The app says so before they confirm. It doesn't matter whether they started the group.
+- Deleting messages for privacy and keeping them as evidence conflict while a report is open. Choice made while building, open to the user's change: the messages stay, readable only by staff until they close the case and by nobody after that. Staff can't delete them, because they aren't shown reports about themselves and could clear their own evidence unknowingly. Removing them later is a step for an admin, by hand; how long to keep them is still to be decided. The report always keeps its own copy of the reported message. LEGAL_REVIEW.
+- Nobody can join a group with no one left in it.
+- What people share in Study together closes the same way: shares, comments, questions and map notes are kept if a report is open; goals, studies and quiet room chairs go at once.
+- NOT LIVE: deploying these rules needs the user's yes. The app has never been publicly released, so the only older copy is a 7-day preview; refresh it first, because an older copy can't delete a group under the new rules.

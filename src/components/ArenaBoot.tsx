@@ -24,7 +24,7 @@ export default function ArenaBoot() {
     // first try got through, and counting it twice would be worse. So we say it plainly instead.
     const then = (f: () => Promise<unknown>, lost: () => string | false) => { queue.current = queue.current.then(f).then(() => {}, () => { const say = known.current.uid === uid && lost(); if (say) notify(say); }); };
     const know = (is: boolean, hidden: boolean) => { known.current = { uid: is ? uid : '', hidden }; setJoined(known.current); };
-    const load = async () => { const A = await import('../lib/arena/cloud'), c = await A.getCard(uid); know(!!c, !!c && place.discreet && !c.cc && !c.tidy); return { A, c }; };
+    const load = async () => { const A = await import('../lib/arena/cloud'), c = await A.getCard(uid); know(!!c, !!c && place.discreet && !c.cc && !!c.hide && !c.tidy); return { A, c }; };
     const game = (e: Event) => {
       if ((e as CustomEvent<{ computer?: boolean } | null>).detail?.computer) return; // practice never counts
       const id = new URLSearchParams(location.search).get('game'); // the shelf's id, which is the board's
@@ -38,11 +38,14 @@ export default function ArenaBoot() {
       if (min > 0) then(async () => { const { A, c } = await load(); if (c) await A.postStudy(uid, c, min); }, () => "We couldn't confirm those minutes for your country. Your own record is safe on this phone.");
     };
     const mend = () => then(async () => {
-      const { A, c } = await load();
+      const hidHere = known.current.uid === uid && known.current.hidden, { A, c } = await load();
       if (!c) return;
-      if (place.discreet && c.cc) await A.saveCard(uid, c, { cc: '' });
-      else if (c.tidy) await A.tidyRows(uid);
-      know(true, place.discreet);
+      let now: typeof c | null = c;
+      if (place.discreet && (c.cc || !c.hide)) now = await A.saveCard(uid, c, { cc: '', hide: true }); // `hide` stops a phone that isn't discreet putting it back
+      else if (!place.discreet && hidHere && c.hide) now = await A.saveCard(uid, c, { hide: false }); // discreet mode was turned off on this phone
+      else if (c.tidy) now = await A.tidyRows(uid);
+      if (place.discreet && now?.cc) throw new Error('Another phone chose a country meanwhile');
+      know(!!now, place.discreet && !!now);
     }, () => place.discreet && !known.current.hidden && "Your country may still be showing in the Arena. We'll hide it when you're back online.");
     mend();
     window.addEventListener('verse-game-done', game); window.addEventListener('verse-study-done', study); window.addEventListener('online', mend);

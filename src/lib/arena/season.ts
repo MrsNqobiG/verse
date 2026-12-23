@@ -42,4 +42,4 @@ export const places = (values: number[]) => values.map((v) => 1 + values.filter(
 export type StudyLand = { cc: string; min: number; n: number };
 export const STUDY_CAP = 240;
 export const studyBoard = (rows: StudyLand[]) => rows.filter((r) => r.n >= MIN_PLAYERS && r.min > 0).sort((a, b) => b.min - a.min || a.cc.localeCompare(b.cc));
-export const hours = (min: number) => (min < 60 ? `${min} min` : `${(min / 60).toLocaleString('en-GB', { maximumFractionDigits: 1 })} hours`);
+export const hours = (min: number) => (min < 60 ? `${min} min` : `${(min / 60).toLocaleString(undefined, { maximumFractionDigits: 1 })} hours`);

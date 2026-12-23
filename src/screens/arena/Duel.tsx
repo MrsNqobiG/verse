@@ -6,8 +6,8 @@ import { GameFrame, Reveal, reduced, useAnnounce } from '../games/kit';
 import { play } from '../../lib/sound';
 import { usePersist } from '../../lib/store';
 import { recordGame } from '../../lib/games/records';
-import { BANK, BOTS, DUELS, ROUNDS, WORTH, botAnswers, duelRound, duelTitle, keyOf, right, scoreOf, type BotId, type DuelId } from '../../lib/arena/duel';
-import { DAY, getSheet, sendSheet, settle, standing, watchDuel, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
+import { BANK, BOTS, DUELS, ROUNDS, WORTH, botAnswers, duelRound, duelTitle, keepRun, keyOf, right, scoreOf, type BotId, type DuelId } from '../../lib/arena/duel';
+import { DAY, getDuel, getSheet, sendSheet, settle, standing, watchDuel, type Card, type Duel as DuelDoc, type Result } from '../../lib/arena/cloud';
 import { handleName } from '../../lib/arena/names';
 import { notify, tap } from '../../ui/kit';
 import { OFFLINE } from '../connect/common';
@@ -30,7 +30,7 @@ export default function Duel({ match, onExit, onAgain }: { match: Match; onExit:
   const answer = (i: number) => {
     if (mine.length > at) return;
     const a = mine + i, ok = qs[at].options[i] === qs[at].answer;
-    setMine(a); if (online) setRuns((all) => Object.fromEntries([...Object.entries(all).filter(([id]) => id !== online.duel.id), [online.duel.id, a]].slice(-40)));
+    setMine(a); if (online) setRuns((all) => keepRun(all, online.duel.id, a));
     tap(ok ? [8, 30, 8] : 20); play(ok ? 'success' : 'tap');
     say(ok ? `Right. ${WORTH[at]} ${WORTH[at] === 1 ? 'point' : 'points'}.` : `Not this one. It was ${qs[at].answer}.`);
     requestAnimationFrame(() => next.current?.focus({ preventScroll: true }));
@@ -90,13 +90,19 @@ function BotEnd({ game, seed, bot, answers, onExit, onAgain }: { game: DuelId; s
 
 function OnlineEnd({ m, answers, onExit, onAgain }: { m: { duel: DuelDoc; uid: string; card: Card }; answers: string; onExit: () => void; onAgain: () => void }) {
   const [d, setD] = useState(m.duel);
-  const [sent, setSent] = useState<'busy' | 'yes' | 'failed'>(m.duel.done.includes(m.card.pid) ? 'yes' : 'busy');
+  const [sent, setSent] = useState<'busy' | 'yes' | 'failed' | 'late'>(m.duel.done.includes(m.card.pid) ? 'yes' : 'busy');
   const [res, setRes] = useState<Result | null>(null);
   const [rivalSheet, setRivalSheet] = useState<string | null>(null);
   const [stuck, setStuck] = useState(false);
   const qs = useMemo(() => duelRound(gameOf(m.duel), m.duel.seed), [m.duel]);
   const score = scoreOf(qs, answers);
-  const send = () => { setSent('busy'); sendSheet(m.card, m.duel, answers, score).then(() => setSent('yes')).catch(() => { setSent('failed'); notify(OFFLINE); }); };
+  const send = () => { setSent('busy'); sendSheet(m.card, m.duel, answers, score).then(() => setSent('yes')).catch(async () => {
+    // Refused, or no signal? Ask how the duel stands before promising that another try could work.
+    const now = await getDuel(m.duel.id).catch(() => null);
+    if (now?.done.includes(m.card.pid)) { setD(now); setSent('yes'); }
+    else if (now && standing(now, m.card.pid) === 'missed') setSent('late');
+    else { setSent('failed'); notify(OFFLINE); }
+  }); };
   const started = useRef(false);
   useEffect(() => { if (!started.current && sent === 'busy') { started.current = true; send(); } }, []);
   useEffect(() => {
@@ -124,6 +130,7 @@ function OnlineEnd({ m, answers, onExit, onAgain }: { m: { duel: DuelDoc; uid: s
     <Stars rows={[{ name: 'You', score, lit: right(qs, answers), me: true }, { name, score: res?.theirs ?? null, lit: rivalSheet ? right(qs, rivalSheet) : null }]} />
     {sent === 'busy' && <p className="res-note" role="status">Sending your answers…</p>}
     {sent === 'failed' && <><p className="res-note">Your answers haven't gone through yet. They're safe on this phone.</p><button className="btn-ghost block" onClick={send}>Send them again</button></>}
+    {sent === 'late' && <p className="res-note" role="status">Time ran out on this one. You had a day to answer, so it can't count now. Start a fresh duel whenever you like.</p>}
     {sent === 'yes' && !over && <p className="res-note">{st === 'their-turn' ? `${handleName(rival)} has a day to answer. If they don't, the win is yours.` : "First one here. The next person to pick this game gets your ten questions. We'll keep the result for you."}</p>}
     {stuck && <button className="btn-ghost block" onClick={collect}>Try fetching the result again</button>}
     {res && <p className="ar-award">{res.counted === 'full' ? "Ten results a day count, and you've had yours. These points will wait in your duels until tomorrow." : `+${res.pts} ${res.pts === 1 ? 'point' : 'points'}${m.card.board ? '' : ', kept off the leaderboard as you asked'}`}</p>}
