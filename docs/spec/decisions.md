@@ -163,7 +163,6 @@ Newest first. Each one names the spec IDs it changes.
 - What people share in Study together closes the same way: shares, comments, questions and map notes are kept if a report is open; goals, studies and quiet room chairs go at once.
 - NOT LIVE: deploying these rules needs the user's yes. The app has never been publicly released, so the only older copy is a 7-day preview; refresh it first, because an older copy can't delete a group under the new rules.
 
-
 ## 23 Dec 2026: Watch and listen party choices (made while building, open to the user's change)
 - The user asked for watch and listen parties on 22 Dec, on YouTube's own player with its ads (MED-060, MED-061).
 - A party belongs to a Partner or Circle people already have, so it is 18 and up and by invite link only. No public parties, scheduling, reminders or RSVP (MED-063), and no View Parties yet (MED-062).
@@ -174,3 +173,12 @@ Newest first. Each one names the spec IDs it changes.
 - Phones are pulled back into step when they are more than 2.5 seconds out. Playback stops when the screen locks, which is YouTube's rule for its player.
 - LEGAL_REVIEW: the partner chat consent now also covers parties.
 - NOT LIVE: the new Firestore rules wait for the user's yes to deploy.
+
+## 23 Dec 2026: a real sky, and less to read
+
+- The user asked for the Milky Way, the Earth with the planets and the Sun where they really are, supernovas, and constellations "with a heavy emphasis on the Southern Cross". Welcome shows the Southern Cross. Today's sky changes daily and an ⓘ says what it is. Study looks at Orion, Content at an exploded star (Cassiopeia A).
+- These skies are real: star positions, the Milky Way and the figures are baked by `scripts/build-sky.mjs` from NASA and XHIP data. Only the colours are ours.
+- On the Prayer Wall you circle a real Earth. The Sun, the Moon (in its real phase) and five planets are placed for this minute by `src/lib/sky/ephemeris.ts`, tested against NASA Horizons. Their sizes are larger than life; their places are not. No location is used.
+- This replaces "one galaxy per part" for Welcome, Study and Content (22 Dec 2026).
+- Videos the user makes with AI bring atmosphere only. They never stand in for real star or planet positions.
+- Matching a verse to a feeling still waits for a mental-health professional (CHK-007), so the check-in offers ways on, not verses.
