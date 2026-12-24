@@ -12,6 +12,8 @@ import {
 } from '../lib/chat';
 import { Head, Row, Seg, Sheet, notify, tap, TitleBar } from '../ui/kit';
 import { SanctionNote, useSanction } from './connect/Sanction';
+import { Leftovers } from './connect/Leftovers';
+import { finish, forget, remember } from '../lib/study/leaving';
 
 // Partners and Circles (STU-100, STU-104), for adults 18 and up (decision 18 Dec 2026). Invite links only (STU-106).
 // No voice notes yet (needs the paid Firebase plan). Text works everywhere (ACC-015).
@@ -112,6 +114,7 @@ function Home({ uid }: P) {
   return <div className="scr"><div className="scr-in">
     <TitleBar title="Partners" lead={back(go, '/connect')} />
     <SanctionNote of={sanction} />
+    <Leftovers uid={uid} />
     <div className="stack">
       <Head icon={Users} title="Your groups" />
       {groups === null ? <p className="hint" role="status">Loading…</p>
@@ -195,7 +198,9 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const [nudging, setNudging] = useState(false);
   const [leaving, setLeaving] = useState(false), [left, setLeft] = useState(false), [busy, setBusy] = useState(false);
   const sanction = useSanction(uid);
-  const muted = stopsChat(sanction.s);
+  const muted = !sanction.known || stopsChat(sanction.s);
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   useEffect(() => { getGroup(gid).then(setG).catch(() => setG(null)); }, [gid]);
   useEffect(() => {
     if (!g || !g.memberIds.includes(uid)) return;
@@ -231,14 +236,20 @@ function Thread({ uid, gid }: P & { gid: string }) {
   };
   // STU-102: once someone is out, no screen can reach what they shared here, so this is the moment to take it along. It is
   // cleared before leaving, so a failure leaves them in and able to try again, and checked once more when nothing can be added.
+  // That last look is remembered on this phone first. If they close this, or the app, the Partners screen carries on with it.
   const out = async (clear: boolean) => {
     if (busy) return;
     setBusy(true);
-    const mine = async () => { if (clear) await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid); };
+    const note = () => { if (clear) remember({ uid, gid, name: g.name }); else forget(uid, gid); };
     let gone = left;
     try {
-      if (!gone) { await mine(); await leaveGroup(gid, uid); gone = true; setLeft(true); }
-      await mine(); go('/connect/partners', { replace: true });
+      if (!gone) {
+        if (clear) await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid);
+        note(); await leaveGroup(gid, uid); note(); // again, in case the Partners screen looked while they were still in
+        gone = true; setLeft(true);
+      }
+      if (clear) await finish(uid, gid);
+      if (here.current) go('/connect/partners', { replace: true });
     } catch {
       if (!gone) notify(clear ? "That didn't finish, so you're still in the group. Check your connection and try again." : OFFLINE);
       else setLeaving(true);

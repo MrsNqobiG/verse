@@ -181,13 +181,20 @@ export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'f
   b.set(f.doc(db, 'cases', gid), { at: f.serverTimestamp(), open: true });
   await b.commit();
 }
+const asSanction = (x: Record<string, unknown>): Sanction => { const d = x as { kind: Sanction['kind']; until?: { toMillis(): number }; reason: string }; return { kind: d.kind, reason: d.reason, until: d.until?.toMillis() }; };
+/** The same, live, so a pause that is set or lifted while a screen is open shows there. No signal before the first answer is a failure. */
+export async function watchSanction(uid: string, cb: (s: Sanction | null) => void, fail: () => void) {
+  const [{ db }, f] = await fs();
+  let sure = false;
+  return f.onSnapshot(f.doc(db, 'sanctions', uid), { includeMetadataChanges: true }, (s) => {
+    if (s.exists()) cb(asSanction(s.data())); else if (!s.metadata.fromCache) { sure = true; cb(null); } else if (!sure) fail();
+  }, fail);
+}
 /** This person's own warning, suspension or ban, if any (SAFE-005). `null` means there is none; a look-up that fails throws, so nobody mistakes one for the other. */
 export async function mySanction(uid: string): Promise<Sanction | null> {
   const [{ db }, f] = await fs();
   const s = await f.getDoc(f.doc(db, 'sanctions', uid));
-  if (!s.exists()) return null;
-  const d = s.data() as { kind: Sanction['kind']; until?: { toMillis(): number }; reason: string };
-  return { kind: d.kind, reason: d.reason, until: d.until?.toMillis() };
+  return s.exists() ? asSanction(s.data()) : null;
 }
 export const blocks = (s: Sanction | null, now = Date.now()) => !!s && (s.kind === 'ban' || (s.kind === 'suspend' && (s.until ?? 0) > now));
 
@@ -219,6 +226,9 @@ export async function deleteChat(uid: string) {
     }
     if (!gone) await leaveGroup(d.id, uid);
   }
+  // Once more, now that nothing can be added: another phone could have picked a study up again in between. If this fails, so
+  // does deleting the account, and they can try again. After that, nobody could take their id off it for them.
+  await (await import('./study/togetherCloud')).deleteTogether(uid);
   const b = f.writeBatch(db); // an empty marker stops the profile being re-made with a new birth date
   b.delete(f.doc(db, 'profiles', uid));
   b.set(f.doc(db, 'profileGone', uid), {});

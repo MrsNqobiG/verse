@@ -317,12 +317,54 @@ describe('the app\'s own code against these rules', () => {
     await seed(`${G}/studies/t2`, { leader: 'ana', ref: 'Mark 1', length: '15', level: 2, step: 0, at: new Date() });
     await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
     await assertFails(put('ana', 'later', { kind: 'share', what: 'journal', text: 'Too late' }));
-    await c.takeAllBack('g1', 'ana');
-    expect(await peek(`${S}/late`)).toBeUndefined();
+    await seed(`${S}/lateC`, { from: 'ben', text: 'Quick reply', kind: 'comment', on: 'late', at: new Date() });
+    await seed(`${S}/b9`, { from: 'ben', text: 'Ben', kind: 'share', what: 'insight', at: new Date(), amens: ['ana', 'ben'], prayed: [] });
+    expect(await c.finishLeaving('g1', 'ana')).toBe('replies'); // Ben's reply can't be seen from outside, and it says so
+    expect(await peek(`${S}/late`)).toBeUndefined(); expect((await peek(`${S}/b9`))?.amens).toEqual(['ben']);
+    expect(await c.finishLeaving('g1', 'ana')).toBe('clear');
     // Picked up again on that other phone in the last moment before the leave went through.
     await seed(`${G}/studies/t2`, { leader: 'ana', ref: 'Mark 1', length: '15', level: 2, step: 0, at: new Date() });
     await c.handBackLeft('g1', 'ana');
     expect((await peek(`${G}/studies/t2`))?.leader).toBe('left');
+  });
+  it('an old leave never touches what I add after coming back', async () => {
+    const c = await load();
+    await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
+    await env.withSecurityRulesDisabled(async (x) => { await updateDoc(doc(x.firestore(), G), { memberIds: arrayUnion('ana') }); });
+    await assertSucceeds(put('ana', 'back', { kind: 'share', what: 'journal', text: 'Good to be back' }));
+    expect(await c.finishLeaving('g1', 'ana')).toBe('back'); expect(await peek(`${S}/back`)).toBeDefined();
+  });
+  it('shows a pause as it is set and lifted, and no signal is not "all clear" (SAFE-005)', async () => {
+    const chat = await import('../src/lib/chat'), { db: mine } = await (await import('../src/lib/cloud')).cloud(), seen: string[] = [];
+    await disableNetwork(mine);
+    const off = await chat.watchSanction('ana', (x) => seen.push(x?.kind ?? 'none'), () => seen.push('no signal'));
+    const last = (what: string) => vi.waitFor(() => expect(seen[seen.length - 1]).toBe(what), { timeout: 10000 });
+    try { await last('no signal'); } finally { await enableNetwork(mine); }
+    await last('none');
+    await seed('sanctions/ana', { kind: 'ban', reason: 'x', by: 'max', at: new Date() }); await last('ban');
+    await seed('sanctions/ana', { kind: 'lifted', reason: '', by: 'max', at: new Date() }); await last('lifted');
+    off();
+  });
+  it('deleting an account clears a study picked up again on another phone, or stops (LEG-005)', async () => {
+    const c = await load(), chat = await import('../src/lib/chat'), real = c.handBackLeft;
+    // Another phone takes it back just before the leave, and the leave's own hand-back doesn't get through.
+    const spy = vi.spyOn(c, 'handBackLeft').mockImplementation(async () => { await seed(`${G}/studies/t1`, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() }); throw new Error('offline'); });
+    try { await chat.deleteChat('ana'); } finally { spy.mockRestore(); }
+    expect(spy).toBeDefined(); expect(c.handBackLeft).toBe(real);
+    expect((await peek(`${G}/studies/t1`))?.leader).toBe('left'); expect(await peek('profiles/ana')).toBeUndefined();
+  });
+  it('reaches studies older than the first page', async () => {
+    const c = await load();
+    await seed(`${G}/studies/t1`, { leader: '', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date(Date.now() - 9 * hour) });
+    for (let i = 0; i < c.STUDY_PAGE; i++) await seed(`${G}/studies/later${i}`, { leader: '', ref: 'Mark 1', length: '15', level: 2, step: 0, at: new Date(Date.now() - hour + i) });
+    const list = async (size: number, max?: number) => {
+      let ids: string[] = [];
+      const off = await c.watchStudies('g1', (x) => { ids = x.map((y) => y.id); }, () => { ids = ['refused']; }, max);
+      try { await vi.waitFor(() => expect(ids).toHaveLength(size), { timeout: 8000 }); } finally { off(); }
+      return ids;
+    };
+    expect(await list(c.STUDY_PAGE)).not.toContain('t1');
+    expect(await list(c.STUDY_PAGE + 1, c.STUDY_PAGE * 2)).toContain('t1');
   });
   it('never says "all gone" from what the phone has saved', async () => {
     const c = await load(), { db: mine } = await (await import('../src/lib/cloud')).cloud();

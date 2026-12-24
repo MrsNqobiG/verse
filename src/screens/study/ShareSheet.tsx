@@ -43,12 +43,14 @@ function Inside({ draft, wall, only, onClose }: { draft: Draft; wall?: boolean; 
     <label><span className="field-label">Passage (you can leave this out)</span><input className="field2" value={ref} maxLength={40} onChange={(e) => setRef(e.target.value)} placeholder="Romans 8" /></label>
     <p id={`${id}p`} className="hint" role={problem && text.trim() ? 'alert' : undefined}>{problem && text.trim() ? problem : 'Everyone in the group can read it. You can delete it whenever you like, as long as you\'re in the group.'}</p>
     <Head icon={Users} title={only ? 'Send it' : 'With your people'} as="h3" />
+    {uid && <SanctionNote of={sanction} />}
     {m.state === 'loading' ? <p className="hint" role="status">Loading…</p>
       : m.state === 'off' ? <p className="hint">Groups need the online part of the app, which isn't switched on in this build.</p>
       : m.state === 'young' ? <p className="hint">Partners and Circles are for grown-ups, 18 and up.</p>
       : m.state === 'setup' ? <button className="btn quiet block" onClick={() => go('/connect/partners')}>Set up Partners and Circles</button>
       : m.state === 'unreachable' ? <><p className="hint" role="status">We couldn't reach your account just now, so we can't show your groups. Check your connection.</p><button className="btn quiet block" onClick={m.retry}>Try again</button></>
-      : sanction.failed || stopsChat(sanction.s) ? <SanctionNote of={sanction} />
+      : !sanction.known ? <p className="hint" role="status">Loading…</p>
+      : sanction.failed || stopsChat(sanction.s) ? null // the notice above says why
       : groups === null ? <p className="hint" role="status">Finding your groups…</p>
       : groups === 'err' ? <p className="hint">We couldn't fetch your groups. Check your connection, then open this again.</p>
       : !groups.length ? <button className="btn quiet block" onClick={() => go('/connect/partners')}>Start a Partner or a Circle</button>
