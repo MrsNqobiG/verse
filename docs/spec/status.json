@@ -1094,5 +1094,25 @@
   "NFR-009": {
     "s": "partial",
     "note": "Crash and failed-action counts, opening time by country, audit log. Waits for the usage Worker"
+  },
+  "PIPE-001": {
+    "s": "partial",
+    "note": "src/lib/content/review.ts lists what was written for the app, with its files, sources, stage and the expertise it needs, and /sources shows it. History is in git. Not done: 'only live items in production'. Nothing has been read by an expert yet, so drafts still show"
+  },
+  "PIPE-002": {
+    "s": "partial",
+    "note": "src/lib/content/scan.ts reads every string in the app: each reference must exist and each quotation must be word for word in the KJV, in CI on every pull request, and so must each verse in the data files. Not done: checking on save, which waits for a staff editor that can write verses, and other translations, as the app only quotes the KJV"
+  },
+  "PIPE-003": {
+    "s": "partial",
+    "note": "Each piece of content names the expertise it needs, and the tests refuse a reviewed stage without a named reviewer and a date. Not done: the review queues themselves (ADM-003), and no reviewers are appointed"
+  },
+  "PIPE-004": {
+    "s": "built",
+    "note": "src/lib/content/sources.ts, shown at /sources from You and Search. The tests fail when a credit or an outside address isn't in it. LEGAL_REVIEW: licences are as each publisher states them. The terms of the KJV recordings are still to be confirmed"
+  },
+  "PIPE-005": {
+    "s": "partial",
+    "note": "The tests stop content being marked checked or live while it needs a source, and keep the marker itself off the screen and out of the data files. Not done: keeping the content itself back. Chapter notes, family trees, world history and the sky descriptions still need sources and show as they are. Whether drafts may show at all is the user's call (PIPE-001)"
   }
 }
