@@ -236,6 +236,17 @@ test('one that turns up while the screen is open is checked, and can be tried ag
   await page.getByRole('button', { name: 'Check again' }).click();
   await expect(page.getByText(/Old Circle/)).toHaveCount(0);
 });
+test('deleting everything warns about Study comments with chat off, and keeps the note another account needs', async ({ page }) => {
+  await open(page, '/you', { consents: { sync: false, crashReports: false, reminders: false, personalised: false, chat: false, community: false, usage: false }, 'study-leaving': [{ uid: 'dee', gid: 'g9', name: 'Old Circle' }] });
+  await page.route((u) => u.pathname === '/src/lib/cloud.ts' && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/src/lib/cloud.ts?real';\n${FAKES['src/lib/cloud.ts']}\nexport const deleteCloudAccount = async () => { window.__sent.push(['account']); };` }));
+  await page.reload();
+  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await expect(page.getByText(/other people's comments on it/)).toBeVisible(); await expect(page.getByText(/One small note stays on this phone/)).toBeVisible();
+  await clean(page);
+  await page.getByRole('button', { name: 'Yes, delete it all' }).click();
+  await expect(page).toHaveURL(/welcome/); expect(await sent(page)).toContainEqual(['account']);
+  const kept = await page.evaluate(() => localStorage.getItem('verse:study-leaving')); expect(kept).toContain('g9'); expect(kept).not.toContain('Old Circle');
+});
 test('it is finished from any screen, not only Partners', async ({ page }) => {
   await open(page, '/study/together', { 'study-leaving': [{ uid: 'me', gid: 'g9', name: 'Old Circle' }] });
   await expect.poll(() => page.evaluate(() => localStorage.getItem('verse:study-leaving'))).toBeNull();

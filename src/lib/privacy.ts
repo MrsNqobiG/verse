@@ -48,9 +48,16 @@ export function exportData(uid?: string): string {
   return JSON.stringify({ app: 'Verse', exported: new Date().toISOString(), data: out }, null, 2);
 }
 
-/** Erase everything Verse stored on this device (POPIA s.24 deletion). Offline Bible text is kept unless `all`. */
-export function eraseData(all = true) {
+/** Notes about groups left on this phone by anyone but `uid`. */
+export const othersLeaving = (uid?: string) => { const x = peek<{ uid: string; gid: string; name: string }[]>('study-leaving', []); return Array.isArray(x) ? x.filter((u) => u.uid !== uid) : []; };
+
+/** Erase everything Verse stored on this device (POPIA s.24 deletion). Offline Bible text is kept unless `all`. `uid`: whose account
+ *  went with it. If someone else left a group on this phone and asked for their Study things to go, the note to finish that
+ *  is the only one there is (STU-102). It stays until that is done, without the group's name: ids and a time. */
+export function eraseData(all = true, uid?: string) {
+  const owed = othersLeaving(uid);
   for (const k of keys()) if (all || !(k.startsWith(PREFIX + 'bible:') || k.startsWith(PREFIX + 'offline:'))) localStorage.removeItem(k);
+  if (owed.length) try { localStorage.setItem(PREFIX + 'study-leaving', JSON.stringify(owed.map((x) => ({ ...x, name: '' })))); } catch { /* storage off */ }
   if (all) { void forgetTranslations(); void forgetChapters(); }
 }
 

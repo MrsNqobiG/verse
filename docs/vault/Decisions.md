@@ -170,7 +170,8 @@ Newest first. Each one names the spec IDs it changes.
 ## 23 Dec 2026: Study together, after a review ([[STU-018]], [[STU-102]], [[SAFE-005]]; made while building, open to the user's change)
 - A leader who leaves the group no longer ends the study for everyone. Their id comes off it, the word "left" goes in its place, and anyone in the group can pick it up.
 - Leaving a group now asks whether to delete what you put in Study together first, because nobody can reach it from the app afterwards.
-- If the app closes before that is finished, the phone remembers which group it was and finishes the next time it opens. The note stays on that phone, never in a backup. If the person has joined the group again by then, it leaves everything alone.
+- If the app closes before that is finished, the phone remembers which group it was and finishes the next time it opens. The note stays on that phone, never in a backup. If the person has joined the group again by then, it leaves everything alone. If they came back and left once more, it only clears what is from before the first leave. An Amen has no time of its own, so one given later to an older share can still go.
+- "Delete everything" on a shared phone keeps one thing: the note for another account's unfinished leave, without the group's name, because nothing else would finish what that person asked for. The app says so first.
 - Known limit: a comment someone adds to a share in the last moments of a leave, or of deleting an account, can stay stored after the share is gone, though it doesn't show in the feed. The app says so before either one starts. Clearing it needs another database rule, which is the user's call.
 - Someone a moderator has paused sees why in Study together, and can still delete, report and leave.
 - NOT LIVE yet: the user has said yes to this rule going live together with the Arena rules. Until then a leader who leaves still ends the study, as before.

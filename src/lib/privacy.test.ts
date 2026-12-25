@@ -21,6 +21,11 @@ describe('privacy', () => {
     expect(exportData()).not.toMatch(/Circle|study-leaving/);
   });
   it('erases only Verse data', () => { eraseData(); expect(keysOf()).toEqual(['other:app']); });
+  it('keeps the note for someone else\'s unfinished leave, without the name (STU-102)', () => {
+    mem.set('verse:study-leaving', JSON.stringify([{ uid: 'someone', gid: 'g1', name: 'Their Circle', at: 5 }, { uid: 'me', gid: 'g2', name: 'My Circle', at: 6 }]));
+    eraseData(true, 'me'); expect(JSON.parse(mem.get('verse:study-leaving')!)).toEqual([{ uid: 'someone', gid: 'g1', name: '', at: 5 }]);
+    eraseData(true, 'someone'); expect(keysOf()).toEqual(['other:app']);
+  });
   it('can keep offline Bible text', () => { eraseData(false); expect(keysOf().sort()).toEqual(['other:app', 'verse:bible:kjv:John:3']); });
   it('remembers which versions are downloaded when their text is kept', () => { mem.set('verse:offline:kjv', 'true'); eraseData(false); expect(keysOf()).toContain('verse:offline:kjv'); eraseData(); expect(keysOf()).toEqual(['other:app']); });
   it('summarises what is stored', () => { expect(storedSummary()).toMatchObject({ personal: 1, chapters: 1 }); });

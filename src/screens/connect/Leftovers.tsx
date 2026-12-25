@@ -16,7 +16,7 @@ export function Leftovers({ uid }: { uid: string }) {
     check(); return onUnfinished(check);
   }, [uid, look]);
   if (!list.length) return null;
-  const from = list.map((x) => x.name).join(', ');
+  const from = list.map((x) => x.name || 'a group you left').join(', ');
   return <div className="note-card" role="status">
     <p>{busy ? `Checking that nothing of yours stayed behind in ${from}…` : `We couldn't check that everything of yours is gone from Study together in ${from}. Check your connection, then let us look once more.`}</p>
     <button className="btn quiet" disabled={busy} onClick={() => { tap(); void look(); }}>Check again</button>

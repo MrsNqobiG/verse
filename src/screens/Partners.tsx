@@ -13,7 +13,7 @@ import {
 import { Head, Row, Seg, Sheet, notify, tap, TitleBar } from '../ui/kit';
 import { SanctionNote, holdsBack, useSanction } from './connect/Sanction';
 import { Leftovers } from './connect/Leftovers';
-import { finish, forget, remember } from '../lib/study/leaving';
+import { alone, finish, forget, remember } from '../lib/study/leaving';
 
 // Partners and Circles (STU-100, STU-104), for adults 18 and up (decision 18 Dec 2026). Invite links only (STU-106).
 // No voice notes yet (needs the paid Firebase plan). Text works everywhere (ACC-015).
@@ -240,12 +240,15 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const out = async (clear: boolean) => {
     if (busy) return;
     setBusy(true);
+    await alone(uid, gid, () => goodbye(clear)); // no other look at this group's note until this is through
+  };
+  const goodbye = async (clear: boolean) => {
     const note = () => { if (clear) remember({ uid, gid, name: g.name }); else forget(uid, gid); };
     let gone = left;
     try {
       if (!gone) {
         if (clear) await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid);
-        note(); await leaveGroup(gid, uid); note(); // again, in case the Partners screen looked while they were still in
+        note(); await leaveGroup(gid, uid); note(); // again, with the time they were really out
         gone = true; setLeft(true);
       }
       if (clear) await finish(uid, gid);
