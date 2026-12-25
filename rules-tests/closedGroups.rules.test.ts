@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { arrayRemove, arrayUnion, collection, deleteDoc, deleteField, disableNetwork, doc, enableNetwork, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
+import { deleteApp, initializeApp } from 'firebase/app';
+import { arrayRemove, arrayUnion, collection, connectFirestoreEmulator, deleteDoc, deleteField, disableNetwork, doc, enableNetwork, getDoc, getDocs, getFirestore, serverTimestamp, setDoc, updateDoc, writeBatch, type Firestore } from 'firebase/firestore';
 
 // A closed group stays closed (STU-100, LEG-005, SAFE-002): its id is never used again and what people wrote in it goes.
 let env: RulesTestEnvironment;
@@ -228,8 +229,27 @@ describe('the app\'s own code', () => {
     await seed('cases/g1', { at, open: false }); await seed(`${G}/shared/b2`, { from: 'ben', text: 'x', kind: 'share', what: 'insight', at });
     await seed(C, { from: 'cal', text: 'evidence', kind: 'comment', on: 'b2', at }); await updateDoc(doc(db('ana'), G), { closing: true });
     await assertFails(deleteDoc(doc(db('ben'), C)));
+    await shut('ana'); await assertFails(deleteDoc(doc(db('ben'), C))); // nor once the group is gone
     await assertSucceeds(deleteDoc(doc(db('ben'), `${G}/shared/b2`))); expect(await left(`${G}/shared`)).toEqual(['a2']);
   });
+  it('comments on my share are still mine to clear in an open group, reported or not (STU-102)', async () => {
+    const at = new Date(); await seed(G, group({ memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' } })); await seed('cases/g1', { at, open: true });
+    await seed(`${G}/shared/b2`, { from: 'ben', text: 'x', kind: 'share', what: 'insight', at });
+    for (const from of ['ana', 'ben']) { await seed(`${G}/shared/${from}c`, { from, text: 'x', kind: 'comment', on: 'b2', at }); await assertSucceeds(deleteDoc(doc(db('ben'), `${G}/shared/${from}c`))); }
+  });
+  it('a moderator who already left can delete their account, and the comments that must stay do (LEG-005, SAFE-002)', async () => {
+    const at = new Date(); await seed('cases/g1', { at, open: true }); // the open case lets them see the comments under their share
+    await seed(`${G}/shared/m1`, { from: 'max', text: 'x', kind: 'share', what: 'insight', at });
+    await seed(`${G}/shared/c1`, { from: 'cal', text: 'evidence', kind: 'comment', on: 'm1', at }); await seed(`${G}/shared/m2`, { from: 'max', text: 'x', kind: 'comment', on: 'm1', at });
+    await updateDoc(doc(db('ana'), G), { closing: true });
+    as = 'max'; await (await chat()).deleteChat('max');
+    expect(await peek('profiles/max')).toBeUndefined(); expect(await left(`${G}/shared`)).toEqual(['c1']);
+  });
+  it('clearing a chair without a signal fails instead of waiting', async () => {
+    const { clearChair } = await import('../src/lib/study/togetherCloud'), app = initializeApp({ projectId: 'demo-verse' }, 'lost'), lost = getFirestore(app);
+    connectFirestoreEmulator(lost, '127.0.0.1', 9); db('tia'); conns.get(env)!.lost = lost; as = 'lost'; // nothing answers there
+    try { await expect(clearChair('g1', 'lost')).rejects.toMatchObject({ code: 'unavailable' }); } finally { delete conns.get(env)!.lost; await deleteApp(app); }
+  }, 60_000);
   it('a chair from before chat went adults-only never keeps someone in (STU-107, LEG-005)', async () => {
     const chair = { at: new Date(), until: new Date() }, names = { ana: 'Ana', tia: 'Tia' };
     await seed(G, group({ memberIds: ['ana', 'tia'], names })); await seed(`${G}/quiet/tia`, chair);

@@ -238,7 +238,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const leave = async (gone = taken) => {
     tap(); const n = ++taps.current;
     let now: Group | null;
-    try { now = await freshGroup(gid); } catch { if (here.current) notify(OFFLINE); return; }
+    try { now = await freshGroup(gid); } catch { if (here.current && n === taps.current) notify(OFFLINE); return; }
     if (!here.current || n !== taps.current) return; // they have gone to another screen or group, or tapped again since
     setG(now);
     const how = howLeaving(now, uid);
@@ -269,16 +269,18 @@ function Thread({ uid, gid }: P & { gid: string }) {
         if (now && now !== agreed) return 'changed'; // seen in time, before anything is deleted
         const note = clear ? remember(uid, gid) : undefined;
         if (clear && !note) { notify("Your phone is out of space, so we can't promise to finish deleting if the app closes. You're still in the group. Free up some space and try again."); setBusy(false); return; }
-        if (clear) { some ||= 'some'; await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid); setTaken(some = 'all'); }
+        if (clear) { some = 'some'; await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid); setTaken(some = 'all'); }
         if (await leaveGroup(gid, uid, agreed) === 'changed') { forget(uid, gid); return clear ? 'cleared' : 'changed'; }
         if (note) stillOwed(note); else forget(uid, gid);
         gone = true; setLeft(true);
       }
       if (clear) await finish(uid, gid);
       if (here.current) go('/connect/partners', { replace: true });
-    } catch {
+    } catch (e) {
+      // Refused each time it looked again: people came and went, and the connection is fine. Not if clearing my things was what failed.
+      const moved = !(clear && some === 'some') && ['permission-denied', 'aborted'].includes((e as { code?: string })?.code ?? '');
       const [group, what] = here.current ? ['the group', some && TAKEN[some]] : [g.name, some && TAKEN[some].replace('here', 'there')];
-      if (!gone) { setTaken(some); notify(clear || !here.current ? `That didn't finish, so you're still in ${group}.${what && ` ${what}`} Check your connection and try again.` : OFFLINE); }
+      if (!gone) { setTaken(some); notify(moved ? `People kept joining or leaving just then, so you're still in ${group}.${what && ` ${what}`} Try again in a moment.` : clear || !here.current ? `That didn't finish, so you're still in ${group}.${what && ` ${what}`} Check your connection and try again.` : OFFLINE); }
       else setLeaving(true);
       setBusy(false);
     }

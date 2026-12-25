@@ -12,7 +12,7 @@ const FAKES: Record<string, string> = {
   'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; export const getProfile = async () => { if (window.__cut) throw new Error('offline'); return { name: 'Thandi', by: 1990, bm: 1 }; }; export const watchGroups = async (u, cb) => { cb([G]); return () => {}; };
     export const getGroup = async (id) => id === 'g2' ? { ...G, id, name: 'Other Table' } : G; export const watchGroup = async (g, cb) => { cb(G); window.__join = () => cb({ ...G, memberIds: [...G.memberIds, 'dee'], names: { ...G.names, dee: 'Dee' } }); return () => {}; };
     export const watchSanction = async (u, cb, no) => { const f = () => window.__noanswer ? no() : cb(window.__warned ? { kind: 'warn', reason: 'Hate speech' } : window.__paused ? { kind: 'suspend', until: Date.now() + (window.__paused === true ? 9e7 : window.__paused), reason: 'Hate speech' } : null); window.__standing = f; if (!window.__slow) f(); return () => {}; }; export const watchMessages = async (g, cb) => { cb([]); return () => {}; };
-    export const freshGroup = async () => { const alone = window.__alone; await window.__hold; return alone ? { ...G, memberIds: ['me'], names: { me: 'Thandi' } } : G; }; export const leaveGroup = async (g, u, agreed) => { if (window.__alone && agreed !== 'close') return 'changed'; window.__sent.push(['leave']); }; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
+    export const freshGroup = async () => { const alone = window.__alone, cut = window.__cutfresh; await window.__hold; if (cut) throw new Error('offline'); return alone ? { ...G, memberIds: ['me'], names: { me: 'Thandi' } } : G; }; export const leaveGroup = async (g, u, agreed) => { if (window.__refuse) throw Object.assign(new Error('no'), { code: 'permission-denied' }); if (window.__alone && agreed !== 'close') return 'changed'; window.__sent.push(['leave']); }; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
   'src/lib/connect/member.ts': `export const getMember = async () => ({ name: 'Thandi', by: 1990, bm: 1, adult: true });`,
   'src/lib/connect/cloud.ts': `export const postPrayer = async (uid, p) => { window.__sent.push(['wall', p]); };`,
   'src/lib/study/togetherCloud.ts': `
@@ -475,6 +475,18 @@ test('if deleting my Study things is cut off, it says some may be gone', async (
   await expect(page.getByText(/^Some of your Study things here may already be deleted\. The rest stays/)).toBeVisible();
   await expect(page.getByText(/So does everything you put in Study together/)).toHaveCount(0);
 });
+test('if a second try is cut off, it no longer says everything is gone', async ({ page }) => {
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
+  await page.evaluate(() => { (window as any).__refuse = true; });
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect(page.getByText(/People kept joining or leaving just then, so you're still in the group\. Your Study things here are already deleted\. Try again/)).toBeVisible();
+  expect(await page.getByText(/Check your connection/).count()).toBe(0); // looked at once: a notice fades by itself
+  await page.evaluate(() => { (window as any).__cuttake = true; });
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect(page.getByText(/still in the group\. Some of your Study things here may already be deleted/)).toBeVisible();
+  await expect(page.getByText(/are already deleted/)).toHaveCount(0);
+});
 test('a leave that is called off after I moved on names the group I am still in', async ({ page }) => {
   await open(page, '/connect/partners?g=g1');
   await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
@@ -500,6 +512,15 @@ test('when Leave is tapped twice, only the newest answer counts', async ({ page 
   await expect(page.getByRole('button', { name: 'Leave them here and go' })).toBeVisible();
   await page.evaluate(() => (window as any).__answer()); await page.waitForTimeout(500);
   expect(asked).toBe(0);
+  // The same when the older one fails: the newer answer is already there, so there is nothing to warn about.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { (window as any).__cutfresh = true; (window as any).__hold = new Promise((r) => { (window as any).__answer = r; }); });
+  await leave.click();
+  await page.evaluate(() => { (window as any).__cutfresh = false; (window as any).__hold = null; });
+  await leave.click();
+  await expect(page.getByRole('button', { name: 'Leave them here and go' })).toBeVisible();
+  await page.evaluate(() => (window as any).__answer()); await page.waitForTimeout(500);
+  expect(await page.getByText(/Check your connection/).count()).toBe(0); // looked at once: a notice fades by itself
 });
 test('a slow answer about one group never shows in another', async ({ page }) => {
   await open(page, '/connect/partners?g=g1');

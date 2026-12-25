@@ -124,10 +124,13 @@ service cloud.firestore {
       }
       // My own words wait too, but only while I close a reported group, as the last one there. Before that, once it is gone, and
       // for anyone who left earlier, they are theirs to delete: nobody's account waits for someone else to finish (LEG-005).
-      function held() { return sealed() && lastOne(get(/databases/$(database)/documents/groups/$(gid)).data); }
-      // While a reported group closes, what other people wrote stays, whoever asks.
+      function held() {
+        return exists(/databases/$(database)/documents/groups/$(gid)) && lastOne(get(/databases/$(database)/documents/groups/$(gid)).data) && sealed();
+      }
+      // Once a reported group is closing, and after it is gone, what other people wrote stays, whoever asks.
       function sealed() {
-        return exists(/databases/$(database)/documents/groups/$(gid)) && closing(get(/databases/$(database)/documents/groups/$(gid)).data) && exists(/databases/$(database)/documents/cases/$(gid));
+        return exists(/databases/$(database)/documents/cases/$(gid))
+          && (!exists(/databases/$(database)/documents/groups/$(gid)) || closing(get(/databases/$(database)/documents/groups/$(gid)).data));
       }
 
       // Messages: members only. Phone numbers and bank details are blocked here as well as in the app (SAFE-003).
@@ -202,7 +205,7 @@ service cloud.firestore {
           && audited('groups/' + gid + '/shared/' + id)
           && (s().hidden ? s().text == '' : reportedCopy('shared', gid, id));
         // My own, except while I close a reported group. Whoever shared something can also clear the comments under it, so nothing
-        // is left hanging, but not while a reported group closes: those are someone else's words.
+        // is left hanging, but not once a reported group is closing or gone: those are someone else's words.
         allow delete: if signedIn() && (clears() || (was().from == me() && !held()) || (was().kind == 'comment' && !sealed() && item(was().on).from == me()));
       }
 

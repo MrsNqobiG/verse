@@ -164,7 +164,7 @@ export async function leaveGroup(gid: string, uid: string, agreed?: 'leave' | 'c
         if (now === 'leave') await (await import('./study/togetherCloud')).handBackLeft(gid, uid).catch(() => {});
         return;
       }
-      if (tries === 3) throw new Error('The group kept changing.');
+      if (tries === 3) throw Object.assign(new Error('The group kept changing.'), { code: 'aborted' });
     } catch (e) { if (!denied(e) || tries === 3) throw e; } // refused because someone came or went just now: look again
   }
 }
