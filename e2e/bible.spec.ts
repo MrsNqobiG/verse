@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 
 // The Bible section (BIB-001 to BIB-040) on a 375px phone, in light, sepia and dark. Needs the network: texts come from the
 // Free Use Bible API.
+test.setTimeout(90_000); // a cold dev server on a busy laptop
 test.use({ viewport: { width: 375, height: 812 } });
 const serious = async (page: Page) => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze())
   .violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')} ${v.nodes[0].failureSummary}`);
@@ -115,17 +116,71 @@ test('search by theme, by words and by story gives ranked choices (BIB-030 to BI
   await page.locator('#q').fill('Zacchaeus'); await page.keyboard.press('Enter'); await expect(page.locator('.find-part').filter({ hasText: 'By what happened' }).locator('.hit').first()).toContainText('Luke 19');
 });
 
-test('live listening asks first, then lists the verses it hears (BIB-036)', async ({ page }) => {
+/** A stand-in for the browser's own speech to text, which hears one reference. */
+const preacher = async (page: Page) => {
   await page.addInitScript(() => {
     class Fake { continuous = false; interimResults = false; lang = ''; onresult: ((e: unknown) => void) | null = null; onend: (() => void) | null = null; onerror = null;
       start() { setTimeout(() => this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: 'turn with me to first Corinthians thirteen verse four' }], { isFinal: true })] }), 400); } stop() { this.onend?.(); } }
     (window as unknown as { SpeechRecognition: unknown }).SpeechRecognition = Fake;
   });
+};
+test('live listening asks first, then lists the verses it hears (BIB-036)', async ({ page }) => {
+  await preacher(page);
   await start(page, '/bible?ref=John%203'); await button(page, /Listen for verses/).click(); await expect(page.getByRole('dialog')).toContainText(/Chrome sends the sound to Google/);
   await button(page, 'I understand, start listening').click(); await expect(page.locator('.heard li')).toHaveCount(1); await expect(page.locator('.heard')).toContainText('1 Corinthians 13:4'); await expect(page.locator('.heard')).toContainText('Mentioned');
   await settle(page); expect(await serious(page)).toEqual([]);
   await button(page, 'Save this list').click(); await button(page, 'Stop listening').first().click(); await expect(page.locator('.theme summary')).toContainText('1 verse');
   expect(await page.evaluate(() => localStorage.getItem('verse:heard'))).not.toContain('turn with me'); // only verses are kept, never the words
+  // Into Sermon Notes (STU-017), and back to listening from there. It says first that notes can be backed up.
+  await expect(page.getByText(/Sermon notes are different: if you’ve turned on Back up and sync/)).toBeVisible(); await settle(page); await inside(page, 'heard list'); expect(await serious(page)).toEqual([]);
+  await button(page, 'Put these in my sermon notes').first().click(); await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toHaveValue(/^1 Corinthians 13:4 \(0:0\d in\)$/);
+  await settle(page); await fits(page, 'sermon notes'); expect(await serious(page)).toEqual([]); expect(await page.evaluate(() => localStorage.getItem('verse:study:sermons'))).not.toContain('turn with me');
+  await page.goto('/study/sermon'); await button(page, 'Listen for the verses').click(); await expect(page.getByRole('dialog', { name: 'Listen for verses' })).toBeVisible(); await expect(page).not.toHaveURL(/listen/);
+});
+
+const heardOne = async (page: Page, store: Record<string, unknown> = {}) => {
+  await preacher(page); await start(page, '/bible?ref=John%203', store); await button(page, /Listen for verses/).click(); await button(page, 'I understand, start listening').click();
+  await expect(page.locator('.heard li')).toHaveCount(1); await button(page, 'Stop listening').first().click();
+};
+const stored = (page: Page, key: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(`verse:${k}`) ?? '[]'), key);
+
+test('a heard list never reaches the next person to sign in (BIB-036, LEG-001)', async ({ page }) => {
+  await heardOne(page, { 'sync-meta': { uid: 'first' } });
+  // Another tab signs someone else in, and this one has not been told: the button checks for itself.
+  await page.evaluate(() => localStorage.setItem('verse:sync-meta', JSON.stringify({ uid: 'second' })));
+  await button(page, 'Put these in my sermon notes').click(); await expect(page.getByText(/changed accounts/)).toBeVisible();
+  await expect(page.locator('.heard li')).toHaveCount(0); expect(await stored(page, 'study:sermons')).toEqual([]);
+  // Heard again by the second person, who then signs out in this tab: gone at once.
+  await button(page, /^(Start listening|I understand, start listening)$/).click(); await expect(page.locator('.heard li')).toHaveCount(1);
+  await page.evaluate(() => { localStorage.setItem('verse:sync-meta', '{}'); window.dispatchEvent(new CustomEvent('verse-sync', { detail: {} })); });
+  await expect(page.locator('.heard li')).toHaveCount(0); await expect(button(page, 'Stop listening')).toHaveCount(0);
+});
+
+test('heard verses join notes changed in another tab, and a full phone is told the truth (STU-017)', async ({ page }) => {
+  await heardOne(page);
+  await page.evaluate(() => { const at = Date.now(); localStorage.setItem('verse:study:sermons', JSON.stringify([{ id: 'elsewhere', at, title: 'Grace', notes: 'Typed in another tab', point: '', challenge: '', todo: '' }])); });
+  await page.evaluate(() => { const put = Storage.prototype.setItem; (window as unknown as { room: () => void }).room = () => { Storage.prototype.setItem = put; }; Storage.prototype.setItem = function (k, v) { if (k === 'verse:study:sermons') throw new DOMException('full', 'QuotaExceededError'); put.call(this, k, v); }; });
+  await button(page, 'Put these in my sermon notes').click(); await expect(page.getByText(/out of space/)).toBeVisible(); await expect(page.locator('.heard li')).toHaveCount(1);
+  await page.evaluate(() => (window as unknown as { room: () => void }).room()); await button(page, 'Put these in my sermon notes').click();
+  await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toHaveValue(/^Typed in another tab\n1 Corinthians 13:4 \(0:0\d in\)$/);
+  const all = await stored(page, 'study:sermons'); expect(all).toHaveLength(1); expect(all[0]).toMatchObject({ id: 'elsewhere', title: 'Grace' });
+});
+
+test('a card from the Bible is the same card Study makes, and leaves the rest of the deck alone (BIB-014, STU-016)', async ({ page }) => {
+  await start(page, '/bible?ref=Psalm%2023'); const card = (ref: string, right: number) => ({ id: `${ref}|`, ref, front: '', due: '2030-01-01', every: 7, right, wrong: 0, seen: right });
+  await page.evaluate((d) => localStorage.setItem('verse:study:cards', JSON.stringify(d)), [card('Psalms 23:1', 2), card('Romans 8:1', 5)]); // made in another tab
+  await page.locator('#v1').click(); await button(page, 'Learn it by heart').click(); await expect(page.getByText("You've already got that one.")).toBeVisible(); expect(await stored(page, 'study:cards')).toHaveLength(2);
+  await page.locator('#v2').click(); await button(page, 'Learn it by heart').click(); await expect(page.getByText('Added to your memory cards in Study.')).toBeVisible();
+  const deck = await stored(page, 'study:cards'); expect(deck.map((c: { ref: string }) => c.ref)).toEqual(['Psalms 23:1', 'Romans 8:1', 'Psalms 23:2']); expect(deck[1].right).toBe(5);
+  await page.evaluate(() => { const put = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'verse:study:cards') throw new DOMException('full', 'QuotaExceededError'); put.call(this, k, v); }; });
+  await page.locator('#v3').click(); await button(page, 'Learn it by heart').click(); await expect(page.getByText(/out of space/)).toBeVisible(); expect(await stored(page, 'study:cards')).toHaveLength(3);
+});
+
+test('a verse goes into the memory cards once, from its menu (BIB-014, STU-016)', async ({ page }) => {
+  await start(page, '/bible?ref=John%203'); const deck = () => page.evaluate(() => JSON.parse(localStorage.getItem('verse:study:cards') ?? '[]').map((c: { ref: string }) => c.ref));
+  await page.locator('#v16').click(); await button(page, 'Learn it by heart').click(); await expect(page.getByText('Added to your memory cards in Study.')).toBeVisible(); expect(await deck()).toEqual(['John 3:16']);
+  await page.locator('#v16').click(); await button(page, 'Learn it by heart').click(); await expect(page.getByText("You've already got that one.")).toBeVisible(); expect(await deck()).toEqual(['John 3:16']);
+  await page.goto('/study/cards'); await expect(page.getByRole('heading', { name: 'Your cards (1)' })).toBeVisible({ timeout: 40_000 });
 });
 
 test('a verse card has the words as its description (BIB-040)', async ({ page }) => {

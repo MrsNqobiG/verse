@@ -45,7 +45,7 @@
   },
   "LEG-002": {
     "s": "partial",
-    "note": "Optional processing off by default in You; consent records not yet stored"
+    "note": "Optional processing off by default in You; each choice is logged on the device with its time and wording version, including the Turn on buttons for partner chat and the community spaces; a yes that can't be logged isn't applied"
   },
   "NOT-001": {
     "s": "mockup",
@@ -72,8 +72,8 @@
     "note": "Recorded narration for KJV and BSB, the Heart voice or the phone's voice for the rest in the version's own language, speed, and a sleep timer that reads on through chapters. Not done: word highlighting and Bible Brain recordings (needs their licence), and background playback, which waits for the phone builds"
   },
   "BIB-014": {
-    "s": "partial",
-    "note": "Tap or long-press: copy, share, card, highlight, note, bookmark, compare, listen from here, open in Study. Memory cards wait for STU-016 in Study"
+    "s": "built",
+    "note": "Tap or long-press: copy, share, card, highlight, note, bookmark, compare, listen from here, open in Study. 'Learn it by heart' puts the verse in Study's memory cards"
   },
   "BIB-020": {
     "s": "built",
@@ -948,8 +948,8 @@
     "note": "TXT, Markdown, HTML, Word and pasted text, read on the phone and never uploaded. Written references plus exact and close KJV quotes, all candidates shown; list, compare, share, or make a plan. PDF and photo OCR not built: paste the words instead"
   },
   "STU-017": {
-    "s": "partial",
-    "note": "Listen-first notes with a silent prompt every 5 or 10 minutes; references typed become links. Live Shazam waits for BIB-036"
+    "s": "built",
+    "note": "Listen-first notes with a silent prompt every 5 or 10 minutes; references typed become links. Listen for the verses (BIB-036) opens from here, and what it hears goes into that day's notes"
   },
   "STU-120": {
     "s": "built",
@@ -1073,7 +1073,7 @@
   },
   "BIB-036": {
     "s": "partial",
-    "note": "Listen for verses: named and read-out verses land in a live list with times, to save or share. The sound and words are never kept. It uses the browser's speech recognition, on the phone where offered, after consent. Tested with a stand-in for the mic, not in a real service. Saving to Sermon Notes and memory cards waits for STU-017 and STU-016. LEGAL_REVIEW"
+    "note": "Listen for verses: named and read-out verses land in a live list with times, to save or share. The sound and words are never kept. It uses the browser's speech recognition, on the phone where offered, after consent. Tested with a stand-in for the mic, not in a real service. The list goes into Sermon Notes in one tap, references and times only. LEGAL_REVIEW"
   },
   "BIB-037": {
     "s": "built",
@@ -1082,5 +1082,13 @@
   "BIB-040": {
     "s": "built",
     "note": "Six backgrounds, three shapes, reference and version on the card, a description that goes along when shared, and a link back to the verse"
+  },
+  "ARC-012": {
+    "s": "partial",
+    "note": "Consent-gated usage counts by country and city through our own Worker (workers/usage), no IDs. Not deployed yet"
+  },
+  "NFR-009": {
+    "s": "partial",
+    "note": "Crash and failed-action counts, opening time by country, audit log. Waits for the usage Worker"
   }
 }

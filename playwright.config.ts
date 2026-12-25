@@ -6,5 +6,6 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: 'http://localhost:5175', channel: 'msedge', ...devices['Pixel 7'], browserName: 'chromium' },
   webServer: { command: 'npx vite --port 5175 --strictPort', url: 'http://localhost:5175', reuseExistingServer: true, timeout: 60_000,
-    env: { VITE_FEEDS_URL: 'https://feeds.test.workers.dev' } }, // never reached: e2e/content.spec.ts answers for it,
+    // Made-up addresses, never reached: the tests answer for them (e2e/usage.spec.ts, e2e/content.spec.ts).
+    env: { VITE_USAGE_URL: 'https://usage.example.workers.dev', VITE_FEEDS_URL: 'https://feeds.test.workers.dev' } },
 });

@@ -8,10 +8,11 @@ import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
 import { unsaved } from './pending';
 
 const PREFIX = 'verse:';
-const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'consents', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting', 'pace-samples', 'arena-joined'];
-/** Other people's names, typed into a game on this phone, and what the phone heard at church (BIB-037 promises those lists
- *  stay here). Nobody named or heard agreed to a backup, so they stay on the device
- *  (LEG-001, LEG-003), but they are cleared with the rest when the person signs out or someone else takes over. */
+const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'consents', 'consent-log', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting', 'pace-samples', 'arena-joined', 'arena-release', 'usage-'];
+/** Other people's names, typed into a game on this phone, and what the phone heard at church (BIB-036 says those lists stay
+ *  here). Nobody named or heard agreed to a backup, so they stay on the device (LEG-001, LEG-003), but they are cleared with
+ *  the rest when the person signs out or someone else takes over. Verses a person chooses to put in their own sermon notes
+ *  are backed up with the notes; the sheet says so first (Live.tsx). */
 const GUESTS = ['games:names', 'games:people', 'heard', 'pod-listening']; // and which podcasts you listen to (MED-030)
 const isGuest = (fullKey: string) => GUESTS.some((g) => fullKey === PREFIX + g);
 export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !isGuest(fullKey) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
@@ -85,6 +86,8 @@ type Meta = { uid?: string; dirty?: boolean; at?: number };
 const META = PREFIX + 'sync-meta';
 const readMeta = (): Meta => { try { return JSON.parse(localStorage.getItem(META) || '{}'); } catch { return {}; } };
 const writeMeta = (m: Meta) => { localStorage.setItem(META, JSON.stringify(m)); window.dispatchEvent(new CustomEvent('verse-sync', { detail: m })); };
+/** Whose data is on this phone, if anyone has signed in. */
+export const deviceOwner = () => readMeta().uid;
 export const lastSynced = () => readMeta().at;
 const backedUp = (m: Meta) => !!m.at && !m.dirty;
 const announce = (keys: string[]) => { for (const k of keys) window.dispatchEvent(new CustomEvent('verse-store', { detail: k })); };
