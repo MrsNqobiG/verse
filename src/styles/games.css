@@ -41,7 +41,7 @@
 .podium { display: flex; flex-direction: column; gap: 14px; }
 .score-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .score-list li { display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 16px; border-radius: 16px; background: rgba(250,248,255,.06); font: 500 calc(17px * var(--type-scale, 1)) var(--font-body); }
-.score-list li.top { background: rgba(247,178,103,.16); border: 1px solid rgba(247,178,103,.45); }
+.score-list li.top { margin: 0; background: rgba(247,178,103,.16); border: 1px solid rgba(247,178,103,.45); }
 .score-list b { font: 600 calc(17px * var(--type-scale, 1)) var(--font-body); color: var(--accent-primary); }
 .rival, .badge-new { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 calc(15px * var(--type-scale, 1)) var(--font-body); color: var(--accent-warm); }
 .score-strip { list-style: none; display: flex; gap: 8px; overflow-x: auto; margin: 0; padding: 2px 0 6px; scrollbar-width: none; }
@@ -356,3 +356,25 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .bingo-sq { overflow-wrap: anywhere; font-size: calc(10px * var(--type-scale, 1)); }
 .bingo-call .btn-ghost { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid rgba(250,248,255,.2); margin-top: 8px; }
 .shelf-card em.vs { padding: 5px; line-height: 0; }
+
+/* Game Night (GAM-004) */
+.night-h { outline: none; }
+.night-list, .night-line, .night-awards { list-style: none; margin: 0; padding: 0; }
+.night-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.night-list li + li, .night-line li + li, .night-awards li + li { border-top: 1px solid var(--border-subtle); }
+.night-art { flex: none; width: 60px; height: 60px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; }
+.night-art > * { width: 100%; height: 100%; object-fit: cover; margin: 0; }
+.night-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.night-what small { font: 500 14px var(--font-body); color: var(--accent-primary); }
+.night-what b { font: 600 17px/1.25 var(--font-body); }
+.night-what span { font: 400 14px/1.35 var(--font-body); color: var(--text-secondary); }
+.night-line li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; font: 500 16px var(--font-body); }
+.night-line li[data-done="true"] span { color: var(--text-secondary); }
+.night-line small { text-align: right; font: 400 14px/1.35 var(--font-body); color: var(--text-secondary); }
+.night-line li[aria-current] small { color: var(--accent-primary); }
+.night-awards li { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; }
+.night-awards b { font: 500 21px/1.25 var(--font-display); color: var(--accent-primary); }
+.night-awards span { font: 500 16px var(--font-body); overflow-wrap: anywhere; }
+.night-sides { margin: 0; display: flex; flex-direction: column; gap: 6px; font: 400 15px/1.45 var(--font-body); }
+.night-sides div { display: flex; gap: 10px; } .night-sides dt { flex: none; width: 56px; font-weight: 600; } .night-sides dd { margin: 0; color: var(--text-secondary); }
+.night-extras .row { background: none; border: 0; border-block: 1px solid var(--border-subtle); min-height: 56px; padding-inline: 0; }

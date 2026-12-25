@@ -151,12 +151,12 @@ describe('startSync never wipes a backup', () => {
   });
   it("never backs up guests' names, and clears them when the owner signs out", async () => {
     const cloud = await import('./cloud'); const { startSync, afterSignOut } = await import('./sync');
-    const m = env({ 'verse:games:names': '["Thabo"]', 'verse:games:people': '{"wins":{"Thabo":1}}', 'verse:plans': '"mine"', 'verse:sync-meta': '{"uid":"a","dirty":true,"at":5}' });
+    const m = env({ 'verse:games:names': '["Thabo"]', 'verse:games:people': '{"wins":{"Thabo":1}}', 'verse:games:night': '{"names":["Thabo"]}', 'verse:plans': '"mine"', 'verse:sync-meta': '{"uid":"a","dirty":true,"at":5}' });
     vi.mocked(cloud.pushBackup).mockClear();
     await startSync('a');
     expect(vi.mocked(cloud.pushBackup).mock.calls[0][1]).toEqual({ plans: '"mine"' });
     afterSignOut();
-    expect(m.has('verse:games:names')).toBe(false); expect(m.has('verse:games:people')).toBe(false);
+    expect(m.has('verse:games:names')).toBe(false); expect(m.has('verse:games:people')).toBe(false); expect(m.has('verse:games:night')).toBe(false);
   });
   it('backs up the newer value the phone could not store, and clears it with the rest', async () => {
     const { clearPersonal } = await import('./sync');

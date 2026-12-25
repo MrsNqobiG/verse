@@ -150,3 +150,61 @@ test('a setting still applies across the app when the phone cannot store it', as
   await page.getByRole('link', { name: 'Bible', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia'); // set by the shell, not by the screen that changed it
 });
+
+// Game Night (GAM-004): the same people, a few games, one set of scores.
+const playLamps = async (page: Page, anonymous: boolean) => {
+  await page.getByRole('button', { name: 'Play Never Have I Ever' }).click();
+  await page.getByRole('button', { name: 'Start with 2' }).click(); // the night already knows who's here
+  if (anonymous) await page.getByRole('checkbox', { name: /Anonymous reveal/ }).check();
+  await page.locator('.answer').first().click();
+  await page.getByRole('button', { name: 'Everyone answer in secret' }).click();
+  await page.getByRole('button', { name: /^I'm Ana/ }).click(); await page.getByRole('button', { name: 'I have', exact: true }).click();
+  await page.getByRole('button', { name: /^I'm Ben/ }).click(); await page.getByRole('button', { name: 'Never', exact: true }).click();
+  await page.getByRole('button', { name: 'End game' }).click();
+};
+const startNight = async (page: Page) => {
+  await page.addInitScript(() => localStorage.setItem('verse:onboarded', 'true'));
+  await page.goto('/connect/play');
+  await page.getByRole('button', { name: 'Start game night' }).click();
+  await names(page, ['Ana', 'Ben']);
+  await expect(page.getByRole('heading', { name: "Tonight's lineup" })).toBeFocused();
+};
+test('a game night carries scores, survives a refresh, and ends with an award each', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = watch(page);
+  await startNight(page);
+  const lineup = page.locator('.night-list li');
+  await expect(lineup).toHaveCount(3);
+  const chaos = await lineup.nth(1).locator('b').innerText();
+  await page.getByRole('button', { name: `Swap ${chaos}` }).click();
+  await expect(lineup.nth(1).locator('b')).not.toHaveText(chaos);
+  expect(await serious(page), 'accessibility').toEqual([]); expect(await sideways(page), 'sideways scroll (px)').toBeLessThanOrEqual(1);
+  await page.getByRole('button', { name: "Let's go" }).click();
+  await playLamps(page, false);
+  await expect(page.getByRole('button', { name: 'Rematch' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'On with the night' }).click();
+  await expect(page.getByText('Ben won')).toBeVisible();
+  await page.goto('/connect/play'); // the evening is still there
+  await page.getByRole('button', { name: 'Carry on with game night' }).click();
+  await expect(page.locator('.score-list li').first()).toHaveText(/Ben\s*5 pts/);
+  expect(await serious(page), 'accessibility').toEqual([]); expect(await sideways(page), 'sideways scroll (px)').toBeLessThanOrEqual(1);
+  await page.getByRole('button', { name: /^Play / }).click();
+  await page.getByRole('button', { name: /^Leave / }).click(); // left early: nothing scored
+  await expect(page.getByText(/nobody's points moved/)).toBeVisible();
+  await page.getByRole('button', { name: 'Skip it' }).click();
+  await page.getByRole('button', { name: 'Skip it' }).click();
+  await expect(page.getByRole('heading', { name: 'Ben takes MVP' })).toBeFocused();
+  await expect(page.getByRole('list', { name: 'Awards' }).getByRole('listitem')).toHaveCount(2);
+  expect(await serious(page), 'accessibility').toEqual([]); expect(await sideways(page), 'sideways scroll (px)').toBeLessThanOrEqual(1);
+  await page.getByRole('button', { name: 'Say goodnight' }).click();
+  await expect(page.getByRole('button', { name: 'Start game night' })).toBeVisible();
+  expect(errors, 'page errors').toEqual([]);
+});
+test('an anonymous game stays anonymous in a game night, and the night goes on', async ({ page }) => {
+  await startNight(page);
+  await page.getByRole('button', { name: "Let's go" }).click();
+  await playLamps(page, true);
+  await page.getByRole('button', { name: 'On with the night' }).click();
+  await expect(page.locator('.night-line li').first()).toHaveText(/Done/);
+  await expect(page.locator('.score-list')).toHaveCount(0);
+});
