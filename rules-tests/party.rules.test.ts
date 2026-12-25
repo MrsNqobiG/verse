@@ -163,6 +163,15 @@ describe('the app\'s own code', () => {
     await leaveGroup('g1', 'ana');
     expect(await peek()).toBeUndefined();
   });
+  it('clears the party even when a reported group keeps what people wrote (SAFE-002)', async () => {
+    const { leaveGroup } = await import('../src/lib/chat');
+    await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date() });
+    await seed(`${G}/messages/m1`, { from: 'ben', text: 'hello', at: new Date() }); await seed('cases/g1', { open: false });
+    await on({ host: 'ben', until: soon() });
+    await leaveGroup('g1', 'ana');
+    let kept = false, marker: unknown; await env.withSecurityRulesDisabled(async (c) => { kept = (await getDoc(doc(c.firestore(), `${G}/messages/m1`))).exists(); marker = (await getDoc(doc(c.firestore(), 'groupGone/g1'))).data(); });
+    expect(await peek()).toBeUndefined(); expect(kept).toBe(true); expect(marker).toEqual({ left: true });
+  });
 });
 
 describe('a group that is closing', () => {
@@ -189,7 +198,7 @@ it('leaving still works where the rules for parties aren\'t live yet (LEG-005)',
     await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, at: new Date() });
     as = 'ben'; await (await import('../src/lib/chat')).leaveGroup('g1', 'ben');
     as = 'ana'; await (await import('../src/lib/chat')).leaveGroup('g1', 'ana'); // the last one out closes it
-    let there = true; await old.withSecurityRulesDisabled(async (c) => { there = (await getDoc(doc(c.firestore(), G))).exists(); });
-    expect(there).toBe(false);
+    let there = true, marker: unknown; await old.withSecurityRulesDisabled(async (c) => { there = (await getDoc(doc(c.firestore(), G))).exists(); marker = (await getDoc(doc(c.firestore(), 'groupGone/g1'))).data(); });
+    expect(there).toBe(false); expect(marker).toEqual({}); // refused a party isn't "something they wrote was kept"
   } finally { env = now; await old.cleanup(); }
 });
