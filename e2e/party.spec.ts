@@ -162,7 +162,7 @@ test('the host: starts, moves everyone, and the next one plays by itself', async
   // Its length is news once, so nobody waits three hours for a host who left a short one, or takes a long one from them.
   expect((await sent(page)).filter((x, i, all) => x[0] === 'tell' && all.slice(0, i).some((y) => y[0] === 'putOn'))).toHaveLength(1);
   // A passing fault can be tried again, in the same place: nobody is taken back to the start.
-  await page.evaluate(() => (window as any).__yt.seekTo(100));
+  await page.evaluate(() => { (window as any).__sent = []; (window as any).__yt.seekTo(100); }); // from here on: the last song may have said it ended at 4:00
   await expect.poll(async () => (await sent(page)).some((x) => x[0] === 'tell' && (x[2] as number) >= 100)).toBe(true);
   await page.evaluate(() => { (window as any).__sent = []; (window as any).__yt.fail(5); });
   await expect(page.locator('.player')).toContainText("didn't load");
