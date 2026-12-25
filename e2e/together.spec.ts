@@ -266,10 +266,13 @@ test('a failed account check says so, and can be tried again', async ({ page }) 
   await open(page, '/study/together?g=g1');
   await expect(page.getByText(/couldn't check your chat account/)).toBeVisible();
   await clean(page);
-  await page.getByRole('button', { name: 'Share something you noticed' }).click();
+  const share = page.getByRole('button', { name: 'Share something you noticed' }), answers = (no: boolean) => page.evaluate((x) => { (window as any).__noanswer = x; }, no);
+  await expect(share).toBeDisabled();
+  await answers(false); await page.getByRole('button', { name: 'Check again' }).click(); await expect(share).toBeEnabled();
+  await answers(true); await share.click();
   const sheet = page.getByRole('dialog');
   await expect(sheet.getByText(/couldn't check your chat account/)).toBeVisible();
-  await page.evaluate(() => { (window as any).__noanswer = false; });
+  await answers(false);
   await sheet.getByRole('button', { name: 'Check again' }).click();
   await expect(sheet.getByRole('button', { name: /Share with Tuesday Table/ })).toBeVisible();
 });

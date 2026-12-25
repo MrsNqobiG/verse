@@ -7,11 +7,11 @@ import { cloudConfigured } from '../lib/cloud';
 import { CONSENT_DEFAULTS, NOT_KEPT, logConsent, type Consents } from '../lib/privacy';
 import {
   CAP, NUDGES, REPORT_REASONS, ADULT, canNudge, checkinQuestion, weekStart, ageOn, blockedReason, createGroup, createProfile, getGroup, getProfile,
-  blocks as stopsChat, inviteLink, isAdult, joinBlock, joinGroup, leaveGroup, report,
+  inviteLink, isAdult, joinBlock, joinGroup, leaveGroup, report,
   send, unsend, watchGroups, watchMessages, type Group, type Message, type Profile,
 } from '../lib/chat';
 import { Head, Row, Seg, Sheet, notify, tap, TitleBar } from '../ui/kit';
-import { SanctionNote, useSanction } from './connect/Sanction';
+import { SanctionNote, holdsBack, useSanction } from './connect/Sanction';
 import { Leftovers } from './connect/Leftovers';
 import { finish, forget, remember } from '../lib/study/leaving';
 
@@ -198,7 +198,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const [nudging, setNudging] = useState(false);
   const [leaving, setLeaving] = useState(false), [left, setLeft] = useState(false), [busy, setBusy] = useState(false);
   const sanction = useSanction(uid);
-  const muted = !sanction.known || stopsChat(sanction.s);
+  const muted = holdsBack(sanction);
   const here = useRef(true);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   useEffect(() => { getGroup(gid).then(setG).catch(() => setG(null)); }, [gid]);

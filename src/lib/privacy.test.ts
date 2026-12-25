@@ -15,6 +15,10 @@ describe('privacy', () => {
   it('exports personal data but not cached Bible text or other apps', () => {
     const d = JSON.parse(exportData()).data; expect(d).toEqual({ name: 'Thandi' });
   });
+  it('leaves out groups another account on this phone is leaving (STU-102)', () => {
+    mem.set('verse:study-leaving', JSON.stringify([{ uid: 'someone', gid: 'g1', name: 'Their Circle' }]));
+    expect(exportData()).not.toContain('Their Circle');
+  });
   it('erases only Verse data', () => { eraseData(); expect(keysOf()).toEqual(['other:app']); });
   it('can keep offline Bible text', () => { eraseData(false); expect(keysOf().sort()).toEqual(['other:app', 'verse:bible:kjv:John:3']); });
   it('remembers which versions are downloaded when their text is kept', () => { mem.set('verse:offline:kjv', 'true'); eraseData(false); expect(keysOf()).toContain('verse:offline:kjv'); eraseData(); expect(keysOf()).toEqual(['other:app']); });

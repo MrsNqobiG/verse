@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const finishLeaving = vi.fn(), notify = vi.fn();
 vi.mock('./togetherCloud', () => ({ finishLeaving: (...a: unknown[]) => finishLeaving(...a) }));
 vi.mock('../../ui/kit', () => ({ notify: (m: string) => notify(m) }));
-const { finishAll, forget, remember, unfinished } = await import('./leaving');
+const { finishAll, forget, onUnfinished, remember, unfinished } = await import('./leaving');
 
 describe('finishing a leave that was cut off (STU-102)', () => {
   beforeEach(() => {
@@ -19,6 +19,14 @@ describe('finishing a leave that was cut off (STU-102)', () => {
     remember({ uid: 'ana', gid: 'g1', name: 'One' }); expect(unfinished('ana')).toHaveLength(2);
     forget('ana', 'g2'); finishLeaving.mockResolvedValue('replies'); await finishAll('ana');
     expect(unfinished('ana')).toEqual([]); expect(notify).toHaveBeenCalledOnce();
+  });
+  it('an older look that ends late does not tick off a newer leave, and screens are told', async () => {
+    const told = vi.fn(), stop = onUnfinished(told); let end: (how: string) => void = () => {};
+    finishLeaving.mockImplementationOnce(() => new Promise((r) => { end = r; })).mockResolvedValue('clear');
+    const old = finishAll('ben'); await vi.waitFor(() => expect(finishLeaving).toHaveBeenCalled());
+    remember({ uid: 'ben', gid: 'g1', name: 'One' }); end('back'); await old;
+    expect(unfinished('ben')).toHaveLength(1); told.mockClear();
+    await finishAll('ben'); expect(unfinished('ben')).toEqual([]); expect(told).toHaveBeenCalled(); stop();
   });
   it('survives storage that is switched off or full of nonsense', () => {
     vi.stubGlobal('localStorage', { getItem: () => '{oops', setItem: () => { throw new Error('full'); }, removeItem: () => {} });
