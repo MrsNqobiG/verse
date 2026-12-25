@@ -122,9 +122,11 @@ service cloud.firestore {
         let x = get(/databases/$(database)/documents/groups/$(gid)).data;
         return lastOne(x) && closing(x) && !exists(/databases/$(database)/documents/cases/$(gid));
       }
-      // My own words wait too, but only while I close a reported group. Before that, and once it is gone, they are mine to delete.
+      // My own words wait too, but only while I close a reported group, as the last one there. Before that, once it is gone, and
+      // for anyone who left earlier, they are theirs to delete: nobody's account waits for someone else to finish (LEG-005).
       function held() {
-        return exists(/databases/$(database)/documents/groups/$(gid)) && closing(get(/databases/$(database)/documents/groups/$(gid)).data) && exists(/databases/$(database)/documents/cases/$(gid));
+        return exists(/databases/$(database)/documents/groups/$(gid)) && lastOne(get(/databases/$(database)/documents/groups/$(gid)).data)
+          && closing(get(/databases/$(database)/documents/groups/$(gid)).data) && exists(/databases/$(database)/documents/cases/$(gid));
       }
 
       // Messages: members only. Phone numbers and bank details are blocked here as well as in the app (SAFE-003).

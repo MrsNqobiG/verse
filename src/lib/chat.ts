@@ -89,9 +89,14 @@ export async function freshGroup(gid: string) {
   return s.exists() ? asGroup(s.id, s.data()) : null;
 }
 /** Works through a list a page at a time until none are left. Each removal stands on its own, so stopping half-way loses
- *  nothing and starting again simply carries on. Returns how many went. */
+ *  nothing and starting again simply carries on. Returns how many went. It waits for the whole page, and a lost signal
+ *  counts for more than a refusal: a refusal means "this stays", and that must not hide that something wasn't tried. */
 export async function clearPages<T>(page: () => Promise<T[]>, remove: (x: T) => Promise<unknown>): Promise<number> {
-  for (let n = 0; ;) { const xs = await page(); if (!xs.length) return n; await Promise.all(xs.map(remove)); n += xs.length; }
+  for (let n = 0; ;) { const xs = await page(); if (!xs.length) return n;
+    const no = (await Promise.allSettled(xs.map(remove))).flatMap((r) => r.status === 'rejected' ? [r.reason] : []);
+    if (no.length) throw no.find((e) => !denied(e)) ?? no[0];
+    n += xs.length;
+  }
 }
 /** What people wrote for the group. It may be evidence, so the rules hold it back while a report is open (SAFE-002). */
 const WRITTEN = ['messages', 'shared'] as const;
@@ -125,15 +130,20 @@ async function closeGroup(gid: string): Promise<boolean> {
 async function stepOut(gid: string, uid: string): Promise<boolean> {
   const [{ db }, f] = await fs();
   const ref = f.doc(db, 'groups', gid);
-  // STU-107: my chair in the quiet room goes in the same step, so nobody leaves their name behind.
-  const seated = await (await import('./study/togetherCloud')).beforeLeaving(gid, uid);
-  return f.runTransaction(db, async (t) => {
+  // STU-107, STU-018: my chair in the quiet room goes and the studies I lead are handed back in the same step, so nobody
+  // leaves their name behind, and a leave that is called off changes nothing.
+  const { seated, led } = await (await import('./study/togetherCloud')).beforeLeaving(gid, uid);
+  const go = (leader: '' | 'left') => f.runTransaction(db, async (t) => {
     const s = await t.get(ref);
     if (!s.exists() || leaving(asGroup(gid, s.data()), uid) !== 'leave') return false;
+    const still = []; for (const r of led) if ((await t.get(r)).data()?.leader === uid) still.push(r);
+    for (const r of still) t.update(r, { leader });
     if (seated) t.delete(f.doc(db, 'groups', gid, 'quiet', uid));
     t.update(ref, { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
     return true;
   });
+  // The rules live since 23 Dec 2026 only know how to end a study, so that is the second try.
+  return go('left').catch((e) => { if (!denied(e) || !led.length) throw e; return go(''); });
 }
 /** What leaving does: the last person out closes the group for good. Null if they aren't in it. */
 export const leaving = (g: Group | null, uid: string) => !g?.memberIds.includes(uid) ? null : g.memberIds.length > 1 ? 'leave' : 'close';

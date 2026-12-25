@@ -54,7 +54,7 @@ export default function Partners() {
 
   const p = { uid: user!.uid, me: me! };
   if (params.get('join')) return <Join {...p} gid={params.get('join')!} />;
-  if (params.get('g')) return <Thread {...p} gid={params.get('g')!} />;
+  if (params.get('g')) return <Thread key={params.get('g')} {...p} gid={params.get('g')!} />; // each group starts afresh, so an answer about one never lands in another
   if (params.get('new')) return <NewGroup {...p} />;
   return <Home {...p} />;
 }
@@ -231,15 +231,17 @@ function Thread({ uid, gid }: P & { gid: string }) {
   };
   const nudgeOk = canNudge(msgs, uid);
   // Asked of the server each time: whether this only leaves, or closes the group and deletes what's in it, depends on who is still here.
-  const leave = async () => {
+  // `cleared`: my Study things went before the group changed, and they should know that before they answer again.
+  const leave = async (cleared = false) => {
     tap();
     let now: Group | null;
-    try { now = await freshGroup(gid); } catch { notify(OFFLINE); return; }
+    try { now = await freshGroup(gid); } catch { if (here.current) notify(OFFLINE); return; }
+    if (!here.current) return; // they have gone to another screen or group
     setG(now);
     const how = howLeaving(now, uid);
     if (!now || !how) return;
     if (how === 'leave') { setLeaving(true); return; }
-    if (!window.confirm(`You're the last one here. Leaving closes ${now.name} for good and deletes every message in it, and everything shared in Study. If anything here was ever reported, what people wrote is kept, even after our team has finished looking into it. Nobody in the group can read it.`)) return;
+    if (!window.confirm(`${cleared ? 'Your Study things here are already deleted. ' : ''}You're the last one here. Leaving closes ${now.name} for good and deletes every message in it, and everything shared in Study. If anything here was ever reported, what people wrote is kept, even after our team has finished looking into it. Nobody in the group can read it.`)) return;
     await out(false, 'close');
   };
   // STU-102: once someone is out, no screen can reach what they shared here, so this is the moment to take it along. It is
@@ -249,18 +251,21 @@ function Thread({ uid, gid }: P & { gid: string }) {
     if (busy) return;
     setBusy(true);
     // No other look at this group's note until this is through. Asking again waits until then too: the answer needs the same turn.
-    if (await alone(uid, gid, () => goodbye(clear, agreed)) !== 'changed') return;
-    setBusy(false); setLeaving(false); notify('Someone joined or left just now, so please check again.');
-    await leave();
+    const how = await alone(uid, gid, () => goodbye(clear, agreed));
+    if (!how) return;
+    setBusy(false); setLeaving(false); notify(`Someone joined or left just now, so please check again.${how === 'cleared' ? ' Your Study things here are already deleted.' : ''}`);
+    await leave(how === 'cleared');
   };
-  const goodbye = async (clear: boolean, agreed: 'leave' | 'close'): Promise<'changed' | void> => {
+  const goodbye = async (clear: boolean, agreed: 'leave' | 'close'): Promise<'changed' | 'cleared' | void> => {
     let gone = left;
     try {
       if (!gone) {
+        const now = clear ? howLeaving(await freshGroup(gid), uid) : null;
+        if (now && now !== agreed) return 'changed'; // seen in time, before anything is deleted
         const note = clear ? remember(uid, gid) : undefined;
         if (clear && !note) { notify("Your phone is out of space, so we can't promise to finish deleting if the app closes. You're still in the group. Free up some space and try again."); setBusy(false); return; }
         if (clear) await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid);
-        if (await leaveGroup(gid, uid, agreed) === 'changed') { forget(uid, gid); return 'changed'; }
+        if (await leaveGroup(gid, uid, agreed) === 'changed') { forget(uid, gid); return clear ? 'cleared' : 'changed'; }
         if (note) stillOwed(note); else forget(uid, gid);
         gone = true; setLeft(true);
       }
@@ -276,7 +281,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
     <TitleBar title={g.name} lead={back(go)} trail={<>
       {others.length > 0 && !muted && <button className="ibtn" aria-label={nudgeOk ? `Nudge ${others.map((m) => g.names[m]).join(', ')}` : 'You nudged them already today'} disabled={!nudgeOk} onClick={() => setNudging(true)}><Hand size={20} /></button>}
       {g.memberIds.length < CAP[g.kind] && <button className="ibtn" aria-label="Invite someone" onClick={() => share(`Join ${g.name} on Verse`, inviteLink(gid))}><Link2 size={20} /></button>}
-      <button className="ibtn" aria-label={`Leave ${g.name}`} onClick={leave}><LogOut size={20} /></button>
+      <button className="ibtn" aria-label={`Leave ${g.name}`} onClick={() => void leave()}><LogOut size={20} /></button>
     </>} />
     <p className="row-sub">{others.length ? `With ${others.map((m) => g.names[m]).join(', ')}` : 'Just you so far. Tap the link icon to invite someone.'}</p>
     {g.closing && <p className="note-card">This group was closing when something cut it off. Nobody can post in it any more. Tap Leave, at the top, to finish.</p>}

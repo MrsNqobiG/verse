@@ -185,11 +185,11 @@ export async function handBackLeft(gid: string, uid: string) {
   const [{ db }, f] = await fs(), save = await saver({ gid, uid });
   for (const d of (await f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid)))).docs) await handBack(d.ref, uid, save);
 }
-/** Before leaving a group: hand back the studies I lead. True if I have a chair in the quiet room, which the leave itself must clear. */
-export async function beforeLeaving(gid: string, uid: string): Promise<boolean> {
-  const [{ db }, f] = await fs(), save = await saver();
-  for (const d of await orNone(f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await handBack(d.ref, uid, save);
-  return (await orNone(f.getDocFromServer(f.doc(db, 'groups', gid, 'quiet', uid)).then((s) => [s.exists()])))[0] ?? false;
+/** What the leave itself must clear: whether I have a chair in the quiet room, and the studies I lead. Changes nothing. */
+export async function beforeLeaving(gid: string, uid: string): Promise<{ seated: boolean; led: Ref[] }> {
+  const [{ db }, f] = await fs();
+  const led = await orNone(f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs.map((d) => d.ref)));
+  return { led, seated: (await orNone(f.getDocFromServer(f.doc(db, 'groups', gid, 'quiet', uid)).then((s) => [s.exists()])))[0] ?? false };
 }
 export async function exportTogether(uid: string) {
   const [{ db }, f] = await fs();

@@ -42,6 +42,12 @@ describe('chat rules in the app (mirror firestore.rules)', () => {
     expect(await clearPages(page, remove)).toBe(2); expect(list).toEqual([]);
     expect(await clearPages(page, remove)).toBe(0);
   });
+  it('waits for every removal, and a lost signal counts for more than a refusal', async () => {
+    const no = (code: string) => Object.assign(new Error(code), { code }); let slow = false;
+    const remove = async (x: number) => { if (x === 1) throw no('permission-denied'); await new Promise((r) => setTimeout(r, 20)); if (x === 2) throw no('unavailable'); slow = true; };
+    await expect(clearPages(async () => [1, 2, 3], remove)).rejects.toThrow('unavailable'); expect(slow).toBe(true);
+    await expect(clearPages(async () => [1], remove)).rejects.toThrow('permission-denied');
+  });
   it('keeps the same check-in question all week and moves on each Monday (STU-104)', () => {
     const mon = Date.UTC(2026, 11, 14), sun = Date.UTC(2026, 11, 20, 23), next = Date.UTC(2026, 11, 21);
     expect(checkinQuestion(mon)).toBe(checkinQuestion(sun));

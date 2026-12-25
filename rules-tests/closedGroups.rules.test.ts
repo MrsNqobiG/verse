@@ -216,6 +216,23 @@ describe('the app\'s own code', () => {
     await (await chat()).deleteChat('ana');
     expect(await peek('profiles/ana')).toBeUndefined(); expect(await peek(G)).toBeUndefined(); expect(await left()).toEqual(['b1']); expect(await left(`${G}/shared`)).toEqual([]);
   });
+  it('someone who already left can delete their account while the last person is still closing (LEG-005)', async () => {
+    await seed('cases/g1', { at: new Date(), open: false }); await seed(`${G}/shared/b2`, { from: 'ben', text: 'x', kind: 'share', what: 'insight', at: new Date() });
+    await updateDoc(doc(db('ana'), G), { closing: true });
+    as = 'ben'; await (await chat()).deleteChat('ben');
+    expect(await peek('profiles/ben')).toBeUndefined(); expect(await left()).toEqual(['a1']); expect(await left(`${G}/shared`)).toEqual([]);
+    await assertFails(deleteDoc(doc(db('ana'), `${M}/a1`))); // the one closing it still waits
+  });
+  it('a leave that is called off changes nothing in Study either (STU-018)', async () => {
+    const T = `${G}/studies/t1`, two = { memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' } };
+    await seed(G, group(two)); await seed(T, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
+    const { leaveGroup } = await chat(), c = await import('../src/lib/study/togetherCloud'), real = c.beforeLeaving;
+    const spy = vi.spyOn(c, 'beforeLeaving').mockImplementation(async (...a) => { const r = await real(...a); await seed(G, group()); return r; }); // Ben goes first
+    try { expect(await leaveGroup('g1', 'ana', 'leave')).toBe('changed'); } finally { spy.mockRestore(); }
+    expect((await peek(T))?.leader).toBe('ana'); expect((await peek(G))?.memberIds).toEqual(['ana']);
+    await seed(G, group(two)); await leaveGroup('g1', 'ana', 'leave');
+    expect((await peek(T))?.leader).toBe('left'); expect((await peek(G))?.memberIds).toEqual(['ben']);
+  });
   it('leaving a reported group keeps everyone\'s words, mine too, and says so on the marker', async () => {
     await seed('cases/g1', { at: new Date(), open: true });
     await (await chat()).leaveGroup('g1', 'ana');
@@ -257,6 +274,8 @@ describe('the app\'s own code', () => {
       as = 'ben'; await leaveGroup('g1', 'ben'); expect(await peek(G)).toBeUndefined(); expect(await left()).toEqual([]);
       await seed('groups/g2', group()); await seed('groups/g2/messages/x', { from: 'ben', text: 'x', at: new Date() }); await seed('cases/g2', { at: new Date(), open: true });
       as = 'ana'; await deleteChat('ana'); expect(await peek('groups/g2')).toBeUndefined(); expect(await left('groups/g2/messages')).toEqual(['x']); expect(await peek('profiles/ana')).toBeUndefined();
+      as = 'ben'; await seed('groups/g4', group({ memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' } })); await seed('groups/g4/studies/t1', { leader: 'ben', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
+      await leaveGroup('g4', 'ben', 'leave'); expect((await peek('groups/g4'))?.memberIds).toEqual(['ana']); expect((await peek('groups/g4/studies/t1'))?.leader).not.toBe('ben');
       await seed('groups/g3', group({ owner: 'tia', memberIds: ['tia'], names: { tia: 'Tia' } }));
       as = 'tia'; await deleteChat('tia'); expect(await peek('groups/g3')).toBeUndefined(); expect(await peek('profiles/tia')).toBeUndefined();
     } finally { await env.clearFirestore(); await env.cleanup(); env = now; }
