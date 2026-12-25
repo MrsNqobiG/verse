@@ -20,7 +20,7 @@ export function YouTubeFrame({ embed, title, muted, start, wait, ...on }: { embe
   const player = useRef<MediaPlayer | null>(null);
   useEffect(() => { quiet('video'); return onQuiet('video', () => player.current?.pause()); }, []);
   useEffect(() => frame.current ? attachYouTube(frame.current, {
-    onReady: (p) => { player.current = p; latest.current.onReady?.(p); }, onState: (s) => { if (s === 'playing') quiet('video'); latest.current.onState?.(s); }, onFault: (f) => latest.current.onFault?.(f),
+    onReady: (p) => { player.current = p; latest.current.onReady?.(p); }, onState: (s) => { if (s === 'playing') quiet('video'); latest.current.onState?.(s); }, onFault: (f) => latest.current.onFault?.(f), onDeaf: () => latest.current.onDeaf?.(),
   }) : undefined, []);
   return <iframe ref={frame} src={embedUrl(embed, { muted, start, wait, origin: window.location.origin })} title={`${title}, YouTube player`}
     allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;

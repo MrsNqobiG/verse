@@ -223,7 +223,7 @@ export const REPORT_REASONS = ['Harassment or bullying', 'Something sexual', 'As
 /** SAFE-002: the urgent queue covers child safety, violence and self-harm. Must match urgentReason() in firestore.rules. */
 export const URGENT_REASONS: readonly string[] = ['Something sexual', 'Asking to meet or move to another app', 'Violence or threats', 'Self-harm worry'];
 /** `coll` says where it was said: the chat, or Study together. */
-export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'from' | 'text' | 'ref'>, reason: string, coll: 'messages' | 'shared' = 'messages') {
+export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'from' | 'text' | 'ref'> & { kind?: string }, reason: string, coll: 'messages' | 'shared' = 'messages') {
   const [{ db }, f] = await fs();
   const file = (more: object) => { const b = f.writeBatch(db); // the report, and the group opened to moderators until they close the case
   b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: (REPORT_REASONS as readonly string[]).includes(reason) ? reason : 'Something else', at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal', ...(coll === 'shared' ? { coll } : {}), ...more });
@@ -232,7 +232,7 @@ export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'f
   if (!m.ref) return file({});
   // What it points to is evidence too: a verse, or the video and second of a pin. The rules live since 25 Dec 2026 don't
   // take that yet, so a report they refuse goes again without it. A report must never be lost.
-  await file({ ref: m.ref }).catch((e) => { if (!denied(e)) throw e; return file({}); });
+  await file({ ref: m.ref, ...(m.kind === 'pin' && coll === 'messages' ? { kind: 'pin' } : {}) }).catch((e) => { if (!denied(e)) throw e; return file({}); });
 }
 const asSanction = (x: Record<string, unknown>): Sanction => { const d = x as { kind: Sanction['kind']; until?: { toMillis(): number }; reason: string }; return { kind: d.kind, reason: d.reason, until: d.until?.toMillis() }; };
 /** The same, live, so a pause that is set or lifted while a screen is open shows there. No signal before the first answer is a failure. */

@@ -3,7 +3,7 @@ import { addAsk, clock, follow, hostGone, hostMoved, lineUp, MAX_PLAYED, pinRef,
 
 const A = 'aaaaaaaaaaa', B = 'bbbbbbbbbbb', C = 'ccccccccccc', D = 'ddddddddddd', X = 'xxxxxxxxxxx';
 const T = 1_000_000;
-const party = (o: Partial<Party> = {}): Party => ({ host: 'ana', kind: 'listen', how: 'dj', track: { kind: 'video', id: X }, n: 1, playing: true, pos: 10, at: T, until: T + 9e6,
+const party = (o: Partial<Party> = {}): Party => ({ host: 'ana', kind: 'listen', how: 'dj', track: { kind: 'video', id: X }, n: 1, playing: true, pos: 10, at: T, until: T + 9e6, began: T,
   played: [], here: { ana: { at: 1 }, ben: { at: 2 } }, asks: {}, votes: {}, ...o });
 const all = ['ana', 'ben', 'cal'];
 

@@ -108,7 +108,13 @@ service cloud.firestore {
           && n().memberIds == g().memberIds.removeAll([me()]) && n().memberIds.size() > 0 // the last person closes it instead
           && n().names.diff(g().names).affectedKeys().hasOnly([me()]) && !(me() in n().names)
           // Nobody leaves their name behind in the quiet room (STU-107).
-          && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()));
+          && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()))
+          && !partyHasMe();
+      }
+      // Nor in the party (MED-060), whatever app they use: once they are out, nothing of theirs would lead back to it (LEG-005).
+      function partyHasMe() {
+        let at = /databases/$(database)/documents/groups/$(gid)/party/now;
+        return existsAfter(at) && (getAfter(at).data.host == me() || me() in getAfter(at).data.here || me() in getAfter(at).data.asks || me() in getAfter(at).data.votes);
       }
 
       allow delete: if signedIn() && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()))
@@ -265,7 +271,8 @@ service cloud.firestore {
         function past() { return s().played is list && s().played.size() <= 80 && (s().played.size() == 0 || (s().played.join(',').size() <= 960 && s().played.join(',').matches('^[A-Za-z0-9_,-]+$'))); }
         function seat(x) { return x.keys().hasOnly(['at', 'r']) && x.at == request.time && (!('r' in x) || x.r in ['amen', 'love', 'wow', 'laugh', 'pray']); }
         function starts() {
-          return s().keys().hasOnly(['host', 'kind', 'how', 'track', 'n', 'playing', 'pos', 'at', 'until', 'played', 'here', 'asks', 'votes'])
+          return s().keys().hasOnly(['host', 'kind', 'how', 'track', 'n', 'playing', 'pos', 'at', 'until', 'played', 'here', 'asks', 'votes', 'began'])
+            && s().began == request.time // never changes after, so ending one can't end the next
             && s().host == me() && s().kind in ['watch', 'listen'] && s().how in ['dj', 'vote'] && track(s().track) && s().n == 0
             && s().playing == false && s().pos == 0 && place() && s().played == [] && s().asks == {} && s().votes == {}
             && s().here.keys().hasOnly([me()]) && seat(s().here[me()]);
@@ -282,6 +289,11 @@ service cloud.firestore {
         function own(k) { return s()[k].diff(was()[k]).affectedKeys().hasOnly([me()]); }
         function owns() { return changed().hasOnly(['here', 'asks', 'votes']) && own('here') && own('asks') && own('votes'); }
         function gone() { return !(me() in s().here) && !(me() in s().asks) && !(me() in s().votes); }
+        // Leaving the group: a host takes their name off it too, and anyone still there can pick it up.
+        function stepsDown() {
+          return changed().hasOnly(['host', 'here', 'asks', 'votes']) && was().host == me() && s().host == ''
+            && own('here') && own('asks') && own('votes') && gone();
+        }
         function sits() {
           return (!changed().hasAny(['here']) || !(me() in s().here) || seat(s().here[me()]))
             && (!changed().hasAny(['asks']) || !(me() in s().asks) || (s().asks[me()] is list && s().asks[me()].size() <= 5 && s().asks[me()].join(',').matches('^[A-Za-z0-9_-]{11}(,[A-Za-z0-9_-]{11}){0,4}$')))
@@ -296,7 +308,7 @@ service cloud.firestore {
         allow create: if id == 'now' && takesPart() && starts();
         allow update: if (takesPart() && ((owns() && sits()) || hosts() || (hostGone() && (starts() || takesOver()))))
           // Getting up always works, even after leaving the group or while paused by a moderator (LEG-005).
-          || (signedIn() && owns() && gone());
+          || (signedIn() && ((owns() && gone()) || stepsDown()));
         allow delete: if (takesPart() && (was().host == me() || hostGone())) || sweeps();
       }
 
@@ -347,7 +359,7 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/groups/$(request.resource.data.gid)/$(request.resource.data.get('coll', 'messages'))/$(request.resource.data.mid)).data;
       }
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['by', 'gid', 'mid', 'about', 'text', 'reason', 'at', 'status', 'priority', 'coll', 'ref'])
+        && request.resource.data.keys().hasOnly(['by', 'gid', 'mid', 'about', 'text', 'reason', 'at', 'status', 'priority', 'coll', 'ref', 'kind'])
         && request.resource.data.get('coll', 'messages') in ['messages', 'shared']
         && request.resource.data.by == me() && request.resource.data.at == request.time
         && me() in get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.memberIds
@@ -358,6 +370,8 @@ service cloud.firestore {
         && said().text == request.resource.data.text
         // What it points to, such as the video and second of a pinned moment. Optional, so an older app can still report.
         && (!('ref' in request.resource.data) || request.resource.data.ref == said().get('ref', null))
+        // Said to be a pinned moment only if it is one: nothing else is shown to staff as a video.
+        && (!('kind' in request.resource.data) || (request.resource.data.kind == 'pin' && request.resource.data.get('coll', 'messages') == 'messages' && said().get('kind', '') == 'pin'))
         && request.resource.data.reason in reasons()
         && request.resource.data.text is string && request.resource.data.text.size() <= 3000
         && request.resource.data.status == 'open'

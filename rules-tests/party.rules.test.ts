@@ -17,8 +17,8 @@ const db = (uid: string) => env.authenticatedContext(uid).firestore();
 const seed = (path: string, data: object) => env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), path), data); });
 const peek = async () => { let d: Record<string, any> | undefined; await env.withSecurityRulesDisabled(async (c) => { d = (await getDoc(doc(c.firestore(), P))).data(); }); return d; };
 const A = 'aaaaaaaaaaa', B = 'bbbbbbbbbbb', X = 'xxxxxxxxxxx', soon = () => Timestamp.fromMillis(Date.now() + 6e5);
-const fresh = (uid: string, o: object = {}) => ({ host: uid, kind: 'listen', how: 'dj', track: { kind: 'video', id: X }, n: 0, playing: false, pos: 0, at: serverTimestamp(), until: soon(), played: [], here: { [uid]: { at: serverTimestamp() } }, asks: {}, votes: {}, ...o });
-const on = (o: object = {}) => seed(P, { ...fresh('ana'), at: new Date(), here: { ana: { at: new Date() }, ben: { at: new Date() } }, ...o });
+const fresh = (uid: string, o: object = {}) => ({ host: uid, kind: 'listen', how: 'dj', track: { kind: 'video', id: X }, n: 0, playing: false, pos: 0, at: serverTimestamp(), until: soon(), played: [], here: { [uid]: { at: serverTimestamp() } }, asks: {}, votes: {}, began: serverTimestamp(), ...o });
+const on = (o: object = {}) => seed(P, { ...fresh('ana'), at: new Date(), began: new Date(), here: { ana: { at: new Date() }, ben: { at: new Date() } }, ...o });
 const change = (uid: string, o: object) => updateDoc(doc(db(uid), P), o);
 const place = (o: object = {}) => ({ playing: true, pos: 12.5, at: serverTimestamp(), until: soon(), ...o });
 
@@ -49,6 +49,7 @@ describe('starting one', () => {
     await no({ track: { kind: 'playlist', id: A } });
     await no({ here: { ana: { at: serverTimestamp() }, ben: { at: serverTimestamp() } } });
     await no({ host: 'ben' });
+    await no({ began: new Date(0) });
     await no({ until: Timestamp.fromMillis(Date.now() + 8 * 36e5) });
     await no({}, `${G}/party/second`);
   });
@@ -145,9 +146,14 @@ it('a pinned moment is a chat message (MED-060)', async () => {
   await assertFails(file({ ref: `${B}@754` }));
   await assertSucceeds(file());
   await assertSucceeds(file({ ref: `${A}@754` }));
-  as = 'ana'; await (await import('../src/lib/chat')).report('ana', 'g1', { id: 'pin', from: 'ben', text: 'Pinned 12:34', ref: `${A}@754` }, 'Something sexual');
+  // Only a real pin can be called one, so staff are never shown an ordinary message as a video.
+  await assertSucceeds(points('p6', { text: 'Pinned 12:34', ref: `${A}@754` }));
+  await assertFails(file({ mid: 'p6', ref: `${A}@754`, kind: 'pin' })); await assertFails(file({ ref: `${A}@754`, kind: 'nudge' }));
+  as = 'ana'; await (await import('../src/lib/chat')).report('ana', 'g1', { id: 'pin', from: 'ben', text: 'Pinned 12:34', ref: `${A}@754`, kind: 'pin' }, 'Something sexual');
   let refs: unknown[] = []; await env.withSecurityRulesDisabled(async (c) => { refs = (await getDocs(collection(c.firestore(), 'reports'))).docs.map((d) => d.data().ref); });
   expect(refs.filter((r) => r === `${A}@754`)).toHaveLength(2);
+  let kinds: unknown[] = []; await env.withSecurityRulesDisabled(async (c) => { kinds = (await getDocs(collection(c.firestore(), 'reports'))).docs.map((d) => d.data().kind); });
+  expect(kinds.filter((k) => k === 'pin')).toHaveLength(1);
   // Any other message keeps what it points to as well.
   await (await import('../src/lib/chat')).report('ana', 'g1', { id: 'p4', from: 'ben', text: 'Look', ref: 'Psalm 119:105-112' }, 'Hate speech');
   await env.withSecurityRulesDisabled(async (c) => { refs = (await getDocs(collection(c.firestore(), 'reports'))).docs.map((d) => d.data().ref); });
@@ -160,7 +166,7 @@ describe('the app\'s own code', () => {
     await me('ana', () => app.startParty('g1', 'ana', { kind: 'listen', how: 'vote', track: { kind: 'video', id: X } }));
     await me('ana', () => app.comeIn('g1', 'ana'));
     await me('ben', () => app.comeIn('g1', 'ben'));
-    await me('ben', () => app.ask('g1', 'ben', [A, B]));
+    await me('ben', () => app.ask('g1', 'ben', A)); await me('ben', () => app.ask('g1', 'ben', B));
     await me('ana', () => app.vote('g1', 'ana', B));
     await me('ben', () => app.react('g1', 'ben', 'amen'));
     await me('ana', () => app.tell('g1', true, 3.2, 180));
@@ -173,7 +179,9 @@ describe('the app\'s own code', () => {
     await me('ben', () => app.takeOver('g1', 'ben', 40));
     const now = (await peek())!;
     expect([now.host, now.pos, now.playing, now.here.ana, now.votes.ana]).toEqual(['ben', 40, false, undefined, undefined]);
-    await me('ben', () => app.endParty('g1'));
+    await me('ben', () => app.endParty('g1', { began: p.began + 1 })); // one started since: not this one
+    expect(await peek()).toBeDefined();
+    await me('ben', () => app.endParty('g1', p));
     expect(await peek()).toBeUndefined();
     await me('ben', () => app.getUp('g1', 'ben')); // nothing there is fine
   });
@@ -189,6 +197,37 @@ describe('the app\'s own code', () => {
     expect([...(await peek())!.played].sort()).toEqual([A, B]);
     await app.putOn('g1', before, { kind: 'video', id: 'ccccccccccc' }); // from a phone that hasn't heard yet
     expect([...(await peek())!.played].sort()).toEqual([A, B, X]);
+  });
+  it('two of my phones asking at once keep both, five is still the most, and one taken back stays off', async () => {
+    await on();
+    as = 'ben'; await Promise.all([app.ask('g1', 'ben', A), app.ask('g1', 'ben', B)]);
+    expect([...(await peek())!.asks.ben].sort()).toEqual([A, B]);
+    await Promise.all([app.unask('g1', 'ben', A), app.unask('g1', 'ben', B)]);
+    expect((await peek())!.asks.ben).toBeUndefined();
+    for (const n of [1, 2, 3, 4, 5]) expect(await app.ask('g1', 'ben', `aaaaaaaaaa${n}`)).toBeUndefined();
+    expect(await app.ask('g1', 'ben', A)).toBe('full'); expect(await app.ask('g1', 'ben', X)).toBe('played');
+    expect((await peek())!.asks.ben).toHaveLength(5);
+  });
+  it('a host who leaves the group leaves no trace, and someone else can pick it up (LEG-005)', async () => {
+    await on({ asks: { ana: [A] }, votes: { ana: A } });
+    await assertFails(change('ana', { host: '' })); // only on the way out, with everything else of theirs
+    await assertFails(change('ben', { host: '', 'here.ben': deleteField() }));
+    await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
+    const left = (await peek())!;
+    expect(JSON.stringify(left)).not.toContain('ana'); expect(left.here.ben).toBeDefined();
+    as = 'ben'; await app.takeOver('g1', 'ben', 12);
+    expect((await peek())!.host).toBe('ben');
+  });
+  it('a host who is under 18 since correcting their birth date can leave too, just as cleanly', async () => {
+    await on(); await seed('profiles/ana', { by: Y - 15, bm: 1, name: 'ana' });
+    await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
+    expect(JSON.stringify(await peek())).not.toContain('ana');
+  });
+  it('an older app can\'t leave the group and leave them in the party (LEG-005)', async () => {
+    const out = (uid: string, names: object) => updateDoc(doc(db(uid), G), { memberIds: ['ana', 'ben', 'tia'].filter((u) => u !== uid), names });
+    const now = { at: new Date() }, withoutBen = { ana: 'Ana', tia: 'Tia' };
+    for (const o of [{}, { here: { ana: now }, asks: { ben: [A] } }, { here: { ana: now }, votes: { ben: A } }, { here: { ana: now }, host: 'ben' }]) { await on(o); await assertFails(out('ben', withoutBen)); }
+    await on({ here: { ana: now } }); await assertSucceeds(out('ben', withoutBen));
   });
   it('a party the rules won\'t show me is named in my download, not left out (LEG-005)', async () => {
     await on(); as = 'ben';

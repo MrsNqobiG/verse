@@ -14,6 +14,8 @@ export type Party = {
   pos: number; at: number;
   /** After this, the host has gone quiet and anyone in the group can take over. */
   until: number;
+  /** When it was started. A party started over this one has another. */
+  began: number;
   played: string[]; here: Record<string, Seat>; asks: Record<string, string[]>; votes: Record<string, string>;
 };
 

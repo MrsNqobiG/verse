@@ -16,7 +16,7 @@ const FAKES: Record<string, string> = {
     export const getProfile = async () => { if (window.__noprofile) throw new Error('unavailable'); return ({ name: 'Thandi', by: 1990, bm: 1 }); }; export const watchGroups = async (u, cb) => { cb([G]); return () => {}; }; export const getGroup = async () => G; export const mySanction = async () => null;
     export const watchSanction = async (u, cb, no) => { const f = () => window.__noanswer ? no() : cb(window.__paused ? { kind: 'suspend', until: Date.now() + 9e7, reason: 'Hate speech' } : null); window.__standing = f; f(); return () => {}; };
     export const watchMessages = async (g, cb) => { const f = () => cb([...msgs]); ls.add(f); f(); return () => ls.delete(f); };
-    export const send = async (g, from, text, ref, kind) => { msgs = [...msgs, { id: 'm' + msgs.length + 1, from, text, ref, kind, at: Date.now() }]; window.__sent.push(['say', text, ref, kind]); ls.forEach((f) => f()); };
+    export const send = async (g, from, text, ref, kind) => { if (window.__nosend) { await new Promise((ok) => { window.__fail = ok; }); throw new Error('unavailable'); } msgs = [...msgs, { id: 'm' + msgs.length + 1, from, text, ref, kind, at: Date.now() }]; window.__sent.push(['say', text, ref, kind]); ls.forEach((f) => f()); };
     export const report = async (...a) => { window.__sent.push(['report', a[2].id, a[3]]); };`,
   'src/lib/content/partyCloud.ts': `
     const ls = new Set(); const now = () => Date.now(); window.__party ??= null; const tellAll = () => ls.forEach((f) => f(window.__party && structuredClone(window.__party)));
@@ -25,7 +25,7 @@ const FAKES: Record<string, string> = {
     export const partiesIn = async () => window.__party ? { g1: window.__party } : {};
     export const startParty = async (g, uid, o) => { window.__party = { ...o, host: uid, n: 0, playing: false, pos: 0, at: now(), until: now() + 9e5, played: [], here: { [uid]: { at: now() } }, asks: {}, votes: {} }; did('start', o); };
     export const comeIn = async (g, u) => { if (window.__noseat) throw new Error('unavailable'); await new Promise((ok) => setTimeout(ok, 200)); window.__ahead = 0; if (!window.__party) return; window.__party.here[u] = { at: now() }; tellAll(); }; export const getUp = async (g, u) => { if (window.__party) delete window.__party.here[u]; did('up'); };
-    export const react = async (g, u, r) => { window.__party.here[u] = { at: now(), r }; did('react', r); }; export const ask = async (g, u, ids) => { window.__party.asks[u] = ids; did('ask', ids); };
+    export const react = async (g, u, r) => { window.__party.here[u] = { at: now(), r }; did('react', r); }; export const ask = async (g, u, id) => { (window.__party.asks[u] ??= []).push(id); did('ask', id); }; export const unask = async (g, u, id) => { window.__party.asks[u] = window.__party.asks[u].filter((x) => x !== id); did('unask', id); };
     export const vote = async (g, u, id) => { if (id) window.__party.votes[u] = id; else delete window.__party.votes[u]; did('vote', id); };
     const until = (playing, pos, dur) => now() + (playing ? dur > 0 ? (dur - pos) * 1000 + 6e4 : 108e5 : 9e5);
     export const tell = async (g, playing, pos, dur) => { Object.assign(window.__party, { playing, pos, at: now(), until: until(playing, pos, dur) }); did('tell', playing, Math.round(pos)); };
@@ -268,6 +268,55 @@ test('my own pause outlasts what the host does, until I catch up', async ({ page
   expect((await sent(page)).some((x) => x[0] === 'load')).toBe(false);
   await page.getByRole('button', { name: 'Catch up' }).click();
   await expect.poll(state).toBe(1);
+});
+
+test('a pause holds even when the next check comes before the screen has caught up', async ({ page }) => {
+  await page.addInitScript(() => { const w = window as any, real = window.setInterval; w.__ticks = []; w.setInterval = (f: () => void, ms: number) => { if (ms === 1000) w.__ticks.push(f); return real(f, ms); }; });
+  await open(page, '/content/party?g=g1', on());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  await page.waitForFunction(() => (window as any).__yt?.getPlayerState() === 1);
+  await page.waitForTimeout(1700);
+  expect(await page.evaluate(() => { const w = window as any; w.__yt.pauseVideo(); w.__ticks.forEach((f: () => void) => f()); return w.__yt.getPlayerState(); })).toBe(2);
+  await expect(page.getByText('You paused it.')).toBeVisible();
+});
+
+test('a pause just after a jump is still my pause, and the jump\'s own is not (MED-060)', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  await page.waitForFunction(() => (window as any).__yt?.getPlayerState() === 1);
+  await page.waitForTimeout(1200);
+  const jump = (pos: number) => page.evaluate((pos) => { (window as any).__sent = []; (window as any).__set({ pos, at: Date.now() }); }, pos);
+  await jump(120); await did(page, 'seek');
+  await page.evaluate(() => { const y = (window as any).__yt; y.pauseVideo(); setTimeout(() => y.playVideo(), 150); }); // what a player does on its way
+  await page.waitForTimeout(1500); await expect(page.getByText('You paused it.')).toHaveCount(0);
+  await jump(30); await did(page, 'seek'); await page.evaluate(() => (window as any).__yt.pauseVideo());
+  await expect(page.getByText('You paused it.')).toBeVisible();
+  await page.waitForTimeout(2500); expect(await page.evaluate(() => (window as any).__yt.getPlayerState())).toBe(2);
+});
+
+test('when YouTube\'s controls don\'t load it says so, and trying again brings them back', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on());
+  await page.route('https://www.youtube.com/iframe_api', (r) => r.abort());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  await expect(page.locator('.player')).toContainText("didn't load"); await clean(page);
+  await page.route('https://www.youtube.com/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: YT }));
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.waitForFunction(() => (window as any).__yt?.getPlayerState() === 1);
+});
+
+test('a message that doesn\'t send never replaces the one I\'m writing', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  const box = page.getByLabel('Message', { exact: true }), fail = () => page.evaluate(() => (window as any).__fail());
+  await page.evaluate(() => { (window as any).__nosend = true; });
+  await box.fill('First'); await page.getByRole('button', { name: 'Send', exact: true }).click(); await expect(box).toHaveValue('');
+  await fail(); await expect(box).toHaveValue('First'); // nothing typed since: it goes back
+  await page.getByRole('button', { name: 'Send', exact: true }).click(); await expect(box).toHaveValue('');
+  await box.fill('Second'); await fail();
+  await expect(page.getByText('This didn\'t send: "First"')).toBeVisible(); await expect(box).toHaveValue('Second'); await clean(page);
+  await page.evaluate(() => { (window as any).__nosend = false; });
+  await page.getByRole('button', { name: 'Send it again' }).click();
+  await expect(page.getByRole('log')).toContainText('First'); await expect(page.getByText(/This didn't send/)).toHaveCount(0); await expect(box).toHaveValue('Second');
 });
 
 test('the moment the host has been gone too long, taking over is offered, inside and at the door', async ({ page }) => {

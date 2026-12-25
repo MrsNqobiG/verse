@@ -19,7 +19,8 @@ export interface MediaPlayer {
   /** Total seconds, or 0 while unknown or for a live stream. */
   duration(): number;
 }
-export type PlayerEvents = { onReady?: (p: MediaPlayer) => void; onState?: (s: PlayState) => void; onFault?: (f: PlayFault) => void };
+export type PlayerEvents = { onReady?: (p: MediaPlayer) => void; onState?: (s: PlayState) => void; onFault?: (f: PlayFault) => void;
+  /** The video may play, but nothing here can move it or hear from it. */ onDeaf?: () => void };
 
 type YTPlayer = { playVideo(): void; pauseVideo(): void; seekTo(s: number, ahead: boolean): void; loadVideoById(o: { videoId: string; startSeconds: number }): void; cueVideoById(o: { videoId: string; startSeconds: number }): void; getCurrentTime?(): number; getDuration?(): number; getPlayerState?(): number };
 type YTApi = { Player: new (el: HTMLIFrameElement, o: { events: Record<string, (e: { data: number }) => void> }) => YTPlayer };
@@ -76,6 +77,6 @@ export function attachYouTube(frame: HTMLIFrameElement, on: PlayerEvents): () =>
       onStateChange: (e) => { if (live) tell(e.data); },
       onError: (e) => { if (live) on.onFault?.(faultOf(e.data)); },
     } });
-  }).catch(() => { /* the iframe plays without it */ });
+  }).catch(() => { if (live) on.onDeaf?.(); }); // the iframe plays without it
   return () => { live = false; window.clearInterval(timer); };
 }
