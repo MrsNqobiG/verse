@@ -13,6 +13,7 @@ const FAKES: Record<string, string> = {
   'src/lib/content/catalog.ts': `export const listMedia = async () => [];`,
   'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; let msgs = [{ id: 'm1', from: 'ben', text: 'This one takes me back', at: Date.now() - 6e4 }, { id: 'm2', from: 'cal', text: 'Pinned 1:05', ref: '${SONG}@65', kind: 'pin', at: Date.now() - 5e4 }]; const ls = new Set();
     export const getProfile = async () => ({ name: 'Thandi', by: 1990, bm: 1 }); export const watchGroups = async (u, cb) => { cb([G]); return () => {}; }; export const getGroup = async () => G; export const mySanction = async () => null;
+    export const watchSanction = async (u, cb, no) => { const f = () => window.__noanswer ? no() : cb(window.__paused ? { kind: 'suspend', until: Date.now() + 9e7, reason: 'Hate speech' } : null); window.__standing = f; f(); return () => {}; };
     export const watchMessages = async (g, cb) => { const f = () => cb([...msgs]); ls.add(f); f(); return () => ls.delete(f); };
     export const send = async (g, from, text, ref, kind) => { msgs = [...msgs, { id: 'm' + msgs.length + 1, from, text, ref, kind, at: Date.now() }]; window.__sent.push(['say', text, ref, kind]); ls.forEach((f) => f()); };
     export const report = async (...a) => { window.__sent.push(['report', a[2].id, a[3]]); };`,
@@ -192,4 +193,26 @@ test('when the host has gone, someone else picks it up', async ({ page }) => {
   await page.getByRole('button', { name: 'Take over as host' }).click();
   await did(page, 'tell');
   await expect(page.getByRole('list', { name: 'Here now' })).toContainText('Host');
+});
+
+test('a moderator\'s pause ends the party for that person at once, and they choose when to come back (SAFE-005)', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  await expect(page.getByRole('list', { name: 'Here now' })).toContainText('You');
+  await page.evaluate(() => { (window as any).__paused = true; (window as any).__standing(); });
+  await expect(page.getByText(/Your chat is paused until .* Reason: Hate speech/)).toBeVisible();
+  await expect(page.locator('iframe')).toHaveCount(0); await did(page, 'up');
+  await clean(page);
+  await page.evaluate(() => { (window as any).__paused = false; (window as any).__standing(); });
+  await expect(page.getByRole('button', { name: 'Join in' })).toBeVisible(); await expect(page.locator('iframe')).toHaveCount(0);
+});
+
+test('when we can\'t check someone\'s standing, the party waits and offers another go', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__noanswer = true; });
+  await open(page, '/content/party?g=g1', on());
+  await expect(page.getByText(/couldn't check your chat account/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Join in' })).toHaveCount(0); await clean(page);
+  await page.evaluate(() => { (window as any).__noanswer = false; });
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByRole('button', { name: 'Join in' })).toBeVisible();
 });

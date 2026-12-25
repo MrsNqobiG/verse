@@ -6,7 +6,8 @@ import { useNavigate } from 'react-router-dom';
 import { Clapperboard, Music2, Users } from 'lucide-react';
 import { Sheet, tap } from '../../ui/kit';
 import { embedUrl, keyOf, thumbUrl, type Embed } from '../../lib/content/embeds';
-import { attachYouTube, FAULT_TEXT, type PlayFault, type PlayerEvents } from '../../lib/content/player';
+import { onQuiet, quiet } from '../../lib/quiet';
+import { attachYouTube, FAULT_TEXT, type MediaPlayer, type PlayFault, type PlayerEvents } from '../../lib/content/player';
 
 export type Track = { embed: Embed; title: string; by: string };
 /** `start` opens it part-way in, for a pinned moment (MED-060). */
@@ -16,8 +17,10 @@ export type Playing = Track & { music?: boolean; next?: Track[]; start?: number 
 export function YouTubeFrame({ embed, title, muted, start, ...on }: { embed: Embed; title: string; muted?: boolean; start?: number } & PlayerEvents) {
   const frame = useRef<HTMLIFrameElement>(null), latest = useRef(on);
   latest.current = on;
+  const player = useRef<MediaPlayer | null>(null);
+  useEffect(() => { quiet('video'); return onQuiet('video', () => player.current?.pause()); }, []);
   useEffect(() => frame.current ? attachYouTube(frame.current, {
-    onReady: (p) => latest.current.onReady?.(p), onState: (s) => latest.current.onState?.(s), onFault: (f) => latest.current.onFault?.(f),
+    onReady: (p) => { player.current = p; latest.current.onReady?.(p); }, onState: (s) => { if (s === 'playing') quiet('video'); latest.current.onState?.(s); }, onFault: (f) => latest.current.onFault?.(f),
   }) : undefined, []);
   return <iframe ref={frame} src={embedUrl(embed, { muted, start, origin: window.location.origin })} title={`${title}, YouTube player`}
     allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, Clapperboard, Crown, Flag, HeartHandshake, Link2, LogOut, MessageCircle, MoreHorizontal, Music2, Pin, Plus, Power, RefreshCw, Search, Send, SkipForward, Users, X } from 'lucide-react';
-import { REPORT_REASONS, blockedReason, blocks as stopsChat, getGroup, mySanction, report, send, watchGroups, watchMessages, type Group, type Message, type Sanction } from '../../lib/chat';
+import { REPORT_REASONS, blockedReason, getGroup, report, send, watchGroups, watchMessages, type Group, type Message } from '../../lib/chat';
 import { SEED, listMedia, lookUp, matches } from '../../lib/content/catalog';
 import { parseLink, thumbUrl } from '../../lib/content/embeds';
 import { VIDEOS } from '../../lib/media';
@@ -15,6 +15,7 @@ import { usePersist } from '../../lib/store';
 import { Head, Row, Seg, Sheet, notify, tap } from '../../ui/kit';
 import { Go, Page } from '../study/bits';
 import { offline, useMember, useWatch } from '../study/useMember';
+import { SanctionNote, holdsBack, useSanction } from '../connect/Sanction';
 import { Thumb, YouTubeFrame } from './Player';
 
 const FAILED = "That didn't go through. Try again in a bit.";
@@ -52,9 +53,10 @@ type P = { g: Group; uid: string };
 function Room({ gid, uid }: { gid: string; uid: string }) {
   const go = useNavigate(), [params] = useSearchParams();
   const [g, setG] = useState<Group | null | undefined | 'err'>(undefined);
-  const [stop, setStop] = useState<Sanction | null>(null);
+  const standing = useSanction(uid), held = holdsBack(standing);
   const [inside, setInside] = useState(false);
-  useEffect(() => { let live = true; getGroup(gid).then((x) => live && setG(x)).catch(() => live && setG('err')); mySanction(uid).then((s) => live && setStop(s)); return () => { live = false; }; }, [gid, uid]);
+  useEffect(() => { if (held) setInside(false); }, [held]); // once it lifts they choose to come back in, so sound never starts by itself
+  useEffect(() => { let live = true; getGroup(gid).then((x) => live && setG(x)).catch(() => live && setG('err')); return () => { live = false; }; }, [gid]);
   const p = useWatch<TParty | { off: true }>((cb, no) => watchParty(gid, (x) => cb(x ?? { off: true }), no), gid);
   const stranger = !!g && g !== 'err' && !g.memberIds.includes(uid);
   useEffect(() => { if (stranger) go(`/connect/partners?join=${gid}`, { replace: true }); }, [stranger, gid, go]);
@@ -64,8 +66,9 @@ function Room({ gid, uid }: { gid: string; uid: string }) {
   const back = () => go('/content/party');
   if (g === null) return <Page title="Together" back={back}><p className="hint">This group doesn't exist any more.</p></Page>;
   if (g === 'err' || p === 'err') return <Page title="Together" back={back}><p className="hint">We couldn't open this party. Check your connection, then try again.</p></Page>;
-  if (!g || !p || stranger) return <Page title="Together" back={back}><p className="hint" role="status">Loading…</p></Page>;
-  if (stopsChat(stop)) return <Page title={g.name} back={back}><p className="hint">Your chat is paused by the Verse team, and parties are part of chat. It opens again when chat does.</p></Page>;
+  if (!g || !p || stranger || !standing.known) return <Page title="Together" back={back}><p className="hint" role="status">Loading…</p></Page>;
+  // SAFE-005: a pause takes effect at once, even mid-party, and not knowing isn't the same as all clear.
+  if (held) return <Page title={g.name} back={back}><SanctionNote of={standing} />{!standing.failed && <p className="hint">Parties are part of chat, so they open again when chat does.</p>}</Page>;
   if ('off' in p) return <Start g={g} uid={uid} first={params.get('v')} back={back} onStart={() => setInside(true)} />;
   if (inside) return <Live p={p} g={g} uid={uid} onLeave={() => { setInside(false); go('/content/party'); }} />;
   return <Door p={p} g={g} uid={uid} first={params.get('v')} back={back} onIn={() => { tap(); setInside(true); }} />;

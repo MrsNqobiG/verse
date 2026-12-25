@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, Church as ChurchIcon, Clapperboard, ExternalLink, Music2, Palette, Radio, Search, Users } from 'lucide-react';
 import { Icon } from '../components/Icons';
 import TopActions from '../components/TopActions';
@@ -30,6 +30,8 @@ export default function Content() {
   const [saved, keepTab] = usePersist<Tab>('content-tab', 'FOR YOU');
   const setTab = (t: Tab) => { if (t !== tab) morph(() => keepTab(t), TABS.indexOf(t) > TABS.indexOf(tab) ? 'right' : 'left'); };
   const tab: Tab = TABS.includes(saved) ? saved : 'FOR YOU';
+  const [params] = useSearchParams(), shared = params.has('show'); // a podcast somebody shared
+  useEffect(() => { if (shared) keepTab('PODCASTS'); }, [shared]);
   const [place] = usePersist<Place>('connect-place', { cc: '', discreet: false });
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [art, setArt] = useState<Painting | null>(null);

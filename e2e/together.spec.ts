@@ -9,8 +9,10 @@ const G = { id: 'g1', kind: 'circle', name: 'Tuesday Table', church: '', owner: 
 const FAKES: Record<string, string> = {
   'src/lib/cloud.ts': `export const cloudConfigured = () => true; export const looksLikeEmailLink = () => false;
     export const watchUser = async (cb) => { cb({ uid: 'me', email: null }); return () => {}; }; export const pullBackup = async () => null; export const pushBackup = async () => {};`,
-  'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; export const getProfile = async () => ({ name: 'Thandi', by: 1990, bm: 1 }); export const watchGroups = async (u, cb) => { cb([G]); return () => {}; };
-    export const getGroup = async () => G; export const mySanction = async () => null; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
+  'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; export const getProfile = async () => { if (window.__cut) throw new Error('offline'); return { name: 'Thandi', by: 1990, bm: 1 }; }; export const watchGroups = async (u, cb) => { cb([G]); return () => {}; };
+    export const getGroup = async () => G; export const watchGroup = async (g, cb) => { cb(G); window.__join = () => cb({ ...G, memberIds: [...G.memberIds, 'dee'], names: { ...G.names, dee: 'Dee' } }); return () => {}; };
+    export const watchSanction = async (u, cb, no) => { const f = () => window.__noanswer ? no() : cb(window.__warned ? { kind: 'warn', reason: 'Hate speech' } : window.__paused ? { kind: 'suspend', until: Date.now() + (window.__paused === true ? 9e7 : window.__paused), reason: 'Hate speech' } : null); window.__standing = f; if (!window.__slow) f(); return () => {}; }; export const watchMessages = async (g, cb) => { cb([]); return () => {}; };
+    export const leaveGroup = async () => { window.__sent.push(['leave']); }; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
   'src/lib/connect/member.ts': `export const getMember = async () => ({ name: 'Thandi', by: 1990, bm: 1, adult: true });`,
   'src/lib/connect/cloud.ts': `export const postPrayer = async (uid, p) => { window.__sent.push(['wall', p]); };`,
   'src/lib/study/togetherCloud.ts': `
@@ -27,9 +29,10 @@ const FAKES: Record<string, string> = {
       goals: [{ book: 'Mark', total: 16, read: [1, 2, 5], at: now }], quiet: [{ uid: 'ben', until: now + 14e5 }] };
     const live = (pick) => async (cb) => { const f = () => cb(structuredClone(pick())); ls.add(f); f(); return () => ls.delete(f); };
     const did = (...a) => { window.__sent.push(a); ls.forEach((f) => f()); };
-    window.__turn = (n) => { db.studies[0].step = n; ls.forEach((f) => f()); };
-    export const watchFeed = (g, cb) => live(() => db.shared.filter((s) => s.kind === 'share'))(cb); export const watchOn = (g, on, cb) => live(() => db.shared.filter((s) => s.on === on))(cb);
-    export const watchStudies = (g, cb) => live(() => db.studies)(cb); export const watchStudy = (g, id, cb) => live(() => db.studies.find((s) => s.id === id) ?? null)(cb);
+    window.__turn = (n) => { db.studies[0].step = n; ls.forEach((f) => f()); }; window.__lead = (who) => { db.studies[0].leader = who; ls.forEach((f) => f()); };
+    export const takeAllBack = async () => { window.__sent.push(['takeAllBack']); }; export const finishLeaving = async (g, u, until) => { if (window.__cutafter) throw new Error('offline'); if (window.__newer) { if (until < 9e15) return 9e15; window.__sent.push(['finish all', g]); return 'clear'; } window.__sent.push(['finish', g]); return 'clear'; };
+    export const watchFeed = (g, cb, no, max = 30) => live(() => db.shared.filter((s) => s.kind === 'share').slice(0, max))(cb); export const watchOn = (g, on, cb) => live(() => db.shared.filter((s) => s.on === on))(cb);
+    export const watchStudies = (g, cb, no, max = 12) => live(() => db.studies.slice(0, max))(cb); export const watchStudy = (g, id, cb) => live(() => db.studies.find((s) => s.id === id) ?? null)(cb);
     export const watchGoals = (g, cb) => live(() => db.goals)(cb); export const watchQuiet = (g, cb) => live(() => db.quiet)(cb);
     export const put = async (g, uid, x) => { const id = 'x' + db.shared.length; db.shared.unshift({ ...x, id, from: uid, at: Date.now(), ...(x.kind === 'share' ? { amens: [], prayed: [] } : {}) }); did('put', x); return id; };
     export const mark = async (g, id, uid, k, on) => { const s = db.shared.find((x) => x.id === id); s[k] = on ? [...s[k], uid] : s[k].filter((u) => u !== uid); did('mark', id, k, on); };
@@ -51,7 +54,7 @@ const open = async (page: Page, path: string, store: Record<string, unknown> = {
   await page.addInitScript((s) => {
     (window as any).__sent = [];
     if (sessionStorage.getItem('set')) return; sessionStorage.setItem('set', '1');
-    for (const [k, v] of Object.entries(s)) localStorage.setItem(`verse:${k}`, JSON.stringify(v));
+    for (const [k, v] of Object.entries(s)) localStorage.setItem(k.startsWith('leaving-') ? k : `verse:${k}`, JSON.stringify(v));
   }, { onboarded: true, consents: { chat: true, community: true }, 'usage-days': [], ...store });
   for (const [file, js] of Object.entries(FAKES)) await page.route((u) => u.pathname === `/${file}` && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/${file}?real';\n${js}` }));
   await page.goto(path);
@@ -116,6 +119,207 @@ test('a group study follows its leader, and only the leader has the pages', asyn
   await page.getByRole('button', { name: 'Join them' }).click();
   await clean(page);
   expect((await sent(page)).map((s) => (s[1] as { kind: string }).kind)).toEqual(['question', 'note', 'link']);
+});
+test('when the leader finishes, everyone lands on the questions', async ({ page }) => {
+  await open(page, '/study/together?g=g1&t=study&s=t1');
+  await expect(page.getByText(/step 2 of/)).toBeVisible();
+  await page.evaluate(() => (window as any).__lead(''));
+  await expect(page.getByRole('tab', { name: 'Questions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Why a tree?')).toBeVisible();
+});
+test('when the leader leaves the group, someone else can lead', async ({ page }) => {
+  await open(page, '/study/together?g=g1&t=study&s=t1');
+  await expect(page.getByText(/step 2 of/)).toBeVisible();
+  await page.evaluate(() => (window as any).__lead('left'));
+  await clean(page);
+  await page.getByRole('button', { name: "I'll lead" }).click();
+  await expect(page.getByText("You're leading.")).toBeVisible();
+});
+test('no steps and no page to turn until the headings are here', async ({ page }) => {
+  let cut = true;
+  await page.route('**/data/study/headings.json', (r) => (cut ? r.abort() : r.continue()));
+  await open(page, '/study/together?g=g1&t=study&s=t1');
+  await expect(page.getByText(/couldn't fetch the steps/)).toBeVisible();
+  await page.evaluate(() => (window as any).__lead('me'));
+  await expect(page.getByText("You're leading.")).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
+  await expect(page.getByText(/step \d+ of/)).toHaveCount(0);
+  await clean(page);
+  cut = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText(/step 2 of/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
+});
+test('someone who joins while the screen is open is counted at once', async ({ page }) => {
+  await open(page, '/study/together?g=g1&t=study&s=t1');
+  await expect(page.getByText(/step 2 of/)).toBeVisible();
+  await page.evaluate(() => (window as any).__lead('dee'));
+  await expect(page.getByText('Nobody is leading right now.')).toBeVisible();
+  await page.evaluate(() => (window as any).__join());
+  await expect(page.getByText(/Dee is leading/)).toBeVisible();
+});
+test('older shares stay within reach', async ({ page }) => {
+  await open(page, '/study/together?g=g1');
+  await expect(page.getByRole('article').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show older shares' })).toHaveCount(0);
+  await page.evaluate(() => { const w = window as any; for (let i = 0; i < 30; i++) w.__db.shared.unshift({ id: `m${i}`, kind: 'share', what: 'insight', from: 'ben', at: Date.now(), text: `More ${i}`, amens: [], prayed: [] }); w.__turn(1); });
+  await expect(page.getByText('The crowd, in his way.')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show older shares' }).click();
+  await expect(page.getByText('The crowd, in his way.')).toBeVisible();
+});
+test('someone who is paused is told why, and can still take things back', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__paused = true; });
+  await open(page, '/study/together?g=g1');
+  await expect(page.getByText(/Your chat is paused until .* Reason: Hate speech/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Share something you noticed' })).toBeDisabled();
+  await clean(page);
+  const first = page.getByRole('article', { name: 'Ben, Studied' });
+  await expect(first.getByRole('button', { name: 'Amen' })).toBeDisabled();
+  await first.getByRole('button', { name: 'Comments' }).click();
+  await expect(first).toContainText('Verse 26 kept me up.');
+  await expect(first.getByLabel('Add a comment')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More about your share' })).toBeEnabled();
+  await page.getByRole('tab', { name: 'Quiet' }).click();
+  await expect(page.getByRole('button', { name: '25 minutes' })).toBeDisabled();
+});
+test('a failed look-up never asks anyone to sign up again', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__cut = true; });
+  await open(page, '/study/together?g=g1');
+  await expect(page.getByText(/couldn't reach your account/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Set up Partners/ })).toHaveCount(0);
+  await clean(page);
+  await page.evaluate(() => { (window as any).__cut = false; });
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Tuesday Table' })).toBeVisible();
+});
+test('leaving offers to take my Study things along', async ({ page }) => {
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await expect(page.getByText(/So does everything you put in Study together/)).toBeVisible();
+  await expect(page.getByText(/other people's comments on your shares go too/)).toBeVisible();
+  await clean(page);
+  expect(await sent(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect.poll(() => sent(page)).toEqual([['takeAllBack'], ['leave'], ['finish', 'g1']]);
+});
+test('with no room to remember it, nobody leaves on a promise', async ({ page }) => {
+  await page.addInitScript(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith('leaving-verse:')) throw new Error('full'); set.call(this, k, v); }; });
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect(page.getByText(/Your phone is out of space/)).toBeVisible(); expect(await sent(page)).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Leave them here and go' })).toBeEnabled();
+});
+test('another tab dealing with it takes the question away here', async ({ page, context }) => {
+  await page.addInitScript(() => { (window as any).__newer = true; });
+  await open(page, '/connect/partners', { ...note, 'leaving-verse:me:g8': { uid: 'me', gid: 'g8', try: 't2', at: Date.now() } });
+  await expect(page.getByText(/like you asked/)).toHaveCount(2);
+  const tab = await context.newPage(); await tab.goto('/icon.svg'); await tab.evaluate((k) => localStorage.removeItem(k), NOTE);
+  await expect(page.getByText(/like you asked/)).toHaveCount(1); expect(await noted(page, 'leaving-verse:me:g8')).toContain('upTo');
+});
+test('if the last check fails after leaving, it says so and can be tried again', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__cutafter = true; });
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect(page.getByText(/couldn't check that everything of yours is gone/)).toBeVisible();
+  await clean(page);
+  await page.evaluate(() => { (window as any).__cutafter = false; });
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect.poll(() => sent(page)).toEqual([['takeAllBack'], ['leave'], ['finish', 'g1']]);
+  await expect(page).not.toHaveURL(/g=g1/);
+});
+const NOTE = 'leaving-verse:me:g9', note = { [NOTE]: { uid: 'me', gid: 'g9', try: 't1', at: Date.now() } }, noted = (page: Page, k = NOTE) => page.evaluate((x) => localStorage.getItem(x), k);
+test('a last look that was cut off is finished when the app opens again', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__cutafter = true; });
+  await open(page, '/connect/partners', note);
+  await expect(page.getByText(/couldn't check that everything of yours is gone from Study together in Tuesday Table/)).toBeVisible();
+  await clean(page);
+  expect(await noted(page)).toContain('g9');
+  await page.evaluate(() => { (window as any).__cutafter = false; });
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByText(/everything of yours is gone/)).toHaveCount(0); expect(await noted(page)).toBeNull();
+  expect(await sent(page)).toContainEqual(['finish', 'g9']);
+});
+test('one that turns up while the screen is open is checked, and can be tried again', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__cutafter = true; });
+  await open(page, '/connect/partners');
+  await expect(page.getByRole('heading', { name: 'Your groups' })).toBeVisible();
+  await page.evaluate(async () => { (await import('/src/lib/study/leavingNotes.ts' as string)).remember('me', 'g9'); });
+  await expect(page.getByText(/couldn't check that everything of yours is gone/)).toBeVisible();
+  await page.evaluate(() => { (window as any).__cutafter = false; });
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByText(/everything of yours is gone/)).toHaveCount(0);
+});
+for (const [answer, asked] of [['Delete it too', true], ['Leave it there', false]] as const) test(`something newer than the leave is asked about: ${answer}`, async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__newer = true; });
+  await open(page, '/connect/partners', note);
+  await expect(page.getByText(/just before you were out, or later, if you went back/)).toBeVisible();
+  await clean(page); expect(await noted(page)).toContain('upTo');
+  await page.getByRole('button', { name: answer }).click();
+  await expect(page.getByText(/like you asked/)).toHaveCount(0); expect(await noted(page)).toBeNull();
+  expect((await sent(page)).filter((x) => x[0] === 'finish all').length > 0).toBe(asked);
+});
+test('deleting everything warns about Study comments with chat off, and keeps the note another account needs', async ({ page }) => {
+  await open(page, '/you', { consents: { sync: false, crashReports: false, reminders: false, personalised: false, chat: false, community: false, usage: false }, 'leaving-verse:dee:g9': { uid: 'dee', gid: 'g9', try: 't1', at: 5 } });
+  await page.route((u) => u.pathname === '/src/lib/cloud.ts' && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/src/lib/cloud.ts?real';\n${FAKES['src/lib/cloud.ts']}\nexport const deleteCloudAccount = async () => { window.__sent.push(['account']); };` }));
+  await page.reload();
+  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await expect(page.getByText(/other people's comments on it/)).toBeVisible(); await expect(page.getByText(/One small note stays on this phone/)).toBeVisible();
+  await clean(page);
+  await page.getByRole('button', { name: 'Yes, delete it all' }).click();
+  await expect(page).toHaveURL(/welcome/); expect(await sent(page)).toContainEqual(['account']);
+  expect(await noted(page, 'leaving-verse:dee:g9')).toContain('g9');
+});
+test('it is finished from any screen, not only Partners', async ({ page }) => {
+  await open(page, '/study/together', note);
+  await expect.poll(() => noted(page)).toBeNull();
+  expect(await sent(page)).toContainEqual(['finish', 'g9']);
+});
+test('older studies stay within reach', async ({ page }) => {
+  await page.addInitScript(() => { let d: any; Object.defineProperty(window, '__db', { configurable: true, get: () => d, set: (x) => { d = x; if (d.studies.length < 13) for (let i = 0; d.studies.length < 13; i++) d.studies.push({ id: `o${i}`, leader: '', ref: `Psalm ${i + 1}`, length: '5', level: 1, step: 0, at: Date.now() - 1e8 - i }); } }); });
+  await open(page, '/study/together?g=g1&t=study');
+  await expect(page.getByText('Psalm 10', { exact: false }).first()).toBeVisible(); await expect(page.getByText('Psalm 11')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show older studies' }).click();
+  await expect(page.getByText('Psalm 11').first()).toBeVisible();
+});
+test('nothing can be posted until the account check is in, and a pause set meanwhile shows', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__slow = true; });
+  await open(page, '/study/together?g=g1');
+  const share = page.getByRole('button', { name: 'Share something you noticed' });
+  await expect(share).toBeDisabled(); await expect(page.getByText('Checking your chat account…')).toBeVisible();
+  await page.evaluate(() => (window as any).__standing()); await expect(share).toBeEnabled();
+  await page.evaluate(() => { (window as any).__paused = true; (window as any).__standing(); });
+  await expect(page.getByText(/Your chat is paused until/)).toBeVisible(); await expect(share).toBeDisabled();
+});
+test('a warning shows in the share sheet and does not stop sharing', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__warned = true; });
+  await open(page, '/study/together?g=g1');
+  await page.getByRole('button', { name: 'Share something you noticed' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText(/sent you a warning/)).toBeVisible(); await expect(sheet.getByRole('button', { name: /Share with Tuesday Table/ })).toBeVisible();
+});
+test('a pause that runs out while the screen is open ends on time', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__paused = 6000; });
+  await open(page, '/study/together?g=g1');
+  await expect(page.getByRole('button', { name: 'Share something you noticed' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Share something you noticed' })).toBeEnabled({ timeout: 15000 });
+  await expect(page.getByText(/Your chat is paused/)).toHaveCount(0);
+});
+test('a failed account check says so, and can be tried again', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__noanswer = true; });
+  await open(page, '/study/together?g=g1');
+  await expect(page.getByText(/couldn't check your chat account/)).toBeVisible();
+  await clean(page);
+  const share = page.getByRole('button', { name: 'Share something you noticed' }), answers = (no: boolean) => page.evaluate((x) => { (window as any).__noanswer = x; }, no);
+  await expect(share).toBeDisabled();
+  await answers(false); await page.getByRole('button', { name: 'Check again' }).click(); await expect(share).toBeEnabled();
+  await answers(true); await share.click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText(/couldn't check your chat account/)).toBeVisible();
+  await answers(false);
+  await sheet.getByRole('button', { name: 'Check again' }).click();
+  await expect(sheet.getByRole('button', { name: /Share with Tuesday Table/ })).toBeVisible();
 });
 test('leading one from start to finish', async ({ page }) => {
   test.slow();

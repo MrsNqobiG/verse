@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ICONS, addNode, newMap } from './mapping';
-import { LIMIT, STUCK_MS, WHAT_LABEL, chaptersIn, goalLine, groupMap, journalDraft, mapDraft, minsLeft, names, roleIn, seated, sealed, textProblem, visible, type Shared } from './together';
+import { LEFT, LIMIT, STUCK_MS, WHAT_LABEL, chaptersIn, goalLine, groupMap, journalDraft, mapDraft, minsLeft, names, roleIn, seated, sealed, textProblem, visible, type Shared } from './together';
 
 const g = { memberIds: ['me', 'ben', 'cal'], names: { me: 'Me', ben: 'Ben', cal: 'Cal' } };
 const note = (id: string, at: number, text = id, over = {}): Shared => ({ id, at, text, from: 'ben', kind: 'note', on: 's', icon: ICONS[0], ...over }) as Shared;
@@ -46,6 +46,7 @@ describe('group study (STU-018)', () => {
     expect(roleIn({ leader: 'me', at }, g, 'me', at)).toBe('leading'); expect(roleIn({ leader: 'ben', at }, g, 'me', at)).toBe('following');
     expect(roleIn({ leader: 'ben', at }, g, 'me', at + STUCK_MS + 1)).toBe('stuck'); expect(roleIn({ leader: 'left', at }, g, 'me', at)).toBe('stuck');
     expect(roleIn({ leader: '', at }, g, 'me', at)).toBe('ended');
+    expect(roleIn({ leader: LEFT, at }, g, 'me', at)).toBe('stuck'); // the leader left the group: still running, for anyone to pick up
   });
   it('builds one map from everyone\'s notes, and drops links to notes that are gone', () => {
     const m = groupMap([note('b', 2), link('l1', 'a', 'b'), note('a', 1), note('c', 3, '', { hidden: true }), link('l2', 'a', 'c')], { ref: 'Luke 19', key: 'c' });

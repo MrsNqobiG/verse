@@ -9,6 +9,7 @@ import { naturalOn, naturalReady, preferHuman, prepareNatural } from '../lib/nat
 import { play } from '../lib/sound';
 import { FULL, kept } from '../lib/pending';
 import { usePersist } from '../lib/store';
+import { onQuiet, quiet } from '../lib/quiet';
 import { cardCredit, verseLink } from '../lib/scripture/card';
 import { chaptersOf, extraBooks, hasBook, info, langTag, nearest, notice, short, stepChapter, versionName, versionWith, type Canon } from '../lib/scripture/catalog';
 import { hueOf, LOG_KEY, markId, readId, stamp, type Hue, type Log } from '../lib/scripture/marks';
@@ -169,6 +170,8 @@ export default function Bible() {
   const stopAll = () => { talk.current++; stopSpeaking(); audioRef.current?.pause(); audioRef.current = null; setReading(null); setListening(false); };
   useEffect(() => () => { stopSpeaking(); stopHear.current?.(); audioRef.current?.pause(); }, []);
   useEffect(() => { stopAll(); }, [here]);
+  const hush = useRef(stopAll); hush.current = stopAll;
+  useEffect(() => onQuiet('reading', () => { carryOn.current = false; hush.current(); }), []);
   // The sleep timer: reading runs on through the chapters until the time is up, then stops.
   useEffect(() => { if (!sleep) { sleepAt.current = 0; return; } sleepAt.current = Date.now() + sleep * 60_000; const t = setTimeout(() => { carryOn.current = false; stopAll(); setSleep(0); notify('Sleep timer done. Rest well.'); }, sleep * 60_000); return () => clearTimeout(t); }, [sleep]);
   const ended = () => { setListening(false); setReading(null); if (Date.now() < sleepAt.current) { carryOn.current = true; step(1); } };
@@ -176,7 +179,7 @@ export default function Bible() {
   // Human narration (KJV and BSB have it). The recording has no verse timings, so the verse being read is
   // estimated from how far through the chapter's text the narrator is, after a short spoken chapter title.
   const playRecorded = (src: string, from: number) => {
-    if (!main) return;
+    if (!main) return; quiet('reading');
     const cum = main.reduce<number[]>((acc, v) => [...acc, acc[acc.length - 1] + v.text.length], [0]);
     const total = cum[cum.length - 1] || 1; const LEAD = 2.5;
     audioRef.current?.pause(); const a = new Audio(src); a.playbackRate = rate; audioRef.current = a; let last = -1; const now = () => audioRef.current === a;
