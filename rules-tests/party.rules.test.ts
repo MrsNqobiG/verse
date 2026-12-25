@@ -199,8 +199,10 @@ describe('the app\'s own code', () => {
   it('a second phone of mine sitting down while I leave doesn\'t leave my name there (LEG-005)', async () => {
     await on(); as = 'ben';
     const { leaveGroup } = await import('../src/lib/chat'), other = env.authenticatedContext('ben').firestore();
-    let gone = false; const again = (async () => { while (!gone) await updateDoc(doc(other, P), { 'here.ben': { at: serverTimestamp() } }).catch(() => {}); })();
-    try { await leaveGroup('g1', 'ben'); } finally { gone = true; await again; }
+    const sit = () => updateDoc(doc(other, P), { 'here.ben': { at: serverTimestamp() } });
+    const again = (async () => { for (let i = 0; i < 3; i++) await sit().catch(() => {}); })(); // a few: leaving is tried five times
+    await Promise.all([leaveGroup('g1', 'ben'), again]);
+    await assertFails(sit());
     expect((await peek())!.here.ben).toBeUndefined();
   });
   it('gives me my own part of it when I download my data, and nobody else\'s (LEG-005)', async () => {

@@ -98,9 +98,11 @@ export async function leavingParty(gid: string, uid: string) {
   };
 }
 /** The last person out clears it by name, without reading it first: they may be under 18. Refused only where its rules
- *  aren't live, and then there is no party. Where they are, the group can't be deleted while one is still there. */
+ *  aren't live, and then there is no party. Where they are, the group can't be deleted while one is still there. Done as a
+ *  step on the server: an ordinary delete waits for the signal to come back, so closing would hang instead of stopping. */
 export async function clearParty(gid: string) {
-  try { await endParty(gid); } catch (e) { if (code(e) !== 'permission-denied') throw e; }
+  const [{ db }, f] = await fs();
+  try { await f.runTransaction(db, async (t) => { t.delete(f.doc(db, ...PATH(gid))); }); } catch (e) { if (code(e) !== 'permission-denied') throw e; }
 }
 /** LEG-005: my own part in the parties of my groups, and nobody else's, for the "download my data" file. */
 export async function exportParties(gids: string[], uid: string) {
