@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
+import CareNote from '../../components/CareNote';
+import { noticed } from '../../lib/care/notice';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BarChart3, Bed, BookOpen, Check, GraduationCap, HelpCircle, ListChecks, NotebookPen, Share2, Sparkles } from 'lucide-react';
 import { parseRef } from '../../lib/bible';
@@ -49,7 +51,7 @@ export function Growth() {
     <button className="btn quiet block" disabled={r.resting} onClick={() => add({ kind: 'rest', ref: '', mins: 0 })}><Bed size={17} aria-hidden="true" />{r.resting ? "Today's a rest day" : 'Make today a rest day'}</button>
     <section className="stack"><Head icon={GraduationCap} title="Skills" />{rusty && <p className="note-card">It's been a while since you did any {rusty}. Fancy a quick round?</p>}
       <div className="group">{SKILLS.map((s, i) => <Go key={s.id} icon={open.includes(s.id) ? Check : GraduationCap} label={s.name} sub={open.includes(s.id) ? s.how : `${s.how} Best after a few goes at ${SKILLS[i - 1].name.toLowerCase()}, but help yourself.`} to={s.id === 'grouping' ? '/study/session' : '/study/map'} />)}</div></section>
-    <section className="stack"><Head icon={NotebookPen} title="This week" />{REFLECT.map((q, i) => <label key={q} className="stack"><span className="field-label">{q}</span><textarea className="field2 area" rows={2} value={ans[i]} onChange={(e) => setRefl({ ...refl, [w]: ans.map((x, k) => (k === i ? e.target.value : x)) })} /></label>)}</section>
+    <section className="stack"><Head icon={NotebookPen} title="This week" />{REFLECT.map((q, i) => <Fragment key={q}><label className="stack"><span className="field-label">{q}</span><textarea className="field2 area" rows={2} value={ans[i]} onChange={(e) => setRefl({ ...refl, [w]: ans.map((x, k) => (k === i ? e.target.value : x)) })} /></label>{ans.findIndex((x) => noticed(x)) === i && <CareNote text={ans[i]} />}</Fragment>)}</section>
     <section className="stack"><Head icon={Sparkles} title={`Your ${year} in the Word`} />{y.days ? <><p>{y.days} {y.days === 1 ? 'day' : 'days'}, {y.books} {y.books === 1 ? 'book' : 'books'}{y.topBook && <>, and most of all {y.topBook}</>}.{y.rest > 0 && ` You also rested ${y.rest} ${y.rest === 1 ? 'time' : 'times'}, which is the bit people skip.`}</p><button className="btn quiet" onClick={() => void shareText('My year', text)}><Share2 size={16} aria-hidden="true" />Share it</button></> : <p className="hint">Nothing to look back on yet. Give it a week.</p>}</section>
     {log.length > 0 && <section className="stack"><Head icon={BarChart3} title="Your log" /><ul className="log">{[...log].reverse().slice(0, 40).map((a) => <li key={a.at}><time dateTime={a.day}>{new Date(a.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</time><span>{logLine(a)}</span>{a.kind !== 'rest' && <button className="ibtn" aria-label={`Share: ${logLine(a)}`} onClick={() => { tap(); setSharing(a); }}><Share2 size={16} /></button>}</li>)}</ul></section>}
     <ShareSheet draft={sharing ? { what: 'study', ref: sharing.ref, text: logLine(sharing) } : null} onClose={() => setSharing(null)} />

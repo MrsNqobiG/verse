@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import CareNote from '../components/CareNote';
 import { useNavigate } from 'react-router-dom';
 import { Flag, HeartHandshake, MessageCircleHeart, BookHeart, Sparkles } from 'lucide-react';
 import { Steps } from '../ui/Tip';
@@ -61,6 +62,7 @@ export default function VerseDrop() {
         {!ready ? <div className="glass req"><CommunityGate c={c} what="Verse Drop" /></div> : <>
           {!ready.profile && <AgeSetup uid={ready.uid} onDone={ready.setProfile} />}
           {ready.canPost && <button className="btn-sunset block" aria-expanded={writing} onClick={() => setWriting(!writing)}>{writing ? 'Never mind' : 'Drop what you\'re facing'}</button>}
+          <CareNote text={body} />
           {writing && <form className="glass req compose" onSubmit={send}>
             <label className="set-label" htmlFor="drop-body">What are you facing?</label>
             <textarea id="drop-body" className="field" rows={3} maxLength={400} autoFocus value={body} onChange={(e) => setBody(e.target.value)} placeholder="Always anonymous. Leave out names and numbers." />

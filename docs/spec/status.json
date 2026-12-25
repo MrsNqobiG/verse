@@ -981,7 +981,7 @@
   },
   "STU-074": {
     "s": "partial",
-    "note": "Built, with a helpline finder. Wording is a draft until a pastor and a psychologist have read it (PIPE-001)"
+    "note": "Built, with a way to the Get help page. Wording is a draft until a pastor and a psychologist have read it (PIPE-001)"
   },
   "STU-060": {
     "s": "built",
@@ -1090,5 +1090,9 @@
   "NFR-009": {
     "s": "partial",
     "note": "Crash and failed-action counts, opening time by country, audit log. Waits for the usage Worker"
+  },
+  "SUP-009": {
+    "s": "partial",
+    "note": "Get help page for seven countries, and a quiet card when writing sounds like danger. English only. Not yet on partner chat, groups or Study together. Someone must ring each number, and a mental-health professional must read the wording, before launch"
   }
 }

@@ -145,6 +145,7 @@ export default function You() {
   return <div className="page px bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner you">
     <SubHeader title="You" />
 
+    <button className="btn block help-link" onClick={() => go('/help')}>Get help now</button>
     {staff && <button className="btn block staff-link" onClick={() => go('/admin')}>Open the moderation console</button>}
     <section className="glass set-card" aria-labelledby="h-profile">
       <h2 id="h-profile" className="set-title">Profile</h2>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import CareNote from '../components/CareNote';
 import { useNavigate } from 'react-router-dom';
 import { Award, Clock, Flag, Globe, MapPin, SlidersHorizontal, Trash2, Flame, Lock } from 'lucide-react';
 import { Tip } from '../ui/Tip';
@@ -175,6 +176,7 @@ export default function Connect() {
         </div>
         {!ready.profile && <AgeSetup uid={ready.uid} onDone={ready.setProfile} />}
         {ready.paused && <p className="note-card" role="status"><Flag size={16} aria-hidden="true" />A moderator has paused your posting for now. You can still read.</p>}
+        <CareNote text={writing?.body ?? ''} />
         {writing && <Compose writing={writing} setWriting={setWriting} busy={busy === 'post'} onSubmit={submit} name={ready.profile?.name ?? ''} teen={!ready.profile?.adult} where={place.discreet ? 'Discreet mode: no country is shown.' : countryName(shared.cc) || 'No country set'} />}
       </>}
       {shown.length === 0 && <p className="set-hint" style={{ margin: '16px 4px' }}>{view === 'answered' ? 'Answered prayers show up here when people come back to say so.'

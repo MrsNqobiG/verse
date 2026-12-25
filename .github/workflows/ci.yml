@@ -76,6 +76,8 @@ jobs:
       PERSONAL: '[A-Za-z0-9._%+-]+@(gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|proton|protonmail|aol|gmx|mweb|telkomsa|vodamail|webmail)\.(com|co\.za|net|me)'
       # South African phone numbers: +27 or 0, then nine digits, with optional spaces or dashes.
       PHONE: '(\+27|\b0)[ -]?[1-8][0-9]([ -]?[0-9]){7}\b'
+      # Public crisis lines shown in the app (src/lib/care/lines.ts, SUP-009). Only these exact numbers pass; any other still fails.
+      HELPLINES: '0800 567 567|0861 322 322|060 715 4415|0800 428 428|0477 13 11 14'
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -98,7 +100,7 @@ jobs:
             # Diff against the first parent, so merge commits are checked too; drop only the +++ file headers.
             added() { git diff -U0 "$c^1" "$c" -- "$@" | grep -E '^\+' | grep -vE '^\+\+\+ (b/|/dev/null)'; }
             if added . ':!package-lock.json' | grep -qE "$PERSONAL" \
-              || added . ':!package-lock.json' ':!e2e' ':!rules-tests' ':!**/*.test.ts' ':!**/*.svg' | grep -qE "$PHONE"; then
+              || added . ':!package-lock.json' ':!e2e' ':!rules-tests' ':!**/*.test.ts' ':!**/*.svg' | sed -E "s/$HELPLINES//g" | grep -qE "$PHONE"; then
               hits="$hits $(git rev-parse --short "$c")"; fi
           done
           if [ -n "$hits" ]; then echo "::error::These commits add a personal email address or phone number:$hits. Rewrite them out of the branch."; exit 1; fi

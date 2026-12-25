@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 // Every screen: loads without errors, has no serious accessibility problems (contrast included, MASTERY discipline 27), and doesn't scroll sideways on a phone.
-const SCREENS = ['/welcome', '/today', '/bible', '/study', '/content', '/connect', '/connect/drop', '/connect/room', '/connect/more', '/connect/churches', '/connect/network', '/connect/needs', '/connect/play', '/connect/partners', '/admin', '/study/plans', '/study/planner', '/study/focus', '/you', '/search', '/notifications'];
+const SCREENS = ['/welcome', '/today', '/bible', '/study', '/content', '/connect', '/connect/drop', '/connect/room', '/connect/more', '/connect/churches', '/connect/network', '/connect/needs', '/connect/play', '/connect/partners', '/admin', '/study/plans', '/study/planner', '/study/focus', '/you', '/search', '/notifications', '/help'];
 
 for (const path of SCREENS) {
   test(`${path} is clean on a phone`, async ({ page }) => {

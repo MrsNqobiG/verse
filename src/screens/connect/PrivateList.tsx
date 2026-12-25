@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import CareNote from '../../components/CareNote';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { Icon } from '../../components/Icons';
@@ -62,6 +63,7 @@ export default function PrivateList({ onShare, lot }: { onShare?: (r: Req) => vo
       <button className="chip" aria-expanded={writing} onClick={() => setWriting(!writing)}>+ New</button>
       {open.length > 0 && <button className="chip" onClick={() => { const pool = open.filter((r) => !today(r.last)); const l = pool.length ? pool : open; const w = l.map((r) => 1 / (1 + r.prayed)); let x = Math.random() * w.reduce((a, b) => a + b, 0); lot(l.find((_, i) => (x -= w[i]) <= 0) ?? l[0]); }}>Cast Lots</button>}
     </div>
+    <CareNote text={draft} />
     {writing && <form className="glass req compose" onSubmit={post}>
       <label className="set-label" htmlFor="pr-body">What's on your heart?</label>
       <textarea id="pr-body" className="field" rows={3} maxLength={500} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Be as honest as you like. Only you can see this." />

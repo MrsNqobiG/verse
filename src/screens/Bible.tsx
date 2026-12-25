@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import CareNote from '../components/CareNote';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AudioLines, Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronLeft, Columns3, Copy, Gauge, Headphones, Highlighter, ImageIcon, Languages, Layers, Library, Moon, NotebookPen, Eraser, Share2, Type } from 'lucide-react';
 import { Icon, Logo } from '../components/Icons';
@@ -303,6 +304,7 @@ export default function Bible() {
             <Row icon={Share2} tint="ocean" label="Share" onClick={share} />
           </div>
         </>}
+        <CareNote text={panel === 'note' ? draft : ''} />
         {panel === 'note' && <div className="note-edit">
           <label htmlFor="note" className="sr-only">Your note on this verse</label>
           <textarea id="note" autoFocus rows={5} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What's this verse saying to you?" />

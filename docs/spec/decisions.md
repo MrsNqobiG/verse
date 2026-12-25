@@ -196,3 +196,12 @@ Newest first. Each one names the spec IDs it changes.
 - LEG-001: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out, in every open tab, even when the rest of someone's data has to stay because it isn't backed up. Shows someone follows are backed up like other settings, if they turned backup on.
 - Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
 - NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.
+
+## 25 Dec 2026: getting someone to real help (SUP-009, made while building, open to the user's change)
+- When a journal page, note, prayer, Prayer Wall request or Verse Drop sounds like suicide, self-harm or being hurt by someone, a card appears with a number to call. It never stops anyone writing, keeping or posting.
+- The words are checked on the phone against a list of phrases. What is found is never saved, counted or sent (LEG-001), and staff are not told. The card says so.
+- It is a list of phrases, not a judgement. It will miss things, and will sometimes show for nothing. Things believers write often ("die to myself", "take my life and let it be") are left out on purpose.
+- English only. Phrases in other languages must come from people who speak them.
+- Every number was read on the service's own site on 25 December 2026, and src/lib/care/lines.ts names the page. Where no official page confirmed something it is left out: US and Irish emergency numbers, Lifeline's hours, and other African countries, which go to findahelpline.com. Childline's own pages show both 116 and an older 0800 number; 116 is used because its crisis-line page says so.
+- The country comes from the phone's clock and is not stored. The person can change it on the page.
+- BEFORE LAUNCH: ring every number, have a mental-health professional read the wording, and check the numbers again every few months.

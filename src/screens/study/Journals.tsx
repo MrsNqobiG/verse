@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { BookHeart, ExternalLink, NotebookPen, PenLine, Trash2 } from 'lucide-react';
+import { Fragment, useState } from 'react';
+import CareNote from '../../components/CareNote';
+import { noticed } from '../../lib/care/notice';
+import { Link, useSearchParams } from 'react-router-dom';
+import { BookHeart, NotebookPen, PenLine, Trash2 } from 'lucide-react';
 import { usePersist } from '../../lib/store';
 import { HELP, JOURNALS, LIFE, SERIES, journal, type Journal } from '../../lib/study/journals';
 import { Head, notify, tap } from '../../ui/kit';
@@ -20,7 +22,8 @@ export default function Journals() {
   const old = entries.find((e) => e.id === params.get('e'));
   const today = new Date().toISOString().slice(0, 10);
   const [sharing, setSharing] = useState<ToShare | null>(null);
-  const keep = (e: Entry) => { setEntries((l) => [e, ...l]); setParams({}); };
+  const [kept, setKept] = useState(''); // the page just written, so help still shows once it's closed (SUP-009)
+  const keep = (e: Entry) => { setKept(e.lines.map((l) => l.a).join('\n')); setEntries((l) => [e, ...l]); setParams({}); };
   if (old) { const sealed = isSealed(old, today);
     return <Page title={sealed ? 'Sealed letter' : journal(old.kind)?.title ?? SERIES.find((s) => s.id === old.kind)?.title ?? 'Journal'} hint={`${old.ref ? `${old.ref} · ` : ''}${when(old.at)}`} back={() => setParams({})}>
       {sealed ? <p className="note-card">You asked for this one to stay shut until {when(Date.parse(old.openOn!))}. No peeking.</p> : <dl className="facts">{old.lines.filter((l) => l.a.trim()).map((l) => <div key={l.q}><dt>{l.q}</dt><dd>{l.a}</dd></div>)}</dl>}
@@ -31,6 +34,7 @@ export default function Journals() {
     if (stop) return <Write key={stop.ref} j={{ id: 'series', title: stop.title, blurb: series.title, prompts: ['What does the text say? Just the facts.', stop.ask, 'What does this stir up in you?'] }} kind={series.id} at={stop.ref} keep={keep} back={() => setParams({ s: series.id })} />;
     return <Page title={series.title} hint={series.blurb} back={() => setParams({})}><div className="group">{series.stops.map((x, i) => <Go key={x.ref} icon={PenLine} label={x.title} sub={`${x.ref}${entries.some((e) => e.ref === x.ref && e.kind === series.id) ? ' · written' : ''}`} onClick={() => setParams({ s: series.id, n: String(i) })} />)}</div><Draft /></Page>; }
   return <Page title="Journals" hint="Private. They stay on this phone, and in your backup if you turned that on. You can share one page at a time, by hand.">
+    <CareNote text={kept} />
     <section className="stack"><Head icon={NotebookPen} title="Write" /><div className="group">{JOURNALS.map((x) => <Go key={x.id} icon={PenLine} label={x.title} sub={x.blurb} onClick={() => setParams({ j: x.id, ref })} />)}</div></section>
     <section className="stack"><Head icon={BookHeart} title="Series" /><div className="group">{SERIES.map((x) => <Go key={x.id} icon={BookHeart} tint="gold" label={x.title} sub={`${x.blurb} ${x.stops.length} pages`} onClick={() => setParams({ s: x.id })} />)}</div></section>
     {entries.length > 0 && <section className="stack"><Head icon={NotebookPen} title="Your pages" /><div className="group">{entries.map((e) => <button key={e.id} className="row" onClick={() => { tap(); setParams({ e: e.id }); }}><span className="row-label">{journal(e.kind)?.title ?? SERIES.find((s) => s.id === e.kind)?.title}<small className="row-sub">{e.ref ? `${e.ref} · ` : ''}{when(e.at)}{e.openOn && e.openOn > today ? ' · sealed' : ''}</small></span></button>)}</div></section>}
@@ -50,7 +54,8 @@ function Write({ j, at, kind, keep, back }: { j: Journal | (Omit<Journal, 'id'> 
     keep({ id: `j${Date.now().toString(36)}`, kind: kind ?? j.id, ref, at: Date.now(), lines: lines.map((q) => ({ q, a: a[q] ?? '' })), ...(seal ? { openOn: d.toISOString().slice(0, 10) } : {}) });
     if (ref) add({ kind: 'journal', ref, mins: mins() }); setA({}); notify(seal ? 'Sealed. See you in a year.' : 'Kept.');
   };
-  const field = (q: string, scripture = false) => <label key={q} className="stack"><span className={scripture ? 'passage' : 'field-label'} lang="en">{q}</span><textarea className="field2 area" rows={scripture ? 2 : 3} value={a[q] ?? ''} onChange={(e) => setA({ ...a, [q]: e.target.value })} /></label>;
+  const heavy = lines.find((q) => noticed(a[q] ?? '')); // the card goes right under the box it's about
+  const field = (q: string, scripture = false) => <Fragment key={q}><label className="stack"><span className={scripture ? 'passage' : 'field-label'} lang="en">{q}</span><textarea className="field2 area" rows={scripture ? 2 : 3} value={a[q] ?? ''} onChange={(e) => setA({ ...a, [q]: e.target.value })} /></label>{heavy === q && <CareNote text={a[q]} />}</Fragment>;
   return <Page title={j.title} hint={j.blurb} back={back}>
     {j.id === 'life' && <fieldset className="stack"><legend className="field-label">Today feels…</legend><div className="story-list">{LIFE.map((l) => <button type="button" key={l.feel} className="chip" aria-pressed={feel === l.feel} onClick={() => { tap(); setFeel(l.feel); }}>{l.feel}</button>)}</div></fieldset>}
     {life && <div className="card stack"><h2 className="sec-h">You could sit with {life.who}</h2><p>{life.why}</p><Passage of={life.ref} listen /><Draft /></div>}
@@ -62,6 +67,6 @@ function Write({ j, at, kind, keep, back }: { j: Journal | (Omit<Journal, 'id'> 
       : lines.map((l) => field(l))}
     {j.id === 'letter' && <div className="group"><button className="row" aria-pressed={seal} onClick={() => { tap(); setSeal(!seal); }}><span className="row-label">Seal it for a year<small className="row-sub">For a letter to yourself</small></span></button></div>}
     <button className="btn-sunset block" disabled={!lines.some((l) => a[l]?.trim())} onClick={save}>Keep this page</button>
-    {j.heavy && <p className="note-card">{HELP.text} <a className="link" href={HELP.url} target="_blank" rel="noreferrer">{HELP.name}<span className="sr-only">, opens a new page</span> <ExternalLink size={13} aria-hidden="true" /></a></p>}
+    {j.heavy && <p className="note-card">{HELP.text} <Link className="link" to={HELP.to}>{HELP.name}</Link></p>}
   </Page>;
 }

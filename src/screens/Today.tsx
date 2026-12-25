@@ -12,7 +12,7 @@ import { QUIZZES, QUIZ_OF_THE_WEEK } from '../lib/vibe';
 import { ABOUT, skyOfDay } from '../lib/sky/places';
 import { verseOfDay } from '../lib/daily';
 import { Tip } from '../ui/Tip';
-import { Feather, HandHeart, Leaf } from 'lucide-react';
+import { Feather, HandHeart, Phone, Leaf } from 'lucide-react';
 
 // Eight check-in words on a bezel: four sit on the golden line, slide along it (like turning a watch bezel) for the rest.
 const MOODS = ['Still', 'Seeking', 'Weary', 'Grateful', 'Hopeful', 'Joyful', 'Stretched', 'Restless'];
@@ -122,6 +122,7 @@ export default function Today() {
                 <button onClick={() => go('/study/gentle')}><Leaf size={24} strokeWidth={1.5} aria-hidden="true" />Something gentle</button>
                 <button onClick={() => go('/study/journals')}><Feather size={24} strokeWidth={1.5} aria-hidden="true" />Write it down</button>
                 <button onClick={() => go('/connect')}><HandHeart size={24} strokeWidth={1.5} aria-hidden="true" />Pray</button>
+                <button onClick={() => go('/help')}><Phone size={24} strokeWidth={1.5} aria-hidden="true" />Talk to someone</button>
               </nav>}
             </div>
           </div>

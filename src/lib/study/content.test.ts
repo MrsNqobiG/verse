@@ -47,7 +47,7 @@ describe('But God and Beyond Nature (STU-080 to STU-085)', () => {
 describe('journals (STU-070 to STU-079)', () => {
   it('has every kind in the spec', () => { expect(JOURNALS.map((j) => j.id).sort()).toEqual(['gratitude', 'guilt-grace', 'lectio', 'letter', 'life', 'pray', 'reflection', 'sermon', 'step-in']); expect(journal('lectio')?.pace).toBe(true); expect(journal(null)).toBeUndefined(); });
   it('points only at real passages', () => { for (const r of [...LIFE.map((l) => l.ref), ...SERIES.flatMap((s) => s.stops.map((x) => x.ref)), ...GENTLE.map((g) => g.ref), ...JOURNALS.flatMap((j) => j.ref ?? [])]) expect(real(r), r).toBe(true); });
-  it('offers somewhere to turn on the heavy pages', () => { expect(journal('life')?.heavy).toBe(true); expect(journal('guilt-grace')?.heavy).toBe(true); expect(HELP.url).toMatch(/^https:/); });
+  it('offers somewhere to turn on the heavy pages', () => { expect(journal('life')?.heavy).toBe(true); expect(journal('guilt-grace')?.heavy).toBe(true); expect(HELP.to).toBe('/help'); });
 });
 describe('method course (STU-006)', () => { it('is short and points at real screens', () => { for (const l of LESSONS) { expect(l.mins).toBeLessThanOrEqual(7); expect(l.say.length).toBeGreaterThan(0); if (l.go) expect(l.go.to).toMatch(/^\/study/); } for (const [, , to] of KINDS) expect(to).toMatch(/^\/study/); expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length); }); });
 describe('historical readers (STU-047)', () => {

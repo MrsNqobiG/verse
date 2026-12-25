@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import CareNote from '../components/CareNote';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, CalendarCheck, Check, ChevronLeft, ChevronRight, Globe2, Compass, ListChecks, Network, Play, Search } from 'lucide-react';
 import { Icon } from '../components/Icons';
@@ -282,6 +283,7 @@ export default function Study() {
           <label htmlFor="j" style={{ font: '600 24px var(--font-body)' }}>What jumped off the page?</label>
           <textarea id="j" value={journal.text} onChange={(e) => setJournal({ ...journal, text: e.target.value })} rows={6}
             style={{ font: '400 19px var(--font-body)', color: 'inherit', background: 'rgba(250,248,255,.06)', border: '1.5px solid rgba(250,248,255,.2)', borderRadius: 18, padding: 16, resize: 'vertical' }} />
+          <CareNote text={journal.text} />
           <p style={{ color: 'rgba(250,248,255,.7)' }}>Private. It stays on this phone, and in your backup if you turned that on.</p>
           <div className="study-doors">
             <button className="btn-ghost" onClick={() => go(`/study/journals?ref=${encodeURIComponent(ref)}`)}>Guided journals</button>

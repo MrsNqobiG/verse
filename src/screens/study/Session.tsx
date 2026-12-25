@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import CareNote from '../../components/CareNote';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Map as MapIcon, Sparkles } from 'lucide-react';
 import { getChapter, parseRef, type Verse } from '../../lib/bible';
@@ -93,12 +94,12 @@ export function StepView({ step, book, chapter, verses, level, value, set, answe
       {card && here && (showCard(last, now) ? <><p className="hint"><Sparkles size={14} aria-hidden="true" /> There's a card for this one.</p><ButGod c={BEYOND.find((b) => b.id === card.id)!} onFlip={() => setLast(now)} /></> : null)}
     </>;
   }
-  if (step.kind === 'digest') return <><h2><label htmlFor="digest">{step.prompt}</label></h2><p className="hint">Look away from the text and answer from memory. Messy is fine. The questions in a session are ours, and still a draft.</p><textarea id="digest" className="field2 area" rows={6} value={value} onChange={(e) => set(e.target.value)} /></>;
+  if (step.kind === 'digest') return <><h2><label htmlFor="digest">{step.prompt}</label></h2><p className="hint">Look away from the text and answer from memory. Messy is fine. The questions in a session are ours, and still a draft.</p><textarea id="digest" className="field2 area" rows={6} value={value} onChange={(e) => set(e.target.value)} /><CareNote text={value} /></>;
   if (step.kind === 'lens') return <><h2>{LENS_NAME[step.lens]}</h2><div className="study inline-lens"><div className="lens">
     {step.lens === 'EMPATHY' ? <EmpathyLens book={book} chapter={chapter} /> : step.lens === 'CONNECTIONS' ? <><p className="hint">What does verse 1 remind you of? Have a guess, then look.</p><ConnectionsLens book={book} chapter={chapter} verse={1} /></> : step.lens === 'LANGUAGE' ? <Originals book={book} chapter={chapter} /> : <><BookFactsCard book={book} /><PlacesAuto book={book} chapter={chapter} verse={1} />{level >= 4 && <ReadersCard book={book} chapter={chapter} verse={1} />}</>}</div></div></>;
   if (step.kind === 'map') return <><h2>Put it on one page</h2><p>Drop in the people, places and turning points. Join the ones that belong together, and mark the verse that holds it all up.</p><button className="btn block" onClick={() => go(`/study/map?ref=${encodeURIComponent(ref)}`)}><MapIcon size={18} aria-hidden="true" />Open a map for {ref}</button><p className="hint">Come back when you're done. This will still be here.</p></>;
   if (step.kind === 'review') return <><h2>Now without looking</h2><p>Tell the whole chapter in five sentences, out loud or to yourself. Then check what you said along the way.</p>{answers.length ? <dl className="facts">{answers.map(([q, a]) => <div key={q + a}><dt>{q}</dt><dd>{a}</dd></div>)}</dl> : <p className="hint">You didn't write anything down, which is allowed.</p>}</>;
-  return <><h2><label htmlFor="after">What jumped off the page?</label></h2><textarea id="after" className="field2 area" rows={6} value={journal.text} onChange={(e) => setJournal({ ...journal, text: e.target.value })} /><p className="hint">Private. It's saved with your notes on {ref}.</p>
+  return <><h2><label htmlFor="after">What jumped off the page?</label></h2><textarea id="after" className="field2 area" rows={6} value={journal.text} onChange={(e) => setJournal({ ...journal, text: e.target.value })} /><CareNote text={journal.text} /><p className="hint">Private. It's saved with your notes on {ref}.</p>
     <div className="btn-row"><button className="chip" onClick={() => go(`/study/journals?ref=${encodeURIComponent(ref)}`)}>Try a guided journal</button><button className="chip" onClick={() => go(`/study/cards?add=${encodeURIComponent(ref)}`)}>Remember a verse</button>
       {journal.text.trim() && <button className="chip" onClick={() => { tap(); setSharing(true); }}>Share this thought</button>}</div>
     <ShareSheet draft={sharing ? { what: 'insight', ref, text: journal.text } : null} wall onClose={() => setSharing(false)} /></>;
