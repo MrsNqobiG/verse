@@ -2,6 +2,16 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 25 Dec 2026: two phones on one account ([[ARC-010]], made while building, open to the user's change)
+- Before this, two phones with backup on could wipe each other's work: whichever backed up last replaced the other's journals, prayers, plans and sermon notes, and just opening an empty page could replace a written one.
+- Now each thing a person changes is dated on the phone (`edits-log`), and the two phones are merged item by item. Entries added on either phone are kept, a deletion stands, chapters ticked on each phone in the same plan are all kept, and study history is joined.
+- If the same entry is edited on both phones before they catch up, the later edit wins whole. We don't join two versions of one paragraph, because the result could be something nobody wrote.
+- Opening a page isn't a change, so an empty page never replaces a written one.
+- A backup is only written over the one the phone last saw. If the other phone got there first, it looks again and merges.
+- Deletions are remembered for 400 days. A phone left off longer than that can bring a deleted entry back.
+- Dates for phone-only and private answers are never backed up.
+- Changes show up on the other phone when it next opens the app or saves something, not live.
+
 ## 22 Dec 2026: Usage counts by country and city ([[ARC-012]], [[LEG-002]], [[LEG-012]], [[NFR-009]])
 - The user: "we should be able to track everything happening on the app, especially, the location, basically by city, for our analytics and improvements". The spec allows this only with consent, so it is off until someone says yes. The app asks once, on the second day. Usage and crash reports are separate yeses.
 - Replaces Firebase Analytics and PostHog in [[ARC-012]] with our own Cloudflare Worker (`workers/usage`), because both of those put an ID on the phone and this doesn't.
