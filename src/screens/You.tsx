@@ -3,6 +3,7 @@ import { Avatar } from '../components/Avatar';
 import { useNavigate } from 'react-router-dom';
 import { SubHeader } from '../components/TopActions';
 import { usePersist } from '../lib/store';
+import { onQuiet, quiet } from '../lib/quiet';
 import { getSoundPrefs, play, setSoundPrefs } from '../lib/sound';
 import { afterSignOut } from '../lib/sync';
 import { cloudConfigured, deleteCloudAccount, googleSignIn, sendEmailLink, signOutCloud } from '../lib/cloud';
@@ -51,8 +52,9 @@ export default function You() {
   const [narrator, setNarrator] = usePersist<string>('narrator', 'souer');
   const [human, setHuman] = usePersist('voice-human', false);
   const sample = useRef<HTMLAudioElement | null>(null);
-  const hear = (n: string) => { setNarrator(n); sample.current?.pause(); const a = new Audio(`https://audio.bible.helloao.org/api/BSB/PSA/23/audio/${n}.mp3`); sample.current = a; a.play().catch(() => {}); setTimeout(() => a.pause(), 14000); };
+  const hear = (n: string) => { quiet('reading'); setNarrator(n); sample.current?.pause(); const a = new Audio(`https://audio.bible.helloao.org/api/BSB/PSA/23/audio/${n}.mp3`); sample.current = a; a.play().catch(() => {}); setTimeout(() => a.pause(), 14000); };
   useEffect(() => () => sample.current?.pause(), []);
+  useEffect(() => onQuiet('reading', () => sample.current?.pause()), []);
   const turnOnNatural = async (on: boolean) => {
     if (!on) { setNatural(false); return; }
     setNatural(true);

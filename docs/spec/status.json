@@ -805,7 +805,7 @@
   },
   "MED-030": {
     "s": "partial",
-    "note": "Apple's Christianity chart for your country, Apple search, follows on this device, episodes from each show's feed through the verse-feeds Worker (workers/feeds), audio straight from the publisher. Queue, share and chapters not built. The Worker was deployed on 21 Dec 2026; the live site needs a build with VITE_FEEDS_URL to use it"
+    "note": "Apple's Christianity chart for your country, Apple search, follows, episodes from each show's feed through the verse-feeds Worker (workers/feeds), audio straight from the publisher. One player across the app with a queue, saved places, speed, a stop timer, lock-screen controls and share links that open at a moment. Chapters are read from the feed's own tags or notes, and need the Worker deployed again. Chapter files (podcast:chapters) and discovery by theme are not built. The Worker was deployed on 21 Dec 2026; the live site needs a build with VITE_FEEDS_URL to use it"
   },
   "BIB-033": {
     "s": "built",

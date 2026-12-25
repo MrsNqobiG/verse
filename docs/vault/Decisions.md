@@ -189,3 +189,10 @@ Newest first. Each one names the spec IDs it changes.
 - "A verse for today" is now a list of 31, checked word for word against the KJV by a test.
 - After the check-in, everyone is offered the same three ways on: something gentle, write, pray.
 - Signing in from a Connect screen brings you back to it. On phones, a live microphone for voice control always shows, with the way to stop it.
+
+## 23 Dec 2026: how podcasts play (made while building, open to the user's change)
+
+- One podcast player for the whole app ([[MED-030]]). It carries on across screens and with the phone locked, and never starts by itself when the app opens. Bible audio, videos, voice control and podcasts never talk over each other. Starting a podcast switches voice control off and says so, because the microphone would hear it.
+- [[LEG-001]]: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out, in every open tab, even when the rest of someone's data has to stay because it isn't backed up. Shows someone follows are backed up like other settings, if they turned backup on.
+- Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
+- NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.

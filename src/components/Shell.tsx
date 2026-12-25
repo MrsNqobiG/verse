@@ -8,6 +8,8 @@ import { usePersist } from '../lib/store';
 import { getSoundPrefs, play, setSoundPrefs } from '../lib/sound';
 import { installSoundWiring } from '../lib/soundWiring';
 import { notify, Toaster } from '../ui/kit';
+import PodBar from './PodBar';
+import { onQuiet } from '../lib/quiet';
 import { Mic } from 'lucide-react';
 
 const TABS = [['/today', 'Today', 'home'], ['/bible', 'Bible', 'book'], ['/study', 'Study', 'open'], ['/content', 'Content', 'content'], ['/connect', 'Connect', 'people']] as const;
@@ -44,6 +46,8 @@ export default function Shell() {
 
   useEffect(() => { const on = (e: Event) => setVoiceOn((e as CustomEvent<boolean>).detail); window.addEventListener('verse-voice-state', on); return () => window.removeEventListener('verse-voice-state', on); }, []);
   // Leaving for a screen without the Voice button switches the microphone off: it is never on with nothing to show it.
+  // The microphone would hear a podcast and take it for commands, so it goes off, and we say so (MED-030).
+  useEffect(() => onQuiet('microphone', (who) => { if (who === 'podcast' && voiceActive()) { stopVoice(); notify('Voice control is off so it doesn’t hear the podcast. Turn it on again when you’re done.'); } }), []);
   useEffect(() => () => stopVoice(), []);
   const toggleVoice = () => {
     if (voiceActive()) { stopVoice(); return; }
@@ -78,6 +82,7 @@ export default function Shell() {
       {voiceOn && <button className="mic-on" onClick={stopVoice}><Mic size={18} aria-hidden="true" />Listening. Tap to stop</button>}
       <div className="dock-fade" aria-hidden="true" />
       <nav className="dock" aria-label="Main"><Tabs /></nav>
+      <PodBar />
       <Toaster />
     </div>
   );
