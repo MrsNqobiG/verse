@@ -266,6 +266,7 @@ test('deleting everything warns about Study comments with chat off, and keeps th
   await page.reload();
   await page.getByRole('button', { name: 'Delete everything' }).click();
   await expect(page.getByText(/other people's comments on it/)).toBeVisible(); await expect(page.getByText(/One small note stays on this phone/)).toBeVisible();
+  await expect(page.getByText('If something you wrote was reported, our team keeps a copy with the report.')).toBeVisible();
   await clean(page);
   await page.getByRole('button', { name: 'Yes, delete it all' }).click();
   await expect(page).toHaveURL(/welcome/); expect(await sent(page)).toContainEqual(['account']);
