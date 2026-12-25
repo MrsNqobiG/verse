@@ -121,7 +121,8 @@ export async function getUp(gid: string, uid: string) {
 // ---- Leaving, exporting and deleting (LEG-005, POPIA s.23 and s.24)
 /** Until these rules are deployed the live project refuses these paths. Nothing can have been written there either, so a
  *  refusal means "nothing here", and must never stop someone leaving a group or deleting their account. Any other
- *  failure (no signal, a missing index) is still an error, because then there may be something left. */
+ *  failure (no signal, a missing index) is still an error, because then there may be something left. Not for the quiet
+ *  room: someone who may not look in there can still have a chair (see `clearChair`). */
 const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
 const orNone = async <T,>(q: Promise<T[]>): Promise<T[]> => { try { return await q; } catch (e) { if (denied(e)) return []; throw e; } };
 
