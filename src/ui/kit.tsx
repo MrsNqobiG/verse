@@ -83,7 +83,8 @@ export function Fold({ icon: Ico, title, children, defaultOpen = false }: { icon
       <span className="ic sm" aria-hidden="true"><Ico size={17} /></span><span className="grow">{title}</span>
       <ChevronRight size={18} className="chev" aria-hidden="true" />
     </button>
-    <div id={id} className="reveal" data-open={open}><div>{children}</div></div>
+    {/* Shut means shut: nothing inside can be tabbed to or read out until it opens (WCAG 2.4.3). */}
+    <div id={id} className="reveal" data-open={open} inert={!open}><div>{children}</div></div>
   </div>;
 }
 
