@@ -49,7 +49,6 @@ function Inside({ draft, wall, only, onClose }: { draft: Draft; wall?: boolean; 
       : m.state === 'young' ? <p className="hint">Partners and Circles are for grown-ups, 18 and up.</p>
       : m.state === 'setup' ? <button className="btn quiet block" onClick={() => go('/connect/partners')}>Set up Partners and Circles</button>
       : m.state === 'unreachable' ? <><p className="hint" role="status">We couldn't reach your account just now, so we can't show your groups. Check your connection.</p><button className="btn quiet block" onClick={m.retry}>Try again</button></>
-      : !sanction.known ? <p className="hint" role="status">Loading…</p>
       : holdsBack(sanction) ? null // the notice above says why
       : groups === null ? <p className="hint" role="status">Finding your groups…</p>
       : groups === 'err' ? <p className="hint">We couldn't fetch your groups. Check your connection, then open this again.</p>

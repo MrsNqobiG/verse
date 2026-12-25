@@ -320,7 +320,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
       {left ? <div className="stack"><p role="status">{busy ? 'Checking that nothing of yours stayed behind…' : "We couldn't check that everything of yours is gone from Study together. Check your connection, then let us look once more."}</p>
         <button className="btn block" disabled={busy} onClick={() => void out(true)}>Check again</button></div>
       : <div className="stack"><p>Your chat messages stay unless you delete them first. So does everything you put in Study together: shares, comments, questions, notes, Amens and prayers. Once you're out, you can't get back in to delete it.</p>
-        <p>If you delete it now, other people's comments on your shares go too.</p>
+        <p>If you delete it now, other people's comments on your shares go too. One that's added in the very last moments may stay stored, but it won't show in the feed.</p>
         <button className="btn block" disabled={busy} onClick={() => void out(true)}>Delete my Study things, then leave</button>
         <button className="btn quiet block" disabled={busy} onClick={() => void out(false)}>Leave them here and go</button></div>}
     </Sheet>

@@ -16,8 +16,9 @@ describe('privacy', () => {
     const d = JSON.parse(exportData()).data; expect(d).toEqual({ name: 'Thandi' });
   });
   it('leaves out groups another account on this phone is leaving (STU-102)', () => {
-    mem.set('verse:study-leaving', JSON.stringify([{ uid: 'someone', gid: 'g1', name: 'Their Circle' }]));
-    expect(exportData()).not.toContain('Their Circle');
+    mem.set('verse:study-leaving', JSON.stringify([{ uid: 'someone', gid: 'g1', name: 'Their Circle' }, { uid: 'me', gid: 'g2', name: 'My Circle' }]));
+    expect(exportData('me')).toContain('My Circle'); expect(exportData('me')).not.toContain('Their Circle');
+    expect(exportData()).not.toMatch(/Circle|study-leaving/);
   });
   it('erases only Verse data', () => { eraseData(); expect(keysOf()).toEqual(['other:app']); });
   it('can keep offline Bible text', () => { eraseData(false); expect(keysOf().sort()).toEqual(['other:app', 'verse:bible:kjv:John:3']); });

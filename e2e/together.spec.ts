@@ -226,6 +226,16 @@ test('a last look that was cut off is finished when the app opens again', async 
   await expect(page.getByText(/Old Circle/)).toHaveCount(0); expect(await left()).toBeNull();
   expect(await sent(page)).toContainEqual(['finish', 'g9']);
 });
+test('one that turns up while the screen is open is checked, and can be tried again', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__cutafter = true; });
+  await open(page, '/connect/partners');
+  await expect(page.getByRole('heading', { name: 'Your groups' })).toBeVisible();
+  await page.evaluate(async () => { (await import('/src/lib/study/leaving.ts' as string)).remember({ uid: 'me', gid: 'g9', name: 'Old Circle' }); });
+  await expect(page.getByText(/couldn't check that everything of yours is gone/)).toBeVisible();
+  await page.evaluate(() => { (window as any).__cutafter = false; });
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByText(/Old Circle/)).toHaveCount(0);
+});
 test('it is finished from any screen, not only Partners', async ({ page }) => {
   await open(page, '/study/together', { 'study-leaving': [{ uid: 'me', gid: 'g9', name: 'Old Circle' }] });
   await expect.poll(() => page.evaluate(() => localStorage.getItem('verse:study-leaving'))).toBeNull();
@@ -242,7 +252,7 @@ test('nothing can be posted until the account check is in, and a pause set meanw
   await page.addInitScript(() => { (window as any).__slow = true; });
   await open(page, '/study/together?g=g1');
   const share = page.getByRole('button', { name: 'Share something you noticed' });
-  await expect(share).toBeDisabled();
+  await expect(share).toBeDisabled(); await expect(page.getByText('Checking your chat account…')).toBeVisible();
   await page.evaluate(() => (window as any).__standing()); await expect(share).toBeEnabled();
   await page.evaluate(() => { (window as any).__paused = true; (window as any).__standing(); });
   await expect(page.getByText(/Your chat is paused until/)).toBeVisible(); await expect(share).toBeDisabled();
