@@ -11,7 +11,7 @@ import { HEADINGS_SOURCE, loadHeadings } from '../../lib/study/data';
 import { REFLECT, SKILLS, learned, logLine, openSkills, refresher, rhythm, weekOf, yearRecap, type Activity } from '../../lib/study/growth';
 import { headsUp } from '../../lib/study/headsup';
 import type { StudyMap } from '../../lib/study/mapping';
-import { KINDS, LESSONS } from '../../lib/study/method';
+import { KINDS, LESSONS, METHOD_SOURCE } from '../../lib/study/method';
 import { sortQs, type Q } from '../../lib/study/questions';
 import { QUESTIONS, sections, type Level } from '../../lib/study/session';
 import { toDay, versesIn } from '../../lib/study/plans';
@@ -30,7 +30,7 @@ export function Method() {
   return <Page title="How to study the Bible" hint="The way everything in Study works, out in the open.">
     <div className="group">{LESSONS.map((x, n) => <Go key={x.id} icon={done.includes(x.id) ? Check : GraduationCap} label={`${n + 1}. ${x.title}`} sub={`${x.mins} minutes${done.includes(x.id) ? ' · done' : ''}`} onClick={() => setParams({ l: x.id })} />)}</div>
     <Fold icon={ListChecks} title="What to do with what">{<div className="group">{KINDS.map(([a, b, to]) => <Go key={a} icon={BookOpen} label={a} sub={b} to={to} />)}</div>}</Fold>
-    <Draft /><p className="srcs">Built on learning methods taught by Dr Justin Sung, who isn't involved in the app and hasn't endorsed it.</p>
+    <Draft /><p className="srcs">{METHOD_SOURCE}</p>
   </Page>;
 }
 

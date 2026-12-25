@@ -20,6 +20,7 @@ import Play from './screens/Play';
 import Arena from './screens/arena/Arena';
 import ArenaBoot from './components/ArenaBoot';
 import UsageBoot from './components/UsageBoot';
+import LeavingBoot from './components/LeavingBoot';
 import CrashScreen from './components/CrashScreen';
 import You from './screens/You';
 import Notifications from './screens/Notifications';
@@ -30,6 +31,7 @@ import Sky from './ui/sky/Sky';
 
 // If the screens can't be fetched (offline on the first visit, or a new version just went out), say so and offer another go.
 const Offline = () => <div className="scr"><div className="scr-in"><h1>That page didn't load</h1><p className="hint">Check your connection, then try again.</p><button className="btn block" onClick={() => window.location.reload()}>Try again</button></div></div>;
+const Sources = lazy(() => import('./screens/Sources').catch(() => ({ default: Offline })));
 const StudyRoutes = lazy(() => import('./screens/study/index').catch(() => ({ default: Offline })));
 
 export default function App() {
@@ -41,6 +43,7 @@ export default function App() {
     <RoomReminders />
     <ArenaBoot />
     <UsageBoot />
+    <LeavingBoot />
     <CrashScreen>
     <Routes>
       <Route path="/" element={<Navigate to={onboarded ? '/today' : '/welcome'} replace />} />
@@ -67,6 +70,7 @@ export default function App() {
         <Route path="/connect/needs" element={<Needs />} />
         <Route path="/connect/pulse" element={<Navigate to="/connect" replace />} />
         <Route path="/you" element={<You />} />
+        <Route path="/sources" element={<Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening…</p>}><Sources /></Suspense>} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/search" element={<Search />} />
         <Route path="/help" element={<Help />} />

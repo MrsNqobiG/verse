@@ -297,7 +297,7 @@
   },
   "SAFE-005": {
     "s": "partial",
-    "note": "Warn, 7-day suspend and ban enforced in firestore.rules for chat; user sees a plain notice."
+    "note": "Warn, 7-day suspend and ban enforced in firestore.rules for chat; user sees a plain notice, in chat and in Study together."
   },
   "LEG-004": {
     "s": "overridden",
@@ -313,7 +313,7 @@
   },
   "SAFE-002": {
     "s": "partial",
-    "note": "Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If a group closes while a report is open, its messages are kept as evidence, unreadable once the case closes. Removing them after that is manual. Works live once the Firestore rules are deployed."
+    "note": "Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If a group ever had a case, closing it keeps what people wrote as evidence, unreadable once the case closes. Every new report comes with a case; one from before cases existed may have none, and then only the report's own copy is kept. The user chose to keep it for now (25 Dec 2026); how long is LEGAL_REVIEW. Removing it is manual. Works live once the Firestore rules are deployed."
   },
   "LEG-003": {
     "s": "partial",
@@ -829,7 +829,7 @@
   },
   "STU-018": {
     "s": "built",
-    "note": "One passage and one pace: the leader turns the page and every phone follows. Shared question log and shared map, each note and link by its own author. If the leader leaves or nothing moves for six hours, anyone in the group can take over. What people write under a step stays on their own phone. Works on the live app once the Firestore rules and indexes are deployed"
+    "note": "One passage and one pace: the leader turns the page and every phone follows. Shared question log and shared map, each note and link by its own author. If the leader leaves the group or nothing moves for six hours, anyone in the group can take over. What people write under a step stays on their own phone. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-046": {
     "s": "built",
@@ -1001,7 +1001,7 @@
   },
   "STU-102": {
     "s": "built",
-    "note": "Feed for one Partner or Circle: Amen, comments, and insights, maps, journal pages or one line of the log shared by hand. Nothing is posted automatically. Every item can be reported, removed by staff, or deleted by its writer. Works on the live app once the Firestore rules and indexes are deployed"
+    "note": "Feed for one Partner or Circle: Amen, comments, and insights, maps, journal pages or one line of the log shared by hand. Nothing is posted automatically. Every item can be reported, removed by staff, or deleted by its writer, however old it is, and anyone leaving a group can take everything they wrote with them. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-015": {
     "s": "partial",
@@ -1094,5 +1094,25 @@
   "SUP-009": {
     "s": "partial",
     "note": "Get help page for seven countries, and a quiet card when writing sounds like danger. English only. Not yet on partner chat, groups or Study together. Someone must ring each number, and a mental-health professional must read the wording, before launch"
+  },
+  "PIPE-001": {
+    "s": "partial",
+    "note": "src/lib/content/review.ts lists what was written for the app, with its files, sources, stage and the expertise it needs, and /sources shows it. History is in git. Not done: 'only live items in production'. Nothing has been read by an expert yet, so drafts still show"
+  },
+  "PIPE-002": {
+    "s": "partial",
+    "note": "src/lib/content/scan.ts reads every string in the app: each reference must exist and each quotation must be word for word in the KJV, in CI on every pull request, and so must each verse in the data files. Not done: checking on save, which waits for a staff editor that can write verses, and other translations, as the app only quotes the KJV"
+  },
+  "PIPE-003": {
+    "s": "partial",
+    "note": "Each piece of content names the expertise it needs, and the tests refuse a reviewed stage without a named reviewer and a date. Not done: the review queues themselves (ADM-003), and no reviewers are appointed"
+  },
+  "PIPE-004": {
+    "s": "built",
+    "note": "src/lib/content/sources.ts, shown at /sources from You and Search. The tests fail when a credit or an outside address isn't in it. LEGAL_REVIEW: licences are as each publisher states them. The terms of the KJV recordings are still to be confirmed"
+  },
+  "PIPE-005": {
+    "s": "partial",
+    "note": "The tests stop content being marked checked or live while it needs a source, and keep the marker itself off the screen and out of the data files. Not done: keeping the content itself back. Chapter notes, family trees, world history and the sky descriptions still need sources and show as they are. Whether drafts may show at all is the user's call (PIPE-001)"
   }
 }
