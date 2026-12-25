@@ -29,6 +29,8 @@ export const GROUPS: Group[] = [
     { name: 'History Globe, Vadym Arnaut', use: 'Bible places on the map. Many ancient sites are best guesses.', licence: BY, url: 'https://historyglobe.app', also: ['History Globe'] },
     { name: 'all-MiniLM-L6-v2', use: 'Finds a story from your own words. It runs on your phone.', licence: 'Apache 2.0', url: 'https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2', hosts: ['huggingface.co'] },
     { name: 'Science behind Beyond Nature', use: 'Each card names and links its own source: OpenStax, NIST, NOAA, USGS, WHO, MedlinePlus and MIT News.', licence: 'Linked, not copied', hosts: ['openstax.org', 'webbook.nist.gov', 'oceanservice.noaa.gov', 'www.usgs.gov', 'www.who.int', 'medlineplus.gov', 'news.mit.edu'] },
+    { name: 'Learning research', use: 'The studies behind two lessons in How to study the Bible: Roediger and Karpicke (2006), and Cepeda and others (2006).', licence: 'Named, not copied', also: ['Roediger and Karpicke', 'Cepeda and others'] },
+    { name: 'Dr Justin Sung', use: "Study is built on learning methods he teaches. He isn't involved in the app and hasn't endorsed it.", licence: 'Ideas only, nothing copied' },
     { name: 'Find A Helpline', use: 'Where we point you when things are heavy.', licence: 'Linked, not copied', url: 'https://findahelpline.com', hosts: ['findahelpline.com'] },
   ] },
   { id: 'media', title: 'Things to watch, hear and look at', items: [

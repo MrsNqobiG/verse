@@ -7,7 +7,7 @@ export type Found = { book: string; chapter: number; verse?: number; endChapter:
 export type Quote = { quote: string; refs: Found[]; line: number };
 const NAMES = ['Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Joshua', 'Judges', 'Ruth', '1 Samuel', '2 Samuel', '1 Kings', '2 Kings', '1 Chronicles', '2 Chronicles', 'Ezra', 'Nehemiah', 'Esther', 'Job', 'Psalms', 'Psalm', 'Proverbs', 'Ecclesiastes', 'Song of Solomon', 'Song of Songs', 'Isaiah', 'Jeremiah', 'Lamentations', 'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah', 'Nahum', 'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah', 'Malachi', 'Matthew', 'Mark', 'Luke', 'John', 'Acts', 'Romans', '1 Corinthians', '2 Corinthians', 'Galatians', 'Ephesians', 'Philippians', 'Colossians', '1 Thessalonians', '2 Thessalonians', '1 Timothy', '2 Timothy', 'Titus', 'Philemon', 'Hebrews', 'James', '1 Peter', '2 Peter', '1 John', '2 John', '3 John', 'Jude', 'Revelation'];
 const SAME: Record<string, string> = { Psalm: 'Psalms', 'Song of Songs': 'Song of Solomon' };
-const REF = new RegExp(`(?<![A-Za-z0-9])(${[...NAMES].sort((a, b) => b.length - a.length).join('|')}) (\\d{1,3})(?::(\\d{1,3})(?:[–-](\\d{1,3})(?::(\\d{1,3}))?)?)?(?!\\d)`, 'g');
+const REF = new RegExp(`(?<![A-Za-z0-9])(${[...NAMES].sort((a, b) => b.length - a.length).join('|')}) (\\d+)(?::(\\d+)(?:[–-](\\d+)(?::(\\d+))?)?)?`, 'g'); // the whole number, however silly, so a wrong one can't pass as its first digits
 
 /** Every full reference in a piece of writing: "Psalm 23", "John 3:16", "Acts 20:9–10", "Genesis 1:1–2:3". */
 export const refsIn = (s: string): Found[] => [...s.matchAll(REF)].map((m) => ({
@@ -16,8 +16,8 @@ export const refsIn = (s: string): Found[] => [...s.matchAll(REF)].map((m) => ({
 }));
 /** Does it exist? `versesIn` says how many verses a chapter has, 0 when there is no such chapter. */
 export function exists(r: Found, versesIn: (book: string, chapter: number) => number) {
-  const n = versesIn(r.book, r.chapter); if (!n) return false; if (!r.verse) return true;
-  return r.verse <= n && r.end! <= versesIn(r.book, r.endChapter) && (r.endChapter > r.chapter || (r.endChapter === r.chapter && r.end! >= r.verse));
+  const n = versesIn(r.book, r.chapter); if (!n) return false; if (r.verse === undefined) return true;
+  return r.verse > 0 && r.end! > 0 && r.verse <= n && r.end! <= versesIn(r.book, r.endChapter) && (r.endChapter > r.chapter || (r.endChapter === r.chapter && r.end! >= r.verse));
 }
 /** The single verses a reference covers. */
 export function spread(r: Found, versesIn: (book: string, chapter: number) => number): string[] {
@@ -26,6 +26,8 @@ export function spread(r: Found, versesIn: (book: string, chapter: number) => nu
   return out;
 }
 
+// Double quote marks, or curly single ones: a ’ with a letter after it is an apostrophe, not the end.
+const QUOTED = /[“"]([^”"]{4,})[”"]|‘((?:[^‘’]|’(?=\p{L})){4,})’(?!\p{L})/gu;
 /** The words a file can put on screen (strings and markup, never comments), and what it quotes from the Bible. */
 export function scan(file: string, source: string) {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -36,10 +38,10 @@ export function scan(file: string, source: string) {
       const text = (n as ts.LiteralLikeNode).text, line = at(n); if (text.trim()) texts.push({ text, line });
       // Words in quote marks beside a reference must be in that verse.
       const refs = refsIn(text).filter((r) => r.verse);
-      if (refs.length) for (const m of text.matchAll(/[“"]([^”"]{4,})[”"]/g)) if (!refsIn(m[1]).length) quotes.push({ quote: m[1], refs, line });
+      if (refs.length) for (const m of text.matchAll(QUOTED)) { const quote = m[1] ?? m[2]; if (!refsIn(quote).length) quotes.push({ quote, refs, line }); }
     }
     if (ts.isObjectLiteralExpression(n)) { // { ref: 'John 11:35', quote: 'Jesus wept.' }, and whoRef with whoQuote
-      const has = new Map(n.properties.flatMap((p) => (ts.isPropertyAssignment(p) && ts.isStringLiteralLike(p.initializer) ? [[p.name.getText(sf), p.initializer.text] as const] : [])));
+      const has = new Map(n.properties.flatMap((p) => (ts.isPropertyAssignment(p) && ts.isStringLiteralLike(p.initializer) ? [[ts.isIdentifier(p.name) || ts.isStringLiteralLike(p.name) ? p.name.text : p.name.getText(sf), p.initializer.text] as const] : [])));
       for (const [k, q] of has) if (/quote$/i.test(k)) { const ref = has.get(k.replace(/quote$/i, (w) => (w[0] === 'Q' ? 'Ref' : 'ref'))); if (ref) quotes.push({ quote: q, refs: refsIn(ref), line: at(n) }); }
     }
     ts.forEachChild(n, see);

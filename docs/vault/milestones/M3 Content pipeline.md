@@ -1,6 +1,6 @@
 # M3 Content pipeline
 
-7 not built, 3 partial, 2 built
+7 not built, 4 partial, 1 built
 
 Sections: [[3.8 Copy and encouragement lines (COPY)]] · [[3.7 Content pipeline and verification (PIPE)]]
 
@@ -15,4 +15,4 @@ Sections: [[3.8 Copy and encouragement lines (COPY)]] · [[3.7 Content pipeline 
 - [[PIPE-002]] (partial) Automated verse checker: every verse reference must resolve in the corpus (respecting versification); every qu…
 - [[PIPE-003]] (partial) Expert review queues by domain: scripture/theology, church history, Hebrew/Greek/Aramaic, science, psychology/…
 - [[PIPE-004]] (built) Source register (Appendix C) with licence terms per source.
-- [[PIPE-005]] (built) Content cannot go live with any NEEDS_SOURCE marker.
+- [[PIPE-005]] (partial) Content cannot go live with any NEEDS_SOURCE marker.

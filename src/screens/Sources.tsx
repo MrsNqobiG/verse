@@ -26,7 +26,7 @@ export default function Sources() {
     <section className="glass set-card" aria-labelledby="rev-h"><h2 id="rev-h" className="set-title">What we wrote ourselves</h2>
       <p className="set-hint">A machine checks that each verse we point to exists, and that each line we quote is word for word in the King James Version. A machine can't tell whether we've been wise with it, so people who know the subject still need to read these.</p>
       <Fold icon={PencilLine} title={`Still a draft (${drafts.length})`} defaultOpen><ul className="src-list tight">{drafts.map((i) => <li key={i.id}><b>{i.title}</b><small>Waiting for a reader who knows {plain(i)}</small></li>)}</ul></Fold>
-      <Fold icon={BookOpen} title={`Proved by the verses, not yet read by an expert (${checked.length})`}><ul className="src-list tight">{checked.map((i) => <li key={i.id}><b>{i.title}</b></li>)}</ul></Fold>
+      <Fold icon={BookOpen} title={`Partly checked by a test, not yet read by an expert (${checked.length})`}><ul className="src-list tight">{checked.map((i) => <li key={i.id}><b>{i.title}</b><small>{i.proof?.says}</small></li>)}</ul></Fold>
     </section>
   </div></div>;
 }
