@@ -144,8 +144,10 @@ describe('startSync never wipes a backup', () => {
     vi.mocked(cloud.pushBackup).mockImplementationOnce(async () => { m.set('verse:plans', '"two"'); });
     await startSync('a');
     expect(JSON.parse(m.get('verse:sync-meta')!).dirty).toBe(true);
+    m.set('verse:pod-listening', '{"now":null}'); vi.mocked(window.dispatchEvent).mockClear?.();
     afterSignOut();
     expect(m.get('verse:plans')).toBe('"two"');
+    expect(m.has('verse:pod-listening')).toBe(false); // what they listened to goes even when the rest has to stay (MED-030)
   });
   it("never backs up guests' names, and clears them when the owner signs out", async () => {
     const cloud = await import('./cloud'); const { startSync, afterSignOut } = await import('./sync');

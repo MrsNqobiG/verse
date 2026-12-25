@@ -1,4 +1,5 @@
 import { speakNatural, stopNatural } from './naturalVoice';
+import { quiet } from './quiet';
 // Two-input / two-output layer (brief §11): read-aloud (OS TTS), voice commands (OS speech recognition), eye-dwell select.
 // Read-aloud voice: prefer the phone's natural (neural) English voices over the default robotic one,
 // at an unhurried pace. Ranked by name hints the major platforms use for their best voices.
@@ -11,6 +12,7 @@ export function bestVoice(voices: SpeechSynthesisVoice[] = typeof speechSynthesi
 }
 /** Speak calmly: sentence by sentence with short pauses, a slightly lower pitch and a slower rate. */
 export function speak(text: string, onEnd?: () => void) {
+  quiet('reading');
   stopNatural();
   const sentences = text.replace(/\s+/g, ' ').match(/[^.!?;:]+[.!?;:]*\s*/g) ?? [text];
   if (speakNatural(sentences, 0, listenRate(), () => {}, () => onEnd?.())) return true;
@@ -56,6 +58,7 @@ export const listenRate = () => { const r = Number(JSON.parse(localStorage.getIt
 export const voiceFor = (lang: string, voices: SpeechSynthesisVoice[] = typeof speechSynthesis === 'undefined' ? [] : speechSynthesis.getVoices()) => voices.filter((v) => v.lang.toLowerCase().split(/[-_]/)[0] === lang).sort((a, b) => Number(b.localService) - Number(a.localService))[0] ?? null;
 /** Read verses one at a time from `start`, reporting which verse is being read so the reader can highlight it. */
 export function speakVerses(texts: string[], start: number, onVerse: (i: number) => void, onEnd: () => void, lang = 'en') {
+  quiet('reading');
   stopNatural();
   const english = lang === 'en';
   if (english && speakNatural(texts, start, listenRate(), onVerse, onEnd)) return true;
