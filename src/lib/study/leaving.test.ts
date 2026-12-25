@@ -47,10 +47,10 @@ describe('finishing a leave that was cut off (STU-102)', () => {
   });
   it('something newer stays, and so does the note, until the person says what to do', async () => {
     finishLeaving.mockImplementation(async (_g, _u, until: number) => until < 9e15 ? 9e15 : 'clear'); const { at } = noteOf('ben', 'g1')!;
-    await finish('ben', 'g1'); expect(finishLeaving).toHaveBeenCalledWith('g1', 'ben', at); expect(noteOf('ben', 'g1')).toMatchObject({ at, upTo: 9e15 }); // "Check again" on the leave sheet too
+    await finish('ben', 'g1'); expect(finishLeaving).toHaveBeenCalledWith('g1', 'ben', at, expect.any(Function)); expect(noteOf('ben', 'g1')).toMatchObject({ at, upTo: 9e15 }); // "Check again" on the leave sheet too
     await finishAll('ben'); expect(finishLeaving).toHaveBeenCalledOnce(); // waits for the answer
     expect(await answer(noteOf('ben', 'g1')!, true)).toBe('clear'); expect(noteOf('ben', 'g1')).toBeUndefined();
-    expect(finishLeaving).toHaveBeenLastCalledWith('g1', 'ben', 9e15); // what the question was about, not what came after it
+    expect(finishLeaving).toHaveBeenLastCalledWith('g1', 'ben', 9e15, expect.any(Function)); // what the question was about, not what came after it
   });
   it('an answer only counts for the note it was given about', async () => {
     finishLeaving.mockResolvedValue(9e15); await finish('ben', 'g1'); const shown = noteOf('ben', 'g1')!; finishLeaving.mockClear();
@@ -62,9 +62,14 @@ describe('finishing a leave that was cut off (STU-102)', () => {
   it('a question the phone could not keep is no question: the note stays as it was, and another tab can take it off', async () => {
     finishLeaving.mockResolvedValue(9e15); const before = noteOf('ben', 'g1')!;
     kept = store({ setItem: () => { throw new Error('full'); } }); kept['leaving-verse:ben:g1'] = JSON.stringify(before);
-    await finish('ben', 'g1'); expect(noteOf('ben', 'g1')).toEqual(before);
+    await finish('ben', 'g1'); expect(noteOf('ben', 'g1')).toEqual(before); expect(notify.mock.calls[0][0]).toMatch(/out of space/);
     delete kept['leaving-verse:ben:g1']; expect(noteOf('ben', 'g1')).toBeUndefined(); expect(await answer({ ...before, upTo: 9e15 }, true)).toBe(false);
     expect(finishLeaving).toHaveBeenCalledOnce();
+  });
+  it('still says comments may be stored when the look that deleted the share was cut off', async () => {
+    finishLeaving.mockImplementationOnce(async (_g, _u, _t, shareGoes: () => void) => { shareGoes(); throw new Error('offline'); }).mockResolvedValue('clear');
+    await finishAll('ben'); expect(noteOf('ben', 'g1')?.replies).toBe(true); expect(notify).not.toHaveBeenCalled();
+    await finishAll('ben'); expect(notify.mock.calls[0][0]).toMatch(/may still be stored/); expect(unfinished('ben')).toEqual([]);
   });
   it('without browser locks a look still waits its turn, and a note taken off too early comes back', async () => {
     vi.stubGlobal('navigator', {});

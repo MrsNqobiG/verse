@@ -2,8 +2,9 @@
 // so two tabs can't overwrite each other's. Ids and a time only, no names. The key is not a `verse:` one on purpose: those are
 // backed up, downloaded and wiped with whoever is signed in, also by versions of the app from before this existed.
 /** `at`: just before they left, so whatever is older was theirs to take along. `upTo`: something
- *  newer is there, and only they can say whether it goes too. This is the time of the newest one the question is about. */
-export type Unfinished = { uid: string; gid: string; try: string; at: number; upTo?: number };
+ *  newer is there, and only they can say whether it goes too. This is the time of the newest one the question is about.
+ *  `replies`: a late share went, so comments on it may still be stored. Kept until they have been told. */
+export type Unfinished = { uid: string; gid: string; try: string; at: number; upTo?: number; replies?: boolean };
 const KEY = 'leaving-verse:', keyOf = (uid: string, gid: string) => `${KEY}${uid}:${gid}`;
 const watching = new Set<() => void>();
 /** Told whenever the list changes, in this tab or another. Returns how to stop. */
@@ -35,5 +36,6 @@ export const remember = (uid: string, gid: string) => {
 };
 /** Back on the list if another look took it off while they were still on their way out. */
 export const stillOwed = (x: Unfinished) => { if (!noteOf(x.uid, x.gid)) put(x); };
+export const lateShareGoes = (x: Unfinished) => { const now = noteOf(x.uid, x.gid); if (now?.try === x.try && !now.replies) put({ ...now, replies: true }); };
 /** If the phone can't keep the question, the note is still there, and the next look finds the same things and asks then. */
 export const askAbout = (x: Unfinished, upTo: number) => put({ ...x, upTo });
