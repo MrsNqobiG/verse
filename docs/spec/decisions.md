@@ -205,3 +205,10 @@ Newest first. Each one names the spec IDs it changes.
 - Every number was read on the service's own site on 25 December 2026, and src/lib/care/lines.ts names the page. Where no official page confirmed something it is left out: US and Irish emergency numbers, Lifeline's hours, and other African countries, which go to findahelpline.com. Childline's own pages show both 116 and an older 0800 number; 116 is used because its crisis-line page says so.
 - The country comes from the phone's clock and is not stored. The person can change it on the page.
 - BEFORE LAUNCH: ring every number, have a mental-health professional read the wording, and check the numbers again every few months.
+
+## 25 Dec 2026: the fuller check-in and Your week (CHK-, made while building, open to the user's change)
+- The dial stays the whole check-in. Feelings, energy, sleep and what's on your mind sit behind "Add a bit more", and all of it is optional.
+- It is health information, so it stays on this phone: never in the backup, never counted, and cleared at sign-out whether or not there is a backup. Older saved feelings are no longer backed up either. The cost is that a new phone starts with an empty history.
+- Your week shows words, never scores, charts or streaks. A missed day says "No check-in" and nothing else.
+- After about two weeks of mostly heavy check-ins, one card asks if they want to tell someone. It names no condition, and "Not now" keeps it quiet for two weeks.
+- Left out: matched verses (CHK-007) and the early-warning plan (CHK-010) wait for a mental-health professional. Shaping the day (CHK-008, TOD-004) and State of the Church (CHK-013) are not built.

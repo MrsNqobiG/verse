@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { CHECKINS, WORDS, tidy, ymd } from '../../lib/checkin';
+import { peek } from '../../lib/pending';
 import { useSearchParams } from 'react-router-dom';
 import { BarChart3, BookOpen, BookOpenText, CalendarCheck, Columns2, FileSearch, GraduationCap, HandHeart, HelpCircle, Layers, Lightbulb, Map as MapIcon, NotebookPen, Play, ShieldCheck, Smile, Sparkles, Mic, Tags, Users } from 'lucide-react';
 import { usePersist } from '../../lib/store';
@@ -16,7 +18,7 @@ export default function Ways() {
   const [last] = usePersist('study:last', 'Luke 19');
   const { log } = useLog();
   const days = rhythm(log, toDay(new Date())).days;
-  const tired = useMemo(() => { const now = new Date(); return needsRest(log, lowDays((d) => { try { return JSON.parse(localStorage.getItem(`verse:mood-${d}`) ?? 'null'); } catch { return null; } }, now), toDay(now)); }, [log]);
+  const tired = useMemo(() => { const now = new Date(), days = tidy(peek(CHECKINS, {})); return needsRest(log, lowDays((d) => WORDS.indexOf(days[ymd(new Date(d))]?.word ?? ''), now), toDay(now)); }, [log]);
   const on = `?ref=${encodeURIComponent(last)}`;
   return <Page title="Ways to study" hint={days > 1 ? `Welcome back. You've made time for this on ${days} days lately.` : 'Welcome. Pick whatever suits the day you are having.'}>
     {tired && <p className="note-card">That's a lot of hours this week, and a few heavy days with them. Resting is allowed. It was God's idea. If it's more than tired, talk to someone you trust.</p>}

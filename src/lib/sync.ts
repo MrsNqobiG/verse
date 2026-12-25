@@ -13,8 +13,8 @@ const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'c
  *  here). Nobody named or heard agreed to a backup, so they stay on the device (LEG-001, LEG-003), but they are cleared with
  *  the rest when the person signs out or someone else takes over. Verses a person chooses to put in their own sermon notes
  *  are backed up with the notes; the sheet says so first (Live.tsx). */
-const GUESTS = ['games:names', 'games:people', 'heard', 'pod-listening']; // and which podcasts you listen to (MED-030)
-const isGuest = (fullKey: string) => GUESTS.some((g) => fullKey === PREFIX + g);
+const GUESTS = ['games:names', 'games:people', 'heard', 'pod-listening', 'checkins', 'checkins-told']; // and which podcasts you listen to (MED-030), and how you've been (CHK-011)
+const isGuest = (fullKey: string) => GUESTS.some((g) => fullKey === PREFIX + g) || fullKey.startsWith(PREFIX + 'mood-'); // 'mood-': where older versions kept the day's feeling
 export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !isGuest(fullKey) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
 
 /** The data to back up: raw stored strings keyed without the prefix. A newer value the phone could not store (pending)
@@ -131,10 +131,12 @@ export function afterSignOut() {
   stopSync();
   const m = readMeta();
   if (m.uid && backedUp(m)) { announce(clearPersonal()); writeMeta({}); }
-  // What you listened to goes whether or not there's a backup (LEG-001). Said out loud even when nothing was stored:
+  // What you listened to and how you've been go whether or not there's a backup (LEG-001). Said out loud even when nothing was stored:
   // on a full phone the player holds it only in memory.
-  try { localStorage.removeItem(PREFIX + 'pod-listening'); } catch { /* storage blocked, so nothing is in it */ }
-  announce(['pod-listening']);
+  let older: string[] = []; try { older = Object.keys(localStorage).filter((k) => k.startsWith(PREFIX + 'mood-')).map((k) => k.slice(PREFIX.length)); } catch { /* storage blocked */ }
+  const always = ['pod-listening', 'checkins', 'checkins-told', ...older];
+  for (const k of always) { unsaved.delete(k); try { localStorage.removeItem(PREFIX + k); } catch { /* storage blocked, so nothing is in it */ } }
+  announce(always);
 }
 
 let stop: (() => void) | null = null;

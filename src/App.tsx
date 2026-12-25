@@ -25,6 +25,7 @@ import You from './screens/You';
 import Notifications from './screens/Notifications';
 import Search from './screens/Search';
 import Help from './screens/Help';
+import Week from './screens/Week';
 import CloudBoot from './components/CloudBoot';
 import Sky from './ui/sky/Sky';
 
@@ -70,6 +71,7 @@ export default function App() {
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/search" element={<Search />} />
         <Route path="/help" element={<Help />} />
+        <Route path="/today/week" element={<Week />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
