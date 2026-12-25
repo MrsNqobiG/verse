@@ -19,7 +19,7 @@ describe('the verse checker (PIPE-002)', () => {
     for (const s of ['John 22:1', 'John 3:37', 'Acts 20:9–99', 'Acts 20:10–9', 'Psalm 0', 'Genesis 1:32–2:3', 'John 3:0', 'John 3:16–4:0', 'John 3:1600', 'John 3:16–9999', 'Psalm 1190']) expect(ok(s), s).toBe(false);
     const { quotes, texts } = scan('x.tsx', `// John 99\nconst a = { ref: 'John 11:35', quote: 'Jesus wept.' }; const b = <p>“He is risen” (Mark 16:6)</p>;`);
     expect(quotes.map((q) => [q.quote, q.refs[0].text, q.line])).toEqual([['Jesus wept.', 'John 11:35', 2], ['He is risen', 'Mark 16:6', 2]]); expect(texts.some((t) => t.text.includes('John 99'))).toBe(false);
-    expect(scan('x.ts', `const a = { 'ref': 'John 11:35', 'quote': 'Jesus laughed.' }; const b = '‘Don’t weep, Jesus laughed.’ (John 11:35)'; const c = '‘Jesus’ disciples laughed.’ (John 11:35)'; const d = '‘Jesus smiled.’ (John 11:35), the disciples’ story.';`).quotes.map((q) => q.quote)).toEqual(['Jesus laughed.', 'Don’t weep, Jesus laughed.', 'Jesus’ disciples laughed.', 'Jesus smiled.']);
+    expect(scan('x.ts', `const a = { 'ref': 'John 11:35', 'quote': 'Jesus laughed.' }; const b = '‘Don’t weep, Jesus laughed.’ (John 11:35)'; const c = '‘Jesus’ disciples laughed.’ (John 11:35)'; const d = '‘Jesus smiled.’ (John 11:35), the disciples’ story.'; const e = '‘Jesus sang.’ John 11:35, the disciples’ story.';`).quotes.map((q) => q.quote)).toEqual(['Jesus laughed.', 'Don’t weep, Jesus laughed.', 'Jesus’ disciples laughed.', 'Jesus smiled.', 'Jesus sang.']);
     expect(inText('Jesus wept.', refsIn('John 11:35'))).toBe(true); expect(inText('Jesus laughed.', refsIn('John 11:35'))).toBe(false);
   });
   it('every reference in the app is a real one', () => {
@@ -71,12 +71,12 @@ describe('the source register (PIPE-004)', () => {
 describe('review (PIPE-001, PIPE-003, PIPE-005)', () => {
   // Files whose sentences are labels, messages or credits, so there is nothing in them for an expert to read.
   const NOT_CONTENT = ['arena/duel', 'bible', 'connect/network', 'connect/wall', 'content/catalog', 'content/player', 'content/sources', 'games/solo', 'hearing', 'privacy', 'scripture/catalog', 'study/empathy/index', 'study/focus', 'study/leaving', 'study/original', 'study/planner', 'study/together', 'sync', 'usage/stats'].map((f) => `src/lib/${f}.ts`);
-  /** Three words or more, from a capital to a full stop, however many share a string. */
-  const sentences = (t: { text: string }) => t.text.match(/\p{Lu}[^.!?]*\s[^.!?]*\s[^.!?]*[.!?]+(?=[\s"'’”)]|$)/gu)?.length ?? 0;
+  /** Two words or more, from a capital to a full stop, however many share a string. */
+  const sentences = (t: { text: string }) => t.text.match(/\p{Lu}[^.!?]*\s[^.!?]*[.!?]+(?=[\s"'’”)]|$)/gu)?.length ?? 0;
   const speaks = (texts: { text: string }[]) => texts.some((t) => refsIn(t.text).length > 0) || texts.reduce((n, t) => n + sentences(t), 0) > 2;
   it('every file that points to a verse or carries sentences says whether it is content. New one? Add it to review.ts, or to NOT_CONTENT here', () => {
     const known = new Set([...CONTENT.flatMap((c) => c.files), ...NOT_CONTENT]); for (const f of known) expect(files.some((x) => x.f === f), f).toBe(true);
-    expect(speaks([{ text: 'He was a king. She was a queen. They had a son.' }])).toBe(true); expect(speaks(['He was a king.', 'She was a queen.', 'They had a son.'].map((text) => ({ text })))).toBe(true); expect(speaks([{ text: 'It did not load. Try again.' }])).toBe(false);
+    expect(speaks([{ text: 'He was a king. She was a queen. They had a son.' }])).toBe(true); expect(speaks(['He was a king.', 'She was a queen.', 'They had a son.'].map((text) => ({ text })))).toBe(true); expect(speaks([{ text: 'Birds sing. Rain falls. Flowers bloom.' }])).toBe(true); expect(speaks([{ text: 'It did not load. Try again.' }])).toBe(false);
     expect(files.filter(({ f, texts }) => f.startsWith('src/lib/') && f !== 'src/lib/content/review.ts' && !known.has(f) && speaks(texts)).map((x) => x.f)).toEqual([]);
   });
   it('holds everything to the stage it claims', () => { for (const c of CONTENT) { expect(blocked(c), c.id).toEqual([]); if (c.proof) expect(read(c.proof.test), c.id).toMatch(/\bit\('/); } });

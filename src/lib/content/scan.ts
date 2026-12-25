@@ -27,8 +27,8 @@ export function spread(r: Found, versesIn: (book: string, chapter: number) => nu
 }
 
 // Double quote marks, or curly single ones. ’ is also an apostrophe (don’t, Jesus’ feet), so a single quotation runs to the last
-// one before the next ‘ or the bracket that opens its reference. Taking in too much fails the check out loud; stopping early would let wrong words through.
-const QUOTED = /[“"]([^”"]{4,})[”"]|‘([^‘(]{4,})’(?!\p{L})/gu;
+// one before the next ‘ or the next reference (blanked out as \0 first). Taking in too much fails the check out loud; stopping early would let wrong words through.
+const QUOTED = /[“"]([^”"]{4,})[”"]|‘([^‘\0]{4,})’(?!\p{L})/gu;
 /** The words a file can put on screen (strings and markup, never comments), and what it quotes from the Bible. */
 export function scan(file: string, source: string) {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -39,7 +39,7 @@ export function scan(file: string, source: string) {
       const text = (n as ts.LiteralLikeNode).text, line = at(n); if (text.trim()) texts.push({ text, line });
       // Words in quote marks beside a reference must be in that verse.
       const refs = refsIn(text).filter((r) => r.verse);
-      if (refs.length) for (const m of text.matchAll(QUOTED)) { const quote = m[1] ?? m[2]; if (!refsIn(quote).length) quotes.push({ quote, refs, line }); }
+      if (refs.length) for (const m of text.replace(REF, (r) => '\0'.repeat(r.length)).matchAll(QUOTED)) { const quote = m[1] ?? m[2]; if (!quote.includes('\0')) quotes.push({ quote, refs, line }); }
     }
     if (ts.isObjectLiteralExpression(n)) { // { ref: 'John 11:35', quote: 'Jesus wept.' }, and whoRef with whoQuote
       const has = new Map(n.properties.flatMap((p) => (ts.isPropertyAssignment(p) && ts.isStringLiteralLike(p.initializer) ? [[ts.isIdentifier(p.name) || ts.isStringLiteralLike(p.name) ? p.name.text : p.name.getText(sf), p.initializer.text] as const] : [])));
