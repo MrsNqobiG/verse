@@ -41,7 +41,8 @@ const keys = () => Object.keys(localStorage).filter((k) => k.startsWith(PREFIX))
 /** Everything Verse holds about this person on this device, as one readable file (POPIA s.23 access). */
 export function exportData(): string {
   const out: Record<string, unknown> = {};
-  for (const k of keys()) { if (k.startsWith(PREFIX + 'bible:')) continue; const v = localStorage.getItem(k); try { out[k.slice(PREFIX.length)] = JSON.parse(v!); } catch { out[k.slice(PREFIX.length)] = v; } }
+  // 'study-leaving' names groups being left, for whichever account left them. What we hold about someone's groups is in their chat export.
+  for (const k of keys()) { if (k.startsWith(PREFIX + 'bible:') || k === PREFIX + 'study-leaving') continue; const v = localStorage.getItem(k); try { out[k.slice(PREFIX.length)] = JSON.parse(v!); } catch { out[k.slice(PREFIX.length)] = v; } }
   return JSON.stringify({ app: 'Verse', exported: new Date().toISOString(), data: out }, null, 2);
 }
 

@@ -240,20 +240,21 @@ export async function exportChat(uid: string) {
 }
 /** LEG-005 / POPIA s.24: remove this person's chat data before the account goes. */
 export async function deleteChat(uid: string) {
-  // Someone who never set up chat has nothing here, and must never be blocked from deleting their account.
-  if (!(await getProfile(uid).catch(() => null))) return;
   const [{ db }, f] = await fs();
+  // Without a profile there is nothing here (someone who never set up chat must never be blocked from deleting their
+  // account), except the last look below, if it was cut off after the profile went.
+  if (!(await getProfile(uid).catch(() => null))) { await (await import('./study/togetherCloud')).deleteTogether(uid); return; }
   const mine = async () => (await f.getDocsFromServer(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs;
   // A close that was cut off comes first: until it is finished, my own words in a reported group are held.
   for (const d of await mine()) if (d.data().closing) await leaveGroup(d.id, uid);
   await (await import('./study/togetherCloud')).deleteTogether(uid); // shares, comments, study notes, Amens
   for (const d of (await f.getDocsFromServer(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
   for (const d of await mine()) await leaveGroup(d.id, uid);
-  // Once more, now that nothing can be added: another phone could have picked a study up again in between. If this fails, so
-  // does deleting the account, and they can try again. After that, nobody could take their id off it for them.
-  await (await import('./study/togetherCloud')).deleteTogether(uid);
   const b = f.writeBatch(db); // an empty marker stops the profile being re-made with a new birth date
   b.delete(f.doc(db, 'profiles', uid));
   b.set(f.doc(db, 'profileGone', uid), {});
   await b.commit();
+  // Once more, now that nothing can be added: without a profile the rules let nobody join, post or lead. Another phone could
+  // have picked a study up again until then. If this fails, so does deleting the account, and trying again starts here.
+  await (await import('./study/togetherCloud')).deleteTogether(uid);
 }

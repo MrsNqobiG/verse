@@ -1,14 +1,14 @@
 import { useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Globe, HeartHandshake, Share2, Users } from 'lucide-react';
-import { blocks as stopsChat, watchGroups, type Group } from '../../lib/chat';
+import { watchGroups, type Group } from '../../lib/chat';
 import { TOPICS, postProblem, verseRef, type Topic } from '../../lib/connect/wall';
 import { postPrayer } from '../../lib/connect/cloud';
 import { LIMIT, textProblem, type Draft } from '../../lib/study/together';
 import { put } from '../../lib/study/togetherCloud';
 import { Fold, Head, Row, Sheet, notify } from '../../ui/kit';
 import { useCommunity } from '../connect/common';
-import { SanctionNote, useSanction } from '../connect/Sanction';
+import { SanctionNote, holdsBack, useSanction } from '../connect/Sanction';
 import { shareText } from './bits';
 import { offline, useMember } from './useMember';
 
@@ -50,7 +50,7 @@ function Inside({ draft, wall, only, onClose }: { draft: Draft; wall?: boolean; 
       : m.state === 'setup' ? <button className="btn quiet block" onClick={() => go('/connect/partners')}>Set up Partners and Circles</button>
       : m.state === 'unreachable' ? <><p className="hint" role="status">We couldn't reach your account just now, so we can't show your groups. Check your connection.</p><button className="btn quiet block" onClick={m.retry}>Try again</button></>
       : !sanction.known ? <p className="hint" role="status">Loading…</p>
-      : sanction.failed || stopsChat(sanction.s) ? null // the notice above says why
+      : holdsBack(sanction) ? null // the notice above says why
       : groups === null ? <p className="hint" role="status">Finding your groups…</p>
       : groups === 'err' ? <p className="hint">We couldn't fetch your groups. Check your connection, then open this again.</p>
       : !groups.length ? <button className="btn quiet block" onClick={() => go('/connect/partners')}>Start a Partner or a Circle</button>

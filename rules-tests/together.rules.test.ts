@@ -354,6 +354,29 @@ describe('the app\'s own code against these rules', () => {
     expect(spy).toBeDefined(); expect(c.handBackLeft).toBe(real);
     expect((await peek(`${G}/studies/t1`))?.leader).toBe('left'); expect(await peek('profiles/ana')).toBeUndefined();
   });
+  it('the last look of an account deletion comes after the profile, and can be tried again (LEG-005)', async () => {
+    const c = await load(), chat = await import('../src/lib/chat'), real = c.deleteTogether; let runs = 0;
+    const spy = vi.spyOn(c, 'deleteTogether').mockImplementation(async (u) => { if (++runs === 2) throw new Error('offline'); return real(u); });
+    try {
+      await expect(chat.deleteChat('ana')).rejects.toThrow('offline');
+      expect(await peek('profiles/ana')).toBeUndefined();
+      const claim = { leader: 'ana', at: serverTimestamp() }; // my other phone, too late
+      await assertFails(updateDoc(doc(db('ana'), `${G}/studies/t1`), claim)); await assertFails(chat.joinGroup({ id: 'g1' } as never, 'ana', { name: 'Ana' } as never));
+      await seed(`${G}/studies/t1`, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() }); // claimed just before
+      await chat.deleteChat('ana');
+    } finally { spy.mockRestore(); }
+    expect((await peek(`${G}/studies/t1`))?.leader).toBe('left');
+  });
+  it('someone taking my study over at that moment does not stop the clean-up', async () => {
+    const c = await load(), f = await import('firebase/firestore'), { db: mine } = await (await import('../src/lib/cloud')).cloud();
+    // Writes, in order: the empty first one, then my hand-back. Ben's takeover lands between reading my list and that hand-back.
+    const proto = Object.getPrototypeOf(f.writeBatch(mine)), real = proto.commit; let n = 0;
+    await seed(`${S}/s1`, { from: 'ben', text: 'not mine', kind: 'share', what: 'insight', at: new Date() });
+    const spy = vi.spyOn(proto, 'commit').mockImplementation(async function (this: unknown) { if (++n === 2) await seed(`${G}/studies/t1`, { leader: 'ben', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() }); return real.call(this); });
+    try { await c.deleteTogether('ana'); } finally { spy.mockRestore(); }
+    expect(n).toBe(3); // refused twice, as "left" and as ended, and that is fine
+    expect((await peek(`${G}/studies/t1`))?.leader).toBe('ben');
+  });
   it('reaches studies older than the first page', async () => {
     const c = await load();
     await seed(`${G}/studies/t1`, { leader: '', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date(Date.now() - 9 * hour) });

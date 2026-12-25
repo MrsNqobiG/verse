@@ -131,7 +131,7 @@ class BackIn extends Error {}
  *  another phone, what they do there now is theirs to keep, and an old leave must not clear it. */
 async function saver(out?: { gid: string; uid: string }): Promise<Save> {
   const [{ db }, f] = await fs();
-  if (!out) return async (step) => { const b = f.writeBatch(db); step(b); await b.commit(); };
+  if (!out) return async (step) => { const b = f.writeBatch(db); step(b); await b.commit(); } /* an empty one sends nothing */;
   return (step) => f.runTransaction(db, async (t) => {
     if ((await t.get(f.doc(db, 'groups', out.gid))).data()?.memberIds?.includes(out.uid)) throw new BackIn();
     step(t);
@@ -139,8 +139,15 @@ async function saver(out?: { gid: string; uid: string }): Promise<Save> {
 }
 /** Take my name off a study I lead, and let someone else pick it up. Rules from before this was added only know how to end
  *  one, and leaving must work with those too. */
-async function handBack(ref: Ref, save: Save) {
-  try { await save((w) => w.update(ref, { leader: LEFT })); } catch (e) { if (!denied(e)) throw e; await save((w) => w.update(ref, { leader: '' })); }
+async function handBack(ref: Ref, uid: string, save: Save) {
+  const f = await import('firebase/firestore');
+  try {
+    try { await save((w) => w.update(ref, { leader: LEFT })); } catch (e) { if (!denied(e)) throw e; await save((w) => w.update(ref, { leader: '' })); }
+  } catch (e) {
+    // Refused, but someone may have taken it over just now, or it is gone. Then my name is off it, which is all this is for.
+    if (!denied(e) && (e as { code?: string })?.code !== 'not-found') throw e;
+    if ((await f.getDocsFromServer(f.query(ref.parent, f.where('leader', '==', uid)))).docs.some((d) => d.id === ref.id)) throw e;
+  }
 }
 /** Shares go last: taking one back clears the comments under it, and one of those may be my own. */
 const sharesLast = <T extends { data: () => Record<string, unknown> }>(docs: T[]) => [...docs].sort((a, b) => Number(a.data().kind === 'share') - Number(b.data().kind === 'share'));
@@ -153,13 +160,14 @@ async function clearMine(uid: string, gid?: string, out = false): Promise<boolea
   const all = (name: 'shared' | 'studies') => gid ? f.collection(db, 'groups', gid, name) : f.collectionGroup(db, name);
   const find = (q: import('firebase/firestore').Query) => orNone(f.getDocsFromServer(q).then((s) => s.docs));
   const save = await saver(out && gid ? { gid, uid } : undefined);
+  await save(() => {}); // still out? Asked before looking, so "nothing found" is also true once they're out
   let seen = true;
   for (const what of ['amens', 'prayed'] as const) for (const d of await find(f.query(all('shared'), f.where(what, 'array-contains', uid)))) await save((w) => w.update(d.ref, { [what]: f.arrayRemove(uid) }));
   for (const d of sharesLast(await find(f.query(all('shared'), f.where('from', '==', uid))))) {
     if (!out) seen = await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind }) && seen;
     else { await save((w) => w.delete(d.ref)); if (d.data().kind === 'share') seen = false; } // from outside, the comments can't be seen
   }
-  for (const d of await find(f.query(all('studies'), f.where('leader', '==', uid)))) await handBack(d.ref, save);
+  for (const d of await find(f.query(all('studies'), f.where('leader', '==', uid)))) await handBack(d.ref, uid, save);
   return seen;
 }
 /** For someone who wants to take it all with them, before they leave. */
@@ -172,12 +180,12 @@ export async function finishLeaving(gid: string, uid: string): Promise<'clear' |
 /** Once out: a study I picked up again on another phone while leaving. Nobody can lead from outside, so this is the last word. */
 export async function handBackLeft(gid: string, uid: string) {
   const [{ db }, f] = await fs(), save = await saver({ gid, uid });
-  for (const d of (await f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid)))).docs) await handBack(d.ref, save);
+  for (const d of (await f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid)))).docs) await handBack(d.ref, uid, save);
 }
 /** Before leaving a group: hand back the studies I lead. True if I have a chair in the quiet room, which the leave itself must clear. */
 export async function beforeLeaving(gid: string, uid: string): Promise<boolean> {
   const [{ db }, f] = await fs(), save = await saver();
-  for (const d of await orNone(f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await handBack(d.ref, save);
+  for (const d of await orNone(f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await handBack(d.ref, uid, save);
   return (await orNone(f.getDocFromServer(f.doc(db, 'groups', gid, 'quiet', uid)).then((s) => [s.exists()])))[0] ?? false;
 }
 export async function exportTogether(uid: string) {

@@ -2,14 +2,14 @@ import { useContext, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Armchair, BookOpen, Check, EyeOff, Flag, HandHeart, HeartHandshake, MessageCircle, MoreHorizontal, PenLine, Plus, Trash2, Users, X } from 'lucide-react';
 import { BOOKS, parseRef, refLabel } from '../../lib/bible';
-import { REPORT_REASONS, blocks as stopsChat, report, watchGroup, watchGroups, type Group } from '../../lib/chat';
+import { REPORT_REASONS, report, watchGroup, watchGroups, type Group } from '../../lib/chat';
 import { usePersist } from '../../lib/store';
 import { LENGTHS, type Length, type Level } from '../../lib/study/session';
 import { LIMIT, QUIET_MINS, WHAT_LABEL, chaptersIn, goalLine, minsLeft, names, roleIn, seated, textProblem, visible, type Chair, type Goal, type GroupStudy, type Share, type Shared } from '../../lib/study/together';
 import { FEED_PAGE, STUDY_PAGE, dropGoal, getUp, mark, put, sitDown, startGoal, startStudy, takeBack, tickGoal, watchFeed, watchGoals, watchOn, watchQuiet, watchStudies } from '../../lib/study/togetherCloud';
 import { Clamp, Fold, Head, Row, Seg, Sheet, notify, tap } from '../../ui/kit';
 import { ago } from '../connect/common';
-import { SanctionNote, useSanction } from '../connect/Sanction';
+import { SanctionNote, holdsBack, useSanction } from '../connect/Sanction';
 import { Go, Page, RefLink } from './bits';
 import GroupStudyRoom from './GroupStudyRoom';
 import ShareSheet from './ShareSheet';
@@ -59,8 +59,8 @@ function Inside({ gid, uid }: { gid: string; uid: string }) {
   if (g === 'gone' || !g.memberIds.includes(uid)) return <Page title="Study together" back={home}><p className="hint">You're not in this group any more.</p></Page>;
   const tab = TABS.find((t) => t.id === params.get('t'))?.id ?? 'feed', sid = params.get('s'), p = { g, uid };
   const note = <SanctionNote of={sanction} />;
-  if (sid) return <Paused.Provider value={!sanction.known || stopsChat(sanction.s)}><GroupStudyRoom key={sid} {...p} sid={sid} note={note} back={() => setParams({ g: gid, t: 'study' })} /></Paused.Provider>;
-  return <Paused.Provider value={!sanction.known || stopsChat(sanction.s)}><Page title={g.name} hint={g.memberIds.length > 1 ? `With ${names(g.memberIds.filter((x) => x !== uid), g, uid)}` : 'Just you so far.'} back={home}>
+  if (sid) return <Paused.Provider value={holdsBack(sanction)}><GroupStudyRoom key={sid} {...p} sid={sid} note={note} back={() => setParams({ g: gid, t: 'study' })} /></Paused.Provider>;
+  return <Paused.Provider value={holdsBack(sanction)}><Page title={g.name} hint={g.memberIds.length > 1 ? `With ${names(g.memberIds.filter((x) => x !== uid), g, uid)}` : 'Just you so far.'} back={home}>
     {note}
     <Seg<Tab> label="What to do together" value={tab} onChange={(t) => setParams({ g: gid, t }, { replace: true })} options={TABS.map((t) => ({ ...t }))} />
     {tab === 'feed' ? <Feed {...p} /> : tab === 'study' ? <Studies {...p} /> : tab === 'goals' ? <Goals {...p} /> : <Quiet {...p} />}

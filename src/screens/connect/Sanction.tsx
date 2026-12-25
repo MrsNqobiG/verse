@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Flag } from 'lucide-react';
-import { watchSanction, type Sanction } from '../../lib/chat';
+import { blocks, watchSanction, type Sanction } from '../../lib/chat';
 import { tap } from '../../ui/kit';
 
 /** What we know about this person's standing. Until `known`, we're still asking. `failed` means the look-up didn't get
  *  through. Neither is the same as "all clear". */
 export type Standing = { s: Sanction | null; known: boolean; failed: boolean; retry: () => void };
+/** Nothing new can be posted: a moderator paused them, or we don't know yet that nobody did. */
+export const holdsBack = (x: Standing) => !x.known || x.failed || blocks(x.s);
 type Answer = Omit<Standing, 'retry'>;
 const ASKING: Answer = { s: null, known: false, failed: false };
 const LONGEST = 2 ** 31 - 1; // the longest a browser timer can run, about 24 days
