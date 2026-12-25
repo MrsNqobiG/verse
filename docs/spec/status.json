@@ -45,7 +45,7 @@
   },
   "LEG-002": {
     "s": "partial",
-    "note": "Optional processing off by default in You; consent records not yet stored"
+    "note": "Optional processing off by default in You; each choice is logged on the device with its time and wording version"
   },
   "NOT-001": {
     "s": "mockup",
@@ -1102,5 +1102,13 @@
   "MED-066": {
     "s": "partial",
     "note": "Captions asked for where the channel has them; chat and reactions announced to screen readers. Not tried with a screen reader on a phone"
+  },
+  "ARC-012": {
+    "s": "partial",
+    "note": "Consent-gated usage counts by country and city through our own Worker (workers/usage), no IDs. Not deployed yet"
+  },
+  "NFR-009": {
+    "s": "partial",
+    "note": "Crash and failed-action counts, opening time by country, audit log. Waits for the usage Worker"
   }
 }

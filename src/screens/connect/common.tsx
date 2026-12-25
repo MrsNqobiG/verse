@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { EyeOff, Flag, Globe, Trash2, Users } from 'lucide-react';
 import { usePersist } from '../../lib/store';
 import { useAccount } from '../../lib/useAccount';
+import { leaveFor } from '../../lib/wayBack';
 import { cloudConfigured } from '../../lib/cloud';
 import { CONSENT_DEFAULTS, type Consents } from '../../lib/privacy';
 import { REPORT_REASONS, URGENT_REASONS, ageOn, mySanction, blocks } from '../../lib/chat';
@@ -12,6 +13,9 @@ import { reportPost } from '../../lib/connect/cloud';
 import { countriesByName } from '../../lib/connect/countries';
 import { NO_PLACE, type Place } from '../../lib/connect/wall';
 import { Sheet, notify, tap } from '../../ui/kit';
+import { QUIET } from '../../lib/usage/send';
+import { unsaved } from '../../lib/pending';
+import { NO_RELEASE, type Release } from '../../lib/arena/discreet';
 
 export const OFFLINE = 'That didn\'t go through. Check your connection and try again.';
 
@@ -59,7 +63,7 @@ export function CommunityGate({ c, what }: { c: Community; what: string }) {
   if (c.state === 'sign-in') return <div className="join">
     <h2>Sign in to use {what}</h2>
     <p>It keeps the space safe for everyone in it. What you share is up to you.</p>
-    <button className="btn-sunset block" onClick={() => go('/you')}>Sign in</button>
+    <button className="btn-sunset block" onClick={() => { leaveFor(location.pathname + location.search); go('/you#account'); }}>Sign in</button>
   </div>;
   return <div className="join">
     <h2>Before you join in</h2>
@@ -104,10 +108,16 @@ export function AgeSetup({ uid, onDone }: { uid: string; onDone: (p: Member) => 
 export function PlaceSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [p, setP] = usePlace();
   const [list] = useState(countriesByName);
+  const uid = useAccount()?.uid ?? '', [, setReleased] = usePersist<Release>('arena-release', NO_RELEASE), [, setQuiet] = usePersist(QUIET, false);
+  // Turning it off here is what lets this person's player card go. A setting that is only missing never does (DISC-001).
+  const discreet = (on: boolean) => {
+    setQuiet(on); setP({ ...p, discreet: on }); setReleased(on ? NO_RELEASE : { uid });
+    if (on && unsaved.has('connect-place')) notify('Discreet mode is on until you close the app. Your phone is out of space, so free some up and switch it on again.');
+  };
   return <Sheet open={open} onClose={onClose} title="Where you are">
     <div className="stack">
       <p className="hint">Only what you type here, never your GPS. Your country tags your requests and adds to the count when you pray. Your region only shows how close Needs is to opening near you.</p>
-      <label className="toggle-row"><input type="checkbox" checked={p.discreet} onChange={(e) => setP({ ...p, discreet: e.target.checked })} />
+      <label className="toggle-row"><input type="checkbox" checked={p.discreet} onChange={(e) => discreet(e.target.checked)} />
         <span>Discreet mode. <span className="row-sub">For places where following Jesus is dangerous. Nothing about where you are is shown or sent.</span></span></label>
       <fieldset disabled={p.discreet} className="stack">
         <label><span className="field-label">Country</span><select className="field2" value={p.cc} onChange={(e) => setP({ ...p, cc: e.target.value })}>
