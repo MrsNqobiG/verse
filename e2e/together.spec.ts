@@ -352,6 +352,7 @@ test('the last one there is told that leaving closes the group, however old thei
   await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0]).toContain('closes Tuesday Table for good and deletes every message');
+  expect(asked[0]).toContain('was ever reported, what people wrote is kept, even after our team has finished looking into it');
   expect(await sent(page)).toEqual([]); // they said no
   answer = true;
   await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();

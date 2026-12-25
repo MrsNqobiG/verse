@@ -313,7 +313,7 @@
   },
   "SAFE-002": {
     "s": "partial",
-    "note": "Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If anything in a group was ever reported, closing it keeps what people wrote as evidence, unreadable once the case closes. Removing it after that is manual. Works live once the Firestore rules are deployed."
+    "note": "Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If anything in a group was ever reported, closing it keeps what people wrote as evidence, unreadable once the case closes. The user chose to keep it for now (25 Dec 2026); how long is LEGAL_REVIEW. Removing it is manual. Works live once the Firestore rules are deployed."
   },
   "LEG-003": {
     "s": "partial",

@@ -238,7 +238,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
     const how = howLeaving(now, uid);
     if (!now || !how) return;
     if (how === 'leave') { setLeaving(true); return; }
-    if (!window.confirm(`You're the last one here. Leaving closes ${now.name} for good and deletes every message in it, and everything shared in Study. If anything here was ever reported, what people wrote is kept. Only our team can read it, and only while they look into it.`)) return;
+    if (!window.confirm(`You're the last one here. Leaving closes ${now.name} for good and deletes every message in it, and everything shared in Study. If anything here was ever reported, what people wrote is kept, even after our team has finished looking into it. Nobody in the group can read it.`)) return;
     await out(false, 'close');
   };
   // STU-102: once someone is out, no screen can reach what they shared here, so this is the moment to take it along. It is
