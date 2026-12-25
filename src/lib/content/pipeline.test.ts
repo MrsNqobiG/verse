@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { quoteMatches } from '../bible';
 import { versesIn } from '../study/plans';
+import CREDITS from './credits.json';
 import KJV from './kjv-quoted.json';
 import { dataFiles, read, sourceFiles, versesInData } from './files';
 import { CONTENT, blocked, type Item } from './review';
 import { exists, refsIn, scan, spread } from './scan';
-import { GROUPS, HOSTS, SOURCES, creditedIn, deed } from './sources';
+import { GROUPS, HOSTS, SOURCES, VERSION_LICENCES, creditedIn, deed } from './sources';
 
 const kjv = KJV as Record<string, string>, files = sourceFiles().map((f) => ({ f, src: read(f), ...scan(f, read(f)) }));
 const inText = (q: string, refs: ReturnType<typeof refsIn>) => refs.some((r) => { const v = spread(r, versesIn).map((k) => kjv[k]); return v.length > 0 && v.every(Boolean) && quoteMatches(q, v.join(' ')); });
@@ -18,7 +19,7 @@ describe('the verse checker (PIPE-002)', () => {
     for (const s of ['John 22:1', 'John 3:37', 'Acts 20:9–99', 'Acts 20:10–9', 'Psalm 0', 'Genesis 1:32–2:3', 'John 3:0', 'John 3:16–4:0', 'John 3:1600', 'John 3:16–9999', 'Psalm 1190']) expect(ok(s), s).toBe(false);
     const { quotes, texts } = scan('x.tsx', `// John 99\nconst a = { ref: 'John 11:35', quote: 'Jesus wept.' }; const b = <p>“He is risen” (Mark 16:6)</p>;`);
     expect(quotes.map((q) => [q.quote, q.refs[0].text, q.line])).toEqual([['Jesus wept.', 'John 11:35', 2], ['He is risen', 'Mark 16:6', 2]]); expect(texts.some((t) => t.text.includes('John 99'))).toBe(false);
-    expect(scan('x.ts', `const a = { 'ref': 'John 11:35', 'quote': 'Jesus laughed.' }; const b = '‘Don’t weep, Jesus laughed.’ (John 11:35)';`).quotes.map((q) => q.quote)).toEqual(['Jesus laughed.', 'Don’t weep, Jesus laughed.']);
+    expect(scan('x.ts', `const a = { 'ref': 'John 11:35', 'quote': 'Jesus laughed.' }; const b = '‘Don’t weep, Jesus laughed.’ (John 11:35)'; const c = '‘Jesus’ disciples laughed.’ (John 11:35)';`).quotes.map((q) => q.quote)).toEqual(['Jesus laughed.', 'Don’t weep, Jesus laughed.', 'Jesus’ disciples laughed.']);
     expect(inText('Jesus wept.', refsIn('John 11:35'))).toBe(true); expect(inText('Jesus laughed.', refsIn('John 11:35'))).toBe(false);
   });
   it('every reference in the app is a real one', () => {
@@ -47,20 +48,18 @@ describe('the source register (PIPE-004)', () => {
     expect(new Set(SOURCES.map((s) => s.name)).size).toBe(SOURCES.length);
     for (const g of GROUPS) for (const s of g.items) { expect(s.use, s.name).toMatch(/\.$/); expect(s.licence, s.name).toBeTruthy(); if (s.url) expect(s.url).toMatch(/^(https?:\/\/|\/licences\/)/); if (/^CC BY/.test(s.licence)) expect(deed(s.licence), s.name).toBeTruthy(); }
   });
-  // Bible versions carry their own licence; world.ts is waiting for sources (review.ts).
-  const ours = /King James|KJV|in-house|World English Bible|Cambridge Ancient History|Oxford Bible Atlas|Bible dictionaries/;
-  /** A credit line can lean on several sources, so each stretch of it that ends in a licence has to name one we know. */
-  const known = (s: string) => creditedIn(s).length > 0 || ours.test(s);
-  const unknownIn = (line: string) => line.split(/ · |, via the /).flatMap((chunk) => {
-    const named = chunk.split(/public domain|CC BY(?:-SA)? 4\.0|Apache 2\.0/i).slice(0, -1).filter((p) => /\p{L}{3}/u.test(p));
-    return (named.length ? named : [chunk]).filter((p) => !known(p));
-  });
-  it('names every source the app credits', () => {
+  // credits.json says, for each credit line word for word, every source it leans on. A person decides that, as two sources can share
+  // one licence. A Bible version carries its own licence, so its name is enough.
+  const registered = new Set([...SOURCES.map((s) => s.name), ...VERSION_LICENCES.map((v) => v.name), 'Not checked yet']);
+  const wrongWith = (line: string, leansOn?: string[]) => (!leansOn?.length ? ['not in credits.json'] : [...leansOn.filter((n) => !registered.has(n)).map((n) => `${n} is not in sources.ts`), ...creditedIn(line).filter((s) => !leansOn.includes(s.name)).map((s) => `also names ${s.name}`)]);
+  it('names every source the app credits. New or reworded credit? Add it to credits.json with every source it leans on', () => {
     const lines = [...files.flatMap(({ f, src }) => [...src.matchAll(/export const [A-Z_]*SOURCES? = (['"`])(.*?)\1;|\bresearch: '(.*?)' }/g)].map((m) => [f, m[2] ?? m[3]])), ...dataFiles().flatMap((f) => { const m = /"source":\s*"((?:[^"\\]|\\.)*)"/.exec(read(f).slice(0, 2000)); return m ? [[f, m[1]]] : []; })];
     expect(lines.length).toBeGreaterThan(15);
     for (const who of ['Roediger', 'Cepeda', 'Justin Sung']) expect(lines.some(([, l]) => l.includes(who)), who).toBe(true);
-    expect(lines.flatMap(([f, l]) => unknownIn(l).map((p) => `${f}: ${p}`))).toEqual([]);
-    expect(unknownIn('Headings: Berean Standard Bible (public domain). Matching: some-other-model (Apache 2.0), on your phone.')).toEqual([expect.stringContaining('some-other-model')]);
+    const listed = CREDITS as Record<string, string[]>; expect(lines.flatMap(([f, l]) => wrongWith(l, listed[l]).map((p) => `${f}: ${p} (${l})`))).toEqual([]);
+    expect(Object.keys(listed).filter((k) => !lines.some(([, l]) => l === k))).toEqual([]);
+    const two = 'Matching: all-MiniLM-L6-v2 and OtherModel (Apache 2.0).'; expect(wrongWith(two, ['all-MiniLM-L6-v2', 'OtherModel'])).toEqual(['OtherModel is not in sources.ts']);
+    expect(wrongWith(two)).toEqual(['not in credits.json']); expect(wrongWith(two, ['King James Version'])).toEqual(['also names all-MiniLM-L6-v2']);
   });
   it('knows every outside address the app uses', () => {
     const plumbing = /^(www\.w3\.org|localhost|127\.0\.0\.1|(.*\.)?example(\.org|\.com)?)$/;
@@ -71,11 +70,14 @@ describe('the source register (PIPE-004)', () => {
 
 describe('review (PIPE-001, PIPE-003, PIPE-005)', () => {
   // Files whose sentences are labels, messages or credits, so there is nothing in them for an expert to read.
-  const NOT_CONTENT = ['src/lib/bible.ts', 'src/lib/content/catalog.ts', 'src/lib/content/sources.ts', 'src/lib/hearing.ts', 'src/lib/privacy.ts', 'src/lib/scripture/catalog.ts', 'src/lib/study/original.ts'];
+  const NOT_CONTENT = ['arena/duel', 'bible', 'connect/network', 'connect/wall', 'content/catalog', 'content/player', 'content/sources', 'games/solo', 'hearing', 'privacy', 'scripture/catalog', 'study/empathy/index', 'study/focus', 'study/leaving', 'study/original', 'study/planner', 'study/together', 'sync', 'usage/stats'].map((f) => `src/lib/${f}.ts`);
+  /** Three words or more, from a capital to a full stop, however many share a string. */
+  const sentences = (t: { text: string }) => t.text.match(/\p{Lu}[^.!?]*\s[^.!?]*\s[^.!?]*[.!?]+(?=[\s"'’”)]|$)/gu)?.length ?? 0;
+  const speaks = (texts: { text: string }[]) => texts.some((t) => refsIn(t.text).length > 0) || texts.reduce((n, t) => n + sentences(t), 0) > 2;
   it('every file that points to a verse or carries sentences says whether it is content. New one? Add it to review.ts, or to NOT_CONTENT here', () => {
     const known = new Set([...CONTENT.flatMap((c) => c.files), ...NOT_CONTENT]); for (const f of known) expect(files.some((x) => x.f === f), f).toBe(true);
-    const sentences = (t: { text: string }) => t.text.length >= 50 && /[.!?]$/.test(t.text.trim());
-    expect(files.filter(({ f, texts }) => f.startsWith('src/lib/') && f !== 'src/lib/content/review.ts' && !known.has(f) && (texts.some((t) => refsIn(t.text).length) || texts.filter(sentences).length > 2)).map((x) => x.f)).toEqual([]);
+    expect(speaks([{ text: 'He was a king. She was a queen. They had a son.' }])).toBe(true); expect(speaks(['He was a king.', 'She was a queen.', 'They had a son.'].map((text) => ({ text })))).toBe(true); expect(speaks([{ text: 'It did not load. Try again.' }])).toBe(false);
+    expect(files.filter(({ f, texts }) => f.startsWith('src/lib/') && f !== 'src/lib/content/review.ts' && !known.has(f) && speaks(texts)).map((x) => x.f)).toEqual([]);
   });
   it('holds everything to the stage it claims', () => { for (const c of CONTENT) { expect(blocked(c), c.id).toEqual([]); if (c.proof) expect(read(c.proof.test), c.id).toMatch(/\bit\('/); } });
   it('refuses a stage that has not been earned', () => {
