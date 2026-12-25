@@ -1,16 +1,17 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { ExternalLink, MessageCircle, MessageSquare, Phone } from 'lucide-react';
 import { SubHeader } from '../components/TopActions';
 import { CHECKED, FINDER, PLACES, hereCc, placeOf, type Way } from '../lib/care/lines';
+import { lastTap } from '../lib/care/useCare';
 
 const ICON = { call: Phone, text: MessageSquare, whatsapp: MessageCircle };
 const label = (w: Way) => w.how === 'call' ? (w.show.startsWith('*') ? `Ask for a call back: ${w.show}` : `Call ${w.show}`) : w.how === 'text' ? (w.body ? `Text ${w.body} to ${w.show}` : `Text ${w.show}`) : `WhatsApp ${w.show}`;
 
 /** Get help now (SUP-009). Everything on it is in the app already, so it opens with no signal and no sign-in. */
 export default function Help() {
-  const [params] = useSearchParams(), [cc, setCc] = useState(hereCc);
-  const place = placeOf(cc), hurt = params.get('for') === 'hurt';
+  const [cc, setCc] = useState(hereCc), [hurt] = useState(lastTap.hurt);
+  useEffect(() => { lastTap.hurt = false; }, []); // for this visit only
+  const place = placeOf(cc);
   const lines = place ? [...place.lines].sort((a, b) => Number(hurt && b.for === 'hurt') - Number(hurt && a.for === 'hurt')) : [];
   const day = new Date(`${CHECKED}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
   return <div className="page px bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner help">

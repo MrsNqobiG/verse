@@ -21,8 +21,15 @@ self.addEventListener('message', (e) => {
     if (await c.match(u, SAME)) return;
     const res = await fetch(u).catch(() => null);
     if (res?.ok) await c.put(u, res);
-  }))));
+  })).then(() => freshShell(c))));
 });
+// The page that opens with no signal follows the app: without this, an old install keeps opening the version it began with.
+// Only once every file that page starts from is saved, or it would open to nothing.
+async function freshShell(c) {
+  const res = await fetch('/index.html', { cache: 'no-cache' }).catch(() => null); if (!res?.ok) return;
+  const needs = [...(await res.clone().text()).matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]);
+  if ((await Promise.all(needs.map((u) => c.match(u, SAME)))).every(Boolean)) await c.put('/index.html', res);
+}
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;

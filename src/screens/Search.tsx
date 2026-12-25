@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Bell, BookOpen, Clapperboard, GraduationCap, Hand, House, Library, Puzzle, UserRound, Phone } from 'lucide-react';
 import { SubHeader } from '../components/TopActions';
 import { parseRef, refLabel } from '../lib/bible';
@@ -42,11 +42,11 @@ export default function Search() {
       <section aria-labelledby="try"><h2 id="try" className="set-title">Open a passage</h2>
         <div className="set-actions">{TRY.map((t) => <button key={t} className="chip" onClick={() => go(`/bible?ref=${encodeURIComponent(t)}`)}>{t}</button>)}</div></section>
       <section aria-labelledby="places"><h2 id="places" className="set-title">Go somewhere</h2>
-        <div className="group tiles three">{PLACES.map(([n, to], i) => <Row key={to} icon={ICONS[i]} label={n} onClick={() => go(to)} />)}</div></section>
+        <div className="group tiles three">{PLACES.map(([n, to], i) => <Row key={to} icon={ICONS[i]} label={n} to={to} />)}</div></section>
     </div>}
     <ul className="note-list" aria-live="polite">
       {refs.map((r) => <li key={r.book}><button className="note" onClick={() => go(`/bible?ref=${encodeURIComponent(refLabel(r))}`)}><span className="set-label">{refLabel(r)}</span><span className="set-hint">Open in the Bible</span></button></li>)}
-      {places.map(([n, to, k]) => <li key={to}><button className="note" onClick={() => go(to)}><span className="set-label">{n}</span><span className="set-hint">{k}</span></button></li>)}
+      {places.map(([n, to, k]) => <li key={to}><Link className="note" to={to}><span className="set-label">{n}</span><span className="set-hint">{k}</span></Link></li>)}
       {q.trim() && !refs.length && !places.length && <li className="set-hint" style={{ padding: 12 }}>Nothing found for “{q}”. Try a Bible reference like Psalm 23.</li>}
     </ul>
   </div></div>;

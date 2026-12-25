@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { getChapter, quoteMatches, refLabel } from '../lib/bible';
 import { speak, stopSpeaking } from '../lib/a11y';
@@ -122,7 +122,7 @@ export default function Today() {
                 <button onClick={() => go('/study/gentle')}><Leaf size={24} strokeWidth={1.5} aria-hidden="true" />Something gentle</button>
                 <button onClick={() => go('/study/journals')}><Feather size={24} strokeWidth={1.5} aria-hidden="true" />Write it down</button>
                 <button onClick={() => go('/connect')}><HandHeart size={24} strokeWidth={1.5} aria-hidden="true" />Pray</button>
-                <button onClick={() => go('/help')}><Phone size={24} strokeWidth={1.5} aria-hidden="true" />Talk to someone</button>
+                <Link to="/help"><Phone size={24} strokeWidth={1.5} aria-hidden="true" />Talk to someone</Link>
               </nav>}
             </div>
           </div>

@@ -1,15 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FINDER, PLACES, firstLine, hereCc, placeOf } from './lines';
 import { noticed } from './notice';
 
+// The phrases below are only for testing. Bible words in them are the King James Version (public domain): Philippians 1:21,
+// Psalm 84:10. "Take my life and let it be" is Frances Ridley Havergal's hymn, 1874 (public domain). Judas: Matthew 27:5.
 describe('spotting that someone may be in danger (SUP-009)', () => {
   it.each(['I want to die', 'Lord I just want to die.', 'some days i want to kill myself', 'I’ve been thinking about killing myself', 'I feel suicidal', 'I have suicidal thoughts at night', "I don't want to live anymore",
     'i dont want to be here any more', "They'd be better off without me", 'I wish I was dead', "I wish I'd never been born", 'thinking of ending my life', 'I want to end it all', "I can't go on like this",
-    "there's no point in living", 'I started cutting myself again', 'I want to hurt myself', 'I have nothing left to live for', 'I am going to take my own life', 'I WANT TO DIE'])('sees it in "%s"', (t) => expect(noticed(t)).toBe('self'));
-  it.each(['He hits me when he drinks', 'my husband beats me', 'My uncle raped me', 'I was molested as a child', "I'm scared he will kill me", 'he threatened to kill me', "I don't feel safe at home", "I'm being abused"])('sees harm from someone else in "%s"', (t) => expect(noticed(t)).toBe('hurt'));
+    "there's no point in living", 'I started cutting myself again', 'I want to hurt myself', 'I have nothing left to live for', 'I am going to take my own life', 'I WANT TO DIE', 'Like Judas I want to commit suicide', 'Im like Judas, thinking of suicide', 'Judas killed himself and I want to kill myself', `I want to die. ${'I read a long chapter today. '.repeat(400)}`])('sees it in "%s"', (t) => expect(noticed(t)).toBe('self'));
+  it.each(['He hits me when he drinks', 'my husband beats me', 'My uncle raped me', 'I was molested as a child', "I'm scared he will kill me", 'he threatened to kill me', "I don't feel safe at home", "I'm being abused", 'My husband beat me at home', 'My husband beat me', 'He beat me to the ground', 'My dad beat me in the kitchen', 'my boyfriend beat me by the car'])('sees harm from someone else in "%s"', (t) => expect(noticed(t)).toBe('hurt'));
   it.each(['', 'I want to die to myself daily', 'Help me die to sin', 'Take my life and let it be consecrated, Lord, to thee', 'We nearly killed ourselves laughing. I killed myself laughing too', "I don't want to die, I want to serve",
-    'To me, to live is Christ and to die is gain', 'I would die for my kids', 'I want to die with Christ and rise with him', 'Judas committed suicide. Why?', 'He died for me', 'My brother beat me at chess', 'I was tired today',
-    'Jesus was killed for my sins', 'I hurt myself at gym so no running this week', "I don't want to be here in this job", 'Better is one day in your courts', 'My sin is dead', 'Pray for my exam, it is killing me'])('leaves "%s" alone', (t) => expect(noticed(t)).toBeUndefined());
+    'For to me to live is Christ, and to die is gain.', 'I would die for my kids', 'I want to die with Christ and rise with him', 'Judas committed suicide. Why?', 'Why did Judas commit suicide?', 'Judas went out and killed himself', 'I think Saul killed himself in the end', 'He died for me', 'My brother beat me at chess', 'My dad beat me at table tennis again', 'She beat me by ten points', 'He beat me to it', 'My husband beat me in the quiz', 'I was tired today',
+    'Jesus was killed for my sins', 'I hurt myself at gym so no running this week', "I don't want to be here in this job", 'For a day in thy courts is better than a thousand.', 'My sin is dead', 'Pray for my exam, it is killing me'])('leaves "%s" alone', (t) => expect(noticed(t)).toBeUndefined());
   it('puts the greater danger first', () => expect(noticed('He hits me. I want to die.')).toBe('self'));
   it('stays quick however much is written', () => {
     for (const junk of ['i ', 'he is is ', 'my dad ', 'judas ', 'want to ', "'"]) { const t = performance.now(); noticed(junk.repeat(100_000)); expect(performance.now() - t, junk).toBeLessThan(400); }
@@ -17,6 +20,12 @@ describe('spotting that someone may be in danger (SUP-009)', () => {
 });
 
 describe('the numbers', () => {
+  it('are the only ones the personal details check lets through, and only whole', () => {
+    const ci = readFileSync('.github/workflows/ci.yml', 'utf8'), rule = (n: string) => new RegExp(new RegExp(`^ +${n}: '(.+)'`, 'm').exec(ci)![1], 'g');
+    const caught = (line: string) => rule('PHONE').test(line.replace(rule('HELPLINES'), ''));
+    for (const ok of ["call('0800 567 567')", "[call('13 11 14'), text('0477 13 11 14')]", "ways: [call('0861 322 322'), { show: '060 715 4415' }]"]) expect(caught(ok), ok).toBe(false);
+    for (const no of ['0800 567 567-8', '082 0800 567 567', '0800 567 568', '10800 567 567 0821234567', '082 123 4567', '+27 82 123 4567']) expect(caught(no), no).toBe(true);
+  });
   const lines = PLACES.flatMap((p) => p.lines);
   it('each names the page it was read on, and dials what it shows', () => {
     for (const l of lines) {

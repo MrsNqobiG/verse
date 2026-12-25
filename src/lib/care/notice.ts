@@ -9,8 +9,10 @@ const NOT_THIS = [
   /\b(die|dying|died|dead) to (my ?self|self|sin|the flesh|my flesh|the world|my old)\b/g,
   /\b(kill(ed|ing)?|hurt(ing)?) my ?self laughing\b/g,
   /\b(dont|do not|didnt|did not|never|not) want(ed)? to die\b/g,
-  /\b(judas|saul|ahithophel|zimri|samson)('?s)? [^.!?\n]{0,30}\b(suicide|killed himself)\b/g,
-  /\bbeat(en)? me (at|to|by|in a|in the)\b/g,
+  // What happened to someone in the Bible, but never what the writer says of themselves in the same breath.
+  /\b(judas|saul|ahithophel|zimri|samson)s? (?:(?!(i|im|ive|id|me|my|myself|want|wanna|going|gonna|to)\b)[^\s.!?]+ ){0,5}?((commit|commits|committed|died by|death by) suicide|suicide\b(?= was| is)|killed himself)\b/g,
+  // Beaten at a game. "Beat me at home" is not one.
+  /\bbeat(en)? me (to it\b|(at|in) ((a|the|our|this|that|last|every|table|video|board|card) ){0,2}(chess|cards|uno|monopoly|scrabble|checkers|draughts|ludo|dominoes|pool|snooker|darts|tennis|soccer|football|rugby|cricket|netball|basketball|hockey|golf|padel|squash|badminton|ping pong|fifa|mario kart|versle|trivia|games?|quiz|race|match|round|tournament|competition|finals?)\b|by \w+ (points?|goals?|runs?|tries|seconds?|minutes?|met(re|er)s?|questions?|marks?)\b)/g,
 ];
 const SELF = [
   /\b(kill|killing|hang|hanging|harm|harming|shoot|shooting|drown|drowning) my ?self\b/,
@@ -37,7 +39,7 @@ const HURT = [
 
 /** What someone's words might mean, or nothing. The most dangerous reading wins. */
 export function noticed(written: string): Need | undefined {
-  let t = written.slice(-6000).toLowerCase().replace(/['’‘`]/g, '').replace(/[ \t\u00a0]+/g, ' ');
+  let t = written.slice(-60_000).toLowerCase().replace(/['’‘`]/g, '').replace(/[ \t\u00a0]+/g, ' ');
   for (const re of NOT_THIS) t = t.replace(re, ' - ');
   return SELF.some((re) => re.test(t)) ? 'self' : HURT.some((re) => re.test(t)) ? 'hurt' : undefined;
 }
