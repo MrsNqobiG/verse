@@ -30,7 +30,7 @@ const FAKES: Record<string, string> = {
     const live = (pick) => async (cb) => { const f = () => cb(structuredClone(pick())); ls.add(f); f(); return () => ls.delete(f); };
     const did = (...a) => { window.__sent.push(a); ls.forEach((f) => f()); };
     window.__turn = (n) => { db.studies[0].step = n; ls.forEach((f) => f()); }; window.__lead = (who) => { db.studies[0].leader = who; ls.forEach((f) => f()); };
-    export const takeAllBack = async () => { window.__sent.push(['takeAllBack']); }; export const finishLeaving = async (g) => { if (window.__cutafter) throw new Error('offline'); window.__sent.push(['finish', g]); return 'clear'; };
+    export const takeAllBack = async () => { window.__sent.push(['takeAllBack']); }; export const finishLeaving = async (g, u, until) => { if (window.__cutafter) throw new Error('offline'); if (window.__newer) { if (until) return 'newer'; window.__sent.push(['finish all', g]); return 'clear'; } window.__sent.push(['finish', g]); return 'clear'; };
     export const watchFeed = (g, cb, no, max = 30) => live(() => db.shared.filter((s) => s.kind === 'share').slice(0, max))(cb); export const watchOn = (g, on, cb) => live(() => db.shared.filter((s) => s.on === on))(cb);
     export const watchStudies = (g, cb, no, max = 12) => live(() => db.studies.slice(0, max))(cb); export const watchStudy = (g, id, cb) => live(() => db.studies.find((s) => s.id === id) ?? null)(cb);
     export const watchGoals = (g, cb) => live(() => db.goals)(cb); export const watchQuiet = (g, cb) => live(() => db.quiet)(cb);
@@ -54,7 +54,7 @@ const open = async (page: Page, path: string, store: Record<string, unknown> = {
   await page.addInitScript((s) => {
     (window as any).__sent = [];
     if (sessionStorage.getItem('set')) return; sessionStorage.setItem('set', '1');
-    for (const [k, v] of Object.entries(s)) localStorage.setItem(`verse:${k}`, JSON.stringify(v));
+    for (const [k, v] of Object.entries(s)) localStorage.setItem(k.startsWith('leaving-') ? k : `verse:${k}`, JSON.stringify(v));
   }, { onboarded: true, consents: { chat: true, community: true }, 'usage-days': [], ...store });
   for (const [file, js] of Object.entries(FAKES)) await page.route((u) => u.pathname === `/${file}` && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/${file}?real';\n${js}` }));
   await page.goto(path);
@@ -214,30 +214,39 @@ test('if the last check fails after leaving, it says so and can be tried again',
   await expect.poll(() => sent(page)).toEqual([['takeAllBack'], ['leave'], ['finish', 'g1']]);
   await expect(page).not.toHaveURL(/g=g1/);
 });
+const NOTE = 'leaving-verse:me:g9', note = { [NOTE]: { uid: 'me', gid: 'g9', try: 't1', at: Date.now() } }, noted = (page: Page, k = NOTE) => page.evaluate((x) => localStorage.getItem(x), k);
 test('a last look that was cut off is finished when the app opens again', async ({ page }) => {
-  const kept = { 'study-leaving': [{ uid: 'me', gid: 'g9', name: 'Old Circle' }] }, left = () => page.evaluate(() => localStorage.getItem('verse:study-leaving'));
   await page.addInitScript(() => { (window as any).__cutafter = true; });
-  await open(page, '/connect/partners', kept);
-  await expect(page.getByText(/couldn't check that everything of yours is gone from Study together in Old Circle/)).toBeVisible();
+  await open(page, '/connect/partners', note);
+  await expect(page.getByText(/couldn't check that everything of yours is gone from Study together in Tuesday Table/)).toBeVisible();
   await clean(page);
-  expect(await left()).toContain('g9');
+  expect(await noted(page)).toContain('g9');
   await page.evaluate(() => { (window as any).__cutafter = false; });
   await page.getByRole('button', { name: 'Check again' }).click();
-  await expect(page.getByText(/Old Circle/)).toHaveCount(0); expect(await left()).toBeNull();
+  await expect(page.getByText(/everything of yours is gone/)).toHaveCount(0); expect(await noted(page)).toBeNull();
   expect(await sent(page)).toContainEqual(['finish', 'g9']);
 });
 test('one that turns up while the screen is open is checked, and can be tried again', async ({ page }) => {
   await page.addInitScript(() => { (window as any).__cutafter = true; });
   await open(page, '/connect/partners');
   await expect(page.getByRole('heading', { name: 'Your groups' })).toBeVisible();
-  await page.evaluate(async () => { (await import('/src/lib/study/leaving.ts' as string)).remember({ uid: 'me', gid: 'g9', name: 'Old Circle' }); });
+  await page.evaluate(async () => { (await import('/src/lib/study/leavingNotes.ts' as string)).remember('me', 'g9'); });
   await expect(page.getByText(/couldn't check that everything of yours is gone/)).toBeVisible();
   await page.evaluate(() => { (window as any).__cutafter = false; });
   await page.getByRole('button', { name: 'Check again' }).click();
-  await expect(page.getByText(/Old Circle/)).toHaveCount(0);
+  await expect(page.getByText(/everything of yours is gone/)).toHaveCount(0);
+});
+for (const [answer, asked] of [['Delete it too', true], ['Leave it there', false]] as const) test(`something newer than the leave is asked about: ${answer}`, async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__newer = true; });
+  await open(page, '/connect/partners', note);
+  await expect(page.getByText(/before you left Tuesday Table are gone, like you asked/)).toBeVisible();
+  await clean(page); expect(await noted(page)).toContain('more');
+  await page.getByRole('button', { name: answer }).click();
+  await expect(page.getByText(/like you asked/)).toHaveCount(0); expect(await noted(page)).toBeNull();
+  expect((await sent(page)).filter((x) => x[0] === 'finish all').length > 0).toBe(asked);
 });
 test('deleting everything warns about Study comments with chat off, and keeps the note another account needs', async ({ page }) => {
-  await open(page, '/you', { consents: { sync: false, crashReports: false, reminders: false, personalised: false, chat: false, community: false, usage: false }, 'study-leaving': [{ uid: 'dee', gid: 'g9', name: 'Old Circle' }] });
+  await open(page, '/you', { consents: { sync: false, crashReports: false, reminders: false, personalised: false, chat: false, community: false, usage: false }, 'leaving-verse:dee:g9': { uid: 'dee', gid: 'g9', try: 't1', at: 5 } });
   await page.route((u) => u.pathname === '/src/lib/cloud.ts' && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/src/lib/cloud.ts?real';\n${FAKES['src/lib/cloud.ts']}\nexport const deleteCloudAccount = async () => { window.__sent.push(['account']); };` }));
   await page.reload();
   await page.getByRole('button', { name: 'Delete everything' }).click();
@@ -245,11 +254,11 @@ test('deleting everything warns about Study comments with chat off, and keeps th
   await clean(page);
   await page.getByRole('button', { name: 'Yes, delete it all' }).click();
   await expect(page).toHaveURL(/welcome/); expect(await sent(page)).toContainEqual(['account']);
-  const kept = await page.evaluate(() => localStorage.getItem('verse:study-leaving')); expect(kept).toContain('g9'); expect(kept).not.toContain('Old Circle');
+  expect(await noted(page, 'leaving-verse:dee:g9')).toContain('g9');
 });
 test('it is finished from any screen, not only Partners', async ({ page }) => {
-  await open(page, '/study/together', { 'study-leaving': [{ uid: 'me', gid: 'g9', name: 'Old Circle' }] });
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('verse:study-leaving'))).toBeNull();
+  await open(page, '/study/together', note);
+  await expect.poll(() => noted(page)).toBeNull();
   expect(await sent(page)).toContainEqual(['finish', 'g9']);
 });
 test('older studies stay within reach', async ({ page }) => {

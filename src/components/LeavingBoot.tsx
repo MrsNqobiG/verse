@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { finishAll, unfinished } from '../lib/study/leaving';
+import { finishAll } from '../lib/study/leaving';
+import { unfinished } from '../lib/study/leavingNotes';
 
 /** Finishes a group leave that was cut off (STU-102). Loads nothing unless there is one to finish. */
 export default function LeavingBoot() {

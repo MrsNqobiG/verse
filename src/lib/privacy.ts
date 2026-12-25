@@ -1,5 +1,6 @@
 import { peek } from './pending';
 import { forgetTranslations } from './offlineBible';
+import { forget, unfinished } from './study/leavingNotes';
 import { forgetChapters } from './scripture/provider';
 // POPIA: everything optional starts OFF (s.11 consent, s.10 minimality). Data stays on this device unless the person turns sync on.
 export type Consents = { sync: boolean; crashReports: boolean; reminders: boolean; personalised: boolean; chat: boolean; community: boolean; usage: boolean };
@@ -42,22 +43,17 @@ const keys = () => Object.keys(localStorage).filter((k) => k.startsWith(PREFIX))
 export function exportData(uid?: string): string {
   const out: Record<string, unknown> = {};
   for (const k of keys()) { if (k.startsWith(PREFIX + 'bible:')) continue; const v = localStorage.getItem(k); try { out[k.slice(PREFIX.length)] = JSON.parse(v!); } catch { out[k.slice(PREFIX.length)] = v; } }
-  // Groups being left can belong to another account that uses this phone, so only this person's own go in.
-  const mine = Array.isArray(out['study-leaving']) ? (out['study-leaving'] as { uid?: string }[]).filter((x) => uid && x?.uid === uid) : [];
-  if (mine.length) out['study-leaving'] = mine; else delete out['study-leaving'];
+  // Groups being left can belong to another account that uses this phone, so only this person's own go in (STU-102).
+  const mine = uid ? unfinished(uid) : []; if (mine.length) out['study-leaving'] = mine;
   return JSON.stringify({ app: 'Verse', exported: new Date().toISOString(), data: out }, null, 2);
 }
 
-/** Notes about groups left on this phone by anyone but `uid`. */
-export const othersLeaving = (uid?: string) => { const x = peek<{ uid: string; gid: string; name: string }[]>('study-leaving', []); return Array.isArray(x) ? x.filter((u) => u.uid !== uid) : []; };
-
 /** Erase everything Verse stored on this device (POPIA s.24 deletion). Offline Bible text is kept unless `all`. `uid`: whose account
  *  went with it. If someone else left a group on this phone and asked for their Study things to go, the note to finish that
- *  is the only one there is (STU-102). It stays until that is done, without the group's name: ids and a time. */
+ *  is the only one there is, so it stays until that is done (STU-102). It has ids and a time in it, no names. */
 export function eraseData(all = true, uid?: string) {
-  const owed = othersLeaving(uid);
+  if (uid) for (const x of unfinished(uid)) forget(uid, x.gid);
   for (const k of keys()) if (all || !(k.startsWith(PREFIX + 'bible:') || k.startsWith(PREFIX + 'offline:'))) localStorage.removeItem(k);
-  if (owed.length) try { localStorage.setItem(PREFIX + 'study-leaving', JSON.stringify(owed.map((x) => ({ ...x, name: '' })))); } catch { /* storage off */ }
   if (all) { void forgetTranslations(); void forgetChapters(); }
 }
 

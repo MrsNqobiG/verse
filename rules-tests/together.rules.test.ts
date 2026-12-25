@@ -340,6 +340,8 @@ describe('the app\'s own code against these rules', () => {
     await assertSucceeds(put('ana', 'stays', { kind: 'share', what: 'journal', text: 'This may stay' })); await chat.leaveGroup('g1', 'ana');
     await c.finishLeaving('g1', 'ana', first); expect(await peek(`${S}/before`)).toBeUndefined(); expect(await peek(`${S}/stays`)).toBeDefined();
     expect(await c.finishLeaving('g1', 'ana', first)).toBe('newer');
+    await assertFails(put('ana', 'again', { kind: 'share', what: 'journal', text: 'From outside' }));
+    expect(await c.finishLeaving('g1', 'ana')).toBe('replies'); expect(await peek(`${S}/stays`)).toBeUndefined(); // and gone once I say so
   });
   it('shows a pause as it is set and lifted, and no signal is not "all clear" (SAFE-005)', async () => {
     const chat = await import('../src/lib/chat'), { db: mine } = await (await import('../src/lib/cloud')).cloud(), seen: string[] = [];

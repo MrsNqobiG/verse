@@ -178,7 +178,7 @@ export const takeAllBack = (gid: string, uid: string) => clearMine(uid, gid);
  *  'newer' means something added after `until` was left alone. Studies they lead are always handed back: nobody leads from outside. */
 export async function finishLeaving(gid: string, uid: string, until = Infinity): Promise<'clear' | 'replies' | 'back' | 'newer'> {
   const out: { until: number; newer?: boolean } = { until };
-  try { return !await clearMine(uid, gid, out) ? 'replies' : out.newer ? 'newer' : 'clear'; } catch (e) { if (e instanceof BackIn) return 'back'; throw e; }
+  try { const seen = await clearMine(uid, gid, out); return out.newer ? 'newer' : seen ? 'clear' : 'replies'; } catch (e) { if (e instanceof BackIn) return 'back'; throw e; }
 }
 /** Once out: a study I picked up again on another phone while leaving. Nobody can lead from outside, so this is the last word. */
 export async function handBackLeft(gid: string, uid: string) {
