@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { alone, finish, finishAll } from '../../lib/study/leaving';
-import { forget, onUnfinished, unfinished } from '../../lib/study/leavingNotes';
+import { answer, finishAll } from '../../lib/study/leaving';
+import { onUnfinished, unfinished, type Unfinished } from '../../lib/study/leavingNotes';
 import { notify, tap } from '../../ui/kit';
 
 /** STU-102: what is left to do after leaving a group. A last look that didn't get through says so and offers another. If
@@ -20,11 +20,11 @@ export function Leftovers({ uid }: { uid: string }) {
     check(); return onUnfinished(check);
   }, [uid, look]);
   const name = (gid: string) => names[gid] ?? 'a group you left';
-  const clear = async (gid: string) => {
+  const say = async (x: Unfinished, all: boolean) => {
     running.current++; setBusy(true);
-    try { if (await alone(uid, gid, () => finish(uid, gid, true)) === 'back') notify("You're in that group again, so nothing was deleted. You can delete things there yourself."); }
+    try { if (await answer(x, all) === 'back') notify("You're in that group again, so nothing was deleted. You can delete things there yourself."); }
     catch { notify("That didn't go through. Check your connection and try again."); }
-    if (!--running.current) setBusy(false);
+    setList(unfinished(uid)); if (!--running.current) setBusy(false);
   };
   const waiting = list.filter((x) => !x.more), from = waiting.map((x) => name(x.gid)).join(', ');
   return <>
@@ -32,11 +32,11 @@ export function Leftovers({ uid }: { uid: string }) {
       <p>{busy ? `Checking that nothing of yours stayed behind in ${from}…` : `We couldn't check that everything of yours is gone from Study together in ${from}. Check your connection, then let us look once more.`}</p>
       <button className="btn quiet" disabled={busy} onClick={() => { tap(); void look(); }}>Check again</button>
     </div>}
-    {list.filter((x) => x.more).map(({ gid }) => <div key={gid} className="note-card" role="status">
-      <p>{`Your Study things from before you left ${name(gid)} are gone, like you asked. There's something of yours there from later. Should that go too?`}</p>
+    {list.filter((x) => x.more).map((x) => <div key={x.gid} className="note-card" role="status">
+      <p>{`We deleted your Study things in ${name(x.gid)}, like you asked. But something of yours there is newer than that. You may have added it on another phone just before you were out, or later, if you went back. Should it go too?`}</p>
       <div className="set-actions">
-        <button className="btn quiet" disabled={busy} onClick={() => { tap(); void clear(gid); }}>Delete it too</button>
-        <button className="btn quiet" disabled={busy} onClick={() => { tap(); forget(uid, gid); }}>Leave it there</button>
+        <button className="btn quiet" disabled={busy} onClick={() => { tap(); void say(x, true); }}>Delete it too</button>
+        <button className="btn quiet" disabled={busy} onClick={() => { tap(); void say(x, false); }}>Leave it there</button>
       </div>
     </div>)}
   </>;

@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const finishLeaving = vi.fn(), notify = vi.fn();
 vi.mock('./togetherCloud', () => ({ finishLeaving: (...a: unknown[]) => finishLeaving(...a) }));
 vi.mock('../../ui/kit', () => ({ notify: (m: string) => notify(m) }));
-const { alone, finish, finishAll } = await import('./leaving');
-const { forget, noteOf, onUnfinished, remember, unfinished } = await import('./leavingNotes');
+const { alone, answer, finish, finishAll } = await import('./leaving');
+const { forget, noteOf, onUnfinished, remember, stillOwed, unfinished } = await import('./leavingNotes');
 
+const nav = navigator;
 describe('finishing a leave that was cut off (STU-102)', () => {
   const store = (over: Record<string, unknown> = {}) => { // like the real one: its keys are its own properties
     const s: Record<string, string> = {}, api = { getItem: (k: string) => s[k] ?? null, setItem: (k: string, v: string) => { s[k] = v; }, removeItem: (k: string) => { delete s[k]; }, ...over };
@@ -48,10 +49,26 @@ describe('finishing a leave that was cut off (STU-102)', () => {
     finishLeaving.mockImplementation(async (_g, _u, until?: number) => until ? 'newer' : 'clear'); const { at } = noteOf('ben', 'g1')!;
     await finish('ben', 'g1'); expect(finishLeaving).toHaveBeenCalledWith('g1', 'ben', at); expect(noteOf('ben', 'g1')).toMatchObject({ at, more: true }); // "Check again" on the leave sheet too
     await finishAll('ben'); expect(finishLeaving).toHaveBeenCalledOnce(); // waits for the answer
-    await finish('ben', 'g1', true); expect(noteOf('ben', 'g1')).toBeUndefined();
+    expect(await answer(noteOf('ben', 'g1')!, true)).toBe('clear'); expect(noteOf('ben', 'g1')).toBeUndefined();
   });
-  it('still knows it when storage is full, until the app closes, and survives nonsense', () => {
-    store({ setItem: () => { throw new Error('full'); } }); remember('a', 'g'); expect(unfinished()).toHaveLength(1); forget('a', 'g'); expect(unfinished()).toEqual([]);
+  it('an answer only counts for the note it was given about', async () => {
+    finishLeaving.mockResolvedValue('newer'); await finish('ben', 'g1'); const shown = noteOf('ben', 'g1')!; finishLeaving.mockClear();
+    remember('ben', 'g1'); // another tab: back in, and out again
+    expect(await answer(shown, true)).toBe(false); expect(await answer(shown, false)).toBe(false); expect(noteOf('ben', 'g1')).toBeDefined();
+    forget('ben', 'g1'); expect(await answer(shown, true)).toBe(false); expect(await finish('ben', 'g1', true)).toBe('clear');
+    expect(finishLeaving).not.toHaveBeenCalled();
+  });
+  it('without browser locks a look still waits its turn, and a note taken off too early comes back', async () => {
+    vi.stubGlobal('navigator', {});
+    try {
+      let through: () => void = () => {}; finishLeaving.mockResolvedValue('clear');
+      const leave = alone('ben', 'g1', () => new Promise<void>((r) => { through = r; })), look = finishAll('ben'); await new Promise((r) => setTimeout(r, 30));
+      expect(finishLeaving).not.toHaveBeenCalled(); through(); await leave; await look; expect(unfinished('ben')).toEqual([]);
+    } finally { vi.stubGlobal('navigator', nav); }
+    const x = remember('ben', 'g1')!; forget('ben', 'g1'); stillOwed(x); expect(noteOf('ben', 'g1')).toEqual(x);
+  });
+  it('says so when the phone can\'t keep it, and survives nonsense', () => {
+    store({ setItem: () => { throw new Error('full'); } }); expect(remember('a', 'g')).toBeUndefined(); expect(unfinished()).toEqual([]);
     store()['leaving-verse:x:y'] = '{oops'; expect(unfinished()).toEqual([]);
   });
 });

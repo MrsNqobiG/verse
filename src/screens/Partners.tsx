@@ -14,7 +14,7 @@ import { Head, Row, Seg, Sheet, notify, tap, TitleBar } from '../ui/kit';
 import { SanctionNote, holdsBack, useSanction } from './connect/Sanction';
 import { Leftovers } from './connect/Leftovers';
 import { alone, finish } from '../lib/study/leaving';
-import { forget, remember } from '../lib/study/leavingNotes';
+import { forget, remember, stillOwed } from '../lib/study/leavingNotes';
 
 // Partners and Circles (STU-100, STU-104), for adults 18 and up (decision 18 Dec 2026). Invite links only (STU-106).
 // No voice notes yet (needs the paid Firebase plan). Text works everywhere (ACC-015).
@@ -244,12 +244,14 @@ function Thread({ uid, gid }: P & { gid: string }) {
     await alone(uid, gid, () => goodbye(clear)); // no other look at this group's note until this is through
   };
   const goodbye = async (clear: boolean) => {
-    const note = () => { if (clear) remember(uid, gid); else forget(uid, gid); };
     let gone = left;
     try {
       if (!gone) {
+        const note = clear ? remember(uid, gid) : undefined;
+        if (clear && !note) { notify("Your phone is out of space, so we can't promise to finish deleting if the app closes. You're still in the group. Free up some space and try again."); setBusy(false); return; }
         if (clear) await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid);
-        note(); await leaveGroup(gid, uid); note(); // again, with the time they were really out
+        await leaveGroup(gid, uid);
+        if (note) stillOwed(note); else forget(uid, gid);
         gone = true; setLeft(true);
       }
       if (clear) await finish(uid, gid);

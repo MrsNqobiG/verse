@@ -202,6 +202,21 @@ test('leaving offers to take my Study things along', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
   await expect.poll(() => sent(page)).toEqual([['takeAllBack'], ['leave'], ['finish', 'g1']]);
 });
+test('with no room to remember it, nobody leaves on a promise', async ({ page }) => {
+  await page.addInitScript(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith('leaving-verse:')) throw new Error('full'); set.call(this, k, v); }; });
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect(page.getByText(/Your phone is out of space/)).toBeVisible(); expect(await sent(page)).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Leave them here and go' })).toBeEnabled();
+});
+test('another tab dealing with it takes the question away here', async ({ page, context }) => {
+  await page.addInitScript(() => { (window as any).__newer = true; });
+  await open(page, '/connect/partners', note);
+  await expect(page.getByText(/like you asked/)).toBeVisible();
+  const tab = await context.newPage(); await tab.goto('/icon.svg'); await tab.evaluate((k) => localStorage.removeItem(k), NOTE);
+  await expect(page.getByText(/like you asked/)).toHaveCount(0);
+});
 test('if the last check fails after leaving, it says so and can be tried again', async ({ page }) => {
   await page.addInitScript(() => { (window as any).__cutafter = true; });
   await open(page, '/connect/partners?g=g1');
@@ -239,7 +254,7 @@ test('one that turns up while the screen is open is checked, and can be tried ag
 for (const [answer, asked] of [['Delete it too', true], ['Leave it there', false]] as const) test(`something newer than the leave is asked about: ${answer}`, async ({ page }) => {
   await page.addInitScript(() => { (window as any).__newer = true; });
   await open(page, '/connect/partners', note);
-  await expect(page.getByText(/before you left Tuesday Table are gone, like you asked/)).toBeVisible();
+  await expect(page.getByText(/just before you were out, or later, if you went back/)).toBeVisible();
   await clean(page); expect(await noted(page)).toContain('more');
   await page.getByRole('button', { name: answer }).click();
   await expect(page.getByText(/like you asked/)).toHaveCount(0); expect(await noted(page)).toBeNull();
