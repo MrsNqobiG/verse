@@ -81,7 +81,7 @@ function ShowSheet({ show, link, onClose, following, toggle }: { show: Show | nu
     return () => { live = false; };
   }, [show?.id]);
   const sent = link && feed && feed !== 'error' ? feed.episodes.find((e) => e.id === link.ep) : undefined;
-  const row = (ep: Episode, from = 0) => <EpisodeRow key={ep.id} item={{ show: { id: show!.id, title: show!.title, image: show!.image }, ep }} from={from}
+  const row = (ep: Episode, from?: number) => <EpisodeRow key={ep.id} item={{ show: { id: show!.id, title: show!.title, image: show!.image }, ep }} from={from}
     open={wide === ep.id} toggle={() => setWide(wide === ep.id ? '' : ep.id)} />;
   return <Sheet open={!!show} onClose={onClose} title={show?.title ?? 'Podcast'} icon={Headphones} tall>
     {show && <div className="stack pod-show">
@@ -103,11 +103,13 @@ function ShowSheet({ show, link, onClose, following, toggle }: { show: Show | nu
   </Sheet>;
 }
 
-function EpisodeRow({ item, from, open, toggle }: { item: Item; from: number; open: boolean; toggle: () => void }) {
+function EpisodeRow({ item, from, open, toggle }: { item: Item; from?: number; open: boolean; toggle: () => void }) {
   const s = usePod(), p = podPlayer(), { ep } = item, key = keyOf(item);
-  const mine = !!s.now && keyOf(s.now) === key && s.status !== 'idle', playing = mine && (s.status === 'playing' || s.status === 'loading');
-  const place = from || (mine ? 0 : s.at[key]?.t ?? 0), waiting = queued(s, item);
-  const go = () => { tap(); if (mine) p.toggle(); else p.play(item, from || undefined); };
+  // A shared moment is owed once: the first tap goes there, even if this episode is already on. Then it's plain play and pause.
+  const [paid, setPaid] = useState<number>(), owed = from !== undefined && paid !== from;
+  const mine = !!s.now && keyOf(s.now) === key && s.status !== 'idle', playing = mine && !owed && (s.status === 'playing' || s.status === 'loading');
+  const place = owed ? from : mine ? 0 : s.at[key]?.t ?? 0, waiting = queued(s, item);
+  const go = () => { tap(); if (owed) { setPaid(from); p.play(item, from); } else if (mine) p.toggle(); else p.play(item); };
   return <li>
     <div className="pod-line">
       <button className="pod-ep" aria-expanded={open} onClick={toggle}><b>{ep.title}</b>

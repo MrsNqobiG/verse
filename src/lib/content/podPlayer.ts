@@ -14,12 +14,14 @@ const SAVE_EVERY = 30;
 export function createPlayer(make: () => HTMLAudioElement, store: Out, clockNow: () => number = Date.now) {
   let s: State = { ...read(store.get()), status: 'idle', t: 0, d: 0, sleep: 0 };
   let el: HTMLAudioElement | null = null; // made when something first plays, then used for everything
-  let loaded = '', savedAt = 0, sleepTimer: ReturnType<typeof setTimeout> | undefined;
+  let loaded = '', savedAt = 0, goTo = 0, sleepTimer: ReturnType<typeof setTimeout> | undefined;
   const heard = new Set<() => void>();
   const set = (p: Partial<State>) => { s = { ...s, ...p }; heard.forEach((f) => f()); };
   const save = () => { const { now, queue, at, rate } = s; store.set(JSON.stringify({ now, queue, at, rate })); };
   const change = (l: Listening) => { set(l); save(); };
   const place = () => { savedAt = clockNow(); if (el && s.now && loaded === keyOf(s.now) && el.currentTime > 0) change(keepPlace(s, loaded, el.currentTime, s.d)); };
+  /** Move within what's loaded. Before the episode's details arrive, only remember where to begin. */
+  const jump = (t: number) => { if (el) { if (el.onloadedmetadata) goTo = t; else el.currentTime = t; } };
   const start = (from?: number) => {
     const it = s.now; if (!it) return;
     const key = keyOf(it), audio = el ??= wire(make());
@@ -29,8 +31,8 @@ export function createPlayer(make: () => HTMLAudioElement, store: Out, clockNow:
       loaded = key; audio.src = it.ep.audio;
       const t = from ?? s.at[key]?.t ?? 0;
       set({ t, d: s.at[key]?.d || it.ep.seconds });
-      if (t) audio.onloadedmetadata = () => { audio.onloadedmetadata = null; audio.currentTime = t; }; else audio.onloadedmetadata = null;
-    } else if (from !== undefined) audio.currentTime = from;
+      goTo = t; audio.onloadedmetadata = () => { audio.onloadedmetadata = null; if (goTo) audio.currentTime = goTo; };
+    } else if (from !== undefined) { jump(from); set({ t: from }); }
     audio.defaultPlaybackRate = audio.playbackRate = s.rate;
     set({ status: 'loading' });
     // Refused (no tap) or stopped again before it began: it is simply paused. A real failure comes through onerror.
@@ -62,7 +64,7 @@ export function createPlayer(make: () => HTMLAudioElement, store: Out, clockNow:
     return audio;
   };
   const pause = () => el?.pause();
-  const seek = (t: number) => { const to = Math.max(0, s.d ? Math.min(t, s.d - 1) : t); if (el && s.now && loaded === keyOf(s.now)) { el.currentTime = to; set({ t: to }); } else start(to); };
+  const seek = (t: number) => { const to = Math.max(0, s.d ? Math.min(t, s.d - 1) : t); if (el && s.now && loaded === keyOf(s.now)) { jump(to); set({ t: to }); } else start(to); };
   return {
     get: () => s,
     subscribe: (f: () => void) => { heard.add(f); return () => { heard.delete(f); }; },
@@ -122,6 +124,8 @@ export function podPlayer(): PodPlayer {
   onQuiet('podcast', p.pause);
   window.addEventListener('verse-voice-state', (e) => { if ((e as CustomEvent<boolean>).detail) p.pause(); }); // the microphone would hear it
   window.addEventListener('verse-store', (e) => { const k = (e as CustomEvent).detail; if (!ours && (k === LISTENING_KEY || k === '*')) p.reload(); });
+  // Signed out or erased in another tab: this one must not write the old list back.
+  window.addEventListener('storage', (e) => { if (e.key === null || (e.key === full && e.newValue === null)) p.reload(); });
   window.addEventListener('pagehide', p.save);
   document.addEventListener('visibilitychange', () => { if (document.hidden) p.save(); });
   lockScreen(p);

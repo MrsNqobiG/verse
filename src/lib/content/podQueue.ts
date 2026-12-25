@@ -76,5 +76,5 @@ export function shareLink(i: Item, t = 0, origin = location.origin): string {
 }
 export function readLink(q: URLSearchParams): { show: string; ep: string; t: number } | null {
   const show = q.get('show') ?? '', t = Number(q.get('t'));
-  return /^\d{1,12}$/.test(show) ? { show, ep: (q.get('ep') ?? '').slice(0, 300), t: Number.isInteger(t) && t > 0 && t < 86_400 ? t : 0 } : null;
+  return /^\d{1,12}$/.test(show) ? { show, ep: (q.get('ep') ?? '').slice(0, 2000), t: Number.isInteger(t) && t > 0 && t < 86_400 ? t : 0 } : null;
 }

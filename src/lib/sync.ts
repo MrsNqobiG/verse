@@ -131,6 +131,10 @@ export function afterSignOut() {
   stopSync();
   const m = readMeta();
   if (m.uid && backedUp(m)) { announce(clearPersonal()); writeMeta({}); }
+  // What you listened to goes whether or not there's a backup (LEG-001). Said out loud even when nothing was stored:
+  // on a full phone the player holds it only in memory.
+  try { localStorage.removeItem(PREFIX + 'pod-listening'); } catch { /* storage blocked, so nothing is in it */ }
+  announce(['pod-listening']);
 }
 
 let stop: (() => void) | null = null;

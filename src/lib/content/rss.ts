@@ -7,16 +7,35 @@ export type Chapter = { at: number; title: string };
 export type Feed = { title: string; by: string; image: string; link: string; summary: string; episodes: Episode[] };
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+/** A numbered character, or nothing for a number that isn't one. */
+const letter = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '');
+/** Takes the tags out in one pass, so a run of "<" that never closes costs no more than any other text. */
+function noTags(s: string): string {
+  const lower = s.toLowerCase(), endless = new Set<string>();
+  let out = '', at = 0;
+  for (let i = s.indexOf('<'); i !== -1; i = s.indexOf('<', at)) {
+    out += s.slice(at, i);
+    const whole = lower.startsWith('script', i + 1) ? 'script' : lower.startsWith('style', i + 1) ? 'style' : '';
+    if (whole && !endless.has(whole)) { // its contents go too
+      const end = lower.indexOf(`</${whole}>`, i);
+      if (end !== -1) { out += ' '; at = end + whole.length + 3; continue; }
+      endless.add(whole);
+    }
+    const close = s.indexOf('>', i);
+    if (close === -1) return out + s.slice(i);
+    out += /^<(?:br\s*\/?|\/p)$/.test(lower.slice(i, Math.min(close, i + 12))) ? '\n' : ' ';
+    at = close + 1;
+  }
+  return out + s.slice(at);
+}
 /** Strips CDATA, tags and entities, and squeezes whitespace. */
 export function plain(s: string, max = 600): string {
   // Only the start can survive the cut, so the regexes below never see more than a few kilobytes of a hostile feed.
-  const t = s.slice(0, max * 8 + 200).replace(/<!\[CDATA\[|\]\]>/g, '')
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]*>/g, ' ')
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+  const t = noTags(s.slice(0, max * 8 + 200).replace(/<!\[CDATA\[|\]\]>/g, ''))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => letter(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => letter(Number(d)))
     .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m)
-    .replace(/[ \t\r\f\v]+/g, ' ').replace(/ ([.,;:!?])/g, '$1').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
+    .replace(/[^\S\n]+/g, ' ').replace(/ ([.,;:!?])/g, '$1').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
 const safe = (u: string) => { const t = plain(u, 2000); return /^https:\/\/[^\s"'<>]+$/i.test(t) ? t : ''; };
@@ -70,6 +89,10 @@ export function chapters(item: string, notes: string): Chapter[] {
   return out.length > 1 ? out : [];
 }
 
+/** Chapters are an extra: if a show's are broken, its episodes still play. */
+function marksOf(it: string, notes: string): Chapter[] {
+  try { return chapters(it, /\d:\d\d/.test(notes) ? plain(notes.replace(/<\/(li|div|h\d)>/gi, '\n'), 8000) : ''); } catch { return []; }
+}
 export function parseFeed(xml: string, max = 50): Feed | null {
   if (!/<rss[\s>]/i.test(xml) || !/<channel[\s>]/i.test(xml)) return null;
   const lower = xml.toLowerCase();
@@ -83,7 +106,7 @@ export function parseFeed(xml: string, max = 50): Feed | null {
     at = opening(lower, 'item', close);
     const audio = safe(attr(it, 'enclosure', 'url'));
     if (!audio) continue; // an item with nothing to play isn't an episode
-    const notes = (tag(it, 'content:encoded') || tag(it, 'description')).slice(0, 60_000), marks = chapters(it, /\d:\d\d/.test(notes) ? plain(notes.replace(/<\/(li|div|h\d)>/gi, '\n'), 8000) : '');
+    const notes = (tag(it, 'content:encoded') || tag(it, 'description')).slice(0, 60_000), marks = marksOf(it, notes);
     const date = Date.parse(plain(tag(it, 'pubDate')));
     episodes.push({
       id: plain(tag(it, 'guid'), 300) || audio, title: plain(tag(it, 'title'), 200) || 'Untitled episode',

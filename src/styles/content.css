@@ -43,7 +43,8 @@
 .pod-row > svg:last-child { flex: none; margin-left: auto; }
 .pod-bar { position: fixed; z-index: 19; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 20.2vw + 8px); width: min(calc(100% - 10.8vw), 620px); display: flex; align-items: center; gap: 2px;
   padding: 6px; border-radius: 18px; background: #1b2142; color: #F4F1FF; box-shadow: 0 8px 24px rgba(5,8,30,.45); }
-.pod-bar .ibtn { flex: none; min-width: 44px; min-height: 44px; color: inherit; background: none; border: 0; box-shadow: none; }
+.pod-bar .ibtn { flex: none; min-width: 44px; min-height: 44px; color: inherit; background: none; border: 0; }
+.pod-bar .ibtn:not(:focus-visible) { box-shadow: none; }
 .pod-bar-main { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
 .pod-bar-main :is(img, .pod-ph) { width: 44px; height: 44px; border-radius: 12px; }
 .pod-bar-main > span:last-child { min-width: 0; display: grid; gap: 1px; }
@@ -61,7 +62,7 @@ body:has(.listen-bar) .pod-bar { display: none; } /* the Bible is being read alo
 .pod-seek input { width: 100%; min-height: 44px; accent-color: var(--accent-warm); }
 .pod-seek div { display: flex; justify-content: space-between; font: 500 calc(13px * var(--type-scale, 1)) var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .pod-keys { display: flex; justify-content: center; align-items: center; gap: 28px; }
-.pod-keys .ibtn { width: 56px; height: 56px; display: grid; place-items: center; align-content: center; gap: 1px; } .pod-keys .ibtn span { font: 600 11px var(--font-body); }
+.pod-keys .ibtn { width: 56px; height: 56px; display: grid; place-items: center; align-content: center; gap: 1px; } .pod-keys .ibtn span { font: 600 calc(11px * var(--type-scale, 1)) var(--font-body); }
 .pod-go { width: 72px; height: 72px; border: 0; border-radius: 50%; display: grid; place-items: center; background: #F2C4A8; color: #1b2142; }
 .pod-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .pod-opts select { width: 100%; min-height: 48px; }
 .pod-next { display: flex; align-items: center; justify-content: space-between; min-height: 44px; } .pod-next h4 { margin: 0; font: 600 calc(15px * var(--type-scale, 1)) var(--font-body); }

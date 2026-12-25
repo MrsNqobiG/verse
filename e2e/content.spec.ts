@@ -115,7 +115,7 @@ test('an episode plays on across screens, keeps its place, and the queue follows
   await sheet.getByRole('button', { name: 'Skip to next' }).click();
   await expect(sheet.getByRole('heading', { name: 'Test episode 3' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
-  await sheet.getByRole('slider').fill('118'); await sheet.getByRole('slider').blur(); // heard to the end: the next one starts by itself
+  await sheet.getByRole('slider').fill('118'); // no key or finger let go of, like a screen reader's swipe. Heard to the end: the next one starts by itself
   await expect(sheet.getByRole('heading', { name: 'Test episode 2' })).toBeVisible({ timeout: 10_000 });
   await expect(sheet.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Forward 30 seconds' }).click();
@@ -159,6 +159,17 @@ test('a shared link opens the episode at its moment and waits for a tap (MED-030
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: /Open the player/ }).click();
   await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /^0:4\d of 2:00$/);
+  // Paused somewhere else, a new link to the same episode still goes to its moment.
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  const play = page.getByRole('region', { name: 'Podcast player' }).getByRole('button', { name: 'Play podcast' });
+  await page.keyboard.press('Tab'); await play.focus();
+  expect(await play.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
+  await page.evaluate(() => { history.pushState(null, '', '/content?show=333&ep=e2&t=90'); dispatchEvent(new PopStateEvent('popstate')); });
+  await page.getByRole('button', { name: 'Play Test episode 2 from 1:30' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: /Open the player/ }).click();
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuetext', /^1:3\d of 2:00$/);
   await page.goto('/content?show=333&ep=gone');
   await expect(page.getByText(/isn't among this show's newest any more/)).toBeVisible();
 });

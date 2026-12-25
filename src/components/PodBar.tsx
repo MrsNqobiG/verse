@@ -1,5 +1,5 @@
 // The podcast player (MED-030): a small bar above the tabs once something has played, and the full player behind it.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Headphones, ListMusic, Pause, Play, RotateCcw, RotateCw, Share2, SkipForward, Trash2, X } from 'lucide-react';
 import { Clamp, Fold, Sheet, notify, tap } from '../ui/kit';
 import { chapterAt, clock, keyOf, RATES, shareLink, type Item } from '../lib/content/podQueue';
@@ -7,7 +7,8 @@ import { podPlayer, usePod } from '../lib/content/podPlayer';
 
 export async function shareEpisode(i: Item, t = 0) {
   const url = shareLink(i, t), title = i.ep.title;
-  try { if (navigator.share) await navigator.share({ title, text: title, url }); else { await navigator.clipboard.writeText(url); notify('Link copied. Send it to them however you like.'); } } catch { /* share sheet closed */ }
+  if (navigator.share) try { await navigator.share({ title, text: title, url }); return; } catch (e) { if ((e as Error)?.name === 'AbortError') return; } // they closed the share sheet; anything else, copy it instead
+  try { await navigator.clipboard.writeText(url); notify('Link copied. Send it to them however you like.'); } catch { notify("Your phone wouldn't share or copy the link. Try Share again."); }
 }
 export function Art({ src, size }: { src: string; size: number }) {
   return src ? <img src={src} alt="" width={size} height={size} /> : <span className="pod-ph" aria-hidden="true"><Headphones size={size / 2.5} /></span>;
@@ -41,11 +42,14 @@ function Full() {
   const [drag, setDrag] = useState<number | null>(null);
   const playing = s.status === 'playing' || s.status === 'loading', at = drag ?? s.t, ch = it.ep.chapters ?? [], here = chapterAt(ch, at);
   const drop = () => { if (drag !== null) { p.seek(drag); setDrag(null); } };
+  // A screen reader's swipe up or down changes the slider with no key or finger to let go of, so its own change counts too.
+  const slider = useRef<HTMLInputElement>(null);
+  useEffect(() => { const el = slider.current; const on = () => { p.seek(Number(el!.value)); setDrag(null); }; el?.addEventListener('change', on); return () => el?.removeEventListener('change', on); }, [p]);
   return <div className="pod-full">
     <div className="pod-head"><Art src={it.show.image} size={112} /><div><h3>{it.ep.title}</h3><p>{it.show.title}</p>{here >= 0 && <p>{ch[here].title}</p>}</div></div>
     {s.status === 'failed' && <p className="note-card" role="alert">This episode didn't load. Check your connection, then press play to try again.</p>}
     <div className="pod-seek" data-vaul-no-drag>
-      <input type="range" min={0} max={Math.max(1, Math.floor(s.d))} step={1} value={Math.min(at, Math.max(1, s.d))} disabled={!s.d} aria-label="Place in the episode" aria-valuetext={s.d ? `${clock(at)} of ${clock(s.d)}` : clock(at)}
+      <input ref={slider} type="range" min={0} max={Math.max(1, Math.floor(s.d))} step={1} value={Math.min(at, Math.max(1, s.d))} disabled={!s.d} aria-label="Place in the episode" aria-valuetext={s.d ? `${clock(at)} of ${clock(s.d)}` : clock(at)}
         onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={drop} onKeyUp={drop} onBlur={drop} />
       <div><span>{clock(at)}</span><span>{s.d ? clock(s.d) : ''}</span></div>
     </div>

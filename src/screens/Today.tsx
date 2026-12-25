@@ -71,7 +71,7 @@ export default function Today() {
     const a = new Audio(`/audio/${d.audio}-${voice}.wav`); clip.current = a;
     a.onloadedmetadata = () => setSecs(Math.round(a.duration));
     a.onended = () => setPlaying(false);
-    a.play().then(() => setPlaying(true)).catch(aloud);
+    a.play().then(() => setPlaying(true)).catch((e: Error) => { if (e?.name !== 'AbortError') aloud(); }); // stopped before it began isn't a failure
   };
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;

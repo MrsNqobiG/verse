@@ -43,6 +43,8 @@ describe('the podcast queue (MED-030)', () => {
   it('shares a link that reads back, and refuses nonsense', () => {
     const odd = { ...item(1), ep: { ...item(1).ep, id: 'https://x.org/?p=1&q=é' } };
     expect(readLink(new URL(shareLink(odd, 754.9, 'https://app.example')).searchParams)).toEqual({ show: '7', ep: odd.ep.id, t: 754 });
+    const long = { ...odd, ep: { ...odd.ep, id: 'https://x.org/' + 'a'.repeat(900) } }; // some shows name an episode by its whole address
+    expect(readLink(new URL(shareLink(long, 0, 'https://app.example')).searchParams)?.ep).toBe(long.ep.id);
     expect(shareLink(item(1), 4, 'https://app.example')).not.toContain('t=');
     expect(readLink(new URLSearchParams('show=../evil&ep=1'))).toBeNull();
     expect(readLink(new URLSearchParams('show=7&ep=1&t=-5'))?.t).toBe(0);
@@ -67,6 +69,16 @@ describe('chapters, only where the show wrote them (MED-030)', () => {
     const feed = (d: string) => parseFeed(`<rss><channel><title>S</title><item><title>E</title><enclosure url="https://c.example.org/1.mp3"/><description><![CDATA[${d}]]></description></item></channel></rss>`)!.episodes[0];
     expect(feed('<ul><li>0:00 Start</li><li>5:00 Middle</li></ul>').chapters).toEqual([{ at: 0, title: 'Start' }, { at: 300, title: 'Middle' }]);
     expect(feed('<p>No times</p>')).not.toHaveProperty('chapters');
+  });
+  it('keeps the episodes when a show\'s chapters are broken', () => {
+    const f = parseFeed('<rss><channel><title>T</title><item><title>E</title><enclosure url="https://a.b/c.mp3"/><psc:chapter start="0:00" title="&#99999999999;A"/><psc:chapter start="1:00" title="&#xFFFFFFF;B"/></item></channel></rss>');
+    expect(f?.episodes).toHaveLength(1); expect(f?.episodes[0].chapters?.map((c) => c.title)).toEqual(['A', 'B']);
+  });
+  it('reads long notes in one pass, whatever they are made of', () => {
+    for (const junk of ['<', '<script', '<style ', '\u00a0', '\u2028', '&#', '</p']) {
+      const xml = `<rss><channel><title>T</title><item><title>E</title><enclosure url="https://a.b/c.mp3"/><content:encoded><![CDATA[0:00\n${junk.repeat(Math.floor(59_000 / junk.length))}]]></content:encoded></item></channel></rss>`;
+      const t = performance.now(); expect(parseFeed(xml)?.episodes).toHaveLength(1); expect(performance.now() - t, JSON.stringify(junk)).toBeLessThan(400);
+    }
   });
   it('is not slowed by a hostile feed', () => {
     const t0 = performance.now(); chapters('<psc:chapter '.repeat(200_000), ''); expect(performance.now() - t0).toBeLessThan(1000);
@@ -112,6 +124,12 @@ describe('the one player (MED-030)', () => {
   it('says when it fails, and play tries again from there', () => {
     const { p, a, on, tick } = make(); p.play(item(1)); on(); tick(25); a.onerror();
     expect(p.get().status).toBe('failed'); expect(p.get().at[K(1)].t).toBe(25); p.toggle(); expect(p.get().status).toBe('loading'); expect(a.play).toHaveBeenCalledTimes(2);
+  });
+  it('begins where you skipped to while it was still loading', () => {
+    const kept = JSON.stringify({ now: item(1), queue: [], at: { [K(1)]: { t: 200, d: 1800, on: 1 } }, rate: 1 });
+    const { p, a, on } = make(kept);
+    p.toggle(); p.skip(30); expect(p.get().t).toBe(230); on(); expect(a.currentTime).toBe(230);
+    p.play(item(1), 0); expect(a.currentTime).toBe(0); expect(p.get().t).toBe(0);
   });
   it('forgets everything when the phone is cleared for someone else (LEG-001)', () => {
     const { p, a, box, on } = make(); p.play(item(1)); p.add(item(2)); on(); box.v = null; p.reload();
