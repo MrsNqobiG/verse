@@ -356,3 +356,22 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .bingo-sq { overflow-wrap: anywhere; font-size: calc(10px * var(--type-scale, 1)); }
 .bingo-call .btn-ghost { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid rgba(250,248,255,.2); margin-top: 8px; }
 .shelf-card em.vs { padding: 5px; line-height: 0; }
+
+/* Vibe Check together (GAM-102 to GAM-107) */
+.vibe-extras { display: flex; flex-direction: column; }
+.vibe-extras .row { background: none; border: 0; border-top: 1px solid var(--border-subtle); min-height: 56px; padding-inline: 0; }
+.vibe-talk { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--border-subtle); font: 500 16px/1.4 var(--font-body); }
+.vibe-talk svg { flex: none; margin-top: 3px; color: var(--accent-primary); }
+.vibe-room { display: flex; flex-direction: column; gap: 12px; padding: 22px 0; border-block: 1px solid var(--border-subtle); text-align: center; }
+.vibe-guess, .vibe-kept { list-style: none; margin: 0; padding: 0; }
+.vibe-guess { display: flex; flex-direction: column; gap: 14px; }
+.vibe-guess li { display: flex; flex-direction: column; gap: 6px; }
+.vibe-guess label { font: 600 16px var(--font-body); overflow-wrap: anywhere; }
+.vibe-guess select { flex: none; width: 100%; }
+.vibe-guess option { color: #15142F; background: #FAF8FF; }
+.vibe-kept li { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+.vibe-kept li + li { border-top: 1px solid var(--border-subtle); }
+.vibe-open { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; gap: 2px; text-align: left; color: inherit; }
+.vibe-open small { font: 400 14px var(--font-body); color: var(--text-secondary); }
+.vibe-open b { font: 600 17px/1.25 var(--font-body); }
+.vibe-open span { font: 400 14px/1.35 var(--font-body); color: var(--text-secondary); }

@@ -150,3 +150,63 @@ test('a setting still applies across the app when the phone cannot store it', as
   await page.getByRole('link', { name: 'Bible', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia'); // set by the shell, not by the screen that changed it
 });
+
+// Vibe Check together (GAM-102 to GAM-107).
+const vibe = async (page: Page, id: string) => { await page.addInitScript(() => localStorage.setItem('verse:onboarded', 'true')); await page.goto(`/connect/play?quiz=${id}`); };
+const clean = async (page: Page) => { expect(await serious(page), 'accessibility').toEqual([]); expect(await sideways(page), 'sideways scroll (px)').toBeLessThanOrEqual(1); };
+test('a group guesses, finds out who said what, and hears what it adds up to', async ({ page }) => {
+  const errors = watch(page);
+  await vibe(page, 'snack');
+  for (const n of ['Ana', 'Ben', 'Cat']) { await page.getByLabel('Player name').fill(n); await page.getByRole('button', { name: 'Add player' }).click(); }
+  await page.getByRole('switch', { name: "Guess each other's results" }).click();
+  await page.getByRole('switch', { name: 'Who said that?' }).click();
+  await expect(page.getByText(/reads a few answers out loud/)).toBeVisible();
+  await page.getByRole('button', { name: 'Start with 3 players' }).click();
+  // Ana and Ben always tap the second answer (Loaves and fishes), Cat always the last (Good figs).
+  for (let q = 0; q < 6; q++) for (const n of ['Ana', 'Ben', 'Cat']) {
+    await page.getByRole('button', { name: `I'm ${n}, show me` }).click();
+    await page.locator('.answer').nth(n === 'Cat' ? 4 : 1).click();
+  }
+  for (const n of ['Ana', 'Ben', 'Cat']) {
+    await page.getByRole('button', { name: `I'm ${n}, show me` }).click();
+    if (n === 'Ana') { await page.getByLabel('Ben').selectOption({ label: 'Loaves and fishes' }); await page.getByLabel('Cat').selectOption({ label: 'Good figs' }); await clean(page); }
+    await page.getByRole('button', { name: 'Lock it in' }).click();
+  }
+  for (let i = 0; i < 4; i++) {
+    await page.getByRole('button', { name: 'Cat', exact: true }).click();
+    await expect(page.getByText(/You know your people. It was Cat\./)).toBeVisible();
+    if (i === 0) await clean(page);
+    await page.getByRole('button', { name: i < 3 ? 'Next one' : 'To the results' }).click();
+  }
+  await page.getByRole('button', { name: 'Reveal Ana' }).click();
+  await page.getByRole('button', { name: 'Next: Ben' }).click();
+  await expect(page.getByText('Ana called it.')).toBeVisible();
+  await page.getByRole('button', { name: 'Next: Cat' }).click();
+  await expect(page.getByRole('heading', { name: 'The Acts 2 church' })).toBeVisible();
+  await expect(page.locator('.score-list li').first()).toHaveText(/Ana\s*2 right/);
+  await clean(page);
+  expect(await page.evaluate(() => Object.values(localStorage).join().includes('loaves'))).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('a duo agrees on one answer, and only a solo result is kept under You', async ({ page }) => {
+  const errors = watch(page);
+  await vibe(page, 'duo');
+  for (const n of ['Ana', 'Ben']) { await page.getByLabel('Player name').fill(n); await page.getByRole('button', { name: 'Add player' }).click(); }
+  await page.getByRole('button', { name: 'Start, Ana and Ben' }).click();
+  for (let q = 1; q <= 9; q++) { await expect(page.getByText(`Question ${q} of 9`)).toBeVisible(); await page.locator('.answer').first().click(); }
+  await expect(page.getByText('Ana and Ben, you are')).toBeVisible();
+  await clean(page);
+  await page.goto('/connect/play?quiz=snack');
+  await page.getByRole('button', { name: 'Just me' }).click();
+  for (let q = 1; q <= 6; q++) { await expect(page.getByText(`Question ${q} of 6`)).toBeVisible(); await page.locator('.answer').first().click(); }
+  await expect(page.getByRole('heading', { name: 'Manna' })).toBeVisible();
+  await page.goto('/you');
+  const shelf = page.getByRole('region', { name: 'Your vibe checks' });
+  await expect(shelf.getByRole('listitem')).toHaveCount(1);
+  await expect(shelf.getByText('Manna')).toBeVisible();
+  await clean(page);
+  await shelf.getByRole('button', { name: 'Forget Manna' }).click();
+  await expect(shelf.getByText('Nothing here yet.')).toBeVisible();
+  expect(errors).toEqual([]);
+});

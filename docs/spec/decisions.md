@@ -205,3 +205,10 @@ Newest first. Each one names the spec IDs it changes.
 - LEG-001: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out, in every open tab, even when the rest of someone's data has to stay because it isn't backed up. Shows someone follows are backed up like other settings, if they turned backup on.
 - Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
 - NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.
+
+## 25 Dec 2026: Vibe Check together (GAM-102 to GAM-107, GAM-111; made while building, open to the user's change)
+
+- "Which Bible duo are you two?" is answered together: one phone, one agreed answer each time.
+- "Who said that?" tells the room whose answer it was, so it is off until the group turns it on, the switch says what it does, and the first question says it again.
+- Only results from quizzes someone took alone are kept, under You. Nothing from a duo or a group is saved, because it is about other people too.
+- A group of three or more is named after what most of its results bring. When two are level it is "the whole body" (1 Corinthians 12:14).

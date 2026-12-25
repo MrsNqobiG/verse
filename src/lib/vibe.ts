@@ -2,8 +2,10 @@
 // Guardrails (GAM-110): every result is kind; no villains; nothing about sin, salvation, doctrine or mental health;
 // jokes never target real people, churches, denominations or anyone's struggles.
 // Verse references were chosen to fit the result and must be re-checked against the Bible text in content review (PIPE).
-export type Result = { id: string; title: string; tag: string; body: string; ref: string; open: string };
-export type Quiz = { id: string; title: string; blurb: string; minutes: number; questions: { q: string; a: [string, string][] }[]; results: Result[] };
+export type Result = { id: string; title: string; tag: string; body: string; ref: string; open: string; quote?: string };
+import { DUO } from './games/content/vibe';
+/** `duo`: two people, one shared answer per question (GAM-105). */
+export type Quiz = { duo?: boolean; id: string; title: string; blurb: string; minutes: number; questions: { q: string; a: [string, string][] }[]; results: Result[] };
 
 export const CHARACTER: Quiz = {
   id: 'character',
@@ -105,7 +107,7 @@ export const SNACK: Quiz = {
   ],
 };
 
-export const QUIZZES: Record<string, Quiz> = { character: CHARACTER, trope: TROPE, disciple: DISCIPLE, snack: SNACK };
+export const QUIZZES: Record<string, Quiz> = { character: CHARACTER, trope: TROPE, disciple: DISCIPLE, snack: SNACK, duo: DUO };
 export const QUIZ_OF_THE_WEEK = 'trope';
 
 /** Tally answers; a tie goes to whichever tied result was picked most recently (GAM-109). */

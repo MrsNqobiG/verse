@@ -9,7 +9,7 @@ import { GameHost, GameShelf } from './games';
 
 // Mockup set-2/04. Only finished games show here. Hosted rooms and the featured games (Wolves, Tribes,
 // Holy Moly) join this page the day each one is fully playable (finishing plan, pass 7).
-const CARD: Record<string, string> = { character: 'Bible Character', trope: 'Church Trope', disciple: 'Disciple Energy', snack: 'Bible Snack' };
+const CARD: Record<string, string> = { character: 'Bible Character', trope: 'Church Trope', disciple: 'Disciple Energy', snack: 'Bible Snack', duo: 'Bible Duo' };
 
 export default function Play() {
   const [params, setParams] = useSearchParams();
@@ -36,7 +36,7 @@ export default function Play() {
         </section>
         <section className="shelf" aria-labelledby="vibes"><h2 id="vibes">Vibe check</h2>
           <div className="shelf-grid">
-            {Object.values(QUIZZES).map((qz) => { const about = `${qz.minutes} min, solo or with friends${qz.id === QUIZ_OF_THE_WEEK ? ', quiz of the week' : ''}`; return <button key={qz.id} className="shelf-card" title={about} aria-label={`${CARD[qz.id]}. ${about}`} onClick={() => { haptic(8); setParams({ quiz: qz.id }); }}>
+            {Object.values(QUIZZES).map((qz) => { const about = `${qz.minutes} min, ${qz.duo ? 'for two' : 'solo or with friends'}${qz.id === QUIZ_OF_THE_WEEK ? ', quiz of the week' : ''}`; return <button key={qz.id} className="shelf-card" title={about} aria-label={`${CARD[qz.id]}. ${about}`} onClick={() => { haptic(8); setParams({ quiz: qz.id }); }}>
               <img className="game-art" src={`/img/quiz-${qz.id}.svg`} alt="" /><b>{CARD[qz.id]}</b>{qz.id === QUIZ_OF_THE_WEEK && <em>This week</em>}
             </button>; })}
           </div>

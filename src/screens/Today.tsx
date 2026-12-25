@@ -17,7 +17,7 @@ import { Feather, HandHeart, Leaf } from 'lucide-react';
 // Eight check-in words on a bezel: four sit on the golden line, slide along it (like turning a watch bezel) for the rest.
 const MOODS = ['Still', 'Seeking', 'Weary', 'Grateful', 'Hopeful', 'Joyful', 'Stretched', 'Restless'];
 const N = MOODS.length;
-const QUIZ_CARD: Record<string, string> = { character: 'Bible Character', trope: 'Church Trope', disciple: 'Disciple Energy', snack: 'Bible Snack' };
+const QUIZ_CARD: Record<string, string> = { character: 'Bible Character', trope: 'Church Trope', disciple: 'Disciple Energy', snack: 'Bible Snack', duo: 'Bible Duo' };
 const hello = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const BARS = [3, 5, 8, 4, 12, 18, 9, 22, 28, 14, 6, 10, 20, 26, 12, 5, 8, 16, 7, 4, 10, 14, 6, 3];
 
