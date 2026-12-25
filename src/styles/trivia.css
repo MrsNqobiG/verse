@@ -1,0 +1,16 @@
+/* Make a Quiz (GAM-113). Everything else comes from games.css. */
+.tq { outline: none; }
+.tq .seg-field, .tq-pick, .tq-own { margin-top: 18px; }
+.tq-pick, .tq-own label { display: block; font: 600 calc(14px * var(--type-scale, 1)) var(--font-body); color: var(--text-secondary); }
+.tq-pick select option { color: #14172f; }
+.tq-own label { margin-top: 12px; }
+.tq-own summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font: 600 calc(16px * var(--type-scale, 1)) var(--font-body); }
+.tq-own summary::after { content: "+"; margin-left: auto; font-size: 22px; } .tq-own[open] summary::after { content: "–"; }
+.tq-own summary:focus-visible { outline: 3px solid var(--accent-warm); outline-offset: 2px; border-radius: 12px; }
+.tq .bq-q { font-size: calc(22px * var(--type-scale, 1)); line-height: 1.35; } /* whole verses, not headlines */
+.tq-own form .lobby-btn { margin-top: 14px; }
+.tq-problem { margin: 10px 0 0; color: #FFC9C9; font: 500 calc(15px * var(--type-scale, 1)) var(--font-body); } .tq-problem:empty { display: none; }
+.tq-keep { margin-top: 16px; } .tq-keep .lobby-in { min-width: 0; }
+.tq-kept { list-style: none; margin: 8px 0 0; padding: 0; } .tq-kept li { display: flex; align-items: center; gap: 8px; }
+.tq-open { flex: 1; min-width: 0; min-height: 52px; padding: 6px 0; display: grid; align-content: center; text-align: left; color: inherit; overflow-wrap: anywhere; }
+.tq-open span { color: var(--text-secondary); font-size: calc(14px * var(--type-scale, 1)); }

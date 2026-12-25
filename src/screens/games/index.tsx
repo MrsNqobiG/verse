@@ -4,6 +4,7 @@ import { Component, lazy, Suspense, useEffect, useState, type ComponentType, typ
 import type { LucideIcon } from 'lucide-react';
 import { Club, Cpu, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword, Mic2, Shield, Moon, LayoutGrid, Quote } from 'lucide-react';
 import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser, Waves } from 'lucide-react';
+import { PencilLine } from 'lucide-react';
 import { setAdults } from './kit';
 import { GameArt } from './art';
 import '../../styles/games.css';
@@ -28,6 +29,7 @@ export const GAMES: GameDef[] = [
   { id: 'versle', gam: 'GAM-060', title: 'Versle', blurb: "Today's five-letter Bible word", kind: 'daily', icon: CalendarDays, C: from(solo, 'Versle') },
   { id: 'tribes', gam: 'GAM-051', title: 'Tribes', blurb: '16 words, 4 groups, 1 day', kind: 'daily', icon: Grid3x3, C: from(solo, 'Tribes') },
   { id: 'quiz', gam: 'GAM-064', title: 'Tiered Quiz', blurb: 'Seed to Cedar', kind: 'solo', icon: Brain, C: from(solo, 'TieredQuiz') },
+  { id: 'trivia', gam: 'GAM-113', title: 'Make a Quiz', blurb: 'Pick a book or theme, play it or send it', kind: 'solo', icon: PencilLine, C: from(() => import('./trivia'), 'MakeAQuiz') },
   { id: 'who-said', gam: 'GAM-068', title: 'Who Said It?', blurb: 'Famous lines, who said them', kind: 'solo', icon: MessageSquareQuote, C: from(solo, 'WhoSaidIt') },
   { id: 'verse-builder', gam: 'GAM-061', title: 'Verse Builder', blurb: 'Learn a verse by heart', kind: 'solo', icon: Layers, C: from(solo, 'VerseBuilder') },
   { id: 'speak-it', gam: 'GAM-062', title: 'Speak It', blurb: 'Say a verse from memory', kind: 'solo', icon: Mic, C: from(solo, 'SpeakIt') },

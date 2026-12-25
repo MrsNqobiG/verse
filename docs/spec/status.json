@@ -739,6 +739,10 @@
     "s": "not built",
     "note": "User-made decks need the review queue (GAM-112 to GAM-114); not started"
   },
+  "GAM-113": {
+    "s": "partial",
+    "note": "Make a Quiz: whole Bible, a part, a book or a theme, five levels, 5/10/15 questions; checked bank plus fill the gap, what comes next and which book, read off the KJV; own questions labelled and kept on the phone; play alone, together, keep, or send a link. Putting verses in order is asked as 'what comes next', not as its own sorting question. Public quizzes wait on review (GAM-112, GAM-114)"
+  },
   "GAM-070": {
     "s": "not built",
     "note": "Story Mode for kids needs narrated stories and pictures produced and reviewed; not started"

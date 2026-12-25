@@ -1,3 +1,4 @@
+import { NO_POINTS } from '../games/records';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BANK, BANKS, BOTS, SAMPLES, bankOf, DUELS, MAX_SCORE, ROUNDS, botAnswers, duelRound, fingerprint, keepRun, keyOf, right, scoreOf } from './duel';
@@ -117,7 +118,7 @@ describe('firestore.rules agree with the app', () => {
   it('on games, points, limits and names', () => {
     expect(list('duelGames')).toEqual(DUELS.map((d) => keyOf(d.id)));
     const shelf = [...readFileSync('src/screens/games/index.tsx', 'utf8').matchAll(/\{ id: '([^']+)', gam:/g)].map((m) => keyOf(m[1]));
-    expect(list('soloGames').sort()).toEqual([...new Set(shelf)].sort());
+    expect(list('soloGames').sort()).toEqual([...new Set(shelf)].filter((g) => !NO_POINTS.has(g)).sort());
     expect(rules).toContain(`? ${AWARD.win} : mine() == theirs() ? ${AWARD.draw} : ${AWARD.loss}`);
     for (const [k, n] of [['c', DAILY_CAP], ['m', DUELS_A_DAY], ['s', STUDY_CAP]]) expect(rules).toContain(`d().${k} <= ${n}`);
     expect(rules).toContain(`d.a < ${FIRST.length}`); expect(rules).toContain(`d.b < ${LAST.length}`);

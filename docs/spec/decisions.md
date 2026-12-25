@@ -205,3 +205,14 @@ Newest first. Each one names the spec IDs it changes.
 - LEG-001: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out, in every open tab, even when the rest of someone's data has to stay because it isn't backed up. Shows someone follows are backed up like other settings, if they turned backup on.
 - Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
 - NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.
+
+## 25 Dec 2026: Make a Quiz (made while building, open to the user's change)
+
+- GAM-113. A quiz is made from the checked question bank and from the KJV text itself: a missing word, the verse that comes next, or the book it came from. No question is written by AI (GAM-116). A quiz comes out shorter rather than padded, and no question on screen gives away another.
+- The name of God is never the missing word or a wrong answer.
+- DRAFT until content review (PIPE-003): some chapters are never used (Song of Solomon, and chapters such as Genesis 19 and Judges 19), and verses with certain words are skipped, because quizzes are played aloud and from age 13. The lists are `NOT_TONIGHT` and `AWKWARD` in `src/lib/games/trivia.ts`. This chooses quiz questions only. Nothing is hidden in the Bible itself.
+- Themes use OpenBible.info's reader-voted lists (CC BY 4.0, credited on the screen). Each list was read through first, and lists whose verses don't fit their name were left out.
+- Questions people type themselves are marked "not checked by us". They stay on the phone that wrote them: not in the link, not in the backup, and cleared at sign-out. So nothing anyone writes is published, and no review queue is needed yet (GAM-114).
+- A quiz earns no leaderboard points, because people can write their own questions (`NO_POINTS` in `src/lib/games/records.ts`). It still counts towards badges on the phone.
+- NOT LIVE: the usage counter turns away a game it doesn't know, with everything sent alongside it. Deploy its Worker again before an app with this game goes out. That waits for the user's yes.
+- A link carries only the settings (place, level, number, kinds and a random number), and all of it is checked when it is opened.
