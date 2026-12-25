@@ -46,17 +46,25 @@ describe('finishing a leave that was cut off (STU-102)', () => {
     finishLeaving.mockResolvedValue('clear'); await Promise.all([finishAll('ben'), finishAll('ben')]); expect(finishLeaving).toHaveBeenCalledOnce();
   });
   it('something newer stays, and so does the note, until the person says what to do', async () => {
-    finishLeaving.mockImplementation(async (_g, _u, until?: number) => until ? 'newer' : 'clear'); const { at } = noteOf('ben', 'g1')!;
-    await finish('ben', 'g1'); expect(finishLeaving).toHaveBeenCalledWith('g1', 'ben', at); expect(noteOf('ben', 'g1')).toMatchObject({ at, more: true }); // "Check again" on the leave sheet too
+    finishLeaving.mockImplementation(async (_g, _u, until: number) => until < 9e15 ? 9e15 : 'clear'); const { at } = noteOf('ben', 'g1')!;
+    await finish('ben', 'g1'); expect(finishLeaving).toHaveBeenCalledWith('g1', 'ben', at); expect(noteOf('ben', 'g1')).toMatchObject({ at, upTo: 9e15 }); // "Check again" on the leave sheet too
     await finishAll('ben'); expect(finishLeaving).toHaveBeenCalledOnce(); // waits for the answer
     expect(await answer(noteOf('ben', 'g1')!, true)).toBe('clear'); expect(noteOf('ben', 'g1')).toBeUndefined();
+    expect(finishLeaving).toHaveBeenLastCalledWith('g1', 'ben', 9e15); // what the question was about, not what came after it
   });
   it('an answer only counts for the note it was given about', async () => {
-    finishLeaving.mockResolvedValue('newer'); await finish('ben', 'g1'); const shown = noteOf('ben', 'g1')!; finishLeaving.mockClear();
+    finishLeaving.mockResolvedValue(9e15); await finish('ben', 'g1'); const shown = noteOf('ben', 'g1')!; finishLeaving.mockClear();
     remember('ben', 'g1'); // another tab: back in, and out again
     expect(await answer(shown, true)).toBe(false); expect(await answer(shown, false)).toBe(false); expect(noteOf('ben', 'g1')).toBeDefined();
-    forget('ben', 'g1'); expect(await answer(shown, true)).toBe(false); expect(await finish('ben', 'g1', true)).toBe('clear');
+    forget('ben', 'g1'); expect(await answer(shown, true)).toBe(false); expect(await finish('ben', 'g1', 9e15)).toBe('clear');
     expect(finishLeaving).not.toHaveBeenCalled();
+  });
+  it('a question the phone could not keep is no question: the note stays as it was, and another tab can take it off', async () => {
+    finishLeaving.mockResolvedValue(9e15); const before = noteOf('ben', 'g1')!;
+    kept = store({ setItem: () => { throw new Error('full'); } }); kept['leaving-verse:ben:g1'] = JSON.stringify(before);
+    await finish('ben', 'g1'); expect(noteOf('ben', 'g1')).toEqual(before);
+    delete kept['leaving-verse:ben:g1']; expect(noteOf('ben', 'g1')).toBeUndefined(); expect(await answer({ ...before, upTo: 9e15 }, true)).toBe(false);
+    expect(finishLeaving).toHaveBeenCalledOnce();
   });
   it('without browser locks a look still waits its turn, and a note taken off too early comes back', async () => {
     vi.stubGlobal('navigator', {});

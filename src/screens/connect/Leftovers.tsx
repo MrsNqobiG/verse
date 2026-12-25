@@ -26,13 +26,13 @@ export function Leftovers({ uid }: { uid: string }) {
     catch { notify("That didn't go through. Check your connection and try again."); }
     setList(unfinished(uid)); if (!--running.current) setBusy(false);
   };
-  const waiting = list.filter((x) => !x.more), from = waiting.map((x) => name(x.gid)).join(', ');
+  const waiting = list.filter((x) => !x.upTo), from = waiting.map((x) => name(x.gid)).join(', ');
   return <>
     {waiting.length > 0 && <div className="note-card" role="status">
       <p>{busy ? `Checking that nothing of yours stayed behind in ${from}…` : `We couldn't check that everything of yours is gone from Study together in ${from}. Check your connection, then let us look once more.`}</p>
       <button className="btn quiet" disabled={busy} onClick={() => { tap(); void look(); }}>Check again</button>
     </div>}
-    {list.filter((x) => x.more).map((x) => <div key={x.gid} className="note-card" role="status">
+    {list.filter((x) => x.upTo).map((x) => <div key={x.gid} className="note-card" role="status">
       <p>{`We deleted your Study things in ${name(x.gid)}, like you asked. But something of yours there is newer than that. You may have added it on another phone just before you were out, or later, if you went back. Should it go too?`}</p>
       <div className="set-actions">
         <button className="btn quiet" disabled={busy} onClick={() => { tap(); void say(x, true); }}>Delete it too</button>

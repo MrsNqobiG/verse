@@ -339,9 +339,11 @@ describe('the app\'s own code against these rules', () => {
     await seed(`${S}/before`, { from: 'ana', text: 'Mine', kind: 'share', what: 'insight', at: new Date(first - 1000), amens: [], prayed: [] });
     await assertSucceeds(put('ana', 'stays', { kind: 'share', what: 'journal', text: 'This may stay' })); await chat.leaveGroup('g1', 'ana');
     await c.finishLeaving('g1', 'ana', first); expect(await peek(`${S}/before`)).toBeUndefined(); expect(await peek(`${S}/stays`)).toBeDefined();
-    expect(await c.finishLeaving('g1', 'ana', first)).toBe('newer');
+    const upTo = await c.finishLeaving('g1', 'ana', first); expect(upTo).toBe((await peek(`${S}/stays`))!.at.toMillis());
     await assertFails(put('ana', 'again', { kind: 'share', what: 'journal', text: 'From outside' }));
-    expect(await c.finishLeaving('g1', 'ana')).toBe('replies'); expect(await peek(`${S}/stays`)).toBeUndefined(); // and gone once I say so
+    await seed(`${S}/after`, { from: 'ana', text: 'Later still', kind: 'share', what: 'insight', at: new Date(Number(upTo) + 60_000), amens: [], prayed: [] });
+    expect(await c.finishLeaving('g1', 'ana', Number(upTo))).toBeTypeOf('number'); expect(await peek(`${S}/stays`)).toBeUndefined(); // gone once I say so
+    expect(await peek(`${S}/after`)).toBeDefined(); // but not what came after the question
   });
   it('shows a pause as it is set and lifted, and no signal is not "all clear" (SAFE-005)', async () => {
     const chat = await import('../src/lib/chat'), { db: mine } = await (await import('../src/lib/cloud')).cloud(), seen: string[] = [];
