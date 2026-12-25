@@ -198,7 +198,7 @@ service cloud.firestore {
           && s().diff(was()).affectedKeys().hasOnly(['hidden', 'audit', 'text']) && s().hidden is bool
           && audited('groups/' + gid + '/shared/' + id)
           && (s().hidden ? s().text == '' : reportedCopy('shared', gid, id));
-        // My own, always. Whoever shared something can also clear the comments under it, so nothing is left hanging.
+        // My own, except while I close a reported group. Whoever shared something can also clear the comments under it, so nothing is left hanging.
         allow delete: if signedIn() && (clears() || (!held() && (was().from == me() || (was().kind == 'comment' && item(was().on).from == me()))));
       }
 
