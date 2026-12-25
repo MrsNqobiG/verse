@@ -223,6 +223,28 @@ describe('the app\'s own code', () => {
     expect(await peek('profiles/ben')).toBeUndefined(); expect(await left()).toEqual(['a1']); expect(await left(`${G}/shared`)).toEqual([]);
     await assertFails(deleteDoc(doc(db('ana'), `${M}/a1`))); // the one closing it still waits
   });
+  it('someone who already left can\'t delete other people\'s comments while a reported group closes (SAFE-002)', async () => {
+    const at = new Date(), C = `${G}/shared/a2`;
+    await seed('cases/g1', { at, open: false }); await seed(`${G}/shared/b2`, { from: 'ben', text: 'x', kind: 'share', what: 'insight', at });
+    await seed(C, { from: 'cal', text: 'evidence', kind: 'comment', on: 'b2', at }); await updateDoc(doc(db('ana'), G), { closing: true });
+    await assertFails(deleteDoc(doc(db('ben'), C)));
+    await assertSucceeds(deleteDoc(doc(db('ben'), `${G}/shared/b2`))); expect(await left(`${G}/shared`)).toEqual(['a2']);
+  });
+  it('a chair from before chat went adults-only never keeps someone in (STU-107, LEG-005)', async () => {
+    const chair = { at: new Date(), until: new Date() }, names = { ana: 'Ana', tia: 'Tia' };
+    await seed(G, group({ memberIds: ['ana', 'tia'], names })); await seed(`${G}/quiet/tia`, chair);
+    await seed('groups/g2', group({ owner: 'tia', memberIds: ['tia'], names: { tia: 'Tia' } })); await seed('groups/g2/quiet/tia', chair);
+    as = 'tia'; await (await chat()).deleteChat('tia');
+    expect((await peek(G))?.memberIds).toEqual(['ana']); expect(await peek('groups/g2')).toBeUndefined(); expect(await peek('profiles/tia')).toBeUndefined();
+    expect(await left(`${G}/quiet`)).toEqual([]); expect(await left('groups/g2/quiet')).toEqual([]);
+  });
+  it('hands back any number of studies in one leave (STU-018)', async () => {
+    await seed(G, group({ memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' } }));
+    for (let i = 0; i < 60; i++) await seed(`${G}/studies/t${i}`, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
+    await (await chat()).leaveGroup('g1', 'ana', 'leave');
+    expect((await peek(G))?.memberIds).toEqual(['ben']);
+    for (let i = 0; i < 60; i++) expect((await peek(`${G}/studies/t${i}`))?.leader).toBe('left');
+  }, 30_000);
   it('a leave that is called off changes nothing in Study either (STU-018)', async () => {
     const T = `${G}/studies/t1`, two = { memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' } };
     await seed(G, group(two)); await seed(T, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
@@ -262,9 +284,9 @@ describe('the app\'s own code', () => {
   });
   it('works with the rules that are live today, until these are deployed', async () => {
     const now = env;
-    // Live since 23 Dec 2026 (main 0083a70). Of those rules, only these two parts matter to what the app writes here.
+    // Live since 23 Dec 2026 (main 0083a70). Of those rules, only these three parts matter to what the app writes here.
     let old = readFileSync('firestore.rules', 'utf8');
-    for (const [from, to] of [[' && n().memberIds.size() > 0 // the last person closes it instead', ''], [" || request.resource.data == {'left': true})", ')']]) {
+    for (const [from, to] of [[' && n().memberIds.size() > 0 // the last person closes it instead', ''], [" || request.resource.data == {'left': true})", ')'], ["s().leader in ['', 'left']", "s().leader == ''"]]) {
       expect(old.split(from)).toHaveLength(2); old = old.replace(from, () => to);
     }
     env = await start(process.env.LIVE_RULES ? readFileSync(process.env.LIVE_RULES, 'utf8') : old, 'demo-verse-old'); // LIVE_RULES: try the real file
@@ -275,7 +297,7 @@ describe('the app\'s own code', () => {
       await seed('groups/g2', group()); await seed('groups/g2/messages/x', { from: 'ben', text: 'x', at: new Date() }); await seed('cases/g2', { at: new Date(), open: true });
       as = 'ana'; await deleteChat('ana'); expect(await peek('groups/g2')).toBeUndefined(); expect(await left('groups/g2/messages')).toEqual(['x']); expect(await peek('profiles/ana')).toBeUndefined();
       as = 'ben'; await seed('groups/g4', group({ memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' } })); await seed('groups/g4/studies/t1', { leader: 'ben', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
-      await leaveGroup('g4', 'ben', 'leave'); expect((await peek('groups/g4'))?.memberIds).toEqual(['ana']); expect((await peek('groups/g4/studies/t1'))?.leader).not.toBe('ben');
+      await leaveGroup('g4', 'ben', 'leave'); expect((await peek('groups/g4'))?.memberIds).toEqual(['ana']); expect((await peek('groups/g4/studies/t1'))?.leader).toBe(''); // those rules only know how to end one
       await seed('groups/g3', group({ owner: 'tia', memberIds: ['tia'], names: { tia: 'Tia' } }));
       as = 'tia'; await deleteChat('tia'); expect(await peek('groups/g3')).toBeUndefined(); expect(await peek('profiles/tia')).toBeUndefined();
     } finally { await env.clearFirestore(); await env.cleanup(); env = now; }

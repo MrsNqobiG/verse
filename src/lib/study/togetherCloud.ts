@@ -185,11 +185,20 @@ export async function handBackLeft(gid: string, uid: string) {
   const [{ db }, f] = await fs(), save = await saver({ gid, uid });
   for (const d of (await f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid)))).docs) await handBack(d.ref, uid, save);
 }
-/** What the leave itself must clear: whether I have a chair in the quiet room, and the studies I lead. Changes nothing. */
+/** My chair in the quiet room, for whoever may not look in there. Nobody can leave while theirs is stored, and someone from
+ *  before chat went adults-only may still have one. Refused only by rules from before there were chairs. Only call this once
+ *  the server has just refused a look: without a signal a delete waits instead of failing, and so would the person. */
+export async function clearChair(gid: string, uid: string) {
+  const [{ db }, f] = await fs();
+  await f.deleteDoc(f.doc(db, 'groups', gid, 'quiet', uid)).catch((e) => { if (!denied(e)) throw e; });
+}
+/** What the leave itself must clear: whether I have a chair in the quiet room, and the studies I lead. Changes nothing for
+ *  anyone who may use the room. */
 export async function beforeLeaving(gid: string, uid: string): Promise<{ seated: boolean; led: Ref[] }> {
   const [{ db }, f] = await fs();
   const led = await orNone(f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs.map((d) => d.ref)));
-  return { led, seated: (await orNone(f.getDocFromServer(f.doc(db, 'groups', gid, 'quiet', uid)).then((s) => [s.exists()])))[0] ?? false };
+  try { return { led, seated: (await f.getDocFromServer(f.doc(db, 'groups', gid, 'quiet', uid))).exists() }; }
+  catch (e) { if (!denied(e)) throw e; await clearChair(gid, uid); return { led, seated: false }; } // refused is not "no chair"
 }
 export async function exportTogether(uid: string) {
   const [{ db }, f] = await fs();

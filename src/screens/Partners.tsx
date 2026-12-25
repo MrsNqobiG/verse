@@ -60,6 +60,8 @@ export default function Partners() {
 }
 
 type P = { uid: string; me: Profile };
+/** How much of my Study things in this group went before a leave that didn't happen. */
+const TAKEN = { some: 'Some of your Study things here may already be deleted.', all: 'Your Study things here are already deleted.' };
 
 function Intro({ step }: { step: 'sign-in' | 'consent' }) {
   const go = useNavigate();
@@ -200,7 +202,8 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const [leaving, setLeaving] = useState(false), [left, setLeft] = useState(false), [busy, setBusy] = useState(false);
   const sanction = useSanction(uid);
   const muted = holdsBack(sanction);
-  const here = useRef(true);
+  const here = useRef(true), taps = useRef(0);
+  const [taken, setTaken] = useState<keyof typeof TAKEN | ''>('');
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   useEffect(() => { getGroup(gid).then(setG).catch(() => setG(null)); }, [gid]);
   useEffect(() => {
@@ -231,17 +234,17 @@ function Thread({ uid, gid }: P & { gid: string }) {
   };
   const nudgeOk = canNudge(msgs, uid);
   // Asked of the server each time: whether this only leaves, or closes the group and deletes what's in it, depends on who is still here.
-  // `cleared`: my Study things went before the group changed, and they should know that before they answer again.
-  const leave = async (cleared = false) => {
-    tap();
+  // `gone`: my Study things went before the group changed, or some did, and they should know that before they answer again.
+  const leave = async (gone = taken) => {
+    tap(); const n = ++taps.current;
     let now: Group | null;
     try { now = await freshGroup(gid); } catch { if (here.current) notify(OFFLINE); return; }
-    if (!here.current) return; // they have gone to another screen or group
+    if (!here.current || n !== taps.current) return; // they have gone to another screen or group, or tapped again since
     setG(now);
     const how = howLeaving(now, uid);
     if (!now || !how) return;
     if (how === 'leave') { setLeaving(true); return; }
-    if (!window.confirm(`${cleared ? 'Your Study things here are already deleted. ' : ''}You're the last one here. Leaving closes ${now.name} for good and deletes every message in it, and everything shared in Study. If anything here was ever reported, what people wrote is kept, even after our team has finished looking into it. Nobody in the group can read it.`)) return;
+    if (!window.confirm(`${gone && `${TAKEN[gone]} `}You're the last one here. Leaving closes ${now.name} for good and deletes every message in it, and everything shared in Study. If anything here was ever reported, what people wrote is kept, even after our team has finished looking into it. Nobody in the group can read it.`)) return;
     await out(false, 'close');
   };
   // STU-102: once someone is out, no screen can reach what they shared here, so this is the moment to take it along. It is
@@ -253,18 +256,20 @@ function Thread({ uid, gid }: P & { gid: string }) {
     // No other look at this group's note until this is through. Asking again waits until then too: the answer needs the same turn.
     const how = await alone(uid, gid, () => goodbye(clear, agreed));
     if (!how) return;
-    setBusy(false); setLeaving(false); notify(`Someone joined or left just now, so please check again.${how === 'cleared' ? ' Your Study things here are already deleted.' : ''}`);
-    await leave(how === 'cleared');
+    const gone = how === 'cleared' ? 'all' : taken;
+    if (!here.current) { notify(`You're still in ${g.name}, because someone joined or left while you were leaving.${gone && ` ${TAKEN[gone].replace('here', 'there')}`}`); return; }
+    setBusy(false); setLeaving(false); notify(`Someone joined or left just now, so please check again.${gone && ` ${TAKEN[gone]}`}`);
+    await leave(gone);
   };
   const goodbye = async (clear: boolean, agreed: 'leave' | 'close'): Promise<'changed' | 'cleared' | void> => {
-    let gone = left;
+    let gone = left, some = taken;
     try {
       if (!gone) {
         const now = clear ? howLeaving(await freshGroup(gid), uid) : null;
         if (now && now !== agreed) return 'changed'; // seen in time, before anything is deleted
         const note = clear ? remember(uid, gid) : undefined;
         if (clear && !note) { notify("Your phone is out of space, so we can't promise to finish deleting if the app closes. You're still in the group. Free up some space and try again."); setBusy(false); return; }
-        if (clear) await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid);
+        if (clear) { some ||= 'some'; await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid); setTaken(some = 'all'); }
         if (await leaveGroup(gid, uid, agreed) === 'changed') { forget(uid, gid); return clear ? 'cleared' : 'changed'; }
         if (note) stillOwed(note); else forget(uid, gid);
         gone = true; setLeft(true);
@@ -272,7 +277,8 @@ function Thread({ uid, gid }: P & { gid: string }) {
       if (clear) await finish(uid, gid);
       if (here.current) go('/connect/partners', { replace: true });
     } catch {
-      if (!gone) notify(clear ? "That didn't finish, so you're still in the group. Check your connection and try again." : OFFLINE);
+      const [group, what] = here.current ? ['the group', some && TAKEN[some]] : [g.name, some && TAKEN[some].replace('here', 'there')];
+      if (!gone) { setTaken(some); notify(clear || !here.current ? `That didn't finish, so you're still in ${group}.${what && ` ${what}`} Check your connection and try again.` : OFFLINE); }
       else setLeaving(true);
       setBusy(false);
     }
@@ -340,7 +346,8 @@ function Thread({ uid, gid }: P & { gid: string }) {
     <Sheet open={leaving} onClose={() => { setLeaving(false); if (left) go('/connect/partners', { replace: true }); }} title={left ? `You've left ${g.name}` : `Leave ${g.name}?`} icon={LogOut}>
       {left ? <div className="stack"><p role="status">{busy ? 'Checking that nothing of yours stayed behind…' : "We couldn't check that everything of yours is gone from Study together. Check your connection, then let us look once more."}</p>
         <button className="btn block" disabled={busy} onClick={() => void out(true)}>Check again</button></div>
-      : <div className="stack"><p>Your chat messages stay unless you delete them first. So does everything you put in Study together: shares, comments, questions, notes, Amens and prayers. Once you're out, you can't get back in to delete it.</p>
+      : <div className="stack"><p>{taken ? `${TAKEN[taken]} ${taken === 'all' ? "Your chat messages stay unless you delete them first. So does anything you've added to Study together since." : 'The rest stays unless you delete it first, and so do your chat messages.'} Once you're out, you can't get back in to delete it.`
+          : "Your chat messages stay unless you delete them first. So does everything you put in Study together: shares, comments, questions, notes, Amens and prayers. Once you're out, you can't get back in to delete it."}</p>
         <p>If you delete it now, other people's comments on your shares go too. One that's added in the very last moments may stay stored, but it won't show in the feed.</p>
         <button className="btn block" disabled={busy} onClick={() => void out(true)}>Delete my Study things, then leave</button>
         <button className="btn quiet block" disabled={busy} onClick={() => void out(false)}>Leave them here and go</button></div>}
