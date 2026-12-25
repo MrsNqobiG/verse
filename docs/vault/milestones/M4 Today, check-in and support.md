@@ -1,21 +1,21 @@
 # M4 Today, check-in and support
 
-7 partial, 23 not built
+7 partial, 7 built, 16 not built
 
 Sections: [[3.3 Daily check-in (CHK)]] · [[3.4 Support modes (SUP)]] · [[4. Today tab (TOD)]]
 
 - [[CHK-001]] (partial) 10–20 seconds, by tap, voice or eye control; available from Today and by notification. Never mandatory.
 - [[CHK-002]] (partial) Feeling: emoji, words or feelings wheel, or spoken ("I'm anxious today"). Includes anxious, low, numb, lonely,…
-- [[CHK-003]] (not built) Energy: low / okay / good.
-- [[CHK-004]] (not built) Optional sleep question.
-- [[CHK-005]] (not built) Optional what's on your mind tags: work, family, money, health, relationships, faith, loneliness.
-- [[CHK-006]] (not built) "What would help today?" Support · Wisdom · Celebrate · Just my plan.
+- [[CHK-003]] (built) Energy: low / okay / good.
+- [[CHK-004]] (built) Optional sleep question.
+- [[CHK-005]] (built) Optional what's on your mind tags: work, family, money, health, relationships, faith, loneliness.
+- [[CHK-006]] (built) "What would help today?" Support · Wisdom · Celebrate · Just my plan.
 - [[CHK-007]] (not built) Matched verse from a curated, human-reviewed mapping (feeling × need → verses). Never generated. Support verse…
 - [[CHK-008]] (not built) "Let my check-in shape my day" (on/off): adapts today's study session (length, intensity, format), the Today s…
-- [[CHK-009]] (not built) Send to my trusted person — user-initiated only.
+- [[CHK-009]] (built) Send to my trusted person — user-initiated only.
 - [[CHK-010]] (not built) Early-warning plan (optional, ideally made with a doctor): user lists their own warning signs; if check-ins ma…
-- [[CHK-011]] (not built) Private mood history ("Your week"), exportable.
-- [[CHK-012]] (not built) If low mood persists for about two weeks, gently suggest talking to someone. No diagnosis.
+- [[CHK-011]] (built) Private mood history ("Your week"), exportable.
+- [[CHK-012]] (built) If low mood persists for about two weeks, gently suggest talking to someone. No diagnosis.
 - [[CHK-013]] (not built) Check-in data feeds State of the Church only with separate, explicit consent (CON-040).
 - [[SUP-001]] (not built) Calm (anxiety) · Soft visuals; no countdowns; no surprise notifications; "what to expect" preview before every…
 - [[SUP-002]] (partial) Focus (ADHD, including inattentive type) · 3–5 minute micro-sessions; visible progress; "Just 2 minutes" start…

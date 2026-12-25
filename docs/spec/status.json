@@ -105,11 +105,11 @@
   },
   "CHK-001": {
     "s": "partial",
-    "note": "Check-in on Today"
+    "note": "Today: a tap on the dial. Voice and a reminder that opens it are not built. Never mandatory; nothing counts as chosen until tapped."
   },
   "CHK-002": {
     "s": "partial",
-    "note": "Feeling choice"
+    "note": "Eight words on the dial and ten more feelings in \"Add a bit more\". No emoji or spoken feeling yet."
   },
   "STU-010": {
     "s": "built",
@@ -1094,5 +1094,33 @@
   "SUP-009": {
     "s": "partial",
     "note": "Get help page for seven countries, and a quiet card when writing sounds like danger. English only. Not yet on partner chat, groups or Study together. Someone must ring each number, and a mental-health professional must read the wording, before launch"
+  },
+  "CHK-003": {
+    "s": "built",
+    "note": "Low, okay or good, optional."
+  },
+  "CHK-004": {
+    "s": "built",
+    "note": "Badly, okay or well, optional."
+  },
+  "CHK-005": {
+    "s": "built",
+    "note": "The seven tags, optional."
+  },
+  "CHK-006": {
+    "s": "built",
+    "note": "Support, Wisdom, Celebrate and Just my plan, each opening an existing part of the app."
+  },
+  "CHK-009": {
+    "s": "built",
+    "note": "Opens the phone's own share sheet with a short message. They choose who gets it; nothing about the check-in is in it."
+  },
+  "CHK-011": {
+    "s": "built",
+    "note": "Your week (/today/week): by week, delete a day or all of it, download as text. On this phone only, cleared at sign-out, a year kept."
+  },
+  "CHK-012": {
+    "s": "built",
+    "note": "Six or more check-ins across about two weeks, four in five heavy and the latest one too. Shown at most once in two weeks. Wording waits for a mental-health professional before launch."
   }
 }

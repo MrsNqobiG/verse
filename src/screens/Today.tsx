@@ -11,12 +11,13 @@ import { haptic, play } from '../lib/sound';
 import { QUIZZES, QUIZ_OF_THE_WEEK } from '../lib/vibe';
 import { ABOUT, skyOfDay } from '../lib/sky/places';
 import { verseOfDay } from '../lib/daily';
+import { WORDS } from '../lib/checkin';
+import CheckInMore, { HeavyWeeks, useCheckIns } from '../components/CheckInMore';
 import { Tip } from '../ui/Tip';
 import { Feather, HandHeart, Phone, Leaf } from 'lucide-react';
 
 // Eight check-in words on a bezel: four sit on the golden line, slide along it (like turning a watch bezel) for the rest.
-const MOODS = ['Still', 'Seeking', 'Weary', 'Grateful', 'Hopeful', 'Joyful', 'Stretched', 'Restless'];
-const N = MOODS.length;
+const MOODS = WORDS, N = MOODS.length;
 const QUIZ_CARD: Record<string, string> = { character: 'Bible Character', trope: 'Church Trope', disciple: 'Disciple Energy', snack: 'Bible Snack' };
 const hello = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const BARS = [3, 5, 8, 4, 12, 18, 9, 22, 28, 14, 6, 10, 20, 26, 12, 5, 8, 16, 7, 4, 10, 14, 6, 3];
@@ -24,8 +25,9 @@ const BARS = [3, 5, 8, 4, 12, 18, 9, 22, 28, 14, 6, 10, 20, 26, 12, 5, 8, 16, 7,
 export default function Today() {
   const go = useNavigate();
   const [name] = usePersist('name', '');
-  const [moodRaw, setMood] = usePersist<number | null>('mood-' + new Date().toDateString(), 0);
-  const mood = typeof moodRaw === 'number' && moodRaw >= 0 && moodRaw < N ? moodRaw : null;
+  // Only a word someone picked is kept. Until then the marker rests on the first word, and nothing counts as chosen.
+  const { today: checked, save: checkIn } = useCheckIns(), [more, setMore] = useState(false);
+  const mood = checked?.word ? MOODS.indexOf(checked.word) : null, setMood = (i: number) => checkIn({ word: MOODS[i] });
   const [winRaw, setWin] = usePersist('mood-win', 0);
   const win = typeof winRaw === 'number' ? ((winRaw % N) + N) % N : 0;
   const slots = [0, 1, 2, 3].map((k) => (win + k) % N);
@@ -109,7 +111,7 @@ export default function Today() {
               <div className="dial bezel" role="radiogroup" aria-labelledby="ci" aria-describedby="ci-hint" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
                 <span id="ci-hint" className="sr-only">Arrow keys move through all {N} words. On touch, slide along the line for more.</span>
                 <span className="limb" aria-hidden="true" />
-                {mood !== null && slots.includes(mood) && <span className="knob" style={at(DIAL[slots.indexOf(mood)].x, DIAL[slots.indexOf(mood)].knob)} />}
+                {slots.includes(mood ?? 0) && <span className="knob" style={at(DIAL[slots.indexOf(mood ?? 0)].x, DIAL[slots.indexOf(mood ?? 0)].knob)} />}
                 {slots.map((i, k) => (
                   <button key={`${k}-${i}`} className="bezel-word" role="radio" aria-checked={mood === i} data-mood={i} onKeyDown={onKey}
                     tabIndex={mood === i || (!slots.includes(mood ?? -1) && k === 0) ? 0 : -1}
@@ -124,6 +126,9 @@ export default function Today() {
                 <button onClick={() => go('/connect')}><HandHeart size={24} strokeWidth={1.5} aria-hidden="true" />Pray</button>
                 <button onClick={() => go('/help')}><Phone size={24} strokeWidth={1.5} aria-hidden="true" />Talk to someone</button>
               </nav>}
+              {(named || checked) && <div className="ci-next"><button onClick={() => setMore(true)}>Add a bit more</button><button onClick={() => go('/today/week')}>Your week</button></div>}
+              <HeavyWeeks />
+              <CheckInMore open={more} onClose={() => setMore(false)} />
             </div>
           </div>
           <div className="side-col">

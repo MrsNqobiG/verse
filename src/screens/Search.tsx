@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, BookOpen, Clapperboard, GraduationCap, Hand, House, Puzzle, UserRound, Phone } from 'lucide-react';
+import { Bell, BookOpen, Clapperboard, GraduationCap, Hand, House, Puzzle, UserRound, CalendarHeart, Phone } from 'lucide-react';
 import { SubHeader } from '../components/TopActions';
 import { parseRef, refLabel } from '../lib/bible';
 import { noticed } from '../lib/care/notice';
@@ -16,9 +16,10 @@ export const PLACES: [string, string, string][] = [
   ['Play', '/connect/play', 'games, quiz, trivia'],
   ['Notifications', '/notifications', 'alerts, reminders'],
   ['You', '/you', 'profile, settings, theme, text size, sounds, privacy, delete my data, download my data'],
+  ['Your week', '/today/week', 'check in, mood, feelings, sleep, energy, history, how i have been'],
   ['Get help now', '/help', 'helpline, crisis, emergency, suicide, self harm, abuse, depressed, anxious, talk to someone, counsellor'],
 ];
-const ICONS = [House, BookOpen, GraduationCap, Clapperboard, Hand, Puzzle, Bell, UserRound, Phone];
+const ICONS = [House, BookOpen, GraduationCap, Clapperboard, Hand, Puzzle, Bell, UserRound, CalendarHeart, Phone];
 const TRY = ['Psalm 23', 'John 3:16', 'Romans 8', 'Genesis 1'];
 export function searchPlaces(q: string) {
   const t = q.trim().toLowerCase(); if (!t) return [];
