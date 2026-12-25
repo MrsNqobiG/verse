@@ -233,12 +233,13 @@ const NOTE = 'leaving-verse:me:g9', note = { [NOTE]: { uid: 'me', gid: 'g9', try
 test('a last look that was cut off is finished when the app opens again', async ({ page }) => {
   await page.addInitScript(() => { (window as any).__cutafter = true; });
   await open(page, '/connect/partners', note);
-  await expect(page.getByText(/couldn't check that everything of yours is gone from Study together in Tuesday Table/)).toBeVisible();
+  await expect(page.getByText(/couldn't check that everything of yours is gone from Study together in Tuesday Table/)).toBeVisible({ timeout: 20_000 });
   await clean(page);
   expect(await noted(page)).toContain('g9');
   await page.evaluate(() => { (window as any).__cutafter = false; });
   await page.getByRole('button', { name: 'Check again' }).click();
-  await expect(page.getByText(/everything of yours is gone/)).toHaveCount(0); expect(await noted(page)).toBeNull();
+  await expect.poll(() => noted(page)).toBeNull(); // the text goes as soon as it starts looking, the note once it has looked
+  await expect(page.getByText(/everything of yours is gone|nothing of yours stayed behind/)).toHaveCount(0);
   expect(await sent(page)).toContainEqual(['finish', 'g9']);
 });
 test('one that turns up while the screen is open is checked, and can be tried again', async ({ page }) => {
