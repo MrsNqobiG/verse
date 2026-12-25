@@ -7,10 +7,14 @@ import { cloudConfigured } from '../lib/cloud';
 import { CONSENT_DEFAULTS, NOT_KEPT, logConsent, type Consents } from '../lib/privacy';
 import {
   CAP, NUDGES, REPORT_REASONS, ADULT, canNudge, checkinQuestion, weekStart, ageOn, blockedReason, createGroup, createProfile, getGroup, getProfile,
-  blocks as stopsChat, inviteLink, mySanction, isAdult, joinBlock, joinGroup, leaveGroup, report,
-  send, unsend, watchGroups, watchMessages, type Group, type Message, type Profile, type Sanction,
+  inviteLink, isAdult, joinBlock, joinGroup, leaveGroup, report,
+  send, unsend, watchGroups, watchMessages, type Group, type Message, type Profile,
 } from '../lib/chat';
 import { Head, Row, Seg, Sheet, notify, tap, TitleBar } from '../ui/kit';
+import { SanctionNote, holdsBack, useSanction } from './connect/Sanction';
+import { Leftovers } from './connect/Leftovers';
+import { alone, finish } from '../lib/study/leaving';
+import { forget, remember, stillOwed } from '../lib/study/leavingNotes';
 
 // Partners and Circles (STU-100, STU-104), for adults 18 and up (decision 18 Dec 2026). Invite links only (STU-106).
 // No voice notes yet (needs the paid Firebase plan). Text works everywhere (ACC-015).
@@ -103,21 +107,6 @@ function Setup({ uid, onDone }: { uid: string; onDone: (p: Profile) => void }) {
   </form>;
 }
 
-/** SAFE-005: tell people plainly when a moderator has acted on their account. */
-function useSanction(uid: string) {
-  const [s, setS] = useState<Sanction | null>(null);
-  useEffect(() => { mySanction(uid).then(setS); }, [uid]);
-  return s;
-}
-function SanctionNote({ s }: { s: Sanction | null }) {
-  if (!s || s.kind === 'lifted' || (s.kind === 'suspend' && (s.until ?? 0) < Date.now())) return null;
-  const why = s.reason ? ` Reason: ${s.reason}` : '';
-  return <p className="note-card" role="status"><Flag size={16} aria-hidden="true" />{s.kind === 'warn'
-    ? `A moderator sent you a warning about something in chat.${why}`
-    : s.kind === 'suspend' ? `Your chat is paused until ${new Date(s.until!).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.${why}`
-    : `Your chat has been closed by the Verse team.${why}`}</p>;
-}
-
 function Home({ uid }: P) {
   const go = useNavigate();
   const [groups, setGroups] = useState<Group[] | null>(null);
@@ -125,7 +114,8 @@ function Home({ uid }: P) {
   useEffect(() => { let off: (() => void) | undefined; watchGroups(uid, setGroups, fail(OFFLINE)).then((f) => { off = f; }).catch(fail(OFFLINE)); return () => off?.(); }, [uid]);
   return <div className="scr"><div className="scr-in">
     <TitleBar title="Partners" lead={back(go, '/connect')} />
-    <SanctionNote s={sanction} />
+    <SanctionNote of={sanction} />
+    <Leftovers uid={uid} />
     <div className="stack">
       <Head icon={Users} title="Your groups" />
       {groups === null ? <p className="hint" role="status">Loading…</p>
@@ -207,8 +197,11 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const [checkin, setCheckin] = useState(false);
   const [nudging, setNudging] = useState(false);
+  const [leaving, setLeaving] = useState(false), [left, setLeft] = useState(false), [busy, setBusy] = useState(false);
   const sanction = useSanction(uid);
-  const muted = stopsChat(sanction);
+  const muted = holdsBack(sanction);
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   useEffect(() => { getGroup(gid).then(setG).catch(() => setG(null)); }, [gid]);
   useEffect(() => {
     if (!g || !g.memberIds.includes(uid)) return;
@@ -238,9 +231,36 @@ function Thread({ uid, gid }: P & { gid: string }) {
   };
   const nudgeOk = canNudge(msgs, uid);
   const leave = async () => {
-    const last = g.memberIds.length === 1;
-    if (!window.confirm(last ? `You're the last one here. Leaving closes ${g.name} for good and deletes every message in it, and everything shared in Study. If something here was reported, our team keeps what people wrote, and nobody else can read it.` : `Leave ${g.name}? Your messages stay unless you delete them first.`)) return;
-    try { await leaveGroup(gid, uid); go('/connect/partners', { replace: true }); } catch { notify(OFFLINE); }
+    if (g.memberIds.length > 1) { tap(); setLeaving(true); return; }
+    if (!window.confirm(`You're the last one here. Leaving closes ${g.name} for good and deletes every message in it, and everything shared in Study. If something here was reported, our team keeps what people wrote, and nobody else can read it.`)) return;
+    await out(false);
+  };
+  // STU-102: once someone is out, no screen can reach what they shared here, so this is the moment to take it along. It is
+  // cleared before leaving, so a failure leaves them in and able to try again, and checked once more when nothing can be added.
+  // That last look is remembered on this phone first. If they close this, or the app, the Partners screen carries on with it.
+  const out = async (clear: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    await alone(uid, gid, () => goodbye(clear)); // no other look at this group's note until this is through
+  };
+  const goodbye = async (clear: boolean) => {
+    let gone = left;
+    try {
+      if (!gone) {
+        const note = clear ? remember(uid, gid) : undefined;
+        if (clear && !note) { notify("Your phone is out of space, so we can't promise to finish deleting if the app closes. You're still in the group. Free up some space and try again."); setBusy(false); return; }
+        if (clear) await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid);
+        await leaveGroup(gid, uid);
+        if (note) stillOwed(note); else forget(uid, gid);
+        gone = true; setLeft(true);
+      }
+      if (clear) await finish(uid, gid);
+      if (here.current) go('/connect/partners', { replace: true });
+    } catch {
+      if (!gone) notify(clear ? "That didn't finish, so you're still in the group. Check your connection and try again." : OFFLINE);
+      else setLeaving(true);
+      setBusy(false);
+    }
   };
   return <div className="scr chat-scr"><div className="scr-in">
     <TitleBar title={g.name} lead={back(go)} trail={<>
@@ -274,7 +294,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
       </div>)}
       <div ref={end} />
     </div>
-    <SanctionNote s={sanction} />
+    <SanctionNote of={sanction} />
     {!muted && <form className="composer" onSubmit={post}>
       {addRef && <div className="composer-ref"><BookOpen size={14} aria-hidden="true" /><input aria-label="Passage" placeholder="Romans 8" maxLength={40} value={ref} onChange={(e) => setRef(e.target.value)} />
         <button type="button" className="ibtn sm" aria-label="Remove passage" onClick={() => { setAddRef(false); setRef(''); }}><X size={14} /></button></div>}
@@ -301,6 +321,14 @@ function Thread({ uid, gid }: P & { gid: string }) {
             }} />
           </>}
       </div>}
+    </Sheet>
+    <Sheet open={leaving} onClose={() => { setLeaving(false); if (left) go('/connect/partners', { replace: true }); }} title={left ? `You've left ${g.name}` : `Leave ${g.name}?`} icon={LogOut}>
+      {left ? <div className="stack"><p role="status">{busy ? 'Checking that nothing of yours stayed behind…' : "We couldn't check that everything of yours is gone from Study together. Check your connection, then let us look once more."}</p>
+        <button className="btn block" disabled={busy} onClick={() => void out(true)}>Check again</button></div>
+      : <div className="stack"><p>Your chat messages stay unless you delete them first. So does everything you put in Study together: shares, comments, questions, notes, Amens and prayers. Once you're out, you can't get back in to delete it.</p>
+        <p>If you delete it now, other people's comments on your shares go too. One that's added in the very last moments may stay stored, but it won't show in the feed.</p>
+        <button className="btn block" disabled={busy} onClick={() => void out(true)}>Delete my Study things, then leave</button>
+        <button className="btn quiet block" disabled={busy} onClick={() => void out(false)}>Leave them here and go</button></div>}
     </Sheet>
     <Sheet open={nudging} onClose={() => setNudging(false)} title="Send a nudge" icon={Hand}>
       <div className="stack">

@@ -167,6 +167,15 @@ Newest first. Each one names the spec IDs it changes.
 - LEGAL_REVIEW: the partner chat consent now also covers what someone shares in Study together.
 - LIVE since 23 Dec 2026: the Firestore rules and indexes for Study together, as reported by the session that deployed them.
 
+## 23 Dec 2026: Study together, after a review ([[STU-018]], [[STU-102]], [[SAFE-005]]; made while building, open to the user's change)
+- A leader who leaves the group no longer ends the study for everyone. Their id comes off it, the word "left" goes in its place, and anyone in the group can pick it up.
+- Leaving a group now asks whether to delete what you put in Study together first, because nobody can reach it from the app afterwards.
+- If the app closes before that is finished, the phone remembers which group it was and finishes the next time it opens. The note stays on that phone, never in a backup. If the person has joined the group again by then, it leaves everything alone. Anything newer than the moment they tapped Leave is never guessed about: the Partners screen asks whether it goes too. If the phone can't store the note, the leave with deletion doesn't start. The time is this phone's own clock. An Amen or a prayer has no time of its own, so one given later to an older share can still go.
+- "Delete everything" on a shared phone keeps one thing: the note for another account's unfinished leave, which has ids and a time but no names, because nothing else would finish what that person asked for. The app says so first.
+- Known limit: a comment someone adds to a share in the last moments of a leave, or of deleting an account, can stay stored after the share is gone, though it doesn't show in the feed. The app says so before either one starts. Clearing it needs another database rule. On 25 Dec 2026 the user chose to leave that as it is for now.
+- Someone a moderator has paused sees why in Study together, and can still delete, report and leave.
+- NOT LIVE yet: the user has said yes to this rule going live together with the Arena rules. Until then a leader who leaves still ends the study, as before.
+
 ## 23 Dec 2026: A closed group stays closed ([[STU-100]], [[LEG-005]], [[SAFE-002]])
 - The user's go-ahead, passed on by another working session: "yes, fix it now". Before this, deleting a group left other people's messages behind, and anyone who kept its id could make it again and read them.
 - When the last person leaves, the group closes for good. Its messages are deleted, whoever wrote them, and an empty marker with no personal data stops the id being used again. The app says so before they confirm. It doesn't matter whether they started the group.

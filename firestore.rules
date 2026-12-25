@@ -198,6 +198,7 @@ service cloud.firestore {
       }
 
       // Group study (STU-018): one passage, one pace. Only the leader moves it. Ending it takes the leader's name off.
+      // A leader who leaves the group puts 'left' there instead: it is still running, and anyone in it can take over.
       match /studies/{sid} {
         function s() { return request.resource.data; }
         function was() { return resource.data; }
@@ -209,7 +210,7 @@ service cloud.firestore {
           && s().length in ['5', '15', '30', 'deep'] && s().level is int && s().level >= 1 && s().level <= 5;
         allow update: if (takesPart() && was().leader == me() && changes(['step', 'key', 'at']) && s().at == request.time
             && s().step is int && s().step >= 0 && s().step <= 200 && (!('key' in s()) || (s().key is string && s().key.size() <= 40)))
-          || (signedIn() && was().leader == me() && changes(['leader']) && s().leader == '')
+          || (signedIn() && was().leader == me() && changes(['leader']) && s().leader in ['', 'left'])
           // The leader left, or nothing has moved for six hours: anyone in the group can take over or end it.
           || (takesPart() && was().leader != '' && (!(was().leader in room().memberIds) || request.time > was().at + duration.value(6, 'h'))
             && changes(['leader', 'at']) && s().leader in ['', me()] && s().at == request.time);

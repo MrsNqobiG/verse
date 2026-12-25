@@ -57,6 +57,12 @@ export async function getGroup(gid: string) {
   const s = await f.getDoc(f.doc(db, 'groups', gid));
   return s.exists() ? asGroup(s.id, s.data()) : null;
 }
+/** One group, live. `null` once it is gone. A phone with no signal can't tell gone from out of reach, so that is a failure. */
+export async function watchGroup(gid: string, cb: (g: Group | null) => void, fail: () => void) {
+  const [{ db }, f] = await fs();
+  // Metadata too: when the signal comes back and the group is still missing, that is the only thing that changes.
+  return f.onSnapshot(f.doc(db, 'groups', gid), { includeMetadataChanges: true }, (s) => { if (s.exists()) cb(asGroup(s.id, s.data())); else if (s.metadata.fromCache) fail(); else cb(null); }, fail);
+}
 export async function watchGroups(uid: string, cb: (g: Group[]) => void, fail: () => void) {
   const [{ db }, f] = await fs();
   return f.onSnapshot(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)),
@@ -113,6 +119,8 @@ export async function leaveGroup(gid: string, uid: string) {
   if (seated) b.delete(f.doc(db, 'groups', gid, 'quiet', uid));
   b.update(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
   await b.commit();
+  // They are out, whatever happens next. If this fails, the group can still take the study over, and deleting the account clears the id.
+  await (await import('./study/togetherCloud')).handBackLeft(gid, uid).catch(() => {});
 }
 
 export async function watchMessages(gid: string, cb: (m: Message[]) => void, fail: () => void) {
@@ -173,15 +181,20 @@ export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'f
   b.set(f.doc(db, 'cases', gid), { at: f.serverTimestamp(), open: true });
   await b.commit();
 }
-/** This person's own warning, suspension or ban, if any (SAFE-005). */
+const asSanction = (x: Record<string, unknown>): Sanction => { const d = x as { kind: Sanction['kind']; until?: { toMillis(): number }; reason: string }; return { kind: d.kind, reason: d.reason, until: d.until?.toMillis() }; };
+/** The same, live, so a pause that is set or lifted while a screen is open shows there. No signal before the first answer is a failure. */
+export async function watchSanction(uid: string, cb: (s: Sanction | null) => void, fail: () => void) {
+  const [{ db }, f] = await fs();
+  let sure = false;
+  return f.onSnapshot(f.doc(db, 'sanctions', uid), { includeMetadataChanges: true }, (s) => {
+    if (s.exists()) cb(asSanction(s.data())); else if (!s.metadata.fromCache) { sure = true; cb(null); } else if (!sure) fail();
+  }, fail);
+}
+/** This person's own warning, suspension or ban, if any (SAFE-005). `null` means there is none; a look-up that fails throws, so nobody mistakes one for the other. */
 export async function mySanction(uid: string): Promise<Sanction | null> {
   const [{ db }, f] = await fs();
-  try {
-    const s = await f.getDoc(f.doc(db, 'sanctions', uid));
-    if (!s.exists()) return null;
-    const d = s.data() as { kind: Sanction['kind']; until?: { toMillis(): number }; reason: string };
-    return { kind: d.kind, reason: d.reason, until: d.until?.toMillis() };
-  } catch { return null; }
+  const s = await f.getDoc(f.doc(db, 'sanctions', uid));
+  return s.exists() ? asSanction(s.data()) : null;
 }
 export const blocks = (s: Sanction | null, now = Date.now()) => !!s && (s.kind === 'ban' || (s.kind === 'suspend' && (s.until ?? 0) > now));
 
@@ -195,9 +208,11 @@ export async function exportChat(uid: string) {
 }
 /** LEG-005 / POPIA s.24: remove this person's chat data before the account goes. */
 export async function deleteChat(uid: string) {
-  // Someone who never set up chat has nothing here, and must never be blocked from deleting their account.
-  if (!(await getProfile(uid).catch(() => null))) return;
   const [{ db }, f] = await fs();
+  // Without a profile there is nothing here (someone who never set up chat must never be blocked from deleting their
+  // account), except the last look below, if it was cut off after the profile went.
+  // Only the server's word counts for that: a look-up that fails stops here, before anything is deleted, to be tried again.
+  if (!(await f.getDocFromServer(f.doc(db, 'profiles', uid))).exists()) { await (await import('./study/togetherCloud')).deleteTogether(uid); return; }
   await (await import('./study/togetherCloud')).deleteTogether(uid); // shares, comments, study notes, Amens
   for (const d of (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
   for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs) {
@@ -217,4 +232,7 @@ export async function deleteChat(uid: string) {
   b.delete(f.doc(db, 'profiles', uid));
   b.set(f.doc(db, 'profileGone', uid), {});
   await b.commit();
+  // Once more, now that nothing can be added: without a profile the rules let nobody join, post or lead. Another phone could
+  // have picked a study up again until then. If this fails, so does deleting the account, and trying again starts here.
+  await (await import('./study/togetherCloud')).deleteTogether(uid);
 }

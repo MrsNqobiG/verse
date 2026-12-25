@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, arrayRemove, arrayUnion, collection, collectionGroup, deleteDoc, deleteField, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { Timestamp, arrayRemove, arrayUnion, collection, collectionGroup, deleteDoc, deleteField, disableNetwork, doc, enableNetwork, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 // Study together (STU-018, STU-032, STU-102 to STU-104, STU-107): the rules, then the app's own client code run against them.
 let env: RulesTestEnvironment;
@@ -101,7 +101,15 @@ describe('group study (STU-018)', () => {
     await assertFails(updateDoc(t('ben'), { leader: 'ben', at: serverTimestamp() }));
     await assertFails(updateDoc(t('ben'), { leader: '', at: serverTimestamp() }));
     await assertFails(updateDoc(t('ana'), { ref: 'John 3', at: serverTimestamp() }));
+    await assertFails(updateDoc(t('ana'), { leader: 'ben' }));
     await assertSucceeds(updateDoc(t('ana'), { leader: '' }));
+  });
+  it('a leader who leaves hands it over without ending it', async () => {
+    await assertFails(updateDoc(t('ben'), { leader: 'left' }));
+    await assertSucceeds(updateDoc(t('ana'), { leader: 'left' }));
+    await assertSucceeds(put('ben', 'q1', { kind: 'question', on: 't1', text: 'Still going?' }));
+    await assertFails(updateDoc(t('cal'), { leader: 'cal', at: serverTimestamp() }));
+    await assertSucceeds(updateDoc(t('ben'), { leader: 'ben', at: serverTimestamp() }));
   });
   it('anyone can pick it up when the leader has gone or gone quiet', async () => {
     await seed(`${G}/studies/t1`, { leader: 'cal', ref: 'Luke 19', length: '15', level: 2, step: 4, at: new Date() });
@@ -285,8 +293,171 @@ describe('the app\'s own code against these rules', () => {
     await c.sitDown('g1', 'ana', 25);
     expect(await c.beforeLeaving('g1', 'ana')).toBe(true);
     await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
-    expect(await peek(`${G}/quiet/ana`)).toBeUndefined(); expect((await peek(`${G}/studies/t1`))?.leader).toBe('');
+    expect(await peek(`${G}/quiet/ana`)).toBeUndefined(); expect((await peek(`${G}/studies/t1`))?.leader).toBe('left');
     expect((await peek(G))?.memberIds).toEqual(['ben', 'tia']);
+    as = 'ben'; await c.takeOver('g1', 't1', 'ben'); expect((await peek(`${G}/studies/t1`))?.leader).toBe('ben');
+  });
+  it('takes everything I wrote along before I leave, and nothing of anyone else\'s (STU-102)', async () => {
+    const c = await load();
+    await seed(`${S}/c1`, { from: 'ben', text: 'hi', kind: 'comment', on: 's1', at: new Date() });
+    await seed(`${S}/c2`, { from: 'ana', text: 'me', kind: 'comment', on: 's1', at: new Date() });
+    await seed(`${S}/b1`, { from: 'ben', text: 'Ben', kind: 'share', what: 'insight', at: new Date() });
+    await seed(`${S}/n1`, { from: 'ana', text: 'A note', kind: 'note', icon: 'person', on: 't1', at: new Date() });
+    await seed(`${S}/b1`, { from: 'ben', text: 'Ben', kind: 'share', what: 'insight', at: new Date(), amens: ['ana', 'tia'], prayed: ['ana'] });
+    await seed('groups/g2/shared/x1', { from: 'ana', text: 'Elsewhere', kind: 'share', what: 'insight', at: new Date() });
+    await c.takeAllBack('g1', 'ana');
+    for (const id of ['s1', 'c1', 'c2', 'n1']) expect(await peek(`${S}/${id}`), id).toBeUndefined();
+    expect(await peek(`${S}/b1`)).toMatchObject({ amens: ['tia'], prayed: [] });
+    expect(await peek('groups/g2/shared/x1')).toBeDefined();
+  });
+  it('once I am out, still clears what another phone added while I was leaving', async () => {
+    const c = await load();
+    await c.takeAllBack('g1', 'ana');
+    await assertSucceeds(put('ana', 'late', { kind: 'share', what: 'journal', text: 'From my other phone' }));
+    await seed(`${G}/studies/t2`, { leader: 'ana', ref: 'Mark 1', length: '15', level: 2, step: 0, at: new Date() });
+    await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
+    await assertFails(put('ana', 'later', { kind: 'share', what: 'journal', text: 'Too late' }));
+    await seed(`${S}/lateC`, { from: 'ben', text: 'Quick reply', kind: 'comment', on: 'late', at: new Date() });
+    await seed(`${S}/b9`, { from: 'ben', text: 'Ben', kind: 'share', what: 'insight', at: new Date(), amens: ['ana', 'ben'], prayed: [] });
+    expect(await c.finishLeaving('g1', 'ana')).toBe('replies'); // Ben's reply can't be seen from outside, and it says so
+    expect(await peek(`${S}/late`)).toBeUndefined(); expect((await peek(`${S}/b9`))?.amens).toEqual(['ben']);
+    expect(await c.finishLeaving('g1', 'ana')).toBe('clear');
+    // Picked up again on that other phone in the last moment before the leave went through.
+    await seed(`${G}/studies/t2`, { leader: 'ana', ref: 'Mark 1', length: '15', level: 2, step: 0, at: new Date() });
+    await c.handBackLeft('g1', 'ana');
+    expect((await peek(`${G}/studies/t2`))?.leader).toBe('left');
+  });
+  it('an old leave never touches what I add after coming back', async () => {
+    const c = await load();
+    await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
+    await env.withSecurityRulesDisabled(async (x) => { await updateDoc(doc(x.firestore(), G), { memberIds: arrayUnion('ana') }); });
+    await assertSucceeds(put('ana', 'back', { kind: 'share', what: 'journal', text: 'Good to be back' }));
+    expect(await c.finishLeaving('g1', 'ana')).toBe('back'); expect(await peek(`${S}/back`)).toBeDefined();
+  });
+  it('and not after I leave a second time and choose to let it stay', async () => {
+    const c = await load(), chat = await import('../src/lib/chat'), first = Date.now() - 3_600_000;
+    await seed(`${S}/before`, { from: 'ana', text: 'Mine', kind: 'share', what: 'insight', at: new Date(first - 1000), amens: [], prayed: [] });
+    await assertSucceeds(put('ana', 'stays', { kind: 'share', what: 'journal', text: 'This may stay' })); await chat.leaveGroup('g1', 'ana');
+    await c.finishLeaving('g1', 'ana', first); expect(await peek(`${S}/before`)).toBeUndefined(); expect(await peek(`${S}/stays`)).toBeDefined();
+    const upTo = await c.finishLeaving('g1', 'ana', first); expect(upTo).toBe((await peek(`${S}/stays`))!.at.toMillis());
+    await assertFails(put('ana', 'again', { kind: 'share', what: 'journal', text: 'From outside' }));
+    await seed(`${S}/after`, { from: 'ana', text: 'Later still', kind: 'share', what: 'insight', at: new Date(Number(upTo) + 60_000), amens: [], prayed: [] });
+    expect(await c.finishLeaving('g1', 'ana', Number(upTo))).toBeTypeOf('number'); expect(await peek(`${S}/stays`)).toBeUndefined(); // gone once I say so
+    expect(await peek(`${S}/after`)).toBeDefined(); // but not what came after the question
+  });
+  it('shows a pause as it is set and lifted, and no signal is not "all clear" (SAFE-005)', async () => {
+    const chat = await import('../src/lib/chat'), { db: mine } = await (await import('../src/lib/cloud')).cloud(), seen: string[] = [];
+    await disableNetwork(mine);
+    const off = await chat.watchSanction('ana', (x) => seen.push(x?.kind ?? 'none'), () => seen.push('no signal'));
+    const last = (what: string) => vi.waitFor(() => expect(seen[seen.length - 1]).toBe(what), { timeout: 10000 });
+    try { await last('no signal'); } finally { await enableNetwork(mine); }
+    await last('none');
+    await seed('sanctions/ana', { kind: 'ban', reason: 'x', by: 'max', at: new Date() }); await last('ban');
+    await seed('sanctions/ana', { kind: 'lifted', reason: '', by: 'max', at: new Date() }); await last('lifted');
+    off();
+  });
+  it('deleting an account clears a study picked up again on another phone, or stops (LEG-005)', async () => {
+    const c = await load(), chat = await import('../src/lib/chat'), real = c.handBackLeft;
+    // Another phone takes it back just before the leave, and the leave's own hand-back doesn't get through.
+    const spy = vi.spyOn(c, 'handBackLeft').mockImplementation(async () => { await seed(`${G}/studies/t1`, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() }); throw new Error('offline'); });
+    try { await chat.deleteChat('ana'); } finally { spy.mockRestore(); }
+    expect(spy).toBeDefined(); expect(c.handBackLeft).toBe(real);
+    expect((await peek(`${G}/studies/t1`))?.leader).toBe('left'); expect(await peek('profiles/ana')).toBeUndefined();
+  });
+  it('the last look of an account deletion comes after the profile, and can be tried again (LEG-005)', async () => {
+    const c = await load(), chat = await import('../src/lib/chat'), real = c.deleteTogether; let runs = 0;
+    const spy = vi.spyOn(c, 'deleteTogether').mockImplementation(async (u) => { if (++runs === 2) throw new Error('offline'); return real(u); });
+    try {
+      await expect(chat.deleteChat('ana')).rejects.toThrow('offline');
+      expect(await peek('profiles/ana')).toBeUndefined();
+      const claim = { leader: 'ana', at: serverTimestamp() }; // my other phone, too late
+      await assertFails(updateDoc(doc(db('ana'), `${G}/studies/t1`), claim)); await assertFails(chat.joinGroup({ id: 'g1' } as never, 'ana', { name: 'Ana' } as never));
+      await seed(`${G}/studies/t1`, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() }); // claimed just before
+      await chat.deleteChat('ana');
+    } finally { spy.mockRestore(); }
+    expect((await peek(`${G}/studies/t1`))?.leader).toBe('left');
+  });
+  it('no signal is not "never used chat": deleting stops before anything goes, and works for someone who never did (LEG-005)', async () => {
+    const chat = await import('../src/lib/chat'), { db: mine } = await (await import('../src/lib/cloud')).cloud();
+    await seed(`${G}/messages/m1`, { from: 'ana', text: 'hi', at: new Date() });
+    await disableNetwork(mine);
+    try { await expect(chat.deleteChat('ana')).rejects.toThrow(/offline|server/i); } finally { await enableNetwork(mine); }
+    expect(await peek('profiles/ana')).toBeDefined(); expect(await peek(`${G}/messages/m1`)).toBeDefined(); expect(await peek(`${S}/s1`)).toBeDefined();
+    as = 'zoe'; await chat.deleteChat('zoe'); expect(await peek('profileGone/zoe')).toBeUndefined();
+  });
+  it('someone taking my study over at that moment does not stop the clean-up', async () => {
+    const c = await load(), f = await import('firebase/firestore'), { db: mine } = await (await import('../src/lib/cloud')).cloud();
+    // Writes, in order: the empty first one, then my hand-back. Ben's takeover lands between reading my list and that hand-back.
+    const proto = Object.getPrototypeOf(f.writeBatch(mine)), real = proto.commit; let n = 0;
+    await seed(`${S}/s1`, { from: 'ben', text: 'not mine', kind: 'share', what: 'insight', at: new Date() });
+    const spy = vi.spyOn(proto, 'commit').mockImplementation(async function (this: unknown) { if (++n === 2) await seed(`${G}/studies/t1`, { leader: 'ben', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() }); return real.call(this); });
+    try { await c.deleteTogether('ana'); } finally { spy.mockRestore(); }
+    expect(n).toBe(3); // refused twice, as "left" and as ended, and that is fine
+    expect((await peek(`${G}/studies/t1`))?.leader).toBe('ben');
+  });
+  it('reaches studies older than the first page', async () => {
+    const c = await load();
+    await seed(`${G}/studies/t1`, { leader: '', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date(Date.now() - 9 * hour) });
+    for (let i = 0; i < c.STUDY_PAGE; i++) await seed(`${G}/studies/later${i}`, { leader: '', ref: 'Mark 1', length: '15', level: 2, step: 0, at: new Date(Date.now() - hour + i) });
+    const list = async (size: number, max?: number) => {
+      let ids: string[] = [];
+      const off = await c.watchStudies('g1', (x) => { ids = x.map((y) => y.id); }, () => { ids = ['refused']; }, max);
+      try { await vi.waitFor(() => expect(ids).toHaveLength(size), { timeout: 8000 }); } finally { off(); }
+      return ids;
+    };
+    expect(await list(c.STUDY_PAGE)).not.toContain('t1');
+    expect(await list(c.STUDY_PAGE + 1, c.STUDY_PAGE * 2)).toContain('t1');
+  });
+  it('never says "all gone" from what the phone has saved', async () => {
+    const c = await load(), { db: mine } = await (await import('../src/lib/cloud')).cloud();
+    await getDocs(collection(mine, S)); // now the phone has a copy
+    await disableNetwork(mine);
+    try { await expect(c.takeAllBack('g1', 'ana')).rejects.toThrow(); } finally { await enableNetwork(mine); }
+    expect(await peek(`${S}/s1`)).toBeDefined();
+  });
+  it('tells no signal from a group that is gone, once the signal is back', async () => {
+    const chat = await import('../src/lib/chat'), { db: mine } = await (await import('../src/lib/cloud')).cloud(), seen: string[] = [];
+    await disableNetwork(mine);
+    const off = await chat.watchGroup('nope', (x) => seen.push(x ? 'there' : 'gone'), () => seen.push('no signal'));
+    try { await vi.waitFor(() => expect(seen).toEqual(['no signal'])); } finally { await enableNetwork(mine); }
+    await vi.waitFor(() => expect(seen[seen.length - 1]).toBe('gone'), { timeout: 10000 });
+    off();
+  });
+  it('reaches shares older than the first page', async () => {
+    const c = await load();
+    for (let i = 0; i < c.FEED_PAGE; i++) await seed(`${S}/later${i}`, { from: 'ben', text: 'later', kind: 'share', what: 'insight', at: new Date(Date.now() + 1000 + i) });
+    // A listener may hand over what the phone already has first, then the full list. Wait for the full one.
+    const list = async (size: number, max?: number) => {
+      let ids: string[] = [];
+      const off = await c.watchFeed('g1', (x) => { ids = x.map((y) => y.id); }, () => { ids = ['refused']; }, max);
+      try { await vi.waitFor(() => expect(ids).toHaveLength(size), { timeout: 8000 }); } finally { off(); }
+      return ids;
+    };
+    expect(await list(c.FEED_PAGE)).not.toContain('s1');
+    expect(await list(c.FEED_PAGE + 1, c.FEED_PAGE * 2)).toContain('s1');
+  });
+  it('sees people join while it is open, and says when the group is gone', async () => {
+    const chat = await import('../src/lib/chat'), seen: (string[] | null)[] = [];
+    const off = await chat.watchGroup('g1', (x) => seen.push(x && x.memberIds), () => seen.push(['failed']));
+    await vi.waitFor(() => expect(seen[seen.length - 1]).toEqual(['ana', 'ben', 'tia']));
+    await env.withSecurityRulesDisabled(async (x) => { await updateDoc(doc(x.firestore(), G), { memberIds: arrayUnion('cal') }); });
+    await vi.waitFor(() => expect(seen[seen.length - 1]).toContain('cal'));
+    await env.withSecurityRulesDisabled(async (x) => { await deleteDoc(doc(x.firestore(), G)); });
+    await vi.waitFor(() => expect(seen[seen.length - 1]).toBeNull());
+    off();
+  });
+  it('still hands back a study under the rules from before "left" was allowed', async () => {
+    const old = readFileSync('firestore.rules', 'utf8').replace("s().leader in ['', 'left']", "s().leader == ''");
+    expect(old).not.toContain("'left']");
+    const now = env;
+    env = await initializeTestEnvironment({ projectId: 'demo-verse-end', firestore: { rules: old, host: '127.0.0.1', port: 8085 } });
+    try {
+      await seed('profiles/ana', { by: Y - 30, bm: 1, name: 'ana' });
+      await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, at: new Date() });
+      await seed(`${G}/studies/t1`, { leader: 'ana', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
+      await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
+      expect((await peek(`${G}/studies/t1`))?.leader).toBe(''); expect((await peek(G))?.memberIds).toEqual(['ben']);
+    } finally { await env.clearFirestore(); await env.cleanup(); env = now; }
   });
   it('exports my words, and only a pointer to other people\'s', async () => {
     const c = await load();
