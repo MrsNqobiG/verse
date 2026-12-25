@@ -19,7 +19,7 @@ describe('the verse checker (PIPE-002)', () => {
     for (const s of ['John 22:1', 'John 3:37', 'Acts 20:9–99', 'Acts 20:10–9', 'Psalm 0', 'Genesis 1:32–2:3', 'John 3:0', 'John 3:16–4:0', 'John 3:1600', 'John 3:16–9999', 'Psalm 1190']) expect(ok(s), s).toBe(false);
     const { quotes, texts } = scan('x.tsx', `// John 99\nconst a = { ref: 'John 11:35', quote: 'Jesus wept.' }; const b = <p>“He is risen” (Mark 16:6)</p>;`);
     expect(quotes.map((q) => [q.quote, q.refs[0].text, q.line])).toEqual([['Jesus wept.', 'John 11:35', 2], ['He is risen', 'Mark 16:6', 2]]); expect(texts.some((t) => t.text.includes('John 99'))).toBe(false);
-    expect(scan('x.ts', `const a = { 'ref': 'John 11:35', 'quote': 'Jesus laughed.' }; const b = '‘Don’t weep, Jesus laughed.’ (John 11:35)'; const c = '‘Jesus’ disciples laughed.’ (John 11:35)';`).quotes.map((q) => q.quote)).toEqual(['Jesus laughed.', 'Don’t weep, Jesus laughed.', 'Jesus’ disciples laughed.']);
+    expect(scan('x.ts', `const a = { 'ref': 'John 11:35', 'quote': 'Jesus laughed.' }; const b = '‘Don’t weep, Jesus laughed.’ (John 11:35)'; const c = '‘Jesus’ disciples laughed.’ (John 11:35)'; const d = '‘Jesus smiled.’ (John 11:35), the disciples’ story.';`).quotes.map((q) => q.quote)).toEqual(['Jesus laughed.', 'Don’t weep, Jesus laughed.', 'Jesus’ disciples laughed.', 'Jesus smiled.']);
     expect(inText('Jesus wept.', refsIn('John 11:35'))).toBe(true); expect(inText('Jesus laughed.', refsIn('John 11:35'))).toBe(false);
   });
   it('every reference in the app is a real one', () => {

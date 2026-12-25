@@ -27,8 +27,8 @@ export function spread(r: Found, versesIn: (book: string, chapter: number) => nu
 }
 
 // Double quote marks, or curly single ones. ’ is also an apostrophe (don’t, Jesus’ feet), so a single quotation runs to the last
-// one before the next ‘. Taking in too much fails the check out loud; stopping early would let wrong words through.
-const QUOTED = /[“"]([^”"]{4,})[”"]|‘([^‘]{4,})’(?!\p{L})/gu;
+// one before the next ‘ or the bracket that opens its reference. Taking in too much fails the check out loud; stopping early would let wrong words through.
+const QUOTED = /[“"]([^”"]{4,})[”"]|‘([^‘(]{4,})’(?!\p{L})/gu;
 /** The words a file can put on screen (strings and markup, never comments), and what it quotes from the Bible. */
 export function scan(file: string, source: string) {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
