@@ -367,6 +367,14 @@ describe('the app\'s own code against these rules', () => {
     } finally { spy.mockRestore(); }
     expect((await peek(`${G}/studies/t1`))?.leader).toBe('left');
   });
+  it('no signal is not "never used chat": deleting stops before anything goes, and works for someone who never did (LEG-005)', async () => {
+    const chat = await import('../src/lib/chat'), { db: mine } = await (await import('../src/lib/cloud')).cloud();
+    await seed(`${G}/messages/m1`, { from: 'ana', text: 'hi', at: new Date() });
+    await disableNetwork(mine);
+    try { await expect(chat.deleteChat('ana')).rejects.toThrow(/offline|server/i); } finally { await enableNetwork(mine); }
+    expect(await peek('profiles/ana')).toBeDefined(); expect(await peek(`${G}/messages/m1`)).toBeDefined(); expect(await peek(`${S}/s1`)).toBeDefined();
+    as = 'zoe'; await chat.deleteChat('zoe'); expect(await peek('profileGone/zoe')).toBeUndefined();
+  });
   it('someone taking my study over at that moment does not stop the clean-up', async () => {
     const c = await load(), f = await import('firebase/firestore'), { db: mine } = await (await import('../src/lib/cloud')).cloud();
     // Writes, in order: the empty first one, then my hand-back. Ben's takeover lands between reading my list and that hand-back.

@@ -243,7 +243,8 @@ export async function deleteChat(uid: string) {
   const [{ db }, f] = await fs();
   // Without a profile there is nothing here (someone who never set up chat must never be blocked from deleting their
   // account), except the last look below, if it was cut off after the profile went.
-  if (!(await getProfile(uid).catch(() => null))) { await (await import('./study/togetherCloud')).deleteTogether(uid); return; }
+  // Only the server's word counts for that: a look-up that fails stops here, before anything is deleted, to be tried again.
+  if (!(await f.getDocFromServer(f.doc(db, 'profiles', uid))).exists()) { await (await import('./study/togetherCloud')).deleteTogether(uid); return; }
   const mine = async () => (await f.getDocsFromServer(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs;
   // A close that was cut off comes first: until it is finished, my own words in a reported group are held.
   for (const d of await mine()) if (d.data().closing) await leaveGroup(d.id, uid);
