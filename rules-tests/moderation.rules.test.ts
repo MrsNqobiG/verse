@@ -20,6 +20,7 @@ beforeEach(async () => {
   await seed('admins/max', { role: 'moderator', name: 'Max' });
   await seed('groups/g1', { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, at: new Date() });
   await seed('groups/g1/messages/m1', { from: 'ben', text: 'nasty', at: new Date() });
+  await seed('cases/g1', { at: new Date(), open: false });
   await seed('reports/rb', { by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'Something else', at: new Date(), status: 'open', priority: 'normal' });
 });
 

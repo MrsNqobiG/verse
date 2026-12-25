@@ -10,9 +10,9 @@ const FAKES: Record<string, string> = {
   'src/lib/cloud.ts': `export const cloudConfigured = () => true; export const looksLikeEmailLink = () => false;
     export const watchUser = async (cb) => { cb({ uid: 'me', email: null }); return () => {}; }; export const pullBackup = async () => null; export const pushBackup = async () => {};`,
   'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; export const getProfile = async () => { if (window.__cut) throw new Error('offline'); return { name: 'Thandi', by: 1990, bm: 1 }; }; export const watchGroups = async (u, cb) => { cb([G]); return () => {}; };
-    export const getGroup = async () => G; export const watchGroup = async (g, cb) => { cb(G); window.__join = () => cb({ ...G, memberIds: [...G.memberIds, 'dee'], names: { ...G.names, dee: 'Dee' } }); return () => {}; };
+    export const getGroup = async (id) => id === 'g2' ? { ...G, id, name: 'Other Table' } : G; export const watchGroup = async (g, cb) => { cb(G); window.__join = () => cb({ ...G, memberIds: [...G.memberIds, 'dee'], names: { ...G.names, dee: 'Dee' } }); return () => {}; };
     export const watchSanction = async (u, cb, no) => { const f = () => window.__noanswer ? no() : cb(window.__warned ? { kind: 'warn', reason: 'Hate speech' } : window.__paused ? { kind: 'suspend', until: Date.now() + (window.__paused === true ? 9e7 : window.__paused), reason: 'Hate speech' } : null); window.__standing = f; if (!window.__slow) f(); return () => {}; }; export const watchMessages = async (g, cb) => { cb([]); return () => {}; };
-    export const leaveGroup = async () => { window.__sent.push(['leave']); }; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
+    export const freshGroup = async () => { const alone = window.__alone, cut = window.__cutfresh; await window.__hold; if (cut) throw new Error('offline'); return alone ? { ...G, memberIds: ['me'], names: { me: 'Thandi' } } : G; }; export const leaveGroup = async (g, u, agreed) => { if (window.__refuse) throw Object.assign(new Error('no'), { code: 'permission-denied' }); if (window.__alone && agreed !== 'close') return 'changed'; window.__sent.push(['leave']); }; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
   'src/lib/connect/member.ts': `export const getMember = async () => ({ name: 'Thandi', by: 1990, bm: 1, adult: true });`,
   'src/lib/connect/cloud.ts': `export const postPrayer = async (uid, p) => { window.__sent.push(['wall', p]); };`,
   'src/lib/study/togetherCloud.ts': `
@@ -30,7 +30,7 @@ const FAKES: Record<string, string> = {
     const live = (pick) => async (cb) => { const f = () => cb(structuredClone(pick())); ls.add(f); f(); return () => ls.delete(f); };
     const did = (...a) => { window.__sent.push(a); ls.forEach((f) => f()); };
     window.__turn = (n) => { db.studies[0].step = n; ls.forEach((f) => f()); }; window.__lead = (who) => { db.studies[0].leader = who; ls.forEach((f) => f()); };
-    export const takeAllBack = async () => { window.__sent.push(['takeAllBack']); }; export const finishLeaving = async (g, u, until) => { if (window.__cutafter) throw new Error('offline'); if (window.__newer) { if (until < 9e15) return 9e15; window.__sent.push(['finish all', g]); return 'clear'; } window.__sent.push(['finish', g]); return 'clear'; };
+    export const takeAllBack = async () => { window.__sent.push(['takeAllBack']); await window.__holdtake; if (window.__cuttake) throw new Error('offline'); if (window.__goesnow) window.__alone = true; }; export const finishLeaving = async (g, u, until) => { if (window.__cutafter) throw new Error('offline'); if (window.__newer) { if (until < 9e15) return 9e15; window.__sent.push(['finish all', g]); return 'clear'; } window.__sent.push(['finish', g]); return 'clear'; };
     export const watchFeed = (g, cb, no, max = 30) => live(() => db.shared.filter((s) => s.kind === 'share').slice(0, max))(cb); export const watchOn = (g, on, cb) => live(() => db.shared.filter((s) => s.on === on))(cb);
     export const watchStudies = (g, cb, no, max = 12) => live(() => db.studies.slice(0, max))(cb); export const watchStudy = (g, id, cb) => live(() => db.studies.find((s) => s.id === id) ?? null)(cb);
     export const watchGoals = (g, cb) => live(() => db.goals)(cb); export const watchQuiet = (g, cb) => live(() => db.quiet)(cb);
@@ -233,12 +233,13 @@ const NOTE = 'leaving-verse:me:g9', note = { [NOTE]: { uid: 'me', gid: 'g9', try
 test('a last look that was cut off is finished when the app opens again', async ({ page }) => {
   await page.addInitScript(() => { (window as any).__cutafter = true; });
   await open(page, '/connect/partners', note);
-  await expect(page.getByText(/couldn't check that everything of yours is gone from Study together in Tuesday Table/)).toBeVisible();
+  await expect(page.getByText(/couldn't check that everything of yours is gone from Study together in Tuesday Table/)).toBeVisible({ timeout: 20_000 });
   await clean(page);
   expect(await noted(page)).toContain('g9');
   await page.evaluate(() => { (window as any).__cutafter = false; });
   await page.getByRole('button', { name: 'Check again' }).click();
-  await expect(page.getByText(/everything of yours is gone/)).toHaveCount(0); expect(await noted(page)).toBeNull();
+  await expect.poll(() => noted(page)).toBeNull(); // the text goes as soon as it starts looking, the note once it has looked
+  await expect(page.getByText(/everything of yours is gone|nothing of yours stayed behind/)).toHaveCount(0);
   expect(await sent(page)).toContainEqual(['finish', 'g9']);
 });
 test('one that turns up while the screen is open is checked, and can be tried again', async ({ page }) => {
@@ -266,6 +267,7 @@ test('deleting everything warns about Study comments with chat off, and keeps th
   await page.reload();
   await page.getByRole('button', { name: 'Delete everything' }).click();
   await expect(page.getByText(/other people's comments on it/)).toBeVisible(); await expect(page.getByText(/One small note stays on this phone/)).toBeVisible();
+  await expect(page.getByText('If something you wrote was reported, our team keeps a copy with the report.')).toBeVisible();
   await clean(page);
   await page.getByRole('button', { name: 'Yes, delete it all' }).click();
   await expect(page).toHaveURL(/welcome/); expect(await sent(page)).toContainEqual(['account']);
@@ -389,4 +391,145 @@ test('one line of the log, and a map in words, can be shared by hand', async ({ 
   await page.getByRole('button', { name: 'Share it' }).click();
   await expect(page.getByLabel(/This is all that gets sent/)).toHaveValue(/Zacchaeus/);
   expect(await sent(page)).toEqual([]);
+});
+
+test('the last one there is told that leaving closes the group, however old their screen is', async ({ page }) => {
+  const asked: string[] = []; let answer = false;
+  page.on('dialog', async (d) => { asked.push(d.message()); await (answer ? d.accept() : d.dismiss()); });
+  await open(page, '/connect/partners?g=g1');
+  await expect(page.getByText('With Ben, Cal')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { (window as any).__alone = true; }); // the others have left; this screen still shows them
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain('closes Tuesday Table for good and deletes every message');
+  expect(asked[0]).toContain('was ever reported, what people wrote is kept, even after our team has finished looking into it');
+  expect(await sent(page)).toEqual([]); // they said no
+  answer = true;
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await expect.poll(() => sent(page)).toEqual([['leave']]);
+});
+test('if the others leave after the question, it is asked again before anything closes', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('dialog', async (d) => { asked.push(d.message()); await d.dismiss(); });
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
+  const keep = page.getByRole('button', { name: 'Leave them here and go' });
+  await expect(keep).toBeVisible();
+  await page.evaluate(() => { (window as any).__alone = true; });
+  await keep.click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toContain('closes Tuesday Table for good');
+  expect(await sent(page)).toEqual([]);
+});
+test('if it has to ask again, no unfinished leaving is remembered', async ({ page }) => {
+  let asked = 0;
+  page.on('dialog', async (d) => { asked++; await d.dismiss(); });
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
+  const take = page.getByRole('button', { name: 'Delete my Study things, then leave' });
+  await expect(take).toBeVisible();
+  await page.evaluate(() => { (window as any).__alone = true; });
+  await take.click();
+  await expect.poll(() => asked).toBe(1);
+  expect(await sent(page)).toEqual([]); // seen in time, so nothing was deleted either
+  expect(await noted(page, 'leaving-verse:me:g1')).toBeNull();
+});
+test('saying yes when asked again closes the group, and nothing is left waiting', async ({ page }) => {
+  let asked = 0;
+  page.on('dialog', async (d) => { asked++; await d.accept(); });
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
+  const take = page.getByRole('button', { name: 'Delete my Study things, then leave' });
+  await expect(take).toBeVisible();
+  await page.evaluate(() => { (window as any).__alone = true; });
+  await take.click();
+  await expect.poll(() => sent(page)).toEqual([['leave']]);
+  expect(asked).toBe(1);
+  await expect(page).not.toHaveURL(/g=g1/);
+});
+test('if the others leave after my Study things went, the next question says they are gone', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('dialog', async (d) => { asked.push(d.message()); await d.dismiss(); });
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
+  await page.evaluate(() => { (window as any).__goesnow = true; });
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect.poll(() => asked.length).toBe(1);
+  expect(asked[0]).toMatch(/^Your Study things here are already deleted\. You're the last one here/);
+  expect(await sent(page)).toEqual([['takeAllBack']]);
+  expect(await noted(page, 'leaving-verse:me:g1')).toBeNull();
+  // Someone joins again, so the next time the sheet asks. It must not promise that what is gone will stay.
+  await page.evaluate(() => { (window as any).__goesnow = (window as any).__alone = false; });
+  await page.getByRole('button', { name: /please check again/ }).click(); // the notice goes when it's tapped
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await expect(page.getByText(/^Your Study things here are already deleted\. Your chat messages stay/)).toBeVisible();
+  await expect(page.getByText(/So does everything you put in Study together/)).toHaveCount(0);
+  await clean(page);
+});
+test('if deleting my Study things is cut off, it says some may be gone', async ({ page }) => {
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
+  await page.evaluate(() => { (window as any).__cuttake = true; });
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect(page.getByText(/still in the group\. Some of your Study things here may already be deleted/)).toBeVisible();
+  await expect(page.getByText(/^Some of your Study things here may already be deleted\. The rest stays/)).toBeVisible();
+  await expect(page.getByText(/So does everything you put in Study together/)).toHaveCount(0);
+});
+test('if a second try is cut off, it no longer says everything is gone', async ({ page }) => {
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
+  await page.evaluate(() => { (window as any).__refuse = true; });
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect(page.getByText(/People kept joining or leaving just then, so you're still in the group\. Your Study things here are already deleted\. Try again/)).toBeVisible();
+  expect(await page.getByText(/Check your connection/).count()).toBe(0); // looked at once: a notice fades by itself
+  await page.evaluate(() => { (window as any).__cuttake = true; });
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect(page.getByText(/still in the group\. Some of your Study things here may already be deleted/)).toBeVisible();
+  await expect(page.getByText(/are already deleted/)).toHaveCount(0);
+});
+test('a leave that is called off after I moved on names the group I am still in', async ({ page }) => {
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
+  await page.evaluate(() => { (window as any).__goesnow = true; (window as any).__holdtake = new Promise((r) => { (window as any).__answer = r; }); });
+  await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
+  await expect.poll(() => sent(page)).toEqual([['takeAllBack']]);
+  await page.evaluate(() => { history.pushState({}, '', '/connect/partners?g=g2'); dispatchEvent(new PopStateEvent('popstate', { state: {} })); });
+  await expect(page.getByRole('button', { name: 'Leave Other Table' })).toBeVisible();
+  await page.evaluate(() => (window as any).__answer());
+  await expect(page.getByText(/You're still in Tuesday Table.*Your Study things there are already deleted/)).toBeVisible();
+  await expect(page.getByText(/please check again/)).toHaveCount(0);
+});
+test('when Leave is tapped twice, only the newest answer counts', async ({ page }) => {
+  let asked = 0;
+  page.on('dialog', async (d) => { asked++; await d.dismiss(); });
+  await open(page, '/connect/partners?g=g1');
+  const leave = page.getByRole('button', { name: 'Leave Tuesday Table' });
+  await expect(leave).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { (window as any).__alone = true; (window as any).__hold = new Promise((r) => { (window as any).__answer = r; }); });
+  await leave.click();
+  await page.evaluate(() => { (window as any).__alone = false; (window as any).__hold = null; });
+  await leave.click();
+  await expect(page.getByRole('button', { name: 'Leave them here and go' })).toBeVisible();
+  await page.evaluate(() => (window as any).__answer()); await page.waitForTimeout(500);
+  expect(asked).toBe(0);
+  // The same when the older one fails: the newer answer is already there, so there is nothing to warn about.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { (window as any).__cutfresh = true; (window as any).__hold = new Promise((r) => { (window as any).__answer = r; }); });
+  await leave.click();
+  await page.evaluate(() => { (window as any).__cutfresh = false; (window as any).__hold = null; });
+  await leave.click();
+  await expect(page.getByRole('button', { name: 'Leave them here and go' })).toBeVisible();
+  await page.evaluate(() => (window as any).__answer()); await page.waitForTimeout(500);
+  expect(await page.getByText(/Check your connection/).count()).toBe(0); // looked at once: a notice fades by itself
+});
+test('a slow answer about one group never shows in another', async ({ page }) => {
+  await open(page, '/connect/partners?g=g1');
+  await expect(page.getByRole('button', { name: 'Leave Tuesday Table' })).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { (window as any).__hold = new Promise((r) => { (window as any).__answer = r; }); });
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click();
+  await page.evaluate(() => { history.pushState({}, '', '/connect/partners?g=g2'); dispatchEvent(new PopStateEvent('popstate', { state: {} })); });
+  await expect(page.getByRole('button', { name: 'Leave Other Table' })).toBeVisible();
+  await page.evaluate(() => (window as any).__answer()); await page.waitForTimeout(500);
+  await expect(page.getByRole('button', { name: 'Leave Other Table' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Leave them here and go' })).toHaveCount(0);
 });

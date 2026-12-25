@@ -216,6 +216,7 @@ export default function You() {
         <h3 id="del-t">Delete everything Verse keeps?</h3>
         <p id="del-d">Your name, highlights, notes, prayers and settings will be erased from this device{user ? ', and your online backup and account will be deleted' : ''}. This can't be undone.</p>
         {user && <p>What you shared in Study together goes too, with other people's comments on it. A comment that's added in the very last moments may stay stored, but it won't show in the group's feed.</p>}
+        {user && <p>If something you wrote was reported, our team keeps a copy with the report.</p>}{/* SAFE-002, LEG-005. LEGAL_REVIEW: how long */}
         {unfinished().some((x) => x.uid !== user?.uid) && <p>One small note stays on this phone: a reminder to finish deleting what {user ? 'someone else' : 'someone'} shared in a group they left. It has no names in it, and it goes once that's done.</p>}
         <div className="set-actions"><button className="btn-ghost danger" onClick={erase}>Yes, delete it all</button><button className="btn-ghost" onClick={() => setConfirm(false)}>Keep my data</button></div>
       </div>}
