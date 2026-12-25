@@ -155,12 +155,15 @@ test('a setting still applies across the app when the phone cannot store it', as
 const vibe = async (page: Page, id: string) => { await page.addInitScript(() => localStorage.setItem('verse:onboarded', 'true')); await page.goto(`/connect/play?quiz=${id}`); };
 const clean = async (page: Page) => { expect(await serious(page), 'accessibility').toEqual([]); expect(await sideways(page), 'sideways scroll (px)').toBeLessThanOrEqual(1); };
 test('a group guesses, finds out who said what, and hears what it adds up to', async ({ page }) => {
+  test.setTimeout(90_000); // three players, six questions, and every hand-over between them
   const errors = watch(page);
   await vibe(page, 'snack');
   for (const n of ['Ana', 'Ben', 'Cat']) { await page.getByLabel('Player name').fill(n); await page.getByRole('button', { name: 'Add player' }).click(); }
   await page.getByRole('switch', { name: "Guess each other's results" }).click();
   await page.getByRole('switch', { name: 'Who said that?' }).click();
   await expect(page.getByText(/reads a few answers out loud/)).toBeVisible();
+  const edge = async (l: Locator) => { const b = (await l.boundingBox())!; return b.x + b.width; };
+  expect(await edge(page.getByRole('button', { name: 'Add player' })), 'the add button stays inside its card').toBeLessThanOrEqual(await edge(page.locator('.lobby-add')) + 1);
   await page.getByRole('button', { name: 'Start with 3 players' }).click();
   // Ana and Ben always tap the second answer (Loaves and fishes), Cat always the last (Good figs).
   for (let q = 0; q < 6; q++) for (const n of ['Ana', 'Ben', 'Cat']) {

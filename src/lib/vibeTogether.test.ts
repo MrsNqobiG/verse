@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { QUIZZES, score } from './vibe';
 import { guessScores, roomOf, whoSaid } from './vibeTogether';
-import { DUO, ROOMS, TALK, TRAITS } from './games/content/vibe';
+import { DUO, ROOMS, TALK, TALK_DUO, TRAITS } from './games/content/vibe';
 import { quoteOk } from './games/cite';
 import { Lots } from './games/lots';
 
@@ -17,7 +17,7 @@ describe('the words (GAM-007, GAM-110)', () => {
   });
   it('is 8 to 12 questions for a duo (GAM-100), with something to talk about after', () => {
     expect(DUO.questions.length).toBeGreaterThanOrEqual(8); expect(DUO.questions.length).toBeLessThanOrEqual(12);
-    expect(new Set(TALK).size).toBe(TALK.length);
+    for (const t of [TALK, TALK_DUO]) expect(new Set(t).size).toBe(t.length);
   });
 });
 

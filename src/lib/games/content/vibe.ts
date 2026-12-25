@@ -55,3 +55,9 @@ export const TALK = [
   'Who here saw this coming?',
   'What would you swap, and what are you keeping?',
 ];
+export const TALK_DUO = [
+  'Is this accurate? Defend yourselves.',
+  'Where have you seen this in the two of you this year?',
+  'Which one of you is which?',
+  'What does the other one do that you never say thank you for?',
+];

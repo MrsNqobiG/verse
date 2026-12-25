@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, BookOpen, MessageCircle, Plus, Quote, RotateCcw, Share2, Target, User, Users, X } from 'lucide-react';
 import { QUIZZES, groupRead, score, type Result } from '../lib/vibe';
 import { guessScores, roomOf, whoSaid } from '../lib/vibeTogether';
-import { TALK } from '../lib/games/content/vibe';
+import { TALK, TALK_DUO } from '../lib/games/content/vibe';
 import { Lots } from '../lib/games/lots';
 import { shareCard } from '../lib/connect/card';
 import { APP_NAME } from '../lib/brand';
@@ -212,7 +212,7 @@ function ResultCard({ r, pair, talk, again, read, share }: { r: Result; pair: st
     <p className="res-tag">{r.tag}</p>
     <p className="res-body">{r.body}</p>
     <button className="btn-ghost res-ref" onClick={read}><BookOpen size={20} aria-hidden="true" />Read {r.ref}</button>
-    {talk && <p className="vibe-talk"><MessageCircle size={16} aria-hidden="true" />{TALK[talk.seed % TALK.length]}</p>}
+    {talk && <p className="vibe-talk"><MessageCircle size={16} aria-hidden="true" />{TALK_DUO[talk.seed % TALK_DUO.length]}</p>}
     <div className="res-acts">
       <button className="btn-ghost" onClick={again}><RotateCcw size={20} aria-hidden="true" />Again</button>
       <button className="btn-sunset" onClick={share}><Share2 size={20} aria-hidden="true" />Share</button>
