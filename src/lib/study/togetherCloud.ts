@@ -38,14 +38,16 @@ export async function mark(gid: string, id: string, uid: string, what: 'amens' |
   const [{ db }, f] = await fs();
   await f.updateDoc(f.doc(db, 'groups', gid, 'shared', id), { [what]: on ? f.arrayUnion(uid) : f.arrayRemove(uid) });
 }
-/** Take something back. A share takes the comments under it along. */
-export async function takeBack(gid: string, item: Pick<Shared, 'id' | 'kind'>) {
+/** Take something back. A share takes the comments under it along. False if those couldn't be seen, because I've left. */
+export async function takeBack(gid: string, item: Pick<Shared, 'id' | 'kind'>): Promise<boolean> {
   const [{ db }, f] = await fs();
   const all = f.collection(db, 'groups', gid, 'shared');
+  let seen = true;
   // Someone who has left the group can't see the comments any more, but can still delete their own share.
-  const under = item.kind === 'share' ? await f.getDocsFromServer(f.query(all, f.where('on', '==', item.id))).then((s) => s.docs).catch((e) => { if (denied(e)) return []; throw e; }) : [];
+  const under = item.kind === 'share' ? await f.getDocsFromServer(f.query(all, f.where('on', '==', item.id))).then((s) => s.docs).catch((e) => { if (!denied(e)) throw e; seen = false; return []; }) : [];
   for (let i = 0; i < under.length; i += 10) { const b = f.writeBatch(db); under.slice(i, i + 10).forEach((d) => b.delete(d.ref)); await b.commit(); }
   await f.deleteDoc(f.doc(all, item.id));
+  return seen;
 }
 
 // ---- Group study (STU-018)
@@ -122,37 +124,60 @@ export async function getUp(gid: string, uid: string) {
 const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
 const orNone = async <T,>(q: Promise<T[]>): Promise<T[]> => { try { return await q; } catch (e) { if (denied(e)) return []; throw e; } };
 
+type Ref = import('firebase/firestore').DocumentReference;
+type Save = (step: (w: { update(r: Ref, x: Record<string, unknown>): unknown; delete(r: Ref): unknown }) => void) => Promise<void>;
+class BackIn extends Error {}
+/** One small write. With `out`, it only goes through while that person is still out of that group: if they came back on
+ *  another phone, what they do there now is theirs to keep, and an old leave must not clear it. */
+async function saver(out?: { gid: string; uid: string }): Promise<Save> {
+  const [{ db }, f] = await fs();
+  if (!out) return async (step) => { const b = f.writeBatch(db); step(b); await b.commit(); };
+  return (step) => f.runTransaction(db, async (t) => {
+    if ((await t.get(f.doc(db, 'groups', out.gid))).data()?.memberIds?.includes(out.uid)) throw new BackIn();
+    step(t);
+  });
+}
 /** Take my name off a study I lead, and let someone else pick it up. Rules from before this was added only know how to end
  *  one, and leaving must work with those too. */
-async function handBack(ref: import('firebase/firestore').DocumentReference) {
-  const f = await import('firebase/firestore');
-  try { await f.updateDoc(ref, { leader: LEFT }); } catch (e) { if (!denied(e)) throw e; await f.updateDoc(ref, { leader: '' }); }
+async function handBack(ref: Ref, save: Save) {
+  try { await save((w) => w.update(ref, { leader: LEFT })); } catch (e) { if (!denied(e)) throw e; await save((w) => w.update(ref, { leader: '' })); }
 }
 /** Shares go last: taking one back clears the comments under it, and one of those may be my own. */
 const sharesLast = <T extends { data: () => Record<string, unknown> }>(docs: T[]) => [...docs].sort((a, b) => Number(a.data().kind === 'share') - Number(b.data().kind === 'share'));
 /** Everything this person put in Study together: Amens, prayers, words, and their name on studies they lead. In one group,
  *  or in every group they were ever in. The rules allow all of it after leaving too. Reads come from the server: what the
- *  phone happens to have saved could miss something, and "all gone" has to be true. */
-async function clearMine(uid: string, gid?: string) {
+ *  phone happens to have saved could miss something, and "all gone" has to be true. False if comments under a share of
+ *  theirs couldn't be seen, and so may still be stored. */
+async function clearMine(uid: string, gid?: string, out = false): Promise<boolean> {
   const [{ db }, f] = await fs();
-  const all = f.collectionGroup(db, 'shared');
-  const find = (q: import('firebase/firestore').Query) => orNone(f.getDocsFromServer(q).then((s) => s.docs.filter((d) => !gid || d.ref.parent.parent?.id === gid)));
-  for (const what of ['amens', 'prayed'] as const) for (const d of await find(f.query(all, f.where(what, 'array-contains', uid)))) await f.updateDoc(d.ref, { [what]: f.arrayRemove(uid) });
-  for (const d of sharesLast(await find(f.query(all, f.where('from', '==', uid))))) await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind });
-  for (const d of await find(f.query(f.collectionGroup(db, 'studies'), f.where('leader', '==', uid)))) await handBack(d.ref);
+  const all = (name: 'shared' | 'studies') => gid ? f.collection(db, 'groups', gid, name) : f.collectionGroup(db, name);
+  const find = (q: import('firebase/firestore').Query) => orNone(f.getDocsFromServer(q).then((s) => s.docs));
+  const save = await saver(out && gid ? { gid, uid } : undefined);
+  let seen = true;
+  for (const what of ['amens', 'prayed'] as const) for (const d of await find(f.query(all('shared'), f.where(what, 'array-contains', uid)))) await save((w) => w.update(d.ref, { [what]: f.arrayRemove(uid) }));
+  for (const d of sharesLast(await find(f.query(all('shared'), f.where('from', '==', uid))))) {
+    if (!out) seen = await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind }) && seen;
+    else { await save((w) => w.delete(d.ref)); if (d.data().kind === 'share') seen = false; } // from outside, the comments can't be seen
+  }
+  for (const d of await find(f.query(all('studies'), f.where('leader', '==', uid)))) await handBack(d.ref, save);
+  return seen;
 }
-/** For someone who wants to take it all with them when they leave. Run it again once they are out: until then, another
- *  phone they are signed in on could still have added something. */
+/** For someone who wants to take it all with them, before they leave. */
 export const takeAllBack = (gid: string, uid: string) => clearMine(uid, gid);
+/** The last look, once they are out and nothing can be added: until then, another phone they are signed in on still could.
+ *  'back' means they are in the group again, so it stopped. 'replies' means a late share went, but comments on it may be stored. */
+export async function finishLeaving(gid: string, uid: string): Promise<'clear' | 'replies' | 'back'> {
+  try { return await clearMine(uid, gid, true) ? 'clear' : 'replies'; } catch (e) { if (e instanceof BackIn) return 'back'; throw e; }
+}
 /** Once out: a study I picked up again on another phone while leaving. Nobody can lead from outside, so this is the last word. */
 export async function handBackLeft(gid: string, uid: string) {
-  const [{ db }, f] = await fs();
-  for (const d of (await f.getDocsFromServer(f.query(f.collectionGroup(db, 'studies'), f.where('leader', '==', uid)))).docs) if (d.ref.parent.parent?.id === gid) await handBack(d.ref);
+  const [{ db }, f] = await fs(), save = await saver({ gid, uid });
+  for (const d of (await f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid)))).docs) await handBack(d.ref, save);
 }
 /** Before leaving a group: hand back the studies I lead. True if I have a chair in the quiet room, which the leave itself must clear. */
 export async function beforeLeaving(gid: string, uid: string): Promise<boolean> {
-  const [{ db }, f] = await fs();
-  for (const d of await orNone(f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await handBack(d.ref);
+  const [{ db }, f] = await fs(), save = await saver();
+  for (const d of await orNone(f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await handBack(d.ref, save);
   return (await orNone(f.getDocFromServer(f.doc(db, 'groups', gid, 'quiet', uid)).then((s) => [s.exists()])))[0] ?? false;
 }
 export async function exportTogether(uid: string) {

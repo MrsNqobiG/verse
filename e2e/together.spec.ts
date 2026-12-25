@@ -11,7 +11,7 @@ const FAKES: Record<string, string> = {
     export const watchUser = async (cb) => { cb({ uid: 'me', email: null }); return () => {}; }; export const pullBackup = async () => null; export const pushBackup = async () => {};`,
   'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; export const getProfile = async () => { if (window.__cut) throw new Error('offline'); return { name: 'Thandi', by: 1990, bm: 1 }; }; export const watchGroups = async (u, cb) => { cb([G]); return () => {}; };
     export const getGroup = async () => G; export const watchGroup = async (g, cb) => { cb(G); window.__join = () => cb({ ...G, memberIds: [...G.memberIds, 'dee'], names: { ...G.names, dee: 'Dee' } }); return () => {}; };
-    export const mySanction = async () => { if (window.__noanswer) throw new Error('offline'); return window.__paused ? { kind: 'suspend', until: Date.now() + (window.__paused === true ? 9e7 : window.__paused), reason: 'Hate speech' } : null; }; export const watchMessages = async (g, cb) => { cb([]); return () => {}; };
+    export const watchSanction = async (u, cb, no) => { const f = () => window.__noanswer ? no() : cb(window.__warned ? { kind: 'warn', reason: 'Hate speech' } : window.__paused ? { kind: 'suspend', until: Date.now() + (window.__paused === true ? 9e7 : window.__paused), reason: 'Hate speech' } : null); window.__standing = f; if (!window.__slow) f(); return () => {}; }; export const watchMessages = async (g, cb) => { cb([]); return () => {}; };
     export const freshGroup = async () => window.__alone ? { ...G, memberIds: ['me'], names: { me: 'Thandi' } } : G; export const leaveGroup = async (g, u, agreed) => { if (window.__alone && agreed !== 'close') return 'changed'; window.__sent.push(['leave']); }; export const report = async (...a) => { window.__sent.push(['report', ...a]); };`,
   'src/lib/connect/member.ts': `export const getMember = async () => ({ name: 'Thandi', by: 1990, bm: 1, adult: true });`,
   'src/lib/connect/cloud.ts': `export const postPrayer = async (uid, p) => { window.__sent.push(['wall', p]); };`,
@@ -30,9 +30,9 @@ const FAKES: Record<string, string> = {
     const live = (pick) => async (cb) => { const f = () => cb(structuredClone(pick())); ls.add(f); f(); return () => ls.delete(f); };
     const did = (...a) => { window.__sent.push(a); ls.forEach((f) => f()); };
     window.__turn = (n) => { db.studies[0].step = n; ls.forEach((f) => f()); }; window.__lead = (who) => { db.studies[0].leader = who; ls.forEach((f) => f()); };
-    export const takeAllBack = async () => { if (window.__cutafter && window.__sent.some((x) => x[0] === 'leave')) throw new Error('offline'); window.__sent.push(['takeAllBack']); };
+    export const takeAllBack = async () => { window.__sent.push(['takeAllBack']); }; export const finishLeaving = async (g) => { if (window.__cutafter) throw new Error('offline'); window.__sent.push(['finish', g]); return 'clear'; };
     export const watchFeed = (g, cb, no, max = 30) => live(() => db.shared.filter((s) => s.kind === 'share').slice(0, max))(cb); export const watchOn = (g, on, cb) => live(() => db.shared.filter((s) => s.on === on))(cb);
-    export const watchStudies = (g, cb) => live(() => db.studies)(cb); export const watchStudy = (g, id, cb) => live(() => db.studies.find((s) => s.id === id) ?? null)(cb);
+    export const watchStudies = (g, cb, no, max = 12) => live(() => db.studies.slice(0, max))(cb); export const watchStudy = (g, id, cb) => live(() => db.studies.find((s) => s.id === id) ?? null)(cb);
     export const watchGoals = (g, cb) => live(() => db.goals)(cb); export const watchQuiet = (g, cb) => live(() => db.quiet)(cb);
     export const put = async (g, uid, x) => { const id = 'x' + db.shared.length; db.shared.unshift({ ...x, id, from: uid, at: Date.now(), ...(x.kind === 'share' ? { amens: [], prayed: [] } : {}) }); did('put', x); return id; };
     export const mark = async (g, id, uid, k, on) => { const s = db.shared.find((x) => x.id === id); s[k] = on ? [...s[k], uid] : s[k].filter((u) => u !== uid); did('mark', id, k, on); };
@@ -200,7 +200,7 @@ test('leaving offers to take my Study things along', async ({ page }) => {
   await clean(page);
   expect(await sent(page)).toEqual([]);
   await page.getByRole('button', { name: 'Delete my Study things, then leave' }).click();
-  await expect.poll(() => sent(page)).toEqual([['takeAllBack'], ['leave'], ['takeAllBack']]);
+  await expect.poll(() => sent(page)).toEqual([['takeAllBack'], ['leave'], ['finish', 'g1']]);
 });
 test('if the last check fails after leaving, it says so and can be tried again', async ({ page }) => {
   await page.addInitScript(() => { (window as any).__cutafter = true; });
@@ -211,8 +211,48 @@ test('if the last check fails after leaving, it says so and can be tried again',
   await clean(page);
   await page.evaluate(() => { (window as any).__cutafter = false; });
   await page.getByRole('button', { name: 'Check again' }).click();
-  await expect.poll(() => sent(page)).toEqual([['takeAllBack'], ['leave'], ['takeAllBack']]);
+  await expect.poll(() => sent(page)).toEqual([['takeAllBack'], ['leave'], ['finish', 'g1']]);
   await expect(page).not.toHaveURL(/g=g1/);
+});
+test('a last look that was cut off is finished when the app opens again', async ({ page }) => {
+  const kept = { 'study-leaving': [{ uid: 'me', gid: 'g9', name: 'Old Circle' }] }, left = () => page.evaluate(() => localStorage.getItem('verse:study-leaving'));
+  await page.addInitScript(() => { (window as any).__cutafter = true; });
+  await open(page, '/connect/partners', kept);
+  await expect(page.getByText(/couldn't check that everything of yours is gone from Study together in Old Circle/)).toBeVisible();
+  await clean(page);
+  expect(await left()).toContain('g9');
+  await page.evaluate(() => { (window as any).__cutafter = false; });
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByText(/Old Circle/)).toHaveCount(0); expect(await left()).toBeNull();
+  expect(await sent(page)).toContainEqual(['finish', 'g9']);
+});
+test('it is finished from any screen, not only Partners', async ({ page }) => {
+  await open(page, '/study/together', { 'study-leaving': [{ uid: 'me', gid: 'g9', name: 'Old Circle' }] });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('verse:study-leaving'))).toBeNull();
+  expect(await sent(page)).toContainEqual(['finish', 'g9']);
+});
+test('older studies stay within reach', async ({ page }) => {
+  await page.addInitScript(() => { let d: any; Object.defineProperty(window, '__db', { configurable: true, get: () => d, set: (x) => { d = x; if (d.studies.length < 13) for (let i = 0; d.studies.length < 13; i++) d.studies.push({ id: `o${i}`, leader: '', ref: `Psalm ${i + 1}`, length: '5', level: 1, step: 0, at: Date.now() - 1e8 - i }); } }); });
+  await open(page, '/study/together?g=g1&t=study');
+  await expect(page.getByText('Psalm 10', { exact: false }).first()).toBeVisible(); await expect(page.getByText('Psalm 11')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show older studies' }).click();
+  await expect(page.getByText('Psalm 11').first()).toBeVisible();
+});
+test('nothing can be posted until the account check is in, and a pause set meanwhile shows', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__slow = true; });
+  await open(page, '/study/together?g=g1');
+  const share = page.getByRole('button', { name: 'Share something you noticed' });
+  await expect(share).toBeDisabled();
+  await page.evaluate(() => (window as any).__standing()); await expect(share).toBeEnabled();
+  await page.evaluate(() => { (window as any).__paused = true; (window as any).__standing(); });
+  await expect(page.getByText(/Your chat is paused until/)).toBeVisible(); await expect(share).toBeDisabled();
+});
+test('a warning shows in the share sheet and does not stop sharing', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__warned = true; });
+  await open(page, '/study/together?g=g1');
+  await page.getByRole('button', { name: 'Share something you noticed' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText(/sent you a warning/)).toBeVisible(); await expect(sheet.getByRole('button', { name: /Share with Tuesday Table/ })).toBeVisible();
 });
 test('a pause that runs out while the screen is open ends on time', async ({ page }) => {
   await page.addInitScript(() => { (window as any).__paused = 6000; });
@@ -329,4 +369,17 @@ test('if the others leave after the question, it is asked again before anything 
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0]).toContain('closes Tuesday Table for good');
   expect(await sent(page)).toEqual([]);
+});
+test('if it has to ask again, no unfinished leaving is remembered', async ({ page }) => {
+  let asked = 0;
+  page.on('dialog', async (d) => { asked++; await d.dismiss(); });
+  await open(page, '/connect/partners?g=g1');
+  await page.getByRole('button', { name: 'Leave Tuesday Table' }).click({ timeout: 20_000 });
+  const take = page.getByRole('button', { name: 'Delete my Study things, then leave' });
+  await expect(take).toBeVisible();
+  await page.evaluate(() => { (window as any).__alone = true; });
+  await take.click();
+  await expect.poll(() => asked).toBe(1);
+  expect(await sent(page)).toEqual([['takeAllBack']]);
+  expect(await page.evaluate(() => localStorage.getItem('verse:study-leaving'))).toBeNull();
 });

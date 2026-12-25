@@ -59,8 +59,8 @@ function Inside({ gid, uid }: { gid: string; uid: string }) {
   if (g === 'gone' || !g.memberIds.includes(uid)) return <Page title="Study together" back={home}><p className="hint">You're not in this group any more.</p></Page>;
   const tab = TABS.find((t) => t.id === params.get('t'))?.id ?? 'feed', sid = params.get('s'), p = { g, uid };
   const note = <SanctionNote of={sanction} />;
-  if (sid) return <Paused.Provider value={stopsChat(sanction.s)}><GroupStudyRoom key={sid} {...p} sid={sid} note={note} back={() => setParams({ g: gid, t: 'study' })} /></Paused.Provider>;
-  return <Paused.Provider value={stopsChat(sanction.s)}><Page title={g.name} hint={g.memberIds.length > 1 ? `With ${names(g.memberIds.filter((x) => x !== uid), g, uid)}` : 'Just you so far.'} back={home}>
+  if (sid) return <Paused.Provider value={!sanction.known || stopsChat(sanction.s)}><GroupStudyRoom key={sid} {...p} sid={sid} note={note} back={() => setParams({ g: gid, t: 'study' })} /></Paused.Provider>;
+  return <Paused.Provider value={!sanction.known || stopsChat(sanction.s)}><Page title={g.name} hint={g.memberIds.length > 1 ? `With ${names(g.memberIds.filter((x) => x !== uid), g, uid)}` : 'Just you so far.'} back={home}>
     {note}
     <Seg<Tab> label="What to do together" value={tab} onChange={(t) => setParams({ g: gid, t }, { replace: true })} options={TABS.map((t) => ({ ...t }))} />
     {tab === 'feed' ? <Feed {...p} /> : tab === 'study' ? <Studies {...p} /> : tab === 'goals' ? <Goals {...p} /> : <Quiet {...p} />}
