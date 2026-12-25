@@ -13,7 +13,8 @@ import {
 import { Head, Row, Seg, Sheet, notify, tap, TitleBar } from '../ui/kit';
 import { SanctionNote, holdsBack, useSanction } from './connect/Sanction';
 import { Leftovers } from './connect/Leftovers';
-import { finish, forget, remember } from '../lib/study/leaving';
+import { alone, finish } from '../lib/study/leaving';
+import { forget, remember, stillOwed } from '../lib/study/leavingNotes';
 
 // Partners and Circles (STU-100, STU-104), for adults 18 and up (decision 18 Dec 2026). Invite links only (STU-106).
 // No voice notes yet (needs the paid Firebase plan). Text works everywhere (ACC-015).
@@ -247,14 +248,20 @@ function Thread({ uid, gid }: P & { gid: string }) {
   const out = async (clear: boolean, agreed: 'leave' | 'close' = 'leave') => {
     if (busy) return;
     setBusy(true);
-    const note = () => { if (clear) remember({ uid, gid, name: g.name }); else forget(uid, gid); };
+    // No other look at this group's note until this is through. Asking again waits until then too: the answer needs the same turn.
+    if (await alone(uid, gid, () => goodbye(clear, agreed)) !== 'changed') return;
+    setBusy(false); setLeaving(false); notify('Someone joined or left just now, so please check again.');
+    await leave();
+  };
+  const goodbye = async (clear: boolean, agreed: 'leave' | 'close'): Promise<'changed' | void> => {
     let gone = left;
     try {
       if (!gone) {
+        const note = clear ? remember(uid, gid) : undefined;
+        if (clear && !note) { notify("Your phone is out of space, so we can't promise to finish deleting if the app closes. You're still in the group. Free up some space and try again."); setBusy(false); return; }
         if (clear) await (await import('../lib/study/togetherCloud')).takeAllBack(gid, uid);
-        note();
-        if (await leaveGroup(gid, uid, agreed) === 'changed') { forget(uid, gid); setBusy(false); setLeaving(false); notify('Someone joined or left just now, so please check again.'); await leave(); return; }
-        note(); // again, in case the Partners screen looked while they were still in
+        if (await leaveGroup(gid, uid, agreed) === 'changed') { forget(uid, gid); return 'changed'; }
+        if (note) stillOwed(note); else forget(uid, gid);
         gone = true; setLeft(true);
       }
       if (clear) await finish(uid, gid);
@@ -329,7 +336,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
       {left ? <div className="stack"><p role="status">{busy ? 'Checking that nothing of yours stayed behind…' : "We couldn't check that everything of yours is gone from Study together. Check your connection, then let us look once more."}</p>
         <button className="btn block" disabled={busy} onClick={() => void out(true)}>Check again</button></div>
       : <div className="stack"><p>Your chat messages stay unless you delete them first. So does everything you put in Study together: shares, comments, questions, notes, Amens and prayers. Once you're out, you can't get back in to delete it.</p>
-        <p>If you delete it now, other people's comments on your shares go too.</p>
+        <p>If you delete it now, other people's comments on your shares go too. One that's added in the very last moments may stay stored, but it won't show in the feed.</p>
         <button className="btn block" disabled={busy} onClick={() => void out(true)}>Delete my Study things, then leave</button>
         <button className="btn quiet block" disabled={busy} onClick={() => void out(false)}>Leave them here and go</button></div>}
     </Sheet>

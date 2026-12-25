@@ -41,6 +41,12 @@ export async function search(term: string, cc = 'US'): Promise<Show[]> {
   const q = new URLSearchParams({ media: 'podcast', term: term.trim().slice(0, 100), limit: '25', genreId: String(CHRISTIANITY), country: /^[A-Z]{2}$/.test(cc) ? cc : 'US' });
   return readSearch(await (await fetch(`https://itunes.apple.com/search?${q}`)).json());
 }
+/** One show by its Apple id, for a link somebody shared. */
+export async function lookup(id: string): Promise<Show | null> {
+  const r = await fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(id)}&entity=podcast`);
+  if (!r.ok) throw new Error(String(r.status));
+  return readSearch(await r.json())[0] ?? null;
+}
 export async function episodes(id: string): Promise<Feed> {
   if (!FEEDS_URL) throw new Error('no-worker');
   const r = await fetch(`${FEEDS_URL}/podcast/${encodeURIComponent(id)}`);

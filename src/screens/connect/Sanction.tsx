@@ -32,7 +32,8 @@ export function useSanction(uid: string | undefined): Standing {
   }, [s]);
   return { ...a, retry };
 }
-export function SanctionNote({ of: { s, failed, retry } }: { of: Standing }) {
+export function SanctionNote({ of: { s, known, failed, retry } }: { of: Standing }) {
+  if (!known) return <p className="hint" role="status">Checking your chat account…</p>;
   if (failed) return <div className="note-card" role="status"><p>We couldn't check your chat account just now. Check your connection.</p><button className="btn quiet" onClick={() => { tap(); retry(); }}>Check again</button></div>;
   if (!s || s.kind === 'lifted' || (s.kind === 'suspend' && (s.until ?? 0) < Date.now())) return null;
   const why = s.reason ? ` Reason: ${s.reason}` : '';

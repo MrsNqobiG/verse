@@ -15,11 +15,19 @@ describe('privacy', () => {
   it('exports personal data but not cached Bible text or other apps', () => {
     const d = JSON.parse(exportData()).data; expect(d).toEqual({ name: 'Thandi' });
   });
+  const note = (uid: string, gid: string) => mem.set(`leaving-verse:${uid}:${gid}`, JSON.stringify({ uid, gid, try: 't', at: 5 }));
   it('leaves out groups another account on this phone is leaving (STU-102)', () => {
-    mem.set('verse:study-leaving', JSON.stringify([{ uid: 'someone', gid: 'g1', name: 'Their Circle' }]));
-    expect(exportData()).not.toContain('Their Circle');
+    note('someone', 'g1'); note('me', 'g2');
+    expect(JSON.parse(exportData('me')).data['study-leaving']).toEqual([{ uid: 'me', gid: 'g2', try: 't', at: 5 }]);
+    expect(exportData()).not.toContain('study-leaving');
   });
   it('erases only Verse data', () => { eraseData(); expect(keysOf()).toEqual(['other:app']); });
+  it('keeps the note for someone else\'s unfinished leave (STU-102)', () => {
+    note('someone', 'g1'); note('me', 'g2');
+    eraseData(true, 'me'); expect(keysOf().sort()).toEqual(['leaving-verse:someone:g1', 'other:app']);
+    eraseData(true, 'someone'); expect(keysOf()).toEqual(['other:app']);
+  });
+  it('that note is never backed up, also not by a version from before it existed', () => { note('someone', 'g1'); expect(keysOf().filter((k) => k.startsWith('verse:') && k.includes('someone'))).toEqual([]); });
   it('can keep offline Bible text', () => { eraseData(false); expect(keysOf().sort()).toEqual(['other:app', 'verse:bible:kjv:John:3']); });
   it('remembers which versions are downloaded when their text is kept', () => { mem.set('verse:offline:kjv', 'true'); eraseData(false); expect(keysOf()).toContain('verse:offline:kjv'); eraseData(); expect(keysOf()).toEqual(['other:app']); });
   it('summarises what is stored', () => { expect(storedSummary()).toMatchObject({ personal: 1, chapters: 1 }); });

@@ -154,16 +154,17 @@ const sharesLast = <T extends { data: () => Record<string, unknown> }>(docs: T[]
 /** Everything this person put in Study together: Amens, prayers, words, and their name on studies they lead. In one group,
  *  or in every group they were ever in. The rules allow all of it after leaving too. Reads come from the server: what the
  *  phone happens to have saved could miss something, and "all gone" has to be true. False if comments under a share of
- *  theirs couldn't be seen, and so may still be stored. */
-async function clearMine(uid: string, gid?: string, out = false): Promise<boolean> {
+ *  theirs couldn't be seen, and so may still be stored. `out`: they have left this group, and what was added after `until` stays. */
+async function clearMine(uid: string, gid?: string, out?: { until: number; newer?: boolean }): Promise<boolean> {
   const [{ db }, f] = await fs();
   const all = (name: 'shared' | 'studies') => gid ? f.collection(db, 'groups', gid, name) : f.collectionGroup(db, name);
   const find = (q: import('firebase/firestore').Query) => orNone(f.getDocsFromServer(q).then((s) => s.docs));
   const save = await saver(out && gid ? { gid, uid } : undefined);
   await save(() => {}); // still out? Asked before looking, so "nothing found" is also true once they're out
   let seen = true;
-  for (const what of ['amens', 'prayed'] as const) for (const d of await find(f.query(all('shared'), f.where(what, 'array-contains', uid)))) await save((w) => w.update(d.ref, { [what]: f.arrayRemove(uid) }));
-  for (const d of sharesLast(await find(f.query(all('shared'), f.where('from', '==', uid))))) {
+  const older = <T extends { data: () => Record<string, unknown> }>(docs: T[]) => !out ? docs : docs.filter((d) => ms(d.data().at) <= out.until || !(out.newer = true));
+  for (const what of ['amens', 'prayed'] as const) for (const d of older(await find(f.query(all('shared'), f.where(what, 'array-contains', uid))))) await save((w) => w.update(d.ref, { [what]: f.arrayRemove(uid) }));
+  for (const d of sharesLast(older(await find(f.query(all('shared'), f.where('from', '==', uid)))))) {
     if (!out) seen = await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind }) && seen;
     else { await save((w) => w.delete(d.ref)); if (d.data().kind === 'share') seen = false; } // from outside, the comments can't be seen
   }
@@ -173,9 +174,11 @@ async function clearMine(uid: string, gid?: string, out = false): Promise<boolea
 /** For someone who wants to take it all with them, before they leave. */
 export const takeAllBack = (gid: string, uid: string) => clearMine(uid, gid);
 /** The last look, once they are out and nothing can be added: until then, another phone they are signed in on still could.
- *  'back' means they are in the group again, so it stopped. 'replies' means a late share went, but comments on it may be stored. */
-export async function finishLeaving(gid: string, uid: string): Promise<'clear' | 'replies' | 'back'> {
-  try { return await clearMine(uid, gid, true) ? 'clear' : 'replies'; } catch (e) { if (e instanceof BackIn) return 'back'; throw e; }
+ *  'back' means they are in the group again, so it stopped. 'replies' means a late share went, but comments on it may be stored.
+ *  'newer' means something added after `until` was left alone. Studies they lead are always handed back: nobody leads from outside. */
+export async function finishLeaving(gid: string, uid: string, until = Infinity): Promise<'clear' | 'replies' | 'back' | 'newer'> {
+  const out: { until: number; newer?: boolean } = { until };
+  try { const seen = await clearMine(uid, gid, out); return out.newer ? 'newer' : seen ? 'clear' : 'replies'; } catch (e) { if (e instanceof BackIn) return 'back'; throw e; }
 }
 /** Once out: a study I picked up again on another phone while leaving. Nobody can lead from outside, so this is the last word. */
 export async function handBackLeft(gid: string, uid: string) {

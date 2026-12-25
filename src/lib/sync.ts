@@ -8,12 +8,12 @@ import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
 import { unsaved } from './pending';
 
 const PREFIX = 'verse:';
-const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'consents', 'consent-log', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting', 'pace-samples', 'arena-joined', 'arena-release', 'study-leaving', 'usage-'];
+const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'consents', 'consent-log', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting', 'pace-samples', 'arena-joined', 'arena-release', 'usage-'];
 /** Other people's names, typed into a game on this phone, and what the phone heard at church (BIB-036 says those lists stay
  *  here). Nobody named or heard agreed to a backup, so they stay on the device (LEG-001, LEG-003), but they are cleared with
  *  the rest when the person signs out or someone else takes over. Verses a person chooses to put in their own sermon notes
  *  are backed up with the notes; the sheet says so first (Live.tsx). */
-const GUESTS = ['games:names', 'games:people', 'heard'];
+const GUESTS = ['games:names', 'games:people', 'heard', 'pod-listening']; // and which podcasts you listen to (MED-030)
 const isGuest = (fullKey: string) => GUESTS.some((g) => fullKey === PREFIX + g);
 export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !isGuest(fullKey) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
 
@@ -131,6 +131,10 @@ export function afterSignOut() {
   stopSync();
   const m = readMeta();
   if (m.uid && backedUp(m)) { announce(clearPersonal()); writeMeta({}); }
+  // What you listened to goes whether or not there's a backup (LEG-001). Said out loud even when nothing was stored:
+  // on a full phone the player holds it only in memory.
+  try { localStorage.removeItem(PREFIX + 'pod-listening'); } catch { /* storage blocked, so nothing is in it */ }
+  announce(['pod-listening']);
 }
 
 let stop: (() => void) | null = null;

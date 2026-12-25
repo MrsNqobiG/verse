@@ -335,6 +335,15 @@ describe('the app\'s own code against these rules', () => {
     await assertSucceeds(put('ana', 'back', { kind: 'share', what: 'journal', text: 'Good to be back' }));
     expect(await c.finishLeaving('g1', 'ana')).toBe('back'); expect(await peek(`${S}/back`)).toBeDefined();
   });
+  it('and not after I leave a second time and choose to let it stay', async () => {
+    const c = await load(), chat = await import('../src/lib/chat'), first = Date.now() - 3_600_000;
+    await seed(`${S}/before`, { from: 'ana', text: 'Mine', kind: 'share', what: 'insight', at: new Date(first - 1000), amens: [], prayed: [] });
+    await assertSucceeds(put('ana', 'stays', { kind: 'share', what: 'journal', text: 'This may stay' })); await chat.leaveGroup('g1', 'ana');
+    await c.finishLeaving('g1', 'ana', first); expect(await peek(`${S}/before`)).toBeUndefined(); expect(await peek(`${S}/stays`)).toBeDefined();
+    expect(await c.finishLeaving('g1', 'ana', first)).toBe('newer');
+    await assertFails(put('ana', 'again', { kind: 'share', what: 'journal', text: 'From outside' }));
+    expect(await c.finishLeaving('g1', 'ana')).toBe('replies'); expect(await peek(`${S}/stays`)).toBeUndefined(); // and gone once I say so
+  });
   it('shows a pause as it is set and lifted, and no signal is not "all clear" (SAFE-005)', async () => {
     const chat = await import('../src/lib/chat'), { db: mine } = await (await import('../src/lib/cloud')).cloud(), seen: string[] = [];
     await disableNetwork(mine);

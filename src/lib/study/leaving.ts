@@ -1,32 +1,39 @@
 // STU-102: someone who leaves a group and takes their Study things along is promised that all of it is gone. The last look
 // happens once they are out, so if the app closes in between, this phone remembers and finishes the job next time.
-// Kept on this phone only, never in a backup: which group, and for which account.
 import { notify } from '../../ui/kit';
+import { askAbout, forget, noteOf, unfinished, type Unfinished } from './leavingNotes';
 
-export type Unfinished = { uid: string; gid: string; name: string; try?: string };
-const KEY = 'verse:study-leaving';
-const read = (): Unfinished[] => { try { const x = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
-const watching = new Set<() => void>();
-/** Told whenever the list changes, whoever changed it. Returns how to stop. */
-export const onUnfinished = (f: () => void) => { watching.add(f); return () => { watching.delete(f); }; };
-const write = (x: Unfinished[]) => {
-  try { if (x.length) localStorage.setItem(KEY, JSON.stringify(x)); else localStorage.removeItem(KEY); } catch { /* storage off or full: the open screen still finishes it */ }
-  watching.forEach((f) => f());
-};
-
-export const unfinished = (uid?: string) => read().filter((x) => !uid || x.uid === uid);
-export const forget = (uid: string, gid: string) => write(read().filter((x) => x.uid !== uid || x.gid !== gid));
-/** Each time is marked as its own try, so an older look that ends late can't tick off a newer one. */
-export const remember = (u: Unfinished) => write([...read().filter((x) => x.uid !== u.uid || x.gid !== u.gid), { ...u, try: crypto.randomUUID() }]);
-const tryOf = (uid: string, gid: string) => read().find((x) => x.uid === uid && x.gid === gid)?.try;
-
-/** The last look for one group. Throws if it didn't get through, and then it stays remembered. */
-export async function finish(uid: string, gid: string) {
-  const mine = tryOf(uid, gid), how = await (await import('./togetherCloud')).finishLeaving(gid, uid);
-  if (tryOf(uid, gid) === mine) forget(uid, gid);
-  if (how === 'replies') notify("Your Study things are gone. If someone commented on a share you added in the last moments, that comment may still be stored, but it doesn't show in the feed.");
+/** One at a time for each group, in every open tab. A look waits for a leave that is still going on: until that is through
+ *  they are still a member, which looks the same as having come back, and the note would be dropped too early. The browser
+ *  lets go by itself if the app closes. Browsers from before locks (2022) take turns within the tab. */
+export function alone<T>(uid: string, gid: string, f: () => Promise<T>): Promise<T> {
+  const k = `verse:study-leaving:${uid}:${gid}`;
+  if (navigator.locks) return navigator.locks.request(k, f) as Promise<T>;
+  const mine = (turns.get(k) ?? Promise.resolve()).then(f); turns.set(k, mine.catch(() => {})); return mine;
 }
-/** Everything this phone still has to finish for this person. */
+const turns = new Map<string, Promise<unknown>>();
+
+/** The last look for one group. Throws if it didn't get through, and then it stays remembered. Whatever is newer than the
+ *  note is never guessed about: it may be from just before they were out, or from a later time in the group that they chose
+ *  to leave there. The note stays, and the Partners screen asks. `all`: they said the newer things go too. */
+export async function finish(uid: string, gid: string, all = false) {
+  const x = noteOf(uid, gid); if (!x) return 'clear'; // another look has finished it
+  const how = await (await import('./togetherCloud')).finishLeaving(gid, uid, all ? undefined : x.at);
+  if (noteOf(uid, gid)?.try === x.try) { if (how === 'newer') askAbout(x); else forget(uid, gid); }
+  if (how === 'replies') notify("Your Study things are gone. If someone commented on a share you added in the last moments, that comment may still be stored, but it doesn't show in the feed.");
+  return how;
+}
+/** What they said about the newer things: `all` go too, or stay. Only counts for the note they were looking at: another tab may
+ *  have dealt with it, or there may be a new leave. False then, and nothing is touched. */
+export const answer = (x: Unfinished, all: boolean) => alone(x.uid, x.gid, async () => {
+  const now = noteOf(x.uid, x.gid); if (now?.try !== x.try || !now.more) return false;
+  if (all) return finish(x.uid, x.gid, true);
+  forget(x.uid, x.gid); return 'kept' as const;
+});
+/** Everything this phone still has to finish for this person, except where it is waiting for their answer. */
 export async function finishAll(uid: string) {
-  for (const x of unfinished(uid)) await finish(uid, x.gid).catch(() => {}); // stays remembered, and the Partners screen says so
+  for (const { gid } of unfinished(uid)) await alone(uid, gid, async () => {
+    const x = noteOf(uid, gid); // looked up again: another look may have finished it while this one waited
+    if (x && !x.more) await finish(uid, gid);
+  }).catch(() => {}); // stays remembered, and the Partners screen says so
 }
