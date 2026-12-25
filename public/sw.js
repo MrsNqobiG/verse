@@ -3,9 +3,13 @@
 const VERSION = 'verse-v1';
 // Our files are the same whoever asks, so a saved copy counts even if the server says "Vary: Origin" and the asking differs.
 const SAME = { ignoreVary: true };
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg'];
+const SHELL = ['/manifest.webmanifest', '/icon.svg'];
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // An update leaves the saved start page alone until the new one can really open: losing signal now mustn't leave them with nothing.
+  e.waitUntil(caches.open(VERSION).then(async (c) => {
+    await c.addAll(SHELL);
+    if (await c.match('/index.html')) await freshShell(c); else await c.add('/index.html');
+  }).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(

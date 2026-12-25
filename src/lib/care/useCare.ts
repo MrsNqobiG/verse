@@ -6,6 +6,9 @@ export type Care = { need?: Need; at: number; away: () => void };
 
 // Put away once, the same card stays away for ten minutes on every screen, then may come back for new words.
 const away: Partial<Record<Need, number>> = {};
+/** Every place that may be holding a card: putting one away puts it away in all of them. */
+const holders = new Set<(n: Need) => void>();
+const putAway = (n: Need) => { away[n] = Date.now() + 600_000; holders.forEach((drop) => drop(n)); };
 /** Whether the last tap through to Get help was about being hurt. In memory only: an address stays in the phone's history
  *  for whoever picks it up next, and can be sent to our host on a reload (SUP-009, LEG-001). */
 export const lastTap: { hurt: boolean } = { hurt: false };
@@ -17,6 +20,11 @@ export function useCare(text: string | string[]): Care {
   const [found, setFound] = useState<{ need: Need; at: number }>(), last = useRef<string[]>([]);
   const all = JSON.stringify(parts);
   useEffect(() => {
+    const drop = (n: Need) => setFound((f) => (f?.need === n ? undefined : f));
+    holders.add(drop);
+    return () => { holders.delete(drop); };
+  }, []);
+  useEffect(() => {
     const now = JSON.parse(all) as string[];
     const judge = (words: string[]) => {
       const needs = words.map(noticed), need = (['self', 'hurt'] as const).find((n) => needs.includes(n) && Date.now() > (away[n] ?? 0));
@@ -27,8 +35,8 @@ export function useCare(text: string | string[]): Care {
     const before = last.current; last.current = now;
     if (before.some((t, i) => t.trim() && !now[i]?.trim())) judge(before);
     if (!now.some((t) => t.trim())) return;
-    const id = setTimeout(() => judge(now), 700); // a pause, so half a sentence isn't judged
+    const id = setTimeout(() => { judge(now); last.current = []; }, 700); // a pause, so half a sentence isn't judged. Judged once, it's done
     return () => clearTimeout(id);
   }, [all]);
-  return { need: found?.need, at: found?.at ?? 0, away: () => { if (found) away[found.need] = Date.now() + 600_000; setFound(undefined); } };
+  return { need: found?.need, at: found?.at ?? 0, away: () => { if (found) putAway(found.need); } };
 }

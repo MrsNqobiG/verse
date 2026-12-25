@@ -108,3 +108,40 @@ test('a journal taken a step at a time keeps the card, and a long page is read t
   await expect(page.getByRole('heading', { name: 'Journals', level: 1 })).toBeVisible();
   await expect(heavy(page)).toBeVisible();
 });
+test('changing the words before keeping a page doesn’t lose the card', async ({ page }) => {
+  await page.goto('/study/journals?j=guilt-grace');
+  const box = page.getByRole('textbox').first();
+  await box.fill('I want to die'); await expect(heavy(page)).toBeVisible();
+  await box.fill('Never mind, it was a long day'); await page.waitForTimeout(1000); await expect(heavy(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Keep this page' }).click();
+  await expect(page.getByRole('heading', { name: 'Journals', level: 1 })).toBeVisible(); await expect(heavy(page)).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('want to die');
+});
+test('Get help opened in a new tab leaves nothing behind in this one', async ({ page, context }) => {
+  await page.goto('/connect');
+  await page.getByRole('button', { name: /My list/ }).first().click(); await page.getByRole('button', { name: '+ New' }).click();
+  await page.getByLabel("What's on your heart?").fill('My husband beats me'); await expect(hurt(page)).toBeVisible();
+  const other = context.waitForEvent('page'); await page.getByRole('link', { name: 'Other ways to get help' }).click({ modifiers: ['ControlOrMeta'] }); await (await other).close();
+  await page.evaluate(() => { history.pushState({}, '', '/help'); window.dispatchEvent(new PopStateEvent('popstate')); }); // the same tab, without a reload
+  await expect(page.locator('.help-lines h2').first()).toHaveText('Suicide Crisis Helpline');
+});
+test('a card put away in one place is put away everywhere, and the other kind stays', async ({ page }) => {
+  const fakes: Record<string, string> = {
+    'src/lib/cloud.ts': `export const cloudConfigured = () => true; export const looksLikeEmailLink = () => false; export const cloud = async () => { throw new Error('not in tests'); };
+      export const watchUser = async (cb) => { cb({ uid: 'me', email: null }); return () => {}; }; export const pullBackup = async () => null; export const pushBackup = async () => {};`,
+    'src/lib/connect/member.ts': "export const getMember = async () => ({ name: 'Thandi', by: 1990, bm: 1, adult: true });",
+    'src/lib/connect/cloud.ts': 'export const loadWall = async () => ({ posts: [], next: null }); export const myPosts = async () => [];',
+  };
+  for (const [file, js] of Object.entries(fakes)) await page.route((u) => u.pathname === `/${file}` && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/${file}?real';\n${js}` }));
+  await page.addInitScript(() => localStorage.setItem('verse:consents', JSON.stringify({ community: true })));
+  await page.goto('/connect');
+  const wall = page.getByRole('button', { name: 'Wall', exact: true }), list = page.getByRole('button', { name: 'My list' }), box = page.getByLabel("What's on your heart?"), away = page.getByRole('button', { name: 'Put this away' });
+  await page.getByRole('button', { name: '+ Ask for prayer' }).click();
+  await page.getByLabel('What can people pray for?').fill('My husband beats me'); await expect(hurt(page)).toBeVisible();
+  await list.click(); await page.getByRole('button', { name: '+ New' }).click();
+  await box.fill('I want to die'); await expect(heavy(page)).toBeVisible(); await away.click(); await expect(heavy(page)).toHaveCount(0);
+  await wall.click(); await expect(hurt(page)).toBeVisible(); // a different card, so it stays
+  await list.click(); await page.getByRole('button', { name: '+ New' }).click();
+  await box.fill('My husband beats me'); await expect(hurt(page)).toBeVisible(); await away.click(); await expect(hurt(page)).toHaveCount(0);
+  await wall.click(); await expect(page.getByLabel('What can people pray for?')).toBeVisible(); await expect(hurt(page)).toHaveCount(0);
+});

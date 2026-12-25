@@ -9,7 +9,8 @@ const NOT_THIS = [
   /\b(die|dying|died|dead) to (my ?self|self|sin|the flesh|my flesh|the world|my old)\b/g,
   /\b(kill(ed|ing)?|hurt(ing)?) my ?self laughing\b/g,
   /\b(dont|do not|didnt|did not|never|not) want(ed)? to die\b/g,
-  // What happened to someone in the Bible, but never what the writer says of themselves in the same breath.
+  // People the Bible says died by their own act, but never what the writer says of themselves in the same breath. Judas: Matthew
+  // 27:5. Saul: 1 Samuel 31:4. Ahithophel: 2 Samuel 17:23. Zimri: 1 Kings 16:18. Samson: Judges 16:30. King James Version, public domain.
   /\b(judas|saul|ahithophel|zimri|samson)s? (?:(?!(i|im|ive|id|me|my|myself|want|wanna|going|gonna|to)\b)[^\s.!?]+ ){0,5}?((commit|commits|committed|died by|death by) suicide|suicide\b(?= was| is)|killed himself)\b/g,
   // Beaten at a game. "Beat me at home" is not one.
   /\bbeat(en)? me (to it\b|(at|in) ((a|the|our|this|that|last|every|table|video|board|card) ){0,2}(chess|cards|uno|monopoly|scrabble|checkers|draughts|ludo|dominoes|pool|snooker|darts|tennis|soccer|football|rugby|cricket|netball|basketball|hockey|golf|padel|squash|badminton|ping pong|fifa|mario kart|versle|trivia|games?|quiz|race|match|round|tournament|competition|finals?)\b|by \w+ (points?|goals?|runs?|tries|seconds?|minutes?|met(re|er)s?|questions?|marks?)\b)/g,

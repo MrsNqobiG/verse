@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { ownFiles } from './offlineStart';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ownFiles, startOffline } from './offlineStart';
 
 describe('one visit is enough to work offline', () => {
   it('lists this site’s own files once, and nobody else’s', () => {
@@ -26,4 +26,32 @@ describe('one visit is enough to work offline', () => {
     const visit = async () => { let work: Promise<unknown> = Promise.resolve(); on.message({ data: { keep: ['https://g.app/assets/app-2.js', 'https://g.app/assets/app-2.css'] }, waitUntil: (p: Promise<unknown>) => { work = p; } }); await work; return (kept.get('/index.html') as { n: number }).n; };
     up = false; expect(await visit()).toBe(1); up = true; expect(await visit()).toBe(2);
   });
+  it('installing an update never swaps a start page that opens for one that can’t yet', async () => {
+    const page = (n: number) => ({ ok: true, n, clone: () => ({ text: async () => `<script type="module" src="/assets/app-${n}.js"></script>` }) });
+    const install = async (kept: Map<string, unknown>) => {
+      const on: Record<string, (e: unknown) => void> = {}, get = async (u: string) => u === '/index.html' ? page(2) : { ok: true };
+      const c = { match: async (u: string) => kept.get(u), put: async (u: string, r: unknown) => void kept.set(u, r), add: async (u: string) => void kept.set(u, await get(u)), addAll: async (us: string[]) => { for (const u of us) kept.set(u, await get(u)); } };
+      new Function('self', 'caches', 'fetch', 'location', readFileSync('public/sw.js', 'utf8'))({ addEventListener: (n: string, f: (e: unknown) => void) => { on[n] = f; }, skipWaiting: () => undefined }, { open: async () => c }, get, { origin: 'https://g.app' });
+      let work: Promise<unknown> = Promise.resolve(); on.install({ waitUntil: (p: Promise<unknown>) => { work = p; } }); await work;
+      return (kept.get('/index.html') as { n: number }).n;
+    };
+    expect(await install(new Map<string, unknown>([['/index.html', page(1)], ['/assets/app-1.js', {}]]))).toBe(1);
+    expect(await install(new Map<string, unknown>([['/index.html', page(1)], ['/assets/app-2.js', {}]]))).toBe(2);
+    expect(await install(new Map())).toBe(2); // the first time, there's nothing to protect
+  });
+});
+
+describe('a later visit hands over the new version’s files', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const start = (readyState: string) => {
+    const said: unknown[] = [], waiting: (() => void)[] = [];
+    vi.stubGlobal('navigator', { serviceWorker: { controller: { postMessage: (m: unknown) => said.push(m) }, addEventListener: () => undefined, register: async () => undefined } });
+    vi.stubGlobal('document', { readyState }); vi.stubGlobal('location', { origin: 'https://g.app' });
+    vi.stubGlobal('window', { addEventListener: (n: string, f: () => void, o: unknown) => { expect([n, o]).toEqual(['load', { once: true }]); waiting.push(f); } });
+    vi.stubGlobal('performance', { getEntriesByType: () => [{ name: 'https://g.app/assets/app-2.js' }] });
+    startOffline(); return { said, waiting };
+  };
+  const files = [{ keep: ['https://g.app/assets/app-2.js'] }];
+  it('straight away when the page has finished loading', () => { const { said, waiting } = start('complete'); expect(said).toEqual(files); expect(waiting).toEqual([]); });
+  it('and once it has, when it hasn’t', () => { const { said, waiting } = start('interactive'); expect(said).toEqual([]); expect(waiting).toHaveLength(1); waiting[0](); expect(said).toEqual(files); });
 });

@@ -46,7 +46,7 @@ test('opening Get help is never counted, whatever happens there (SUP-009)', asyn
   const said = ['usage', 'crashReports'].map((what) => ({ what, yes: true, at: '2026-12-23T08:00:00.000Z', version: '2026-12-23' }));
   await page.addInitScript((log) => { for (const [k, v] of Object.entries({ onboarded: true, 'usage-asked': true, consents: { usage: true, crashReports: true }, 'consent-log': log })) if (!localStorage.getItem('verse:' + k)) localStorage.setItem('verse:' + k, JSON.stringify(v)); }, said);
   const leave = () => page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
-  for (const path of ['/help', '/HELP']) {
+  for (const path of ['/help', '/HELP', '/%68elp']) {
     await page.goto(path); await expect(page.getByRole('heading', { name: 'Get help now' })).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => { window.dispatchEvent(new CustomEvent('verse-note', { detail: 'Check your connection' })); window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('x') })); });
     await page.waitForTimeout(500); await leave(); expect(sent, path).toEqual([]);

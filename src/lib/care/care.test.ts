@@ -4,7 +4,8 @@ import { FINDER, PLACES, firstLine, hereCc, placeOf } from './lines';
 import { noticed } from './notice';
 
 // The phrases below are only for testing. Bible words in them are the King James Version (public domain): Philippians 1:21,
-// Psalm 84:10. "Take my life and let it be" is Frances Ridley Havergal's hymn, 1874 (public domain). Judas: Matthew 27:5.
+// Psalm 84:10. "Take my life and let it be" is Frances Ridley Havergal's hymn, 1874 (public domain). What they
+// refer to: Judas, Matthew 27:5; Saul, 1 Samuel 31:4; dying and rising with Christ, Romans 6:8; dying for sins, 1 Corinthians 15:3.
 describe('spotting that someone may be in danger (SUP-009)', () => {
   it.each(['I want to die', 'Lord I just want to die.', 'some days i want to kill myself', 'I’ve been thinking about killing myself', 'I feel suicidal', 'I have suicidal thoughts at night', "I don't want to live anymore",
     'i dont want to be here any more', "They'd be better off without me", 'I wish I was dead', "I wish I'd never been born", 'thinking of ending my life', 'I want to end it all', "I can't go on like this",
