@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "corpus": "node scripts/fetch-kjv.mjs",
-    "check-copy": "node scripts/check-copy.ts",
+    "check:content": "vitest run src/lib/content src/lib/games/content.test.ts src/lib/study",
     "lint": "eslint src",
     "e2e": "playwright test",
     "check": "tsc --noEmit && eslint src && vitest run && playwright test",
@@ -18,7 +18,8 @@
     "test:rules": "firebase emulators:exec --only firestore --project demo-verse \"vitest run --config vitest.rules.config.ts\"",
     "data:games": "node scripts/data-games.mjs",
     "data:study": "node scripts/data-study.mjs",
-    "data:empathy": "node scripts/kjv-cited.mjs"
+    "data:empathy": "node scripts/kjv-cited.mjs",
+    "data:quotes": "node scripts/content-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
