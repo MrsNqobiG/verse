@@ -14,7 +14,7 @@ export type Track = { embed: Embed; title: string; by: string };
 export type Playing = Track & { music?: boolean; next?: Track[]; start?: number };
 
 /** YouTube's player for one embed. Give it a new `key` to play something else. */
-export function YouTubeFrame({ embed, title, muted, start, ...on }: { embed: Embed; title: string; muted?: boolean; start?: number } & PlayerEvents) {
+export function YouTubeFrame({ embed, title, muted, start, wait, ...on }: { embed: Embed; title: string; muted?: boolean; start?: number; /** Don't start by itself. */ wait?: boolean } & PlayerEvents) {
   const frame = useRef<HTMLIFrameElement>(null), latest = useRef(on);
   latest.current = on;
   const player = useRef<MediaPlayer | null>(null);
@@ -22,7 +22,7 @@ export function YouTubeFrame({ embed, title, muted, start, ...on }: { embed: Emb
   useEffect(() => frame.current ? attachYouTube(frame.current, {
     onReady: (p) => { player.current = p; latest.current.onReady?.(p); }, onState: (s) => { if (s === 'playing') quiet('video'); latest.current.onState?.(s); }, onFault: (f) => latest.current.onFault?.(f),
   }) : undefined, []);
-  return <iframe ref={frame} src={embedUrl(embed, { muted, start, origin: window.location.origin })} title={`${title}, YouTube player`}
+  return <iframe ref={frame} src={embedUrl(embed, { muted, start, wait, origin: window.location.origin })} title={`${title}, YouTube player`}
     allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
 }
 

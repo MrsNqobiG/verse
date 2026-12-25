@@ -12,6 +12,8 @@ export interface MediaPlayer {
   seek(seconds: number): void;
   /** Swap to another video in the same player, so phones that need a tap before sound don't need another one. */
   load(videoId: string, seconds: number): void;
+  /** The same, but it waits there for a tap or a play. */
+  cue(videoId: string, seconds: number): void;
   /** Seconds in. */
   position(): number;
   /** Total seconds, or 0 while unknown or for a live stream. */
@@ -19,7 +21,7 @@ export interface MediaPlayer {
 }
 export type PlayerEvents = { onReady?: (p: MediaPlayer) => void; onState?: (s: PlayState) => void; onFault?: (f: PlayFault) => void };
 
-type YTPlayer = { playVideo(): void; pauseVideo(): void; seekTo(s: number, ahead: boolean): void; loadVideoById(o: { videoId: string; startSeconds: number }): void; getCurrentTime?(): number; getDuration?(): number; getPlayerState?(): number };
+type YTPlayer = { playVideo(): void; pauseVideo(): void; seekTo(s: number, ahead: boolean): void; loadVideoById(o: { videoId: string; startSeconds: number }): void; cueVideoById(o: { videoId: string; startSeconds: number }): void; getCurrentTime?(): number; getDuration?(): number; getPlayerState?(): number };
 type YTApi = { Player: new (el: HTMLIFrameElement, o: { events: Record<string, (e: { data: number }) => void> }) => YTPlayer };
 type YTWindow = Window & { YT?: Partial<YTApi>; onYouTubeIframeAPIReady?: () => void };
 
@@ -60,6 +62,7 @@ export function attachYouTube(frame: HTMLIFrameElement, on: PlayerEvents): () =>
         on.onReady?.({
           play: () => p.playVideo(), pause: () => p.pauseVideo(), seek: (s) => p.seekTo(Math.max(0, s), true),
           load: (videoId, startSeconds) => p.loadVideoById({ videoId, startSeconds: Math.max(0, startSeconds) }),
+          cue: (videoId, startSeconds) => p.cueVideoById({ videoId, startSeconds: Math.max(0, startSeconds) }),
           position: () => p.getCurrentTime?.() ?? 0, duration: () => p.getDuration?.() ?? 0,
         });
         // On a slow phone the video can start before the script arrives, and that change is never announced: ask instead.

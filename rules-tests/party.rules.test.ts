@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, deleteDoc, deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { Timestamp, collection, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 
 // Watch and listen parties (MED-060, MED-061): the rules, then the app's own code run against them.
 let env: RulesTestEnvironment;
@@ -96,16 +96,29 @@ describe('everyone else', () => {
     await assertFails(change('cal', { 'votes.cal': A }));
   });
   it('takes over only once the host has gone', async () => {
-    const take = { host: 'ben', ...place({ playing: false }) };
+    const take = { host: 'ben', 'here.ben': { at: serverTimestamp() }, ...place({ playing: false }) };
     await assertFails(change('ben', take));
     await assertFails(deleteDoc(doc(db('ben'), P)));
     await on({ until: new Date(Date.now() - 1000) });
     await assertFails(change('ben', { ...take, host: 'tia' }));
     await assertFails(change('ben', { ...take, 'asks.ana': [A] }));
+    await on({ until: new Date(Date.now() - 1000), here: { ana: { at: new Date() } } });
+    await assertFails(change('ben', { host: 'ben', ...place({ playing: false }) })); // a host without a seat would count as gone at once
+    await assertFails(change('ben', { ...take, 'here.ana': deleteField() }));
     await assertSucceeds(change('ben', take));
+    await assertFails(change('ana', { ...take, host: 'ana', 'here.ana': { at: serverTimestamp() } }));
     await on({ here: { ben: { at: new Date() } } });
     await assertSucceeds(setDoc(doc(db('ben'), P), fresh('ben')));
     await on({ host: 'cal', here: { cal: { at: new Date() } } });
+    await assertSucceeds(deleteDoc(doc(db('ben'), P)));
+  });
+  it('can\'t end it for the others once they have left the group or been paused, host or not', async () => {
+    await on({ host: 'cal', here: { cal: { at: new Date() } } });
+    await assertFails(deleteDoc(doc(db('cal'), P)));
+    await on(); await seed('sanctions/ana', { kind: 'ban', reason: 'x', by: 'max', at: new Date() });
+    await assertFails(deleteDoc(doc(db('ana'), P)));
+    await on({ host: 'cal' });
+    await assertFails(deleteDoc(doc(db('ana'), P)));
     await assertSucceeds(deleteDoc(doc(db('ben'), P)));
   });
   it('can always get up, even after leaving the group or being paused (LEG-005)', async () => {
@@ -120,6 +133,16 @@ it('a pinned moment is a chat message (MED-060)', async () => {
   const msg = (kind: string) => setDoc(doc(db('ben'), `${G}/messages/${kind}`), { from: 'ben', text: 'Pinned 12:34', at: serverTimestamp(), ref: `${A}@754`, kind });
   await assertSucceeds(msg('pin'));
   await assertFails(msg('other'));
+  // Reported, it keeps the video and second it offered, which must be the real ones. An older app may leave them out.
+  const file = (o: object = {}) => { const d = db('ana'), b = writeBatch(d);
+    b.set(doc(collection(d, 'reports')), { by: 'ana', gid: 'g1', mid: 'pin', about: 'ben', text: 'Pinned 12:34', reason: 'Something sexual', at: serverTimestamp(), status: 'open', priority: 'urgent', ...o });
+    b.set(doc(d, 'cases/g1'), { at: serverTimestamp(), open: true }); return b.commit(); };
+  await assertFails(file({ ref: `${B}@754` }));
+  await assertSucceeds(file());
+  await assertSucceeds(file({ ref: `${A}@754` }));
+  as = 'ana'; await (await import('../src/lib/chat')).report('ana', 'g1', { id: 'pin', from: 'ben', text: 'Pinned 12:34', ref: `${A}@754`, kind: 'pin' }, 'Something sexual');
+  let refs: unknown[] = []; await env.withSecurityRulesDisabled(async (c) => { refs = (await getDocs(collection(c.firestore(), 'reports'))).docs.map((d) => d.data().ref); });
+  expect(refs.filter((r) => r === `${A}@754`)).toHaveLength(2);
 });
 
 describe('the app\'s own code', () => {
@@ -153,14 +176,48 @@ describe('the app\'s own code', () => {
   it('leaving the group takes my seat with me', async () => {
     const { leaveGroup } = await import('../src/lib/chat');
     await on({ asks: { ben: [A] } }); as = 'ben';
+    // With everything else of mine in the same step too: a chair in the quiet room and two studies to hand back.
+    await seed(`${G}/quiet/ben`, { at: new Date(), until: soon() });
+    for (const s of ['s1', 's2']) await seed(`${G}/studies/${s}`, { leader: 'ben', ref: 'Luke 19', length: '15', level: 2, step: 0, at: new Date() });
+    expect(await leaveGroup('g1', 'ben', 'close')).toBe('changed'); // called off: nothing of it is done
+    expect((await peek())!.asks.ben).toEqual([A]);
     await leaveGroup('g1', 'ben');
-    expect([(await peek())!.here.ben, (await peek())!.asks.ben]).toEqual([undefined, undefined]);
+    expect([(await peek())!.here.ben, (await peek())!.asks.ben, (await peek())!.here.ana]).toEqual([undefined, undefined, expect.anything()]);
+    let members: string[] = []; await env.withSecurityRulesDisabled(async (c) => { members = (await getDoc(doc(c.firestore(), G))).data()!.memberIds; });
+    expect(members).toEqual(['ana', 'tia']);
+    await assertFails(change('ben', { 'here.ben': { at: serverTimestamp() } }));
+  });
+  it('a second phone of mine sitting down while I leave doesn\'t leave my name there (LEG-005)', async () => {
+    await on(); as = 'ben';
+    const { leaveGroup } = await import('../src/lib/chat'), other = env.authenticatedContext('ben').firestore();
+    let gone = false; const again = (async () => { while (!gone) await updateDoc(doc(other, P), { 'here.ben': { at: serverTimestamp() } }).catch(() => {}); })();
+    try { await leaveGroup('g1', 'ben'); } finally { gone = true; await again; }
+    expect((await peek())!.here.ben).toBeUndefined();
+  });
+  it('gives me my own part of it when I download my data, and nobody else\'s (LEG-005)', async () => {
+    await on({ asks: { ben: [A], ana: [B] }, votes: { ben: B }, here: { ana: { at: new Date() }, ben: { at: new Date(), r: 'amen' } } }); as = 'ben';
+    const { parties } = await (await import('../src/lib/chat')).exportChat('ben');
+    expect(parties).toEqual([{ group: 'g1', host: false, here: { at: expect.any(String), reaction: 'amen' }, askedFor: [A], vote: B }]);
   });
   it('closing the group clears the party, whoever hosted it (LEG-005)', async () => {
     const { leaveGroup } = await import('../src/lib/chat');
     await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date() });
     await on({ host: 'ben', until: soon() }); // Ben left the group and his phone never said goodbye
     await leaveGroup('g1', 'ana');
+    expect(await peek()).toBeUndefined();
+  });
+  it('and nobody can close a group over a party that is still there, whatever app they use', async () => {
+    await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana'], names: { ana: 'Ana' }, at: new Date(), closing: true });
+    await on({ host: 'ben' });
+    const close = () => { const d = db('ana'), b = writeBatch(d); b.delete(doc(d, G)); b.set(doc(d, 'groupGone/g1'), {}); return b.commit(); };
+    await assertFails(close());
+    await assertSucceeds(deleteDoc(doc(db('ana'), P)));
+    await assertSucceeds(close());
+  });
+  it('clears it for the last person even if they are under 18', async () => {
+    await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'tia', memberIds: ['tia'], names: { tia: 'Tia' }, at: new Date() });
+    await on({ host: 'ben' }); as = 'tia';
+    await (await import('../src/lib/chat')).leaveGroup('g1', 'tia');
     expect(await peek()).toBeUndefined();
   });
   it('clears the party even when a reported group keeps what people wrote (SAFE-002)', async () => {

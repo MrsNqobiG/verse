@@ -100,17 +100,18 @@ export async function clearPages<T>(page: () => Promise<T[]>, remove: (x: T) => 
 }
 /** What people wrote for the group. It may be evidence, so the rules hold it back while a report is open (SAFE-002). */
 const WRITTEN = ['messages', 'shared'] as const;
-/** The rest of a group: chairs in the quiet room, goals, studies with who led them, and a party (MED-060). */
-const REST = ['quiet', 'goals', 'studies', 'party'] as const;
+/** The rest of a group: chairs in the quiet room, goals, and studies with who led them. */
+const REST = ['quiet', 'goals', 'studies'] as const;
 /** Clears a closed group. True if the rules refused any of it: it was reported, or this person is under 18 and may not
  *  read it. That stays stored, unreadable, for an admin. Read from the server, so a phone that lost its signal never takes
  *  "nothing saved here" for "nothing left"; it stops instead, to be picked up again. COST_FLAG: a read and a delete each. */
 async function clearWritten(gid: string, uid: string): Promise<boolean> {
   const [{ db }, f] = await fs();
   let kept = false;
+  await (await import('./content/partyCloud')).clearParty(gid); // MED-060: ids and times, nobody's words, so it is never kept
   for (const c of [...REST, ...WRITTEN]) await clearPages(async () => (await f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, c), f.limit(50)))).docs, (d) => f.deleteDoc(d.ref)).catch(async (e) => {
     if (!denied(e)) throw e;
-    if (c !== 'party') kept = true; // a party has nobody's words in it, and is refused only where its rules aren't live, so there is none
+    kept = true;
     if (c === 'quiet') await (await import('./study/togetherCloud')).clearChair(gid, uid); // mine must go, or the rules keep the group open
   });
   return kept;
@@ -137,11 +138,12 @@ async function stepOut(gid: string, uid: string): Promise<boolean> {
   // STU-107, STU-018: my chair in the quiet room goes and the studies I lead are handed back in the same step, so nobody
   // leaves their name behind, and a leave that is called off changes nothing.
   const { seated, led } = await (await import('./study/togetherCloud')).beforeLeaving(gid, uid);
-  await (await import('./content/partyCloud')).getUp(gid, uid); // MED-060: my seat, requests and vote go too. Not part of the step: sitting down again is one tap
+  const party = await (await import('./content/partyCloud')).leavingParty(gid, uid); // MED-060: my seat, requests and vote, in the same step
   const go = (leader: '' | 'left') => f.runTransaction(db, async (t) => {
     const s = await t.get(ref);
     if (!s.exists() || leaving(asGroup(gid, s.data()), uid) !== 'leave') return false;
-    const now = await Promise.all(led.map((r) => t.get(r)));
+    const [getUp, ...now] = await Promise.all([party?.(t), ...led.map((r) => t.get(r))] as const);
+    getUp?.();
     for (const x of now) if (x.data()?.leader === uid) t.update(x.ref, { leader });
     if (seated) t.delete(f.doc(db, 'groups', gid, 'quiet', uid));
     t.update(ref, { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
@@ -221,10 +223,10 @@ export const REPORT_REASONS = ['Harassment or bullying', 'Something sexual', 'As
 /** SAFE-002: the urgent queue covers child safety, violence and self-harm. Must match urgentReason() in firestore.rules. */
 export const URGENT_REASONS: readonly string[] = ['Something sexual', 'Asking to meet or move to another app', 'Violence or threats', 'Self-harm worry'];
 /** `coll` says where it was said: the chat, or Study together. */
-export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'from' | 'text'>, reason: string, coll: 'messages' | 'shared' = 'messages') {
+export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'from' | 'text' | 'ref'> & { kind?: string }, reason: string, coll: 'messages' | 'shared' = 'messages') {
   const [{ db }, f] = await fs();
   const b = f.writeBatch(db); // the report, and the group opened to moderators until they close the case
-  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: (REPORT_REASONS as readonly string[]).includes(reason) ? reason : 'Something else', at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal', ...(coll === 'shared' ? { coll } : {}) });
+  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: (REPORT_REASONS as readonly string[]).includes(reason) ? reason : 'Something else', at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal', ...(coll === 'shared' ? { coll } : {}), ...(m.kind === 'pin' && m.ref ? { ref: m.ref } : {}) }); // a pin is reported with the video and second it offers
   b.set(f.doc(db, 'cases', gid), { at: f.serverTimestamp(), open: true });
   await b.commit();
 }
@@ -251,7 +253,7 @@ export async function exportChat(uid: string) {
   const profile = await getProfile(uid);
   const groups = (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs.map((d) => ({ id: d.id, name: d.data().name, kind: d.data().kind }));
   const mine = (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs.map((d) => ({ group: d.ref.parent.parent?.id, text: d.data().text, ref: d.data().ref }));
-  return { profile, groups, messages: mine, together: await (await import('./study/togetherCloud')).exportTogether(uid) };
+  return { profile, groups, messages: mine, together: await (await import('./study/togetherCloud')).exportTogether(uid), parties: await (await import('./content/partyCloud')).exportParties(groups.map((g) => g.id), uid) };
 }
 /** LEG-005 / POPIA s.24: remove this person's chat data before the account goes. */
 export async function deleteChat(uid: string) {

@@ -110,7 +110,7 @@ test('a guest: nothing plays before the tap, then it lands where everyone is', a
 test('a guest: vote, ask, react, pin, chat and report', async ({ page }) => {
   await open(page, '/content/party?g=g1', on());
   await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
-  const line = page.locator('.pt-line li');
+  const line = page.locator('.wp-line li');
   await expect(line.first()).toContainText('Jireh');
   await page.getByRole('button', { name: 'Vote for What a Friend We Have in Jesus' }).click();
   await expect(line.filter({ hasText: 'What a Friend' })).toContainText('1 vote');

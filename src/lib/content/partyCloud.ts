@@ -4,7 +4,7 @@
 import { cloud } from '../cloud';
 import { SEED, listMedia, lookUp } from './catalog';
 import { VIDEOS } from '../media';
-import { MAX_PLAYED, untilFor, type Party, type Reaction, type Track } from './party';
+import { playedWith, untilFor, type Party, type Reaction, type Track } from './party';
 
 const fs = () => Promise.all([cloud(), import('firebase/firestore')]);
 const PATH = (gid: string) => ['groups', gid, 'party', 'now'] as const;
@@ -65,23 +65,54 @@ export const tell = (gid: string, playing: boolean, pos: number, dur: number) =>
 /** Put on the next one. The rules take each number once, so two taps can't skip two songs. */
 export const putOn = (gid: string, p: Party, track: Track) => mine(gid, (f) => ({
   track, n: p.n + 1, playing: true, pos: 0, at: f.serverTimestamp(), until: f.Timestamp.fromMillis(untilFor(true, 0, 0, serverNow())),
-  played: [...new Set([...p.played, p.track.id])].slice(-MAX_PLAYED),
+  played: playedWith(p, p.track.id),
 }));
 /** Take one off the list without playing it. */
-export const passOver = (gid: string, p: Party, id: string) => mine(gid, () => ({ played: [...p.played, id].slice(-MAX_PLAYED) }));
+export const passOver = (gid: string, p: Party, id: string) => mine(gid, () => ({ played: playedWith(p, id) }));
 export const setHow = (gid: string, how: Party['how']) => mine(gid, () => ({ how }));
-/** Pick up from a host who has gone, paused where I am. */
+/** Pick up from a host who has gone, paused where I am. The seat goes with it: a host without one counts as gone. */
 export const takeOver = (gid: string, uid: string, pos: number) => mine(gid, (f) => ({
-  host: uid, at: f.serverTimestamp(), playing: false, pos, until: f.Timestamp.fromMillis(untilFor(false, 0, 0, serverNow())),
+  host: uid, [`here.${uid}`]: { at: f.serverTimestamp() }, at: f.serverTimestamp(), playing: false, pos, until: f.Timestamp.fromMillis(untilFor(false, 0, 0, serverNow())),
 }));
 export async function endParty(gid: string) {
   const [{ db }, f] = await fs();
   await f.deleteDoc(f.doc(db, ...PATH(gid)));
 }
+const PARTS = ['here', 'asks', 'votes'] as const;
+const code = (e: unknown) => (e as { code?: string })?.code;
+const nothingOfMine = (f: typeof import('firebase/firestore'), uid: string) => Object.fromEntries(PARTS.map((k) => [`${k}.${uid}`, f.deleteField()]));
 /** Get up: my seat, my requests and my vote all go. No party, or rules that aren't live yet, means nothing to clear. */
 export async function getUp(gid: string, uid: string) {
-  try { await mine(gid, (f) => ({ [`here.${uid}`]: f.deleteField(), [`asks.${uid}`]: f.deleteField(), [`votes.${uid}`]: f.deleteField() })); }
-  catch (e) { const code = (e as { code?: string }).code; if (code !== 'not-found' && code !== 'permission-denied') throw e; }
+  try { await mine(gid, (f) => nothingOfMine(f, uid)); }
+  catch (e) { if (code(e) !== 'not-found' && code(e) !== 'permission-denied') throw e; }
+}
+/** The same, as part of leaving the group: the step reads the party too, so another phone of mine can't sit down in between
+ *  (LEG-005). Null where the rules won't show me the party (not live yet, or I'm under 18): then getting up is all there is. */
+export async function leavingParty(gid: string, uid: string) {
+  const [{ db }, f] = await fs();
+  const ref = f.doc(db, ...PATH(gid));
+  try { await f.getDocFromServer(ref); } catch (e) { if (code(e) !== 'permission-denied') throw e; await getUp(gid, uid); return null; }
+  return async (t: import('firebase/firestore').Transaction): Promise<() => void> => {
+    const x = (await t.get(ref)).data(), there = !!x && PARTS.some((k) => x[k]?.[uid] !== undefined);
+    return () => { if (there) t.update(ref, nothingOfMine(f, uid)); };
+  };
+}
+/** The last person out clears it by name, without reading it first: they may be under 18. Refused only where its rules
+ *  aren't live, and then there is no party. Where they are, the group can't be deleted while one is still there. */
+export async function clearParty(gid: string) {
+  try { await endParty(gid); } catch (e) { if (code(e) !== 'permission-denied') throw e; }
+}
+/** LEG-005: my own part in the parties of my groups, and nobody else's, for the "download my data" file. */
+export async function exportParties(gids: string[], uid: string) {
+  const [{ db }, f] = await fs();
+  const all = await Promise.all(gids.map(async (group) => {
+    const d = await f.getDoc(f.doc(db, ...PATH(group))).catch((e) => { if (code(e) === 'permission-denied') return null; throw e; });
+    if (!d?.exists()) return null;
+    const x = d.data(), seat = x.here?.[uid], host = x.host === uid;
+    if (!host && !PARTS.some((k) => x[k]?.[uid] !== undefined)) return null;
+    return { group, host, here: seat ? { at: new Date((seat.at as T)?.toMillis?.() ?? 0).toISOString(), ...(seat.r ? { reaction: seat.r } : {}) } : null, askedFor: x.asks?.[uid] ?? [], vote: x.votes?.[uid] ?? null };
+  }));
+  return all.filter((x) => x !== null);
 }
 
 // ---- Names for what's playing. Only the YouTube id is stored; the title comes from our own list, or from YouTube.

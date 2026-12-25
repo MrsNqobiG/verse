@@ -112,6 +112,7 @@ service cloud.firestore {
       }
 
       allow delete: if signedIn() && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()))
+        && !existsAfter(/databases/$(database)/documents/groups/$(gid)/party/now) // nor a party nobody could reach again (MED-060)
         && lastOne(g()) && closing(g()) && existsAfter(/databases/$(database)/documents/groupGone/$(gid));
 
       // Who may clear what other people wrote: only the last person, while closing, and never if anything there was ever
@@ -259,7 +260,7 @@ service cloud.firestore {
         // How long the host may go quiet for before someone else can take over.
         function quietBy() { return s().until is timestamp && s().until > request.time && s().until <= request.time + duration.value(6, 'h'); }
         function place() { return s().playing is bool && s().pos is number && s().pos >= 0 && s().pos <= 86400 && s().at == request.time && quietBy(); }
-        function past() { return s().played is list && s().played.size() <= 50 && (s().played.size() == 0 || (s().played.join(',').size() <= 600 && s().played.join(',').matches('^[A-Za-z0-9_,-]+$'))); }
+        function past() { return s().played is list && s().played.size() <= 80 && (s().played.size() == 0 || (s().played.join(',').size() <= 960 && s().played.join(',').matches('^[A-Za-z0-9_,-]+$'))); }
         function seat(x) { return x.keys().hasOnly(['at', 'r']) && x.at == request.time && (!('r' in x) || x.r in ['amen', 'love', 'wow', 'laugh', 'pray']); }
         function starts() {
           return s().keys().hasOnly(['host', 'kind', 'how', 'track', 'n', 'playing', 'pos', 'at', 'until', 'played', 'here', 'asks', 'votes'])
@@ -284,13 +285,17 @@ service cloud.firestore {
             && (!changed().hasAny(['asks']) || !(me() in s().asks) || (s().asks[me()] is list && s().asks[me()].size() <= 5 && s().asks[me()].join(',').matches('^[A-Za-z0-9_-]{11}(,[A-Za-z0-9_-]{11}){0,4}$')))
             && (!changed().hasAny(['votes']) || !(me() in s().votes) || video(s().votes[me()]));
         }
+        // Taking over is sitting down as the host, in one write: a host without a seat counts as gone.
+        function takesOver() {
+          return changed().hasOnly(['host', 'playing', 'pos', 'at', 'until', 'here']) && own('here')
+            && s().host == me() && me() in s().here && seat(s().here[me()]) && s().playing == false && place();
+        }
         allow read: if belongs();
         allow create: if id == 'now' && takesPart() && starts();
-        allow update: if (takesPart() && ((owns() && sits()) || hosts() || (hostGone() && (starts()
-            || (changed().hasOnly(['host', 'playing', 'pos', 'at', 'until']) && s().host == me() && s().playing == false && place())))))
+        allow update: if (takesPart() && ((owns() && sits()) || hosts() || (hostGone() && (starts() || takesOver()))))
           // Getting up always works, even after leaving the group or while paused by a moderator (LEG-005).
           || (signedIn() && owns() && gone());
-        allow delete: if signedIn() && (was().host == me() || (belongs() && hostGone())) || sweeps();
+        allow delete: if (takesPart() && (was().host == me() || hostGone())) || sweeps();
       }
 
       // The quiet room (STU-107, SUP-002): "I'm here until". Written once, so it costs one read each, and gone after.
@@ -340,7 +345,7 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/groups/$(request.resource.data.gid)/$(request.resource.data.get('coll', 'messages'))/$(request.resource.data.mid)).data;
       }
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['by', 'gid', 'mid', 'about', 'text', 'reason', 'at', 'status', 'priority', 'coll'])
+        && request.resource.data.keys().hasOnly(['by', 'gid', 'mid', 'about', 'text', 'reason', 'at', 'status', 'priority', 'coll', 'ref'])
         && request.resource.data.get('coll', 'messages') in ['messages', 'shared']
         && request.resource.data.by == me() && request.resource.data.at == request.time
         && me() in get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.memberIds
@@ -349,6 +354,8 @@ service cloud.firestore {
         // The quote must be the real message from the real sender, so nobody can be framed.
         && said().from == request.resource.data.about
         && said().text == request.resource.data.text
+        // What it points to, such as the video and second of a pinned moment. Optional, so an older app can still report.
+        && (!('ref' in request.resource.data) || request.resource.data.ref == said().get('ref', null))
         && request.resource.data.reason in reasons()
         && request.resource.data.text is string && request.resource.data.text.size() <= 3000
         && request.resource.data.status == 'open'

@@ -19,7 +19,8 @@ export type Party = {
 
 export const REACTIONS = { amen: 'Amen', love: 'Love this', wow: 'Wow', laugh: 'Ha!', pray: 'Praying' } as const;
 export type Reaction = keyof typeof REACTIONS;
-export const MAX_ASKS = 5, MAX_PLAYED = 50;
+/** Room for everything a full Circle can be asking for at once (12 people, 5 each) and a while besides. */
+export const MAX_ASKS = 5, MAX_PLAYED = 80;
 /** A reaction shows beside a name for this long. */
 export const REACT_MS = 8000;
 
@@ -52,11 +53,22 @@ export function follow(p: Party, me: Local, now: number, lastFix: number, held: 
   return !live && off > DRIFT && now - lastFix > FIX_GAP ? { do: 'seek', to } : NONE;
 }
 
-/** Whether the host's phone has moved on from what it last told everyone: played, paused, jumped, or sat through an ad. */
+/** What has had its turn, with one more on it. When it's full the oldest go first, but never one that somebody's list still
+ *  has on it, or it would come round again. */
+export function playedWith(p: Party, id: string): string[] {
+  const all = [...new Set([...p.played.filter((x) => x !== id), id])], asked = new Set(Object.values(p.asks).flat());
+  let over = all.length - MAX_PLAYED;
+  const kept = all.filter((x) => over <= 0 || asked.has(x) || x === id || !over--);
+  return kept.slice(-MAX_PLAYED);
+}
+
+/** Whether the host's phone has moved on from what it last told everyone: played, paused, jumped, sat through an ad, or
+ *  found out how long the video is. */
 export function hostMoved(p: Party, me: Local, now: number): boolean {
   if (me.state !== 'playing' && me.state !== 'paused') return false;
   if ((me.state === 'playing') !== p.playing) return true;
-  return p.track.kind !== 'channel' && me.dur > 0 && Math.abs(target(p, now) - me.pos) > DRIFT;
+  if (p.track.kind === 'channel' || me.dur <= 0) return false;
+  return Math.abs(target(p, now) - me.pos) > DRIFT || (p.playing && wrongUntil(p.until, me, now));
 }
 
 const MIN = 60_000;
@@ -64,6 +76,12 @@ const MIN = 60_000;
 export function untilFor(playing: boolean, pos: number, dur: number, now: number): number {
   if (!playing) return now + 15 * MIN;
   return now + (dur > 0 ? Math.min(Math.max(0, dur - pos) * 1000 + MIN, 6 * 60 * MIN - MIN) : 180 * MIN);
+}
+/** The time to give up on the host was set before the video's length was known. More than six hours is as far as the rules
+ *  go, so for a very long one it is moved on once an hour is left. Never a heartbeat: at most a write per song, or per five hours. */
+function wrongUntil(until: number, me: Local, now: number): boolean {
+  const want = untilFor(true, me.pos, me.dur, now), off = until - want, capped = want - now >= 6 * 60 * MIN - MIN;
+  return off > 2 * MIN || (off < -2 * MIN && (!capped || until - now < 60 * MIN));
 }
 /** Anyone in the group can take over when the host has left the group, left the party, or gone quiet. */
 export const hostGone = (p: Party, members: string[], now: number) => !members.includes(p.host) || !p.here[p.host] || now > p.until;

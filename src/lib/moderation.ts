@@ -5,7 +5,7 @@ import { REPORT_REASONS, URGENT_REASONS, type Message, type Sanction } from './c
 
 export type Role = 'super' | 'moderator';
 /** `coll` is 'shared' for something in Study together (STU-102, STU-018); chat reports have none. */
-export type Report = { id: string; by: string; gid: string; mid: string; coll?: 'shared'; about: string; text: string; reason: string; at: number; status: 'open' | 'escalated' | 'closed'; priority: 'urgent' | 'normal'; outcome?: string; note?: string; handledBy?: string; handledAt?: number };
+export type Report = { id: string; by: string; gid: string; mid: string; coll?: 'shared'; about: string; text: string; /** The video and second a pinned moment offered (MED-060). */ ref?: string; reason: string; at: number; status: 'open' | 'escalated' | 'closed'; priority: 'urgent' | 'normal'; outcome?: string; note?: string; handledBy?: string; handledAt?: number };
 export type Staff = { uid: string; role: Role | 'removed'; name: string };
 export type AuditEntry = { id: string; by: string; action: string; target: string; note?: string; at: number };
 
