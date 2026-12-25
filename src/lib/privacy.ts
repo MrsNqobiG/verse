@@ -15,7 +15,7 @@ export const CONSENT_COPY: Record<keyof Consents, [string, string]> = {
 };
 
 /** When each choice was made, and under which wording (LEG-002). Bump the version when CONSENT_COPY changes meaning. */
-export const CONSENT_VERSION = '2026-12-23';
+export const CONSENT_VERSION = '2026-12-25';
 type Choice = { what: keyof Consents; yes: boolean; at: string; version: string };
 /** Keeps the newest 200 and always the last choice of each kind. False means the phone wouldn't store it, so a yes must
  *  not be acted on: there would be nothing to show for it. A no always counts. */

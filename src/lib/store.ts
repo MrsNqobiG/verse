@@ -7,9 +7,10 @@ import { peek as read, raw, unsaved } from './pending';
 // memory copy, so an old value can never come back over it.
 let ours = false;
 if (typeof window !== 'undefined') window.addEventListener?.('verse-store', (e) => { if (ours) return; const k = (e as CustomEvent).detail; if (k === '*') unsaved.clear(); else unsaved.delete(k); });
-function write(key: string, v: unknown) {
+/** `again`: the person asked for this save, so a value the phone turned away earlier gets another go at being stored. */
+export function write(key: string, v: unknown, again = false) {
   const next = JSON.stringify(v);
-  try { if (raw(key) === next) return; } catch { /* storage blocked: keep it in memory below */ }
+  try { if (raw(key) === next && !(again && unsaved.has(key))) return; } catch { /* storage blocked: keep it in memory below */ }
   try { localStorage.setItem('verse:' + key, next); unsaved.delete(key); } catch { unsaved.set(key, next); }
   ours = true; try { window.dispatchEvent(new CustomEvent('verse-store', { detail: key })); } finally { ours = false; }
 }
@@ -19,7 +20,7 @@ export function usePersist<T>(key: string, init: T) {
   // Saved as it is set, not only after the next render: a screen that sets something and closes never gets that render.
   const set = useCallback((x: SetStateAction<T>) => {
     const next = typeof x === 'function' ? (x as (p: T) => T)(read(key, init)) : x;
-    write(key, next); setV(next);
+    write(key, next, true); setV(next);
   }, [key]);
   useEffect(() => {
     const on = (e: Event) => { if ((e as CustomEvent).detail === key || (e as CustomEvent).detail === '*') setV(read(key, init)); };

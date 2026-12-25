@@ -4,7 +4,7 @@ import { ArrowLeft, BookOpen, CalendarCheck, Church, Clapperboard, Hand, EyeOff,
 import { usePersist } from '../lib/store';
 import { useAccount } from '../lib/useAccount';
 import { cloudConfigured } from '../lib/cloud';
-import { CONSENT_DEFAULTS, type Consents } from '../lib/privacy';
+import { CONSENT_DEFAULTS, NOT_KEPT, logConsent, type Consents } from '../lib/privacy';
 import {
   CAP, NUDGES, REPORT_REASONS, ADULT, canNudge, checkinQuestion, weekStart, ageOn, blockedReason, createGroup, createProfile, getGroup, getProfile,
   blocks as stopsChat, inviteLink, mySanction, isAdult, joinBlock, joinGroup, leaveGroup, report,
@@ -71,7 +71,7 @@ function Intro({ step }: { step: 'sign-in' | 'consent' }) {
     </ul>
     {step === 'sign-in'
       ? <button className="btn-sunset block" onClick={() => go('/you')}>Sign in to start</button>
-      : <button className="btn-sunset block" onClick={() => { tap(); setConsents({ ...consents, chat: true }); }}>Turn on partner chat</button>}
+      : <button className="btn-sunset block" onClick={() => { tap(); if (!logConsent('chat', true)) { notify(NOT_KEPT); return; } setConsents({ ...consents, chat: true }); }}>Turn on partner chat</button>}
     <p className="row-sub">You can switch it off again in You, under privacy.</p>
   </div>;
 }
