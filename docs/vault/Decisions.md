@@ -167,6 +167,15 @@ Newest first. Each one names the spec IDs it changes.
 - LEGAL_REVIEW: the partner chat consent now also covers what someone shares in Study together.
 - LIVE since 23 Dec 2026: the Firestore rules and indexes for Study together, as reported by the session that deployed them.
 
+## 23 Dec 2026: Study together, after a review ([[STU-018]], [[STU-102]], [[SAFE-005]]; made while building, open to the user's change)
+- A leader who leaves the group no longer ends the study for everyone. Their id comes off it, the word "left" goes in its place, and anyone in the group can pick it up.
+- Leaving a group now asks whether to delete what you put in Study together first, because nobody can reach it from the app afterwards.
+- If the app closes before that is finished, the phone remembers which group it was and finishes the next time it opens. The note stays on that phone, never in a backup. If the person has joined the group again by then, it leaves everything alone. Anything newer than the moment they tapped Leave is never guessed about: the Partners screen asks whether it goes too. If the phone can't store the note, the leave with deletion doesn't start. The time is this phone's own clock. An Amen or a prayer has no time of its own, so one given later to an older share can still go.
+- "Delete everything" on a shared phone keeps one thing: the note for another account's unfinished leave, which has ids and a time but no names, because nothing else would finish what that person asked for. The app says so first.
+- Known limit: a comment someone adds to a share in the last moments of a leave, or of deleting an account, can stay stored after the share is gone, though it doesn't show in the feed. The app says so before either one starts. Clearing it needs another database rule. On 25 Dec 2026 the user chose to leave that as it is for now.
+- Someone a moderator has paused sees why in Study together, and can still delete, report and leave.
+- NOT LIVE yet: the user has said yes to this rule going live together with the Arena rules. Until then a leader who leaves still ends the study, as before.
+
 ## 23 Dec 2026: A closed group stays closed ([[STU-100]], [[LEG-005]], [[SAFE-002]])
 - The user's go-ahead, passed on by another working session: "yes, fix it now". Before this, deleting a group left other people's messages behind, and anyone who kept its id could make it again and read them.
 - When the last person leaves, the group closes for good. Its messages are deleted, whoever wrote them, and an empty marker with no personal data stops the id being used again. The app says so before they confirm. It doesn't matter whether they started the group.
@@ -174,6 +183,21 @@ Newest first. Each one names the spec IDs it changes.
 - Nobody can join a group with no one left in it.
 - What people share in Study together closes the same way: shares, comments, questions and map notes are kept if a report is open; goals, studies and quiet room chairs go at once.
 - LIVE since 23 Dec 2026, 03:19: these rules, deployed from main 0083a70 after the test link was refreshed, as reported by the session that deployed them. They went live before their CodeRabbit review (PR 23). An older copy of the app can't delete a group under them.
+
+## 24 Dec 2026: Closing a group, after CodeRabbit's review ([[STU-100]], [[LEG-005]], [[SAFE-002]])
+- **Reported groups are never cleared.** This changes the 23 Dec choice, which kept messages only while a report was open. Once anything in a group has been reported, closing it keeps what people wrote, the last person's own words too, even after the case is closed. A moderator isn't shown reports about themselves, so a closed case can't prove that no report is still waiting. **The user's decision, 25 Dec 2026: "Keep them for now".** No end date is set: how long these messages may be kept is a question for the lawyer. LEGAL_REVIEW. Until then an admin removes them by hand.
+- What marks a group as reported is its case (`cases`), and every new report must come with one. A report from before cases existed may have none. Then the group is cleared like any other, and only the report's own copy is kept.
+- A member can open a case without a report, as before, which now also keeps that group's messages. The rules don't stop it: the app version in use sends no link between the two, and anyone in the group could file a real report with the same effect.
+- Someone who left earlier can always delete their own words and their account, also while the last person is still closing. Only that last person's own words wait. Comments other people made on someone's shares stay once a reported group is closing, and after it is gone, whoever asks.
+- Leaving hands back the studies someone leads in the same step as the leave. If the leave is called off, they still lead them.
+- "Delete everything" now says that if something they wrote was reported, our team keeps a copy with the report. That was already so for chat, Study together and Connect. The user approved the line on 25 Dec 2026. How long those copies are kept is the same open question. LEGAL_REVIEW.
+- Deleting your own message works as before at every other time, also while a report is open. Changing that would be the user's decision.
+- Two people leaving at the same moment can't leave an empty group: the second one has to close it. If the group changes while someone is being asked, nothing happens and they are asked again.
+- **What can't be enforced:** rules can't see whether a collection is empty, so they can't prove the last person's app cleared everything. The app checks with the server and stops if there's no signal, but a tampered app could skip the clearing. The group still closes, and only staff with an open case could read what is left.
+- Someone who joined before chat became 18 and up may not read messages, so their app can't clear a group they are the last one in. It still closes, so they can delete their account.
+- When the app knows something was left behind, the marker says so: `groupGone` where `left` is true. An admin removes it by hand, checking `cases` and `reports` first. Groups closed by an app version from before this change have an empty marker either way.
+- **Never put back rules from before 23 Dec 2026 (main 0083a70).** Older rules ignore the marker, so a closed group could be made again and what was kept in it read. Once the rules of this entry are live, don't go back to 0083a70 either: it would let the last person clear a reported group whose case is closed. If they cause trouble, fix them forwards.
+- NOT LIVE: publish the app, then deploy these rules straight after. In between, the app already says a reported group's messages are kept, but the rules of 23 Dec still let them be cleared if the case is closed. Reports without a case can be looked for before or after: without a case such a group can be cleared, as it can under the rules live now. Make one for each. If the group has a report still open, its case is open too. If every report about it is resolved, make the case with `open: false`: that keeps the messages without letting staff read them. Each step needs the user's yes, that one too because it reads and writes live data. The app works with the rules live since 23 Dec. The app version from then also works with these, except that deleting an account can stop if a reported group was cut off while closing; leaving that group finishes it.
 
 ## 23 Dec 2026: a real sky, and less to read
 

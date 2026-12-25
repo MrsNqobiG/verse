@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHECKIN_QUESTIONS, NUDGE_GAP, ageOn, blockedReason, canNudge, checkinQuestion, clearPages, isAdult, joinBlock, weekStart, type Group } from './chat';
+import { CHECKIN_QUESTIONS, NUDGE_GAP, ageOn, blockedReason, canNudge, checkinQuestion, clearPages, isAdult, joinBlock, leaving, weekStart, type Group } from './chat';
 
 const g = (over: Partial<Group> = {}): Group => ({ id: 'g', kind: 'circle', name: 'C', church: 'Grace', owner: 'a', memberIds: ['a'], names: { a: 'A' }, ...over });
 
@@ -27,6 +27,11 @@ describe('chat rules in the app (mirror firestore.rules)', () => {
     expect(joinBlock(g({ closing: true }), 'b')).toMatch(/closed/);
     expect(joinBlock(g({ memberIds: [] }), 'b')).toMatch(/closed/);
   });
+  it('leaving closes the group only for the last person in it', () => {
+    expect(leaving(g({ memberIds: ['a', 'b'] }), 'a')).toBe('leave');
+    expect(leaving(g({ memberIds: ['a'] }), 'a')).toBe('close');
+    expect(leaving(g({ memberIds: ['a'] }), 'b')).toBeNull(); expect(leaving(null, 'a')).toBeNull();
+  });
   it('clears page by page, and carries on after being cut off', async () => {
     let list = Array.from({ length: 7 }, (_, i) => i), cut = true;
     const page = async () => list.slice(0, 3);
@@ -36,6 +41,12 @@ describe('chat rules in the app (mirror firestore.rules)', () => {
     cut = false;
     expect(await clearPages(page, remove)).toBe(2); expect(list).toEqual([]);
     expect(await clearPages(page, remove)).toBe(0);
+  });
+  it('waits for every removal, and a lost signal counts for more than a refusal', async () => {
+    const no = (code: string) => Object.assign(new Error(code), { code }); let slow = false;
+    const remove = async (x: number) => { if (x === 1) throw no('permission-denied'); await new Promise((r) => setTimeout(r, 20)); if (x === 2) throw no('unavailable'); slow = true; };
+    await expect(clearPages(async () => [1, 2, 3], remove)).rejects.toThrow('unavailable'); expect(slow).toBe(true);
+    await expect(clearPages(async () => [1], remove)).rejects.toThrow('permission-denied');
   });
   it('keeps the same check-in question all week and moves on each Monday (STU-104)', () => {
     const mon = Date.UTC(2026, 11, 14), sun = Date.UTC(2026, 11, 20, 23), next = Date.UTC(2026, 11, 21);

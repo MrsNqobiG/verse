@@ -13,6 +13,7 @@ import { lastSynced } from '../lib/sync';
 import { QUIET, USAGE_URL, shares, standing } from '../lib/usage/send';
 import { peek, unsaved } from '../lib/pending';
 import { CONSENT_COPY, CONSENT_DEFAULTS, NOT_KEPT, type Consents, eraseData, exportData, logConsent, storedSummary } from '../lib/privacy';
+import { unfinished } from '../lib/study/leavingNotes';
 import { Images } from 'lucide-react';
 import { Fold, notify } from '../ui/kit';
 import { Tip } from '../ui/Tip';
@@ -108,7 +109,7 @@ export default function You() {
     if (!v && unsaved.has('consents')) notify('Off for now. Your phone is out of space, so this may be on again next time you open the app. Free up some space, then switch it off again.');
   };
   const download = async () => {
-    let text = exportData();
+    let text = exportData(user?.uid);
     if (user && consents.chat) {
       try { const chat = await (await import('../lib/chat')).exportChat(user.uid); const j = JSON.parse(text); j.chat = chat; text = JSON.stringify(j, null, 2); }
       catch { notify('Your chat data could not be fetched, so this file has only what is on this phone.'); }
@@ -139,7 +140,7 @@ export default function You() {
         return;
       }
     }
-    eraseData(true); window.dispatchEvent(new CustomEvent('verse-store', { detail: '*' })); go('/welcome'); };
+    eraseData(true, user?.uid); window.dispatchEvent(new CustomEvent('verse-store', { detail: '*' })); go('/welcome'); };
   const sounds = (s: typeof sound) => { setSound(s); setSoundPrefs(s); };
 
   return <div className="page px bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner you">
@@ -211,6 +212,9 @@ export default function You() {
       {confirm && <div className="confirm" role="alertdialog" aria-labelledby="del-t" aria-describedby="del-d">
         <h3 id="del-t">Delete everything Verse keeps?</h3>
         <p id="del-d">Your name, highlights, notes, prayers and settings will be erased from this device{user ? ', and your online backup and account will be deleted' : ''}. This can't be undone.</p>
+        {user && <p>What you shared in Study together goes too, with other people's comments on it. A comment that's added in the very last moments may stay stored, but it won't show in the group's feed.</p>}
+        {user && <p>If something you wrote was reported, our team keeps a copy with the report.</p>}{/* SAFE-002, LEG-005. LEGAL_REVIEW: how long */}
+        {unfinished().some((x) => x.uid !== user?.uid) && <p>One small note stays on this phone: a reminder to finish deleting what {user ? 'someone else' : 'someone'} shared in a group they left. It has no names in it, and it goes once that's done.</p>}
         <div className="set-actions"><button className="btn-ghost danger" onClick={erase}>Yes, delete it all</button><button className="btn-ghost" onClick={() => setConfirm(false)}>Keep my data</button></div>
       </div>}
     </section>

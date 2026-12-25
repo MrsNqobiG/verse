@@ -20,6 +20,7 @@ import Play from './screens/Play';
 import Arena from './screens/arena/Arena';
 import ArenaBoot from './components/ArenaBoot';
 import UsageBoot from './components/UsageBoot';
+import LeavingBoot from './components/LeavingBoot';
 import CrashScreen from './components/CrashScreen';
 import You from './screens/You';
 import Notifications from './screens/Notifications';
@@ -41,6 +42,7 @@ export default function App() {
     <RoomReminders />
     <ArenaBoot />
     <UsageBoot />
+    <LeavingBoot />
     <CrashScreen>
     <Routes>
       <Route path="/" element={<Navigate to={onboarded ? '/today' : '/welcome'} replace />} />

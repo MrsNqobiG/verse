@@ -297,7 +297,7 @@
   },
   "SAFE-005": {
     "s": "partial",
-    "note": "Warn, 7-day suspend and ban enforced in firestore.rules for chat; user sees a plain notice."
+    "note": "Warn, 7-day suspend and ban enforced in firestore.rules for chat; user sees a plain notice, in chat and in Study together."
   },
   "LEG-004": {
     "s": "overridden",
@@ -313,7 +313,7 @@
   },
   "SAFE-002": {
     "s": "partial",
-    "note": "Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If a group closes while a report is open, its messages are kept as evidence, unreadable once the case closes. Removing them after that is manual. Works live once the Firestore rules are deployed."
+    "note": "Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If a group ever had a case, closing it keeps what people wrote as evidence, unreadable once the case closes. Every new report comes with a case; one from before cases existed may have none, and then only the report's own copy is kept. The user chose to keep it for now (25 Dec 2026); how long is LEGAL_REVIEW. Removing it is manual. Works live once the Firestore rules are deployed."
   },
   "LEG-003": {
     "s": "partial",
@@ -829,7 +829,7 @@
   },
   "STU-018": {
     "s": "built",
-    "note": "One passage and one pace: the leader turns the page and every phone follows. Shared question log and shared map, each note and link by its own author. If the leader leaves or nothing moves for six hours, anyone in the group can take over. What people write under a step stays on their own phone. Works on the live app once the Firestore rules and indexes are deployed"
+    "note": "One passage and one pace: the leader turns the page and every phone follows. Shared question log and shared map, each note and link by its own author. If the leader leaves the group or nothing moves for six hours, anyone in the group can take over. What people write under a step stays on their own phone. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-046": {
     "s": "built",
@@ -1001,7 +1001,7 @@
   },
   "STU-102": {
     "s": "built",
-    "note": "Feed for one Partner or Circle: Amen, comments, and insights, maps, journal pages or one line of the log shared by hand. Nothing is posted automatically. Every item can be reported, removed by staff, or deleted by its writer. Works on the live app once the Firestore rules and indexes are deployed"
+    "note": "Feed for one Partner or Circle: Amen, comments, and insights, maps, journal pages or one line of the log shared by hand. Nothing is posted automatically. Every item can be reported, removed by staff, or deleted by its writer, however old it is, and anyone leaving a group can take everything they wrote with them. Works on the live app once the Firestore rules and indexes are deployed"
   },
   "STU-015": {
     "s": "partial",

@@ -8,6 +8,7 @@ import { LIMIT, textProblem, type Draft } from '../../lib/study/together';
 import { put } from '../../lib/study/togetherCloud';
 import { Fold, Head, Row, Sheet, notify } from '../../ui/kit';
 import { useCommunity } from '../connect/common';
+import { SanctionNote, holdsBack, useSanction } from '../connect/Sanction';
 import { shareText } from './bits';
 import { offline, useMember } from './useMember';
 
@@ -21,8 +22,8 @@ function Inside({ draft, wall, only, onClose }: { draft: Draft; wall?: boolean; 
   const go = useNavigate(), id = useId();
   const m = useMember();
   const [text, setText] = useState(draft.text), [ref, setRef] = useState(draft.ref), [busy, setBusy] = useState(false);
-  const [groups, setGroups] = useState<Group[] | null | 'err'>(only ? [only] : null);
-  const uid = m.state === 'ready' ? m.uid : undefined;
+  const [found, setGroups] = useState<Group[] | null | 'err'>(null), groups = only ? [only] : found;
+  const uid = m.state === 'ready' ? m.uid : undefined, sanction = useSanction(uid);
   useEffect(() => {
     if (!uid || only) return;
     let off: (() => void) | undefined, gone = false;
@@ -40,12 +41,15 @@ function Inside({ draft, wall, only, onClose }: { draft: Draft; wall?: boolean; 
   return <div className="stack st">
     <label className="stack"><span className="field-label">{draft.text ? 'This is all that gets sent. Change it if you like.' : 'What stood out?'}</span><textarea className="field2 area" rows={5} value={text} onChange={(e) => setText(e.target.value)} aria-describedby={`${id}p`} /></label>
     <label><span className="field-label">Passage (you can leave this out)</span><input className="field2" value={ref} maxLength={40} onChange={(e) => setRef(e.target.value)} placeholder="Romans 8" /></label>
-    <p id={`${id}p`} className="hint" role={problem && text.trim() ? 'alert' : undefined}>{problem && text.trim() ? problem : 'Everyone in the group can read it. You can delete it whenever you like.'}</p>
+    <p id={`${id}p`} className="hint" role={problem && text.trim() ? 'alert' : undefined}>{problem && text.trim() ? problem : 'Everyone in the group can read it. You can delete it whenever you like, as long as you\'re in the group.'}</p>
     <Head icon={Users} title={only ? 'Send it' : 'With your people'} as="h3" />
+    {uid && <SanctionNote of={sanction} />}
     {m.state === 'loading' ? <p className="hint" role="status">Loading…</p>
       : m.state === 'off' ? <p className="hint">Groups need the online part of the app, which isn't switched on in this build.</p>
       : m.state === 'young' ? <p className="hint">Partners and Circles are for grown-ups, 18 and up.</p>
       : m.state === 'setup' ? <button className="btn quiet block" onClick={() => go('/connect/partners')}>Set up Partners and Circles</button>
+      : m.state === 'unreachable' ? <><p className="hint" role="status">We couldn't reach your account just now, so we can't show your groups. Check your connection.</p><button className="btn quiet block" onClick={m.retry}>Try again</button></>
+      : holdsBack(sanction) ? null // the notice above says why
       : groups === null ? <p className="hint" role="status">Finding your groups…</p>
       : groups === 'err' ? <p className="hint">We couldn't fetch your groups. Check your connection, then open this again.</p>
       : !groups.length ? <button className="btn quiet block" onClick={() => go('/connect/partners')}>Start a Partner or a Circle</button>
