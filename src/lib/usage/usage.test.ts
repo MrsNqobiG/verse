@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handle, points, tidy, type Env } from '../../../workers/usage/index';
-import { allowed, crashOf, parseBatch, screenOf } from './events';
+import { allowed, crashOf, parseBatch, screenOf, uncounted } from './events';
 import { GAME_IDS } from './games';
 
 const batch = (e: unknown[]) => JSON.stringify({ d: 'phone', i: 0, e });
@@ -15,6 +15,7 @@ describe('what may be counted (ARC-012)', () => {
   });
   it('never carries what someone typed: addresses lose their query, crashes lose their message', () => {
     expect(screenOf('/connect/play')).toBe('connect/play'); expect(screenOf('/connect/partners/join/abc')).toBe('other');
+    expect(uncounted('/help')).toBe(true); expect(uncounted('/today')).toBe(false); expect(uncounted('/helpful')).toBe(false); // needing help is nobody's statistic (SUP-009)
     const e = new TypeError('cannot read "please pray for Thabo"'); e.stack = 'TypeError: please pray for Thabo\n  at x (https://app.example/assets/index-Bk2.js:12:55)';
     const O = 'https://app.example'; expect(crashOf(e, O)).toBe('TypeError@index-Bk2.js:12:55'); expect(allowed(['crash', crashOf(e, O)])).toBe(true);
     expect(allowed(['crash', crashOf('a string')])).toBe(true);

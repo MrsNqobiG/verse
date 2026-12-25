@@ -7,7 +7,7 @@ import { peek } from '../lib/pending';
 import { NO_PLACE } from '../lib/connect/wall';
 import { CONSENT_COPY, CONSENT_DEFAULTS, NOT_KEPT, logConsent, type Consents } from '../lib/privacy';
 import { QUIET, USAGE_URL, count, flush, mayCount, standing } from '../lib/usage/send';
-import { crashOf, screenOf } from '../lib/usage/events';
+import { crashOf, screenOf, uncounted } from '../lib/usage/events';
 import { Sheet, notify } from '../ui/kit';
 
 /** Counts screens, finished games, failed actions and crashes for people who said yes, and asks once (ARC-012, LEG-002). */
@@ -38,10 +38,10 @@ export default function UsageBoot() {
     if (nav?.domContentLoadedEventEnd) count('load', 'open', Math.min(120_000, Math.round(nav.domContentLoadedEventEnd)));
     setLast(today);
   }, [today, consents.usage, place.discreet, quiet]);
-  useEffect(() => { count('view', screenOf(pathname)); }, [pathname]);
+  useEffect(() => { if (!uncounted(pathname)) count('view', screenOf(pathname)); }, [pathname]);
   useEffect(() => {
     const game = () => { const id = new URLSearchParams(location.search).get('game'); if (id) count('game', id); };
-    const note = (e: Event) => { if (/Check your connection/.test(String((e as CustomEvent).detail))) count('fail', screenOf(here.current)); };
+    const note = (e: Event) => { if (!uncounted(here.current) && /Check your connection/.test(String((e as CustomEvent).detail))) count('fail', screenOf(here.current)); };
     const error = (e: ErrorEvent) => count('crash', crashOf(e.error)), reject = (e: PromiseRejectionEvent) => count('crash', crashOf(e.reason));
     const hide = () => { if (document.visibilityState === 'hidden') flush(); };
     window.addEventListener('verse-game-done', game); window.addEventListener('verse-note', note); window.addEventListener('error', error); window.addEventListener('unhandledrejection', reject); document.addEventListener('visibilitychange', hide);
@@ -61,7 +61,7 @@ export default function UsageBoot() {
     if (ok && !place.discreet) setQuiet(false);
     setConsents({ ...consents, usage: ok, crashReports: crashes || before });
     if (yes && !ok) notify(NOT_KEPT);
-    if (ok) { count('view', screenOf(pathname)); }
+    if (ok && !uncounted(pathname)) { count('view', screenOf(pathname)); }
   };
   return <Sheet open={open} onClose={() => { setOpen(false); setAsked(true); }} title="Help us fix things faster?" icon={BarChart3}>
     <div className="stack">
