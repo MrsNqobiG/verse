@@ -133,6 +133,7 @@ describe('verse-range readings, challenges and shared plans', () => {
   it('reads all of Mark once in 30 days, never stopping mid-story', () => {
     const seen = daysOf(M).flat().flatMap((c) => Array.from({ length: c.to! - c.from! + 1 }, (_, i) => `${c.chapter}:${c.from! + i}`));
     expect(daysOf(M)).toHaveLength(30); expect(new Set(seen).size).toBe(seen.length);
+    expect(versesIn('John', 21)).toBe(25); for (const [b, c] of [['John', 22], ['John', 0], ['Genesis', 0], ['Revelation', 23], ['Jasher', 1]] as const) expect(versesIn(b, c), b).toBe(0);
     expect(seen).toHaveLength(Array.from({ length: 16 }, (_, i) => versesIn('Mark', i + 1)).reduce((a, b) => a + b, 0));
   });
   it('gives Lent 40 days, Advent 24 and a time-ordered Bible every chapter once', () => {
