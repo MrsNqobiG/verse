@@ -92,7 +92,7 @@ test('the card outlasts the note, step or box it came from', async ({ page }) =>
   await expect(hurt(page)).toBeVisible();
 });
 test('each answer is looked at, and the more dangerous one wins', async ({ page }) => {
-  await page.goto('/study/grow');
+  await page.goto('/study/growth');
   const boxes = page.locator('textarea');
   await boxes.nth(0).fill('My husband beats me'); await expect(hurt(page)).toBeVisible();
   await boxes.nth(1).fill('I want to die'); await expect(heavy(page)).toBeVisible(); await expect(hurt(page)).toHaveCount(0);

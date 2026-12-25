@@ -223,7 +223,9 @@ Newest first. Each one names the spec IDs it changes.
 
 ## 25 Dec 2026: getting someone to real help (SUP-009, made while building, open to the user's change)
 - When a journal page, note, prayer, Prayer Wall request or Verse Drop sounds like suicide, self-harm or being hurt by someone, a card appears with a number to call. It never stops anyone writing, keeping or posting.
-- The words are checked on the phone against a list of phrases. What is found is never saved, counted or sent (LEG-001), and staff are not told. The card says so. Opening Get help now is never counted either, even with usage counts on.
+- The words are checked on the phone against a list of phrases. What is found is never saved, counted or sent (LEG-001), and staff are not told. The card says so. Opening Get help now is never counted either, even with usage counts on: not as a visit, a screen, a failure or a crash. The page's address never says why someone came.
+- The card stays until it is put away or they leave that screen, whichever box, note or step it came from. When two things are noticed, wanting to die comes before being hurt by someone.
+- An old install now opens the newest version with no signal, once all of that version's start files are saved. Study may need opening once more online after an update.
 - It is a list of phrases, not a judgement. It will miss things, and will sometimes show for nothing. Things believers write often ("die to myself", "take my life and let it be") are left out on purpose.
 - English only. Phrases in other languages must come from people who speak them.
 - Every number was read on the service's own site on 25 December 2026, and src/lib/care/lines.ts names the page. Where no official page confirmed something it is left out: US and Irish emergency numbers, Lifeline's hours, and other African countries, which go to findahelpline.com. Childline's own pages show both 116 and an older 0800 number; 116 is used because its crisis-line page says so.
