@@ -196,7 +196,7 @@ Newest first. Each one names the spec IDs it changes.
 - Added 25 Dec 2026 after the CodeRabbit review of PR 24:
   - Leaving a group takes my seat, requests and vote out of its party in the same step. The rules won't delete a group while its party is still there. An older copy of the app can't close a group that has one until it updates.
   - Only someone still in the group and not paused can end a party, host or not. Taking over takes a seat in the same write.
-  - Reporting a pinned moment keeps the video and second it pointed to, checked against the message, and moderators get a link to it.
+  - A report keeps what the message pointed to (a verse, or the video and second of a pinned moment), checked against the message, and moderators see it. A pin can only point to a video, and a phone number can't be put where the verse goes.
   - "Download my data" includes my own part in any party: seat, reaction, requests, vote and whether I host.
   - My own pause lasts through everything the host does, a new video included, until I tap Catch up.
   - The host's time runs out a minute after the video ends once its length is known (one extra write per video. COST_FLAG).
