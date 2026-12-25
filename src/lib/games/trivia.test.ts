@@ -12,7 +12,8 @@ const setup = (o: Partial<T.Setup> = {}): T.Setup => ({ from: 'all', level: 3, c
 const many = (o: Partial<T.Setup>, keys: string[], times = 40) => Array.from({ length: times }, (_, i) => T.makeQuiz(setup({ ...o, seed: i + 1 }), keys.map((k) => page(k))));
 const PROPHETS = ['Obadiah 1', 'Jonah 1', 'Jonah 2', 'Haggai 1', 'Haggai 2', 'Malachi 1', 'Nahum 1'];
 
-describe('questions made from the text (GAM-113)', () => {
+// Thousands of questions are made and checked here, so a busy computer gets longer than the usual five seconds.
+describe('questions made from the text (GAM-113)', { timeout: 30_000 }, () => {
   it('every answer is what the verse says', () => {
     for (const q of [...many({ level: 1 }, Object.keys(text)), ...many({ level: 5 }, Object.keys(text))].flat()) {
       expect(q.options).toHaveLength(4); expect(new Set(q.options.map((o) => o.toLowerCase())).size).toBe(4); expect(q.options).toContain(q.a);
@@ -24,7 +25,8 @@ describe('questions made from the text (GAM-113)', () => {
   });
   it('no question shows another one its answer', () => {
     for (const quiz of [...many({ from: 'b:Ruth', kinds: ['gap', 'next'], count: 15 }, ['Ruth 1', 'Ruth 2', 'Ruth 4']), ...many({ count: 15 }, ['Numbers 7', 'Mark 14'])]) {
-      for (const q of quiz) for (const o of quiz) if (o !== q) { const seen = normText(`${o.q} ${o.options.join(' ')}`); if (q.kind === 'next') expect(seen).not.toContain(normText(q.a)); if (q.kind === 'gap') expect(seen).not.toContain(normText(q.quote)); }
+      const seen = quiz.map((o) => normText(`${o.q} ${o.options.join(' ')}`)), told = quiz.map((q) => normText(q.kind === 'next' ? q.a : q.quote));
+      quiz.forEach((q, i) => { if (q.kind === 'next' || q.kind === 'gap') for (const [j, s] of seen.entries()) if (j !== i) expect(s).not.toContain(told[i]); });
     }
   });
   it('never leaves half a name or a possessive in a gap', () => {

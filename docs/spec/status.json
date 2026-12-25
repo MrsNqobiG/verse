@@ -129,7 +129,7 @@
   },
   "STU-032": {
     "s": "partial",
-    "note": "Private note, nine guided journals, line-by-line prayer. Keep private is the default; one page at a time can go to a Partner, a Circle, the Prayer Wall without a name, or out through the phone, after the person has seen and edited exactly what is sent. No voice notes (COST_FLAG) or drawing. Works on the live app once the Firestore rules and indexes are deployed"
+    "note": "Private note, nine guided journals, line-by-line prayer. Keep private is the default; one page at a time can go to a Partner, a Circle, the Prayer Wall without a name, or out through the phone, after the person has seen and edited exactly what is sent. No voice notes (COST_FLAG) or drawing. Works on the live app"
   },
   "STU-033": {
     "s": "partial",
@@ -169,7 +169,7 @@
   },
   "STU-103": {
     "s": "built",
-    "note": "Mark in 30 days, Psalms in a month, Lent, Advent; plans shared and copied by link; Your Year in the Word; Circle goals: a book read between everyone, counted in chapters with no record of who read what. Works on the live app once the Firestore rules and indexes are deployed"
+    "note": "Mark in 30 days, Psalms in a month, Lent, Advent; plans shared and copied by link; Your Year in the Word; Circle goals: a book read between everyone, counted in chapters with no record of who read what. Works on the live app"
   },
   "STU-013": {
     "s": "built",
@@ -201,7 +201,7 @@
   },
   "GAM-001": {
     "s": "partial",
-    "note": "One shared phone or projector for every game, computer opponents in nine, and online duels between strangers in five (src/lib/arena). Duels need the new rules deployed. No live rooms with a big screen yet"
+    "note": "One shared phone or projector for every game, computer opponents in nine, and online duels between strangers in five (src/lib/arena). Duels are live. No live rooms with a big screen yet"
   },
   "MED-001": {
     "s": "partial",
@@ -273,7 +273,7 @@
   },
   "STU-100": {
     "s": "built",
-    "note": "Partners (2) and Circles (up to 12) by invite link, with chat, a study feed, group study, goals and a quiet room. Works on the live app once the Firestore rules and indexes are deployed"
+    "note": "Partners (2) and Circles (up to 12) by invite link, with chat, a study feed, group study, goals and a quiet room. Works on the live app"
   },
   "STU-104": {
     "s": "partial",
@@ -313,7 +313,7 @@
   },
   "SAFE-002": {
     "s": "partial",
-    "note": "Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If a group ever had a case, closing it keeps what people wrote as evidence, unreadable once the case closes. Every new report comes with a case; one from before cases existed may have none, and then only the report's own copy is kept. The user chose to keep it for now (25 Dec 2026); how long is LEGAL_REVIEW. Removing it is manual. Works live once the Firestore rules are deployed."
+    "note": "Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If a group ever had a case, closing it keeps what people wrote as evidence, unreadable once the case closes. Every new report comes with a case; one from before cases existed may have none, and then only the report's own copy is kept. The user chose to keep it for now (25 Dec 2026); how long is LEGAL_REVIEW. Removing it is manual. Live since 25 Dec 2026."
   },
   "LEG-003": {
     "s": "partial",
@@ -833,7 +833,7 @@
   },
   "STU-018": {
     "s": "built",
-    "note": "One passage and one pace: the leader turns the page and every phone follows. Shared question log and shared map, each note and link by its own author. If the leader leaves the group or nothing moves for six hours, anyone in the group can take over. What people write under a step stays on their own phone. Works on the live app once the Firestore rules and indexes are deployed"
+    "note": "One passage and one pace: the leader turns the page and every phone follows. Shared question log and shared map, each note and link by its own author. If the leader leaves the group or nothing moves for six hours, anyone in the group can take over. What people write under a step stays on their own phone. Works on the live app"
   },
   "STU-046": {
     "s": "built",
@@ -941,7 +941,7 @@
   },
   "STU-107": {
     "s": "built",
-    "note": "Quiet room for a Partner or Circle: shows who is there and until what time, two hours at most. No microphone, camera or minutes kept. COST_FLAG: one write per sitting, no heartbeat. Works on the live app once the Firestore rules and indexes are deployed"
+    "note": "Quiet room for a Partner or Circle: shows who is there and until what time, two hours at most. No microphone, camera or minutes kept. COST_FLAG: one write per sitting, no heartbeat. Works on the live app"
   },
   "STU-020": {
     "s": "built",
@@ -1005,7 +1005,7 @@
   },
   "STU-102": {
     "s": "built",
-    "note": "Feed for one Partner or Circle: Amen, comments, and insights, maps, journal pages or one line of the log shared by hand. Nothing is posted automatically. Every item can be reported, removed by staff, or deleted by its writer, however old it is, and anyone leaving a group can take everything they wrote with them. Works on the live app once the Firestore rules and indexes are deployed"
+    "note": "Feed for one Partner or Circle: Amen, comments, and insights, maps, journal pages or one line of the log shared by hand. Nothing is posted automatically. Every item can be reported, removed by staff, or deleted by its writer, however old it is, and anyone leaving a group can take everything they wrote with them. Works on the live app"
   },
   "STU-015": {
     "s": "partial",
