@@ -21,8 +21,8 @@
 .help .field { font-size: calc(16px * var(--type-scale, 1)); }
 /* In the reader the note closes over a long chapter, so the card waits at the bottom of the screen, clear of the dock and the listening bar. */
 .care-float { position: fixed; z-index: 35; inset-inline: 14px; bottom: calc(env(safe-area-inset-bottom) + 100px); max-width: 560px; margin-inline: auto; }
-.care-float .care { margin: 0; max-height: 56svh; overflow-y: auto; box-shadow: 0 14px 40px rgba(5,10,26,.4); }
-body:has(.listen-bar) .care-float { bottom: calc(env(safe-area-inset-bottom) + 176px); } body:has(.care-float .care) .toaster { top: calc(env(safe-area-inset-top) + 16px); bottom: auto; }
+.care-float .care { margin: 0; max-height: min(56svh, 100svh - env(safe-area-inset-bottom) - 116px); overflow-y: auto; box-shadow: 0 14px 40px rgba(5,10,26,.4); }
+body:has(.listen-bar) .care-float { bottom: calc(env(safe-area-inset-bottom) + 176px); } body:has(.listen-bar) .care-float .care { max-height: min(56svh, 100svh - env(safe-area-inset-bottom) - 192px); } body:has(.care-float .care) .toaster { top: calc(env(safe-area-inset-top) + 16px); bottom: auto; }
 /* Links that stand where buttons did look like the buttons beside them. */
 a:is(.btn, .row, .note), .ways a { text-decoration: none; }
-.help-link { margin-bottom: 20px; }
+.help-link { margin-bottom: 20px; font-size: calc(15.5px * var(--type-scale, 1)); }

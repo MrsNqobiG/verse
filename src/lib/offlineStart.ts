@@ -9,8 +9,10 @@ export function startOffline() {
   if (!('serviceWorker' in navigator)) return;
   const sw = navigator.serviceWorker;
   const keep = () => sw.controller?.postMessage({ keep: ownFiles(performance.getEntriesByType('resource'), location.origin) });
-  if (!sw.controller) sw.addEventListener('controllerchange', keep, { once: true });
+  // Whenever a worker takes over, first visit or update: the list may have gone to the one before it, which can save the files
+  // but doesn't know to move the start page.
+  sw.addEventListener('controllerchange', keep);
   // Later visits too: a new version has new files, and the saved start page moves to it once they're all here.
-  else if (document.readyState === 'complete') keep(); else window.addEventListener('load', keep, { once: true });
+  if (sw.controller) { if (document.readyState === 'complete') keep(); else window.addEventListener('load', keep, { once: true }); }
   sw.register('/sw.js').catch(() => undefined); // private windows and some in-app browsers refuse it; the app still works online
 }

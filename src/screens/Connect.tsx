@@ -145,7 +145,7 @@ export default function Connect() {
     const body = writing.body.trim(), problem = postProblem(body); if (problem) return notify(problem);
     const v = String(f.get('verse') ?? '').trim(), ref = v ? verseRef(v) : null;
     if (v && !ref) return notify('That verse doesn\'t look right. Try something like Psalm 46:1.');
-    setBusy('post');
+    setBusy('post'); care.sent(body); // what goes up, even if they change the box before it has gone
     try {
       // Posts carry a country only. Under 18 they are always anonymous too (decisions 20 Dec 2026; the rules check both).
       const teen = !ready.profile.adult;

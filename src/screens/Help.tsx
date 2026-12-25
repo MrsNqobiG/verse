@@ -27,7 +27,7 @@ export default function Help() {
     {place && <ul className="help-lines">{lines.map((l) => <li key={l.name}>
       <h2>{l.name}</h2><p>{l.what}</p>
       {(l.when || l.free) && <p className="help-when">{[l.when, l.free && 'Free to use'].filter(Boolean).join('. ')}.</p>}
-      <div className="help-ways">{l.ways.map((w, i) => { const I = ICON[w.how]; return <a key={w.href} className={i ? 'care-more' : 'care-call'} href={w.href} {...(w.how === 'whatsapp' ? { target: '_blank', rel: 'noreferrer' } : {})}><I size={18} aria-hidden="true" /><span>{label(w)}{w.note && <small>{w.note}</small>}</span></a>; })}</div>
+      <div className="help-ways">{l.ways.map((w, i) => { const I = ICON[w.how]; return <a key={w.href} className={i ? 'care-more' : 'care-call'} href={w.href} {...(w.how === 'whatsapp' ? { target: '_blank', rel: 'noreferrer' } : {})}><I size={18} aria-hidden="true" /><span>{label(w)}{(w.free || w.note) && <small>{w.free ? 'Free to use' : w.note}</small>}</span></a>; })}</div>
     </li>)}</ul>}
     <section className="help-more"><h2>{place ? 'Looking for something else?' : 'Find a helpline where you live'}</h2>
       <p>Find A Helpline lists helplines in many countries. It needs the internet.</p>

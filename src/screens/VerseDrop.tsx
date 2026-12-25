@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import CareNote from '../components/CareNote';
+import { CareCard } from '../components/CareNote';
+import { useCare } from '../lib/care/useCare';
 import { useNavigate } from 'react-router-dom';
 import { Flag, HeartHandshake, MessageCircleHeart, BookHeart, Sparkles } from 'lucide-react';
 import { Steps } from '../ui/Tip';
@@ -33,7 +34,7 @@ export default function VerseDrop() {
   const [open, setOpen] = useState('');
   const [writing, setWriting] = useState(false);
   const [body, setBody] = useState(''); const [tag, setTag] = useState<Topic>('Faith');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), care = useCare(body); // SUP-009
   const [reporting, setReporting] = useState<{ path: string; text: string } | null>(null);
   const [lastHelped, setLastHelped] = usePersist<number>('drop-helped-seen', 0);
 
@@ -48,7 +49,7 @@ export default function VerseDrop() {
   const send = async (e: React.FormEvent) => {
     e.preventDefault(); if (!ready) return;
     const problem = postProblem(body); if (problem) return notify(problem);
-    setBusy(true);
+    setBusy(true); care.sent(body); // what goes up, even if they change the box before it has gone
     try { const id = await postDrop(ready.uid, body, tag); play('success'); setBody(''); setWriting(false); setMine([id, ...mineIds]); notify('Dropped. Verses will start landing.'); load(); }
     catch { notify(OFFLINE); } finally { setBusy(false); }
   };
@@ -62,7 +63,7 @@ export default function VerseDrop() {
         {!ready ? <div className="glass req"><CommunityGate c={c} what="Verse Drop" /></div> : <>
           {!ready.profile && <AgeSetup uid={ready.uid} onDone={ready.setProfile} />}
           {ready.canPost && <button className="btn-sunset block" aria-expanded={writing} onClick={() => setWriting(!writing)}>{writing ? 'Never mind' : 'Drop what you\'re facing'}</button>}
-          <CareNote text={body} />
+          <CareCard care={care} />
           {writing && <form className="glass req compose" onSubmit={send}>
             <label className="set-label" htmlFor="drop-body">What are you facing?</label>
             <textarea id="drop-body" className="field" rows={3} maxLength={400} autoFocus value={body} onChange={(e) => setBody(e.target.value)} placeholder="Always anonymous. Leave out names and numbers." />

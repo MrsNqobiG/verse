@@ -26,8 +26,8 @@ export default function UsageBoot() {
 
   // One visit a day at most, worked out here so nothing has to identify the phone.
   useEffect(() => {
-    if (USAGE_URL && days.at(-1) !== today) setDays([...days, today].slice(-2));
-  }, [today]);
+    if (USAGE_URL && !uncounted(pathname) && days.at(-1) !== today) setDays([...days, today].slice(-2)); // nor does opening Get help make it a day of use (SUP-009)
+  }, [today, pathname]);
   // Discreet mode from a backup counts here too, and outlasts signing out (DISC-001).
   useEffect(() => { if (place.discreet) setQuiet(true); }, [place.discreet]);
   // Runs again the moment someone says yes or leaves discreet mode, so that day counts too. "new" is the first visit this phone ever shared.

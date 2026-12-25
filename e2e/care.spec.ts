@@ -145,3 +145,44 @@ test('a card put away in one place is put away everywhere, and the other kind st
   await box.fill('My husband beats me'); await expect(hurt(page)).toBeVisible(); await away.click(); await expect(hurt(page)).toHaveCount(0);
   await wall.click(); await expect(page.getByLabel('What can people pray for?')).toBeVisible(); await expect(hurt(page)).toHaveCount(0);
 });
+test('two dangers in one box: putting the first card away brings up the other', async ({ page }) => {
+  await page.goto('/study/journals?j=guilt-grace');
+  await page.getByRole('textbox').first().fill('My husband beats me and I want to die in my sleep'); await expect(heavy(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Put this away' }).click();
+  await expect(hurt(page)).toBeVisible(); await expect(heavy(page)).toHaveCount(0);
+});
+test('the card follows a page kept from a series, and one opened again', async ({ page }) => {
+  await page.goto('/study/journals'); await page.locator('section', { has: page.getByRole('heading', { name: 'Series' }) }).getByRole('button').first().click();
+  await page.locator('.group button').first().click();
+  await page.locator('textarea').first().fill('I want to die'); await expect(heavy(page)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Back', exact: true }).first().click();
+  await expect(page.locator('textarea')).toHaveCount(0); await expect(heavy(page)).toHaveCount(1);
+  await page.locator('.group button').first().click(); await page.getByRole('button', { name: 'Keep this page' }).click();
+  await page.locator('section', { has: page.getByRole('heading', { name: 'Your pages' }) }).getByRole('button').first().click();
+  await expect(page.locator('dl')).toContainText('I want to die'); await expect(heavy(page)).toHaveCount(1);
+});
+test('a Verse Drop is judged as it was sent, even if the box changes on the way', async ({ page }) => {
+  const fakes: Record<string, string> = {
+    'src/lib/cloud.ts': `export const cloudConfigured = () => true; export const looksLikeEmailLink = () => false; export const cloud = async () => { throw new Error('not in tests'); };
+      export const watchUser = async (cb) => { cb({ uid: 'me', email: null }); return () => {}; }; export const pullBackup = async () => null; export const pushBackup = async () => {};`,
+    'src/lib/connect/member.ts': "export const getMember = async () => ({ name: 'Thandi', by: 1990, bm: 1, adult: true });",
+    'src/lib/connect/cloud.ts': "export const loadDrops = async () => ({ drops: [] }); export const myDropIds = async () => []; export const helpedTotal = async () => 0; export const postDrop = async (u, body) => { window.__dropped = body; await new Promise((r) => setTimeout(r, 1500)); return 'd1'; };",
+  };
+  for (const [file, js] of Object.entries(fakes)) await page.route((u) => u.pathname === `/${file}` && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/${file}?real';\n${js}` }));
+  await page.addInitScript(() => localStorage.setItem('verse:consents', JSON.stringify({ community: true })));
+  await page.goto('/connect/drop'); await page.getByRole('button', { name: 'Drop what you\'re facing' }).click();
+  // All in one go, so the pause before the box is judged can't pass in between.
+  await page.getByLabel('What are you facing?').evaluate((e: HTMLTextAreaElement) => {
+    const type = (t: string) => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(e, t); e.dispatchEvent(new Event('input', { bubbles: true })); };
+    type('I want to die'); return new Promise<void>((done) => setTimeout(() => { e.form!.requestSubmit(); type('Exams are a lot'); done(); }, 100));
+  });
+  await expect(heavy(page)).toBeVisible(); expect(await page.evaluate(() => (window as unknown as { __dropped: string }).__dropped)).toBe('I want to die');
+});
+test('on a short screen the Bible card stays inside it', async ({ page }) => {
+  await page.goto('/bible?ref=Psalm%2023'); await page.locator('.v').first().click(); await page.getByRole('button', { name: 'Add a note' }).click();
+  await page.getByLabel('Your note on this verse').fill('I just want to die'); await page.getByRole('button', { name: /^Save/ }).click(); await expect(page.getByRole('dialog')).toHaveCount(0); await expect(heavy(page)).toBeVisible();
+  await page.setViewportSize({ width: 740, height: 230 });
+  const card = page.locator('.care-float .care'); expect((await card.boundingBox())!.y).toBeGreaterThanOrEqual(0); await expect(card.getByRole('button', { name: 'Put this away' })).toBeInViewport();
+  await page.evaluate(() => document.body.appendChild(Object.assign(document.createElement('div'), { className: 'listen-bar' })));
+  await page.setViewportSize({ width: 740, height: 300 }); expect((await card.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+});

@@ -120,6 +120,16 @@ test('a group study follows its leader, and only the leader has the pages', asyn
   await clean(page);
   expect((await sent(page)).map((s) => (s[1] as { kind: string }).kind)).toEqual(['question', 'note', 'link']);
 });
+test('the help card stays when the leader turns the page, or the study ends (SUP-009)', async ({ page }) => {
+  await open(page, '/study/together?g=g1&t=study&s=t1'); await expect(page.getByText(/step 2 of/)).toBeVisible();
+  const box = page.locator('.ses-body textarea'), card = page.getByText('That sounds really heavy.'); let at = 2;
+  while (!(await box.count()) && at < 30) { await page.evaluate((n) => (window as any).__turn(n), at); at += 1; await expect(page.getByText(`step ${at} of`)).toBeVisible(); }
+  await box.first().fill('I want to die'); await expect(card).toHaveCount(1);
+  await page.evaluate((n) => (window as any).__turn(n), at); await expect(page.getByText(`step ${at + 1} of`)).toBeVisible(); await expect(card).toHaveCount(1);
+  await page.getByRole('tab', { name: 'Map' }).click(); await expect(card).toHaveCount(1);
+  await page.evaluate(() => (window as any).__lead('')); await expect(page.getByText('This study has finished')).toBeVisible(); await expect(card).toHaveCount(1);
+  expect((await sent(page)).some((s) => s[0] === 'put')).toBe(false);
+});
 test('when the leader finishes, everyone lands on the questions', async ({ page }) => {
   await open(page, '/study/together?g=g1&t=study&s=t1');
   await expect(page.getByText(/step 2 of/)).toBeVisible();

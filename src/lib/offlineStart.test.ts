@@ -44,14 +44,15 @@ describe('one visit is enough to work offline', () => {
 describe('a later visit hands over the new version’s files', () => {
   afterEach(() => vi.unstubAllGlobals());
   const start = (readyState: string) => {
-    const said: unknown[] = [], waiting: (() => void)[] = [];
-    vi.stubGlobal('navigator', { serviceWorker: { controller: { postMessage: (m: unknown) => said.push(m) }, addEventListener: () => undefined, register: async () => undefined } });
+    const said: unknown[] = [], waiting: (() => void)[] = [], taken: (() => void)[] = [];
+    vi.stubGlobal('navigator', { serviceWorker: { controller: { postMessage: (m: unknown) => said.push(m) }, addEventListener: (n: string, f: () => void) => { expect(n).toBe('controllerchange'); taken.push(f); }, register: async () => undefined } });
     vi.stubGlobal('document', { readyState }); vi.stubGlobal('location', { origin: 'https://g.app' });
     vi.stubGlobal('window', { addEventListener: (n: string, f: () => void, o: unknown) => { expect([n, o]).toEqual(['load', { once: true }]); waiting.push(f); } });
     vi.stubGlobal('performance', { getEntriesByType: () => [{ name: 'https://g.app/assets/app-2.js' }] });
-    startOffline(); return { said, waiting };
+    startOffline(); return { said, waiting, taken };
   };
   const files = [{ keep: ['https://g.app/assets/app-2.js'] }];
   it('straight away when the page has finished loading', () => { const { said, waiting } = start('complete'); expect(said).toEqual(files); expect(waiting).toEqual([]); });
+  it('and again when a new worker takes over, because the old one can’t move the start page', () => { const { said, taken } = start('complete'); expect(taken).toHaveLength(1); taken[0](); expect(said).toEqual([...files, ...files]); });
   it('and once it has, when it hasn’t', () => { const { said, waiting } = start('interactive'); expect(said).toEqual([]); expect(waiting).toHaveLength(1); waiting[0](); expect(said).toEqual(files); });
 });

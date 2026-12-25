@@ -4,7 +4,7 @@
 export const CHECKED = '2026-12-25';
 export const FINDER = 'https://findahelpline.com';
 
-export type Way = { how: 'call' | 'text' | 'whatsapp'; show: string; href: string; body?: string; note?: string };
+export type Way = { how: 'call' | 'text' | 'whatsapp'; show: string; href: string; body?: string; note?: string; /** Where only this way is free, not the whole service. */ free?: boolean };
 export type Line = { name: string; what: string; when?: string; free?: boolean; for: 'self' | 'hurt' | 'child'; ways: Way[]; source: string };
 export type Place = { cc: string; name: string; urgent: { what: string; number: string; source: string }[]; lines: Line[] };
 
@@ -27,11 +27,11 @@ export const PLACES: Place[] = [
   { cc: 'CA', name: 'Canada', urgent: [{ what: 'Any emergency', number: '911', source: 'https://988.ca' }],
     lines: [{ name: '9-8-8 Suicide Crisis Helpline', what: 'For when you want to die, or you’re scared for someone who does.', when: 'Day and night, every day', for: 'self', ways: [call('988'), text('988')], source: 'https://988.ca' }] },
   { cc: 'IE', name: 'Ireland', urgent: [],
-    lines: [{ name: 'Pieta', what: 'For when you want to die, or you’re hurting yourself.', when: 'Day and night, every day', free: true, for: 'self', ways: [call('1800 247 247'), text('51444', 'HELP')], source: 'https://www.pieta.ie' }, SAMARITANS] },
+    lines: [{ name: 'Pieta', what: 'For when you want to die, or you’re hurting yourself.', when: 'Day and night, every day', for: 'self', ways: [{ ...call('1800 247 247'), free: true }, { ...text('51444', 'HELP'), note: 'Your normal text rate applies' }], source: 'https://www.pieta.ie/how-we-can-help/helpline/' }, SAMARITANS] },
   { cc: 'NZ', name: 'New Zealand', urgent: [{ what: 'Any emergency', number: '111', source: 'https://1737.org.nz' }],
     lines: [{ name: '1737', what: 'A trained counsellor, about anything.', when: 'Day and night', free: true, for: 'self', ways: [call('1737'), text('1737')], source: 'https://1737.org.nz/how-1737-works' }] },
   { cc: 'GB', name: 'United Kingdom', urgent: [{ what: 'Any emergency', number: '999', source: 'https://giveusashout.org/about-us/faq/' }],
-    lines: [SAMARITANS, { name: 'Shout', what: 'For when typing is easier than talking.', when: 'Day and night', free: true, for: 'self', ways: [text('85258', 'SHOUT')], source: 'https://giveusashout.org/about-us/faq/' }] },
+    lines: [SAMARITANS, { name: 'Shout', what: 'For when typing is easier than talking.', when: 'Day and night', free: true, for: 'self', ways: [{ ...text('85258', 'SHOUT'), note: 'A few small networks may charge' }], source: 'https://giveusashout.org/about-us/faq/' }] },
   { cc: 'US', name: 'United States', urgent: [],
     lines: [{ name: '988 Suicide & Crisis Lifeline', what: 'For when you want to die, or you’re scared for someone who does.', when: 'Day and night, every day', free: true, for: 'self', ways: [call('988'), text('988')], source: 'https://988lifeline.org' }] },
 ];

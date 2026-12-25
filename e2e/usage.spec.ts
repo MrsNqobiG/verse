@@ -50,7 +50,7 @@ test('opening Get help is never counted, whatever happens there (SUP-009)', asyn
     await page.goto(path); await expect(page.getByRole('heading', { name: 'Get help now' })).toBeVisible({ timeout: 20_000 });
     await page.evaluate(() => { window.dispatchEvent(new CustomEvent('verse-note', { detail: 'Check your connection' })); window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('x') })); });
     await page.waitForTimeout(500); await leave(); expect(sent, path).toEqual([]);
-    expect(await page.evaluate(() => localStorage.getItem('verse:usage-visit') ?? '""'), path).toBe('""');
+    expect(await page.evaluate(() => localStorage.getItem('verse:usage-visit') ?? '""'), path).toBe('""'); expect(await page.evaluate(() => localStorage.getItem('verse:usage-days') ?? '[]'), path).toBe('[]');
   }
   // Somewhere else afterwards is a visit as usual, without how long opening Get help took.
   await page.goto('/help'); await expect(page.getByRole('heading', { name: 'Get help now' })).toBeVisible({ timeout: 20_000 });

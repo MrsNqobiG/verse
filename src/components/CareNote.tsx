@@ -20,7 +20,7 @@ export function CareCard({ care, here = true }: { care: Care; here?: boolean }) 
     <p className="care-h">{SAYS[need][0]}</p>
     <p>{SAYS[need][1]}</p>
     <div className="care-ways">
-      {way && <a className="care-call" href={way.href}><Phone size={18} aria-hidden="true" /><span>Call {way.show}<small>{line.name}{line.free ? ', free' : ''}</small></span></a>}
+      {way && <a className="care-call" href={way.href}><Phone size={18} aria-hidden="true" /><span>Call {way.show}<small>{line.name}{line.free || way.free ? ', free' : ''}</small></span></a>}
       <Link className="care-more" to="/help" onClick={(e) => { if (e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) lastTap.hurt = need === 'hurt'; }}>{way ? 'Other ways to get help' : 'Find someone to talk to'}</Link>
     </div>
     <p className="care-small">Only your phone noticed. We haven’t saved this or told anyone.</p>

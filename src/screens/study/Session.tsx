@@ -47,6 +47,7 @@ export default function Session() {
   const [qs, setQs] = usePersist<Q[]>('study:questions', []);
   const [ask, setAsk] = useState('');
   useEffect(() => { window.scrollTo({ top: 0 }); }, [at]);
+  const care = useStepCare(live ? steps[at].kind : undefined, r.book, r.chapter, live?.answers[at]);
 
   if (!live) return <Page title={ref} hint="Before, through, after. Skip anything you like, and leave whenever you like: it'll open right where you stopped.">
     {headsUp(r.book, r.chapter) && <p className="note-card">{headsUp(r.book, r.chapter)}</p>}
@@ -67,7 +68,7 @@ export default function Session() {
     <header className="ses-top"><button className="ibtn" aria-label="Leave the session. It keeps your place" onClick={() => go(-1)}><ArrowLeft size={20} /></button>
       <div><h1>{ref}</h1><p aria-live="polite">{stage(step).charAt(0) + stage(step).slice(1).toLowerCase()} · step {at + 1} of {steps.length}</p></div></header>
     <div className="ses-dots" aria-hidden="true">{steps.map((_, i) => <i key={i} data-on={i <= at || undefined} />)}</div>
-    <main className="ses-body"><StepView step={step} book={r.book} chapter={r.chapter} verses={verses === 'err' ? 'err' : verses} level={level} value={live.answers[at] ?? ''} set={answer} answers={steps.map((s, i) => (s.kind === 'digest' && live.answers[i]?.trim() ? [s.prompt, live.answers[i]] : null)).filter((x): x is string[] => !!x)} /></main>
+    <main className="ses-body"><StepView step={step} book={r.book} chapter={r.chapter} verses={verses === 'err' ? 'err' : verses} level={level} value={live.answers[at] ?? ''} set={answer} answers={steps.map((s, i) => (s.kind === 'digest' && live.answers[i]?.trim() ? [s.prompt, live.answers[i]] : null)).filter((x): x is string[] => !!x)} /><CareCard care={care} /></main>
     {!end && at > 0 && <form className="ask-row" onSubmit={(e) => { e.preventDefault(); if (!ask.trim()) return; setQs((l) => [...l, newQ(ask, ref, Date.now())]); setAsk(''); notify('Saved to your questions.'); }}>
       <label className="sr-only" htmlFor="ses-q">Got a question?</label><input id="ses-q" className="field2" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Got a question? Park it here" /><button className="btn quiet" disabled={!ask.trim()}>Save</button></form>}
     <nav className="ses-nav" aria-label="Session steps"><button className="btn quiet" disabled={at === 0} onClick={() => move(-1)}><ArrowLeft size={16} aria-hidden="true" />Back</button>
@@ -76,13 +77,12 @@ export default function Session() {
 }
 
 type StepProps = { step: Step; book: string; chapter: number; verses: Verse[] | null | 'err'; level: Level; value: string; set: (v: string) => void; answers: string[][] };
-/** One step, with the help card under it. The card belongs to the session, so Next doesn't take it away (SUP-009). */
-export function StepView(p: StepProps) {
-  const [after] = usePersist(`journal:${p.book} ${p.chapter}`, { text: '', share: 'private' });
-  const care = useCare([p.step.kind === 'digest' ? p.value : '', p.step.kind === 'after' ? after.text : '']);
-  return <><StepBody {...p} /><CareCard care={care} /></>;
+/** What they write in a step, watched by the screen the steps are on: so the next step, or another tab, doesn't take the card away (SUP-009). */
+export function useStepCare(kind: Step['kind'] | undefined, book: string, chapter: number, value = '') {
+  const [after] = usePersist(`journal:${book} ${chapter}`, { text: '', share: 'private' });
+  return useCare([kind === 'digest' ? value : '', kind === 'after' ? after.text : '']);
 }
-function StepBody({ step, book, chapter, verses, level, value, set, answers }: StepProps) {
+export function StepView({ step, book, chapter, verses, level, value, set, answers }: StepProps) {
   const go = useNavigate(), ref = `${book} ${chapter}`;
   const [last, setLast] = usePersist('beyond:last', 0);
   const [now] = useState(() => Date.now());

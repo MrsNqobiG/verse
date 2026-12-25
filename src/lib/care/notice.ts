@@ -21,7 +21,7 @@ const SELF = [
   /\bi(m| am| feel| have| had| want| might| could| tried| keep| was)?\b[^.!?\n]{0,40}\bsuicid(e|al)\b/,
   /\bsuicidal (thoughts|feelings)\b|\bcommit suicide\b/,
   /\b(end|ending) my (own )?life\b|\b(take|taking) my own life\b|\bend it all\b/,
-  /\b(want|wanted|wanna|ready|rather|better|wish i could) (to )?(just )?die\b(?! (for|with|in|to)\b)/,
+  /\b(want|wanted|wanna|ready|rather|better|wish i could) (to )?(just )?die\b(?! (for (my|our) (faith|kids|children|son|daughter|family|friends|country|sins?)|for (me|us|others|christ|jesus|god|the (lord|gospel|faith|world))|with (christ|jesus)|in (christ|jesus|the (lord|faith)|my faith)|to (my \w+|sin|pride|the (flesh|world)))\b)/,
   /\bwish i (was|were) (dead|never born)\b|\bwish i(d| had) never been born\b|\b(rather be|better off) dead\b/,
   /\bbetter off (without me|if i (was|were)(nt| not))\b/,
   /\b(dont|do not|no longer|never) (want|wanna|wish) (to )?(live|be alive|exist|wake up|(be here|go on|keep going|carry on) any ?more)\b/,
@@ -38,9 +38,11 @@ const HURT = [
   /\b(not|dont feel|never feel|isnt) safe at home\b|\bunsafe at home\b/,
 ];
 
-/** What someone's words might mean, or nothing. The most dangerous reading wins. */
-export function noticed(written: string): Need | undefined {
+/** Everything someone's words might mean, the most dangerous first. */
+export function needsIn(written: string): Need[] {
   let t = written.slice(-60_000).toLowerCase().replace(/['’‘`]/g, '').replace(/[ \t\u00a0]+/g, ' ');
   for (const re of NOT_THIS) t = t.replace(re, ' - ');
-  return SELF.some((re) => re.test(t)) ? 'self' : HURT.some((re) => re.test(t)) ? 'hurt' : undefined;
+  return [...(SELF.some((re) => re.test(t)) ? ['self' as const] : []), ...(HURT.some((re) => re.test(t)) ? ['hurt' as const] : [])];
 }
+/** Only the most dangerous of them, or nothing. */
+export const noticed = (written: string): Need | undefined => needsIn(written)[0];

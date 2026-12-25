@@ -12,7 +12,8 @@ import { buildSession, sections, stage } from '../../lib/study/session';
 import { LIMIT, groupMap, roleIn, textProblem, visible, type GroupStudy, type Icon, type Shared } from '../../lib/study/together';
 import { endStudy, lead, put, takeOver, watchOn, watchStudy } from '../../lib/study/togetherCloud';
 import { Seg, notify, tap } from '../../ui/kit';
-import { StepView } from './Session';
+import { CareCard } from '../../components/CareNote';
+import { StepView, useStepCare } from './Session';
 import { Reach, Said, Say, attempt } from './Together';
 import { Page, useLoad } from './bits';
 import { Paused, useWatch } from './useMember';
@@ -43,6 +44,7 @@ function Room({ s, g, uid, sid, back, note }: P & { s: GroupStudy }) {
   const at = Math.min(s.step, steps.length - 1), step = steps[at], shown = items && items !== 'err' ? visible(items, blocks) : [], live = role !== 'ended';
   const tab = picked === 'read' && !live ? 'ask' : picked; // the passage goes when the study ends, for everyone at once
   useEffect(() => { window.scrollTo({ top: 0 }); }, [at]);
+  const care = useStepCare(live && ready ? step.kind : undefined, r.book, r.chapter, answers[at]);
   const act = async (f: () => Promise<unknown>) => { if (busy) return false; tap(); setBusy(true); const ok = await attempt(f); setBusy(false); return ok; };
   const end = async () => { if (window.confirm('End this study for everyone? The questions and the map stay.') && await act(() => (role === 'leading' ? endStudy(g.id, sid) : takeOver(g.id, sid, '')))) { notify('Finished. The questions and the map are kept.'); setTab('ask'); } };
   const who = { leading: "You're leading.", following: `${g.names[s.leader]} is leading. Your page turns when theirs does.`, stuck: 'Nobody is leading right now.', ended: 'This study has finished.' }[role];
@@ -60,6 +62,7 @@ function Room({ s, g, uid, sid, back, note }: P & { s: GroupStudy }) {
       {ready && step.kind === 'digest' && <p className="hint">Only you can see what you write here. Say it out loud, or put it in Questions, if you want the others to have it.</p>}</section>
       {ready && role === 'leading' && <nav className="ses-nav" aria-label="Turn the page for everyone"><button className="btn quiet" disabled={at === 0 || busy || paused} onClick={() => void act(() => lead(g.id, sid, { step: at - 1 }))}><ArrowLeft size={16} aria-hidden="true" />Back</button>
         {at === steps.length - 1 ? <button className="btn-sunset" disabled={busy} onClick={() => void end()}>Finish</button> : <button className="btn" disabled={busy || paused} onClick={() => void act(() => lead(g.id, sid, { step: at + 1 }))}>Next<ArrowRight size={16} aria-hidden="true" /></button>}</nav>}</>}
+    <CareCard care={care} />
     {tab === 'ask' && <section className="stack" aria-label="Questions"><Reach v={items} what="the questions" />
       {items && items !== 'err' && <Said items={shown.filter((i) => i.kind === 'question')} g={g} uid={uid} empty={live ? 'No questions yet. The odd ones are usually the good ones.' : 'Nobody asked anything this time.'} />}
       {live && <Say label="Ask the group" max={LIMIT.question} send={(text) => put(g.id, uid, { kind: 'question', on: sid, text })} />}</section>}
