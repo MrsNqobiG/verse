@@ -15,25 +15,26 @@ const turns = new Map<string, Promise<unknown>>();
 
 /** The last look for one group. Throws if it didn't get through, and then it stays remembered. Whatever is newer than the
  *  note is never guessed about: it may be from just before they were out, or from a later time in the group that they chose
- *  to leave there. The note stays, and the Partners screen asks. `all`: they said the newer things go too. */
-export async function finish(uid: string, gid: string, all = false) {
+ *  to leave there. The note stays, and the Partners screen asks. `upTo`: they said the newer things go too, up to this time. */
+export async function finish(uid: string, gid: string, upTo?: number) {
   const x = noteOf(uid, gid); if (!x) return 'clear'; // another look has finished it
-  const how = await (await import('./togetherCloud')).finishLeaving(gid, uid, all ? undefined : x.at);
-  if (noteOf(uid, gid)?.try === x.try) { if (how === 'newer') askAbout(x); else forget(uid, gid); }
+  const how = await (await import('./togetherCloud')).finishLeaving(gid, uid, upTo ?? x.at);
+  if (noteOf(uid, gid)?.try === x.try) { if (typeof how === 'number') askAbout(x, how); else forget(uid, gid); }
   if (how === 'replies') notify("Your Study things are gone. If someone commented on a share you added in the last moments, that comment may still be stored, but it doesn't show in the feed.");
   return how;
 }
-/** What they said about the newer things: `all` go too, or stay. Only counts for the note they were looking at: another tab may
+/** What they said about the newer things: they go too, or stay. That is the things the question was
+ *  about, never what came after it. Only counts for the note they were looking at: another tab may
  *  have dealt with it, or there may be a new leave. False then, and nothing is touched. */
 export const answer = (x: Unfinished, all: boolean) => alone(x.uid, x.gid, async () => {
-  const now = noteOf(x.uid, x.gid); if (now?.try !== x.try || !now.more) return false;
-  if (all) return finish(x.uid, x.gid, true);
+  const now = noteOf(x.uid, x.gid); if (now?.try !== x.try || !now.upTo || now.upTo !== x.upTo) return false;
+  if (all) return finish(x.uid, x.gid, now.upTo);
   forget(x.uid, x.gid); return 'kept' as const;
 });
 /** Everything this phone still has to finish for this person, except where it is waiting for their answer. */
 export async function finishAll(uid: string) {
   for (const { gid } of unfinished(uid)) await alone(uid, gid, async () => {
     const x = noteOf(uid, gid); // looked up again: another look may have finished it while this one waited
-    if (x && !x.more) await finish(uid, gid);
+    if (x && !x.upTo) await finish(uid, gid);
   }).catch(() => {}); // stays remembered, and the Partners screen says so
 }

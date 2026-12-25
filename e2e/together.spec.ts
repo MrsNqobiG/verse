@@ -30,7 +30,7 @@ const FAKES: Record<string, string> = {
     const live = (pick) => async (cb) => { const f = () => cb(structuredClone(pick())); ls.add(f); f(); return () => ls.delete(f); };
     const did = (...a) => { window.__sent.push(a); ls.forEach((f) => f()); };
     window.__turn = (n) => { db.studies[0].step = n; ls.forEach((f) => f()); }; window.__lead = (who) => { db.studies[0].leader = who; ls.forEach((f) => f()); };
-    export const takeAllBack = async () => { window.__sent.push(['takeAllBack']); }; export const finishLeaving = async (g, u, until) => { if (window.__cutafter) throw new Error('offline'); if (window.__newer) { if (until) return 'newer'; window.__sent.push(['finish all', g]); return 'clear'; } window.__sent.push(['finish', g]); return 'clear'; };
+    export const takeAllBack = async () => { window.__sent.push(['takeAllBack']); }; export const finishLeaving = async (g, u, until) => { if (window.__cutafter) throw new Error('offline'); if (window.__newer) { if (until < 9e15) return 9e15; window.__sent.push(['finish all', g]); return 'clear'; } window.__sent.push(['finish', g]); return 'clear'; };
     export const watchFeed = (g, cb, no, max = 30) => live(() => db.shared.filter((s) => s.kind === 'share').slice(0, max))(cb); export const watchOn = (g, on, cb) => live(() => db.shared.filter((s) => s.on === on))(cb);
     export const watchStudies = (g, cb, no, max = 12) => live(() => db.studies.slice(0, max))(cb); export const watchStudy = (g, id, cb) => live(() => db.studies.find((s) => s.id === id) ?? null)(cb);
     export const watchGoals = (g, cb) => live(() => db.goals)(cb); export const watchQuiet = (g, cb) => live(() => db.quiet)(cb);
@@ -212,10 +212,10 @@ test('with no room to remember it, nobody leaves on a promise', async ({ page })
 });
 test('another tab dealing with it takes the question away here', async ({ page, context }) => {
   await page.addInitScript(() => { (window as any).__newer = true; });
-  await open(page, '/connect/partners', note);
-  await expect(page.getByText(/like you asked/)).toBeVisible();
+  await open(page, '/connect/partners', { ...note, 'leaving-verse:me:g8': { uid: 'me', gid: 'g8', try: 't2', at: Date.now() } });
+  await expect(page.getByText(/like you asked/)).toHaveCount(2);
   const tab = await context.newPage(); await tab.goto('/icon.svg'); await tab.evaluate((k) => localStorage.removeItem(k), NOTE);
-  await expect(page.getByText(/like you asked/)).toHaveCount(0);
+  await expect(page.getByText(/like you asked/)).toHaveCount(1); expect(await noted(page, 'leaving-verse:me:g8')).toContain('upTo');
 });
 test('if the last check fails after leaving, it says so and can be tried again', async ({ page }) => {
   await page.addInitScript(() => { (window as any).__cutafter = true; });
@@ -255,7 +255,7 @@ for (const [answer, asked] of [['Delete it too', true], ['Leave it there', false
   await page.addInitScript(() => { (window as any).__newer = true; });
   await open(page, '/connect/partners', note);
   await expect(page.getByText(/just before you were out, or later, if you went back/)).toBeVisible();
-  await clean(page); expect(await noted(page)).toContain('more');
+  await clean(page); expect(await noted(page)).toContain('upTo');
   await page.getByRole('button', { name: answer }).click();
   await expect(page.getByText(/like you asked/)).toHaveCount(0); expect(await noted(page)).toBeNull();
   expect((await sent(page)).filter((x) => x[0] === 'finish all').length > 0).toBe(asked);

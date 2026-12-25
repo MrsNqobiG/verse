@@ -155,14 +155,14 @@ const sharesLast = <T extends { data: () => Record<string, unknown> }>(docs: T[]
  *  or in every group they were ever in. The rules allow all of it after leaving too. Reads come from the server: what the
  *  phone happens to have saved could miss something, and "all gone" has to be true. False if comments under a share of
  *  theirs couldn't be seen, and so may still be stored. `out`: they have left this group, and what was added after `until` stays. */
-async function clearMine(uid: string, gid?: string, out?: { until: number; newer?: boolean }): Promise<boolean> {
+async function clearMine(uid: string, gid?: string, out?: { until: number; newer?: number }): Promise<boolean> {
   const [{ db }, f] = await fs();
   const all = (name: 'shared' | 'studies') => gid ? f.collection(db, 'groups', gid, name) : f.collectionGroup(db, name);
   const find = (q: import('firebase/firestore').Query) => orNone(f.getDocsFromServer(q).then((s) => s.docs));
   const save = await saver(out && gid ? { gid, uid } : undefined);
   await save(() => {}); // still out? Asked before looking, so "nothing found" is also true once they're out
   let seen = true;
-  const older = <T extends { data: () => Record<string, unknown> }>(docs: T[]) => !out ? docs : docs.filter((d) => ms(d.data().at) <= out.until || !(out.newer = true));
+  const older = <T extends { data: () => Record<string, unknown> }>(docs: T[]) => !out ? docs : docs.filter((d) => { const at = ms(d.data().at); if (at > out.until) out.newer = Math.max(at, out.newer ?? 0); return at <= out.until; });
   for (const what of ['amens', 'prayed'] as const) for (const d of older(await find(f.query(all('shared'), f.where(what, 'array-contains', uid))))) await save((w) => w.update(d.ref, { [what]: f.arrayRemove(uid) }));
   for (const d of sharesLast(older(await find(f.query(all('shared'), f.where('from', '==', uid)))))) {
     if (!out) seen = await takeBack(d.ref.parent.parent!.id, { id: d.id, kind: d.data().kind }) && seen;
@@ -175,10 +175,10 @@ async function clearMine(uid: string, gid?: string, out?: { until: number; newer
 export const takeAllBack = (gid: string, uid: string) => clearMine(uid, gid);
 /** The last look, once they are out and nothing can be added: until then, another phone they are signed in on still could.
  *  'back' means they are in the group again, so it stopped. 'replies' means a late share went, but comments on it may be stored.
- *  'newer' means something added after `until` was left alone. Studies they lead are always handed back: nobody leads from outside. */
-export async function finishLeaving(gid: string, uid: string, until = Infinity): Promise<'clear' | 'replies' | 'back' | 'newer'> {
-  const out: { until: number; newer?: boolean } = { until };
-  try { const seen = await clearMine(uid, gid, out); return out.newer ? 'newer' : seen ? 'clear' : 'replies'; } catch (e) { if (e instanceof BackIn) return 'back'; throw e; }
+ *  A number means something added after `until` was left alone: the time of the newest. Studies they lead are always handed back: nobody leads from outside. */
+export async function finishLeaving(gid: string, uid: string, until = Infinity): Promise<'clear' | 'replies' | 'back' | number> {
+  const out: { until: number; newer?: number } = { until };
+  try { const seen = await clearMine(uid, gid, out); return out.newer ?? (seen ? 'clear' : 'replies'); } catch (e) { if (e instanceof BackIn) return 'back'; throw e; }
 }
 /** Once out: a study I picked up again on another phone while leaving. Nobody can lead from outside, so this is the last word. */
 export async function handBackLeft(gid: string, uid: string) {
