@@ -336,7 +336,7 @@ function Next({ a, p, g, uid, host, onPlay }: P & { a: ReturnType<typeof lineUp>
     <span className="wp-what"><b>{title}</b><span>{a.by.map((u) => who(g, u, uid)).join(', ')}{p.how === 'vote' && `, ${a.votes.length} ${a.votes.length === 1 ? 'vote' : 'votes'}`}</span></span>
     {p.how === 'vote' && <button className="chip" aria-pressed={voted} aria-label={`Vote for ${title}`} onClick={() => { tap(); void attempt(() => vote(g.id, uid, voted ? null : a.id)); }}><Check size={15} aria-hidden="true" />Vote</button>}
     {host && <button className="ibtn" aria-label={`Play ${title} now`} onClick={onPlay}><SkipForward size={18} /></button>}
-    {(host || mine) && <button className="ibtn" aria-label={`Take ${title} off the list`} onClick={() => { tap(); void attempt(() => mine && a.by.length === 1 ? ask(g.id, uid, p.asks[uid].filter((x) => x !== a.id)) : host ? passOver(g.id, p, a.id) : ask(g.id, uid, p.asks[uid].filter((x) => x !== a.id))); }}><X size={18} /></button>}
+    {(host || mine) && <button className="ibtn" aria-label={`Take ${title} off the list`} onClick={() => { tap(); void attempt(() => mine && a.by.length === 1 ? ask(g.id, uid, p.asks[uid].filter((x) => x !== a.id)) : host ? passOver(g.id, a.id) : ask(g.id, uid, p.asks[uid].filter((x) => x !== a.id))); }}><X size={18} /></button>}
   </li>;
 }
 

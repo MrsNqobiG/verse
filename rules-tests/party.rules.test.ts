@@ -182,6 +182,22 @@ describe('the app\'s own code', () => {
     await app.comeIn('g1', 'ana');
     expect(Math.abs(app.serverNow() - Date.now())).toBeLessThan(3000);
   });
+  it('two things taken off at once both stay off, and so does one the next song didn\'t know about', async () => {
+    await on({ asks: { ben: [A, B] } });
+    const before = (await app.partiesIn(['g1'])).g1;
+    await Promise.all([app.passOver('g1', A), app.passOver('g1', B)]);
+    expect([...(await peek())!.played].sort()).toEqual([A, B]);
+    await app.putOn('g1', before, { kind: 'video', id: 'ccccccccccc' }); // from a phone that hasn't heard yet
+    expect([...(await peek())!.played].sort()).toEqual([A, B, X]);
+  });
+  it('a party the rules won\'t show me is named in my download, not left out (LEG-005)', async () => {
+    await on(); as = 'ben';
+    await seed('profiles/ben', { by: Y - 15, bm: 1, name: 'ben' }); // corrected their birth date
+    const { parties } = await (await import('../src/lib/chat')).exportChat('ben');
+    expect(parties).toEqual([{ group: 'g1', missing: expect.stringContaining('couldn\'t open') }]);
+    await app.getUp('g1', 'ben'); // and leaving still clears it
+    expect((await peek())!.here.ben).toBeUndefined();
+  });
   it('leaving the group takes my seat with me', async () => {
     const { leaveGroup } = await import('../src/lib/chat');
     await on({ asks: { ben: [A] } }); as = 'ben';

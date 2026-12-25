@@ -30,7 +30,7 @@ const FAKES: Record<string, string> = {
     const until = (playing, pos, dur) => now() + (playing ? dur > 0 ? (dur - pos) * 1000 + 6e4 : 108e5 : 9e5);
     export const tell = async (g, playing, pos, dur) => { Object.assign(window.__party, { playing, pos, at: now(), until: until(playing, pos, dur) }); did('tell', playing, Math.round(pos)); };
     export const putOn = async (g, p, track) => { Object.assign(window.__party, { track, n: p.n + 1, playing: true, pos: 0, at: now(), until: until(true, 0, 0), played: [...p.played, p.track.id] }); did('putOn', track.id); };
-    export const passOver = async (g, p, id) => { window.__party.played.push(id); did('passOver', id); }; export const setHow = async (g, how) => { window.__party.how = how; did('how', how); };
+    export const passOver = async (g, id) => { window.__party.played.push(id); did('passOver', id); }; export const setHow = async (g, how) => { window.__party.how = how; did('how', how); };
     export const takeOver = async (g, uid, pos) => { window.__party.here[uid] = { at: now() }; Object.assign(window.__party, { host: uid, playing: false, pos, at: now(), until: now() + 9e5 }); did('takeOver'); }; export const endParty = async () => { window.__party = null; did('end'); };`,
 };
 /** Stands in for YouTube's script: a player with a clock, driven by the page like the real one. */

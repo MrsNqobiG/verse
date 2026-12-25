@@ -41,13 +41,15 @@ export async function startParty(gid: string, uid: string, o: Pick<Party, 'kind'
     played: [], here: { [uid]: { at: f.serverTimestamp() } }, asks: {}, votes: {},
   });
 }
-/** Sit down. This write's own server time is also what sets this phone's clock against the server's. */
+/** Sit down. This write's own server time is also what sets this phone's clock against the server's. If the seat is gone again
+ *  by the time I look (another phone of mine left), the clock isn't set, so I'm not in: they can try again. */
 export async function comeIn(gid: string, uid: string) {
   const [{ db }, f] = await fs();
   const ref = f.doc(db, ...PATH(gid)), t0 = Date.now();
   await f.updateDoc(ref, { [`here.${uid}`]: { at: f.serverTimestamp() } });
   const t1 = Date.now(), at = ((await f.getDoc(ref)).data()?.here?.[uid]?.at as T)?.toMillis?.();
-  if (at) ahead = at - (t0 + t1) / 2;
+  if (!at) throw new Error('No seat to set the clock by');
+  ahead = at - (t0 + t1) / 2;
 }
 const mine = async (gid: string, change: (f: typeof import('firebase/firestore')) => Record<string, unknown>) => {
   const [{ db }, f] = await fs();
@@ -62,13 +64,23 @@ export const vote = (gid: string, uid: string, id: string | null) => mine(gid, (
 export const tell = (gid: string, playing: boolean, pos: number, dur: number) => mine(gid, (f) => ({
   playing, pos, at: f.serverTimestamp(), until: f.Timestamp.fromMillis(untilFor(playing, pos, dur, serverNow())),
 }));
+/** What has had its turn is worked out from the party as the server has it: from what this phone last saw, something just
+ *  taken off on the host's other phone would come back. */
+const fromNow = async (gid: string, change: (f: typeof import('firebase/firestore'), now: Party) => Record<string, unknown>) => {
+  const [{ db }, f] = await fs();
+  const ref = f.doc(db, ...PATH(gid));
+  await f.runTransaction(db, async (t) => {
+    const d = await t.get(ref);
+    if (d.exists()) t.update(ref, change(f, toParty(d.data())));
+  });
+};
 /** Put on the next one. The rules take each number once, so two taps can't skip two songs. */
-export const putOn = (gid: string, p: Party, track: Track) => mine(gid, (f) => ({
+export const putOn = (gid: string, p: Party, track: Track) => fromNow(gid, (f, now) => ({
   track, n: p.n + 1, playing: true, pos: 0, at: f.serverTimestamp(), until: f.Timestamp.fromMillis(untilFor(true, 0, 0, serverNow())),
-  played: playedWith(p, p.track.id),
+  played: playedWith(now, now.track.id),
 }));
 /** Take one off the list without playing it. */
-export const passOver = (gid: string, p: Party, id: string) => mine(gid, () => ({ played: playedWith(p, id) }));
+export const passOver = (gid: string, id: string) => fromNow(gid, (_, now) => ({ played: playedWith(now, id) }));
 export const setHow = (gid: string, how: Party['how']) => mine(gid, () => ({ how }));
 /** Pick up from a host who has gone, paused where I am. The seat goes with it: a host without one counts as gone. */
 export const takeOver = (gid: string, uid: string, pos: number) => mine(gid, (f) => ({
@@ -104,12 +116,14 @@ export async function clearParty(gid: string) {
   const [{ db }, f] = await fs();
   try { await f.runTransaction(db, async (t) => { t.delete(f.doc(db, ...PATH(gid))); }); } catch (e) { if (code(e) !== 'permission-denied') throw e; }
 }
-/** LEG-005: my own part in the parties of my groups, and nobody else's, for the "download my data" file. */
+/** LEG-005: my own part in the parties of my groups, and nobody else's, for the "download my data" file. A party the rules
+ *  won't show me (I'm under 18 since correcting my birth date, say) is named as missing, never left out quietly. */
 export async function exportParties(gids: string[], uid: string) {
   const [{ db }, f] = await fs();
   const all = await Promise.all(gids.map(async (group) => {
     const d = await f.getDoc(f.doc(db, ...PATH(group))).catch((e) => { if (code(e) === 'permission-denied') return null; throw e; });
-    if (!d?.exists()) return null;
+    if (!d) return { group, missing: 'We couldn\'t open this group\'s party, so anything of yours in it isn\'t in this file. Leaving the group clears it.' };
+    if (!d.exists()) return null;
     const x = d.data(), seat = x.here?.[uid], host = x.host === uid;
     if (!host && !PARTS.some((k) => x[k]?.[uid] !== undefined)) return null;
     return { group, host, here: seat ? { at: new Date((seat.at as T)?.toMillis?.() ?? 0).toISOString(), ...(seat.r ? { reaction: seat.r } : {}) } : null, askedFor: x.asks?.[uid] ?? [], vote: x.votes?.[uid] ?? null };
