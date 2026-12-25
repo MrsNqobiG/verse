@@ -148,7 +148,9 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
           && !request.resource.data.text.matches('(?s).*\\d[\\d .()/-]{7,}\\d.*')
-          && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 40))
+          && (request.resource.data.get('kind', '') == 'pin'
+            ? request.resource.data.get('ref', '').matches('^[A-Za-z0-9_-]{11}@[0-9]{1,6}$')
+            : !('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 40 && !request.resource.data.ref.matches('(?s).*\\d[\\d .()/-]{7,}\\d.*')))
           && (!('kind' in request.resource.data) || request.resource.data.kind in ['nudge', 'checkin', 'pin']); // STU-104, MED-060
         allow delete: if signedIn() && ((resource.data.from == me() && !held()) || clears());
         // Remove blanks the text for everyone; the report keeps the verified copy as evidence (ADM-001).

@@ -10,9 +10,10 @@ const SONG = '9sE5kEnitqE', HYMN = 'ZdBVBLxEDJ0', JIREH = 'mC-zw0zCCtg';
 const FAKES: Record<string, string> = {
   'src/lib/cloud.ts': `export const cloudConfigured = () => true; export const looksLikeEmailLink = () => false;
     export const watchUser = async (cb) => { cb({ uid: 'me', email: null }); return () => {}; }; export const pullBackup = async () => null; export const pushBackup = async () => {};`,
-  'src/lib/content/catalog.ts': `export const listMedia = async () => [];`,
+  'src/lib/content/catalog.ts': `import { lookUp as real } from '/src/lib/content/catalog.ts?real'; export const listMedia = async () => [];
+    export const lookUp = (u) => window.__slow ? new Promise((ok) => { window.__answer = () => ok({ title: 'Late', by: '' }); }) : real(u);`,
   'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; let msgs = [{ id: 'm1', from: 'ben', text: 'This one takes me back', at: Date.now() - 6e4 }, { id: 'm2', from: 'cal', text: 'Pinned 1:05', ref: '${SONG}@65', kind: 'pin', at: Date.now() - 5e4 }]; const ls = new Set();
-    export const getProfile = async () => ({ name: 'Thandi', by: 1990, bm: 1 }); export const watchGroups = async (u, cb) => { cb([G]); return () => {}; }; export const getGroup = async () => G; export const mySanction = async () => null;
+    export const getProfile = async () => { if (window.__noprofile) throw new Error('unavailable'); return ({ name: 'Thandi', by: 1990, bm: 1 }); }; export const watchGroups = async (u, cb) => { cb([G]); return () => {}; }; export const getGroup = async () => G; export const mySanction = async () => null;
     export const watchSanction = async (u, cb, no) => { const f = () => window.__noanswer ? no() : cb(window.__paused ? { kind: 'suspend', until: Date.now() + 9e7, reason: 'Hate speech' } : null); window.__standing = f; f(); return () => {}; };
     export const watchMessages = async (g, cb) => { const f = () => cb([...msgs]); ls.add(f); f(); return () => ls.delete(f); };
     export const send = async (g, from, text, ref, kind) => { msgs = [...msgs, { id: 'm' + msgs.length + 1, from, text, ref, kind, at: Date.now() }]; window.__sent.push(['say', text, ref, kind]); ls.forEach((f) => f()); };
@@ -20,20 +21,21 @@ const FAKES: Record<string, string> = {
   'src/lib/content/partyCloud.ts': `
     const ls = new Set(); const now = () => Date.now(); window.__party ??= null; const tellAll = () => ls.forEach((f) => f(window.__party && structuredClone(window.__party)));
     const did = (...a) => { window.__sent.push(a); tellAll(); }; window.__set = (o) => { window.__party = o && { ...window.__party, ...o }; tellAll(); };
-    export const serverNow = now; export const watchParty = async (g, cb) => { ls.add(cb); cb(window.__party && structuredClone(window.__party)); return () => ls.delete(cb); };
+    export const serverNow = () => now() + (window.__ahead ?? 0); export const watchParty = async (g, cb) => { ls.add(cb); cb(window.__party && structuredClone(window.__party)); return () => ls.delete(cb); };
     export const partiesIn = async () => window.__party ? { g1: window.__party } : {};
     export const startParty = async (g, uid, o) => { window.__party = { ...o, host: uid, n: 0, playing: false, pos: 0, at: now(), until: now() + 9e5, played: [], here: { [uid]: { at: now() } }, asks: {}, votes: {} }; did('start', o); };
-    export const comeIn = async (g, u) => { window.__party.here[u] = { at: now() }; tellAll(); }; export const getUp = async (g, u) => { if (window.__party) delete window.__party.here[u]; did('up'); };
+    export const comeIn = async (g, u) => { if (window.__noseat) throw new Error('unavailable'); await new Promise((ok) => setTimeout(ok, 200)); window.__ahead = 0; if (!window.__party) return; window.__party.here[u] = { at: now() }; tellAll(); }; export const getUp = async (g, u) => { if (window.__party) delete window.__party.here[u]; did('up'); };
     export const react = async (g, u, r) => { window.__party.here[u] = { at: now(), r }; did('react', r); }; export const ask = async (g, u, ids) => { window.__party.asks[u] = ids; did('ask', ids); };
     export const vote = async (g, u, id) => { if (id) window.__party.votes[u] = id; else delete window.__party.votes[u]; did('vote', id); };
-    export const tell = async (g, playing, pos) => { Object.assign(window.__party, { playing, pos, at: now() }); did('tell', playing, Math.round(pos)); };
-    export const putOn = async (g, p, track) => { Object.assign(window.__party, { track, n: p.n + 1, playing: true, pos: 0, at: now(), played: [...p.played, p.track.id] }); did('putOn', track.id); };
+    const until = (playing, pos, dur) => now() + (playing ? dur > 0 ? (dur - pos) * 1000 + 6e4 : 108e5 : 9e5);
+    export const tell = async (g, playing, pos, dur) => { Object.assign(window.__party, { playing, pos, at: now(), until: until(playing, pos, dur) }); did('tell', playing, Math.round(pos)); };
+    export const putOn = async (g, p, track) => { Object.assign(window.__party, { track, n: p.n + 1, playing: true, pos: 0, at: now(), until: until(true, 0, 0), played: [...p.played, p.track.id] }); did('putOn', track.id); };
     export const passOver = async (g, p, id) => { window.__party.played.push(id); did('passOver', id); }; export const setHow = async (g, how) => { window.__party.how = how; did('how', how); };
-    export const takeOver = async (g, uid, pos) => { Object.assign(window.__party, { host: uid, playing: false, pos, at: now(), until: now() + 9e5 }); did('takeOver'); }; export const endParty = async () => { window.__party = null; did('end'); };`,
+    export const takeOver = async (g, uid, pos) => { window.__party.here[uid] = { at: now() }; Object.assign(window.__party, { host: uid, playing: false, pos, at: now(), until: now() + 9e5 }); did('takeOver'); }; export const endParty = async () => { window.__party = null; did('end'); };`,
 };
 /** Stands in for YouTube's script: a player with a clock, driven by the page like the real one. */
 const YT = `window.YT = { Player: function (el, o) { let s = -1, pos = Number(new URL(el.src).searchParams.get('start') ?? 0), t = Date.now(); const set = (n) => { if (s === 1) pos += (Date.now() - t) / 1000; t = Date.now(); s = n; o.events.onStateChange({ data: n }); };
-  const p = window.__yt = { playVideo: () => set(1), pauseVideo: () => set(2), seekTo: (x) => { window.__sent.push(['seek', Math.round(x)]); pos = x; t = Date.now(); if (s === 2) set(3); /* the real one sits loading after this until it is played */ }, loadVideoById: (v) => { window.__sent.push(['load', v.videoId]); pos = v.startSeconds; t = Date.now(); set(1); },
+  const p = window.__yt = { playVideo: () => set(1), pauseVideo: () => set(2), seekTo: (x) => { window.__sent.push(['seek', Math.round(x)]); pos = x; t = Date.now(); if (s === 2) set(3); /* the real one sits loading after this until it is played */ }, loadVideoById: (v) => { window.__sent.push(['load', v.videoId]); pos = v.startSeconds; t = Date.now(); set(1); }, cueVideoById: (v) => { window.__sent.push(['cue', v.videoId]); pos = v.startSeconds; t = Date.now(); set(5); },
     getCurrentTime: () => s === 1 ? pos + (Date.now() - t) / 1000 : pos, getDuration: () => 240, getPlayerState: () => s, end: () => set(0), fail: (n) => o.events.onError({ data: n }) };
   Object.assign(this, p); setTimeout(() => { o.events.onReady(); set(window.__autoplay === false ? 5 : 1); }, 50); } }; window.onYouTubeIframeAPIReady?.();`;
 const on = (o: object = {}) => ({ host: 'ben', kind: 'listen', how: 'vote', track: { kind: 'video', id: SONG }, n: 1, playing: true, pos: 60, at: Date.now(), until: Date.now() + 9e6, played: [],
@@ -147,6 +149,8 @@ test('the host: starts, moves everyone, and the next one plays by itself', async
   await page.getByRole('tab', { name: 'We vote' }).click();
   await page.getByRole('button', { name: 'Start the party' }).click();
   await did(page, 'tell'); // the video starting here is what starts everyone
+  await page.getByRole('button', { name: 'Go to 1:05' }).click();
+  expect((await sent(page)).at(-1)).toEqual(['seek', 65]);
   expect((await sent(page)).find((x) => x[0] === 'say')![1]).toBe("I've started a listen party. Come through.");
   await page.evaluate(([a, b]) => { const w = window as any; w.__set({ asks: { ben: [a], cal: [b] }, votes: { cal: b, ben: b } }); }, [HYMN, JIREH]);
   await page.evaluate(() => (window as any).__yt.end());
@@ -154,7 +158,9 @@ test('the host: starts, moves everyone, and the next one plays by itself', async
   await expect(page.getByRole('heading', { name: 'Jireh' })).toBeVisible();
   await page.waitForTimeout(2500);
   expect((await sent(page)).filter((x) => x[0] === 'putOn')).toEqual([['putOn', JIREH]]); // once, not once a second
-  await page.getByRole('button', { name: 'Go to 1:05' }).waitFor();
+  await expect(page.getByRole('button', { name: 'Go to 1:05' })).toHaveCount(0); // that pin is in the one before
+  // Its length is news once, so nobody waits three hours for a host who left a short one, or takes a long one from them.
+  expect((await sent(page)).filter((x, i, all) => x[0] === 'tell' && all.slice(0, i).some((y) => y[0] === 'putOn'))).toHaveLength(1);
   // A passing fault can be tried again, in the same place: nobody is taken back to the start.
   await page.evaluate(() => (window as any).__yt.seekTo(100));
   await expect.poll(async () => (await sent(page)).some((x) => x[0] === 'tell' && (x[2] as number) >= 100)).toBe(true);
@@ -214,5 +220,88 @@ test('when we can\'t check someone\'s standing, the party waits and offers anoth
   await expect(page.getByRole('button', { name: 'Join in' })).toHaveCount(0); await clean(page);
   await page.evaluate(() => { (window as any).__noanswer = false; });
   await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByRole('button', { name: 'Join in' })).toBeVisible();
+});
+
+test('a host whose phone clock is a minute fast doesn\'t take everyone a minute ahead', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__ahead = 60_000; });
+  await open(page, '/content/party?g=g1', on({ host: 'me', pos: 90 }));
+  await page.getByRole('button', { name: /Join in|Go in/ }).click({ timeout: 20_000 });
+  await page.waitForFunction(() => (window as any).__yt?.getPlayerState() === 1);
+  await page.waitForTimeout(3500);
+  const { at, where } = await page.evaluate(() => { const p = (window as any).__party; return { at: p.pos + (Date.now() - p.at) / 1000, where: (window as any).__yt.getCurrentTime() }; });
+  expect(Math.abs(at - where)).toBeLessThan(4); // still where the party was, not a minute on
+  expect(where).toBeLessThan(140);
+});
+
+test('with no answer there is a way to try again, and no player until I have my seat', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__noseat = true; });
+  await open(page, '/content/party?g=g1', on());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  await expect(page.getByText("We couldn't get you in.")).toBeVisible(); await expect(page.locator('iframe')).toHaveCount(0); await clean(page);
+  await page.evaluate(() => { (window as any).__noseat = false; });
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('iframe')).toHaveCount(1);
+});
+
+test('a party started over the old one plays its own video, even with the same number', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on({ n: 0 }));
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  await page.waitForFunction(() => (window as any).__yt?.getPlayerState() === 1);
+  await page.evaluate((id) => (window as any).__set({ host: 'cal', n: 0, playing: true, pos: 0, at: Date.now(), track: { kind: 'video', id } }), JIREH);
+  await expect.poll(async () => (await sent(page)).filter((x) => x[0] === 'load')).toEqual([['load', JIREH]]);
+});
+
+test('my own pause outlasts what the host does, until I catch up', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  await page.waitForFunction(() => (window as any).__yt?.getPlayerState() === 1);
+  await page.waitForTimeout(1700);
+  const state = () => page.evaluate(() => (window as any).__yt.getPlayerState()), set = (o: object) => page.evaluate((x) => (window as any).__set({ ...x, at: Date.now() }), o);
+  await page.evaluate(() => (window as any).__yt.pauseVideo());
+  await expect(page.getByText('You paused it.')).toBeVisible();
+  await set({ playing: false, pos: 70 }); await expect(page.getByText('Ben paused it.')).toBeVisible();
+  await set({ playing: true, pos: 70 }); await expect(page.getByText('You paused it.')).toBeVisible();
+  await page.waitForTimeout(1500); expect(await state()).not.toBe(1);
+  await set({ playing: true, pos: 0, n: 2, track: { kind: 'video', id: JIREH } });
+  await did(page, 'cue'); await page.waitForTimeout(1500); expect(await state()).not.toBe(1);
+  expect((await sent(page)).some((x) => x[0] === 'load')).toBe(false);
+  await page.getByRole('button', { name: 'Catch up' }).click();
+  await expect.poll(state).toBe(1);
+});
+
+test('the moment the host has been gone too long, taking over is offered, inside and at the door', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on({ playing: false }));
+  await page.getByRole('button', { name: 'Join in' }).waitFor({ timeout: 20_000 });
+  await page.evaluate(() => (window as any).__set({ until: Date.now() + 1500 }));
+  await expect(page.getByRole('button', { name: 'Start something new instead' })).toBeVisible();
+  await page.evaluate(() => (window as any).__set({ until: Date.now() + 9e5 }));
+  await page.getByRole('button', { name: 'Join in' }).click();
+  await expect(page.locator('iframe')).toHaveCount(1);
+  await page.evaluate(() => (window as any).__set({ until: Date.now() + 1500 }));
+  await expect(page.getByRole('button', { name: 'Take over as host' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Take over as host' })).toBeVisible();
+});
+
+test('a link still being checked doesn\'t replace what I picked after it', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__slow = true; });
+  await open(page, '/content/party?g=g1', null);
+  await page.getByRole('button', { name: 'Pick the first song' }).click({ timeout: 20_000 });
+  await page.getByLabel('Search, or paste a YouTube link').fill('https://youtu.be/aaaaaaaaaaa');
+  await page.getByRole('button', { name: 'Use this link' }).click();
+  await expect(page.getByRole('button', { name: 'Checking with YouTube…' })).toBeVisible();
+  await page.getByLabel('Search, or paste a YouTube link').fill('');
+  await page.getByRole('button', { name: /Goodness of God/ }).click();
+  await page.evaluate(() => (window as any).__answer()); await page.waitForTimeout(300);
+  await expect(page.getByRole('button', { name: /Goodness of God.*Tap to change/ })).toBeVisible();
+});
+
+test('when we can\'t reach your account it says so, and tries again', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__noprofile = true; });
+  await open(page, '/content/party?g=g1', on());
+  await expect(page.getByText(/couldn't reach your account/)).toBeVisible({ timeout: 20_000 }); await clean(page);
+  await expect(page.getByRole('button', { name: 'Set up Partners and Circles' })).toHaveCount(0);
+  await page.evaluate(() => { (window as any).__noprofile = false; });
+  await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('button', { name: 'Join in' })).toBeVisible();
 });

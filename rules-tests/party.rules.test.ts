@@ -133,6 +133,11 @@ it('a pinned moment is a chat message (MED-060)', async () => {
   const msg = (kind: string) => setDoc(doc(db('ben'), `${G}/messages/${kind}`), { from: 'ben', text: 'Pinned 12:34', at: serverTimestamp(), ref: `${A}@754`, kind });
   await assertSucceeds(msg('pin'));
   await assertFails(msg('other'));
+  // What a message points to is no way round the number block, and a pin points to a video and nothing else.
+  const points = (id: string, o: object) => setDoc(doc(db('ben'), `${G}/messages/${id}`), { from: 'ben', text: 'Look', at: serverTimestamp(), ...o });
+  await assertFails(points('p1', { ref: 'ring 082 555 1234' }));
+  await assertFails(points('p2', { ref: 'come to my house', kind: 'pin' })); await assertFails(points('p3', { kind: 'pin' }));
+  await assertSucceeds(points('p4', { ref: 'Psalm 119:105-112' })); await assertSucceeds(points('p5', { ref: '12345678901@754', kind: 'pin' }));
   // Reported, it keeps the video and second it offered, which must be the real ones. An older app may leave them out.
   const file = (o: object = {}) => { const d = db('ana'), b = writeBatch(d);
     b.set(doc(collection(d, 'reports')), { by: 'ana', gid: 'g1', mid: 'pin', about: 'ben', text: 'Pinned 12:34', reason: 'Something sexual', at: serverTimestamp(), status: 'open', priority: 'urgent', ...o });
@@ -140,9 +145,13 @@ it('a pinned moment is a chat message (MED-060)', async () => {
   await assertFails(file({ ref: `${B}@754` }));
   await assertSucceeds(file());
   await assertSucceeds(file({ ref: `${A}@754` }));
-  as = 'ana'; await (await import('../src/lib/chat')).report('ana', 'g1', { id: 'pin', from: 'ben', text: 'Pinned 12:34', ref: `${A}@754`, kind: 'pin' }, 'Something sexual');
+  as = 'ana'; await (await import('../src/lib/chat')).report('ana', 'g1', { id: 'pin', from: 'ben', text: 'Pinned 12:34', ref: `${A}@754` }, 'Something sexual');
   let refs: unknown[] = []; await env.withSecurityRulesDisabled(async (c) => { refs = (await getDocs(collection(c.firestore(), 'reports'))).docs.map((d) => d.data().ref); });
   expect(refs.filter((r) => r === `${A}@754`)).toHaveLength(2);
+  // Any other message keeps what it points to as well.
+  await (await import('../src/lib/chat')).report('ana', 'g1', { id: 'p4', from: 'ben', text: 'Look', ref: 'Psalm 119:105-112' }, 'Hate speech');
+  await env.withSecurityRulesDisabled(async (c) => { refs = (await getDocs(collection(c.firestore(), 'reports'))).docs.map((d) => d.data().ref); });
+  expect(refs).toContain('Psalm 119:105-112');
 });
 
 describe('the app\'s own code', () => {

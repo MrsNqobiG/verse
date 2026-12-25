@@ -193,7 +193,16 @@ Newest first. Each one names the spec IDs it changes.
 - The party stores who is there, YouTube ids, votes, reactions and times. No free text: messages and pinned moments go in the group's chat. COST_FLAG: Firestore reads and writes.
 - Phones are pulled back into step when they are more than 2.5 seconds out. Playback stops when the screen locks, which is YouTube's rule for its player.
 - LEGAL_REVIEW: the partner chat consent now also covers parties.
-- NOT LIVE: the new Firestore rules wait for the user's yes to deploy.
+- Added 25 Dec 2026 after the CodeRabbit review of PR 24:
+  - Leaving a group takes my seat, requests and vote out of its party in the same step. The rules won't delete a group while its party is still there. An older copy of the app can't close a group that has one until it updates.
+  - Only someone still in the group and not paused can end a party, host or not. Taking over takes a seat in the same write.
+  - Reporting a pinned moment keeps the video and second it pointed to, checked against the message, and moderators get a link to it.
+  - "Download my data" includes my own part in any party: seat, reaction, requests, vote and whether I host.
+  - My own pause lasts through everything the host does, a new video included, until I tap Catch up.
+  - The host's time runs out a minute after the video ends once its length is known (one extra write per video. COST_FLAG).
+  - Left as it is: a phone that was offline when it left one party can, on reconnecting, clear that same person's seat and requests in the next one. The seat comes back by itself; the requests take a tap each.
+  - Once these rules are live, don't roll them back past this version: older rules would close a group without clearing its party.
+- NOT LIVE: the new Firestore rules wait for the user's yes to deploy. They cover parties, pinned moments in chat, what a report can hold and when a group can be deleted.
 
 ## 24 Dec 2026: Closing a group, after CodeRabbit's review ([[STU-100]], [[LEG-005]], [[SAFE-002]])
 - **Reported groups are never cleared.** This changes the 23 Dec choice, which kept messages only while a report was open. Once anything in a group has been reported, closing it keeps what people wrote, the last person's own words too, even after the case is closed. A moderator isn't shown reports about themselves, so a closed case can't prove that no report is still waiting. **The user's decision, 25 Dec 2026: "Keep them for now".** No end date is set: how long these messages may be kept is a question for the lawyer. LEGAL_REVIEW. Until then an admin removes them by hand.
