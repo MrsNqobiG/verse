@@ -2,6 +2,8 @@
 // preparing the next verse while the current one plays, so there are no gaps.
 // Falls back to the phone's own voice (a11y.speakVerses) until the natural voice has been downloaded and switched on.
 
+import { wordStarts } from './spokenWords';
+
 export const VOICES = [
   ['af_heart', 'Heart', 'Warm and gentle'],
   ['af_bella', 'Bella', 'Bright and friendly'],
@@ -63,7 +65,7 @@ const synth = (text: string, speed: number) => {
 };
 
 /** Speak verses from `start`; returns false when the natural voice isn't available, so callers fall back. */
-export function speakNatural(texts: string[], start: number, speed: number, onVerse: (i: number) => void, onEnd: () => void): boolean {
+export function speakNatural(texts: string[], start: number, speed: number, onVerse: (i: number) => void, onEnd: () => void, onWord?: (i: number, word: number) => void): boolean {
   if (!naturalOn() || !naturalReady()) return false;
   stopNatural();
   const my = ++run;
@@ -89,7 +91,15 @@ export function speakNatural(texts: string[], start: number, speed: number, onVe
       gain.gain.setValueAtTime(1, t0 + Math.max(0.05, buf.duration - 0.06)); gain.gain.linearRampToValueAtTime(0, t0 + buf.duration);
       src.connect(gain).connect(ctx!.destination);
       current = src; onVerse(i);
-      await new Promise<void>((r) => { src.onended = () => r(); src.start(); });
+      let tick = 0; const at = onWord ? wordStarts(clean(texts[i]), got.pcm, got.rate) : [];
+      // Asked of the audio clock each time, so a busy phone skips a word instead of falling behind.
+      const words = (from: number) => {
+        const now = ctx!.currentTime - t0 - (ctx!.outputLatency || 0); let w = from; while (w + 1 < at.length && at[w + 1] <= now) w++;
+        if (w > from || (w === from && at[w] <= now)) onWord!(i, w); const next = at[w] > now ? w : w + 1;
+        if (next < at.length) tick = window.setTimeout(() => { if (my === run) words(next); }, Math.max(15, (at[next] - now) * 1000));
+      };
+      await new Promise<void>((r) => { src.onended = () => r(); src.start(); if (at.length) words(0); });
+      clearTimeout(tick);
       if (my !== run) return;
       await new Promise((r) => setTimeout(r, 260));
     }

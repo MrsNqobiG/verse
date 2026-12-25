@@ -1,5 +1,6 @@
 import { speakNatural, stopNatural } from './naturalVoice';
 import { quiet } from './quiet';
+import { wordAt } from './spokenWords';
 // Two-input / two-output layer (brief §11): read-aloud (OS TTS), voice commands (OS speech recognition), eye-dwell select.
 // Read-aloud voice: prefer the phone's natural (neural) English voices over the default robotic one,
 // at an unhurried pace. Ranked by name hints the major platforms use for their best voices.
@@ -56,18 +57,20 @@ export function setDwell(on: boolean, ms = 900) {
 export const listenRate = () => { const r = Number(JSON.parse(localStorage.getItem('verse:listen-rate') ?? '0.86')); return r >= 0.6 && r <= 1.4 ? r : 0.86; };
 /** A voice on this phone for another language. An English voice reading Setswana helps nobody, so there is no stand-in. */
 export const voiceFor = (lang: string, voices: SpeechSynthesisVoice[] = typeof speechSynthesis === 'undefined' ? [] : speechSynthesis.getVoices()) => voices.filter((v) => v.lang.toLowerCase().split(/[-_]/)[0] === lang).sort((a, b) => Number(b.localService) - Number(a.localService))[0] ?? null;
-/** Read verses one at a time from `start`, reporting which verse is being read so the reader can highlight it. */
-export function speakVerses(texts: string[], start: number, onVerse: (i: number) => void, onEnd: () => void, lang = 'en') {
+/** Read verses one at a time from `start`, reporting which verse is being read so the reader can highlight it, and which of
+ *  its words where the voice can tell us (some phones' voices never do). */
+export function speakVerses(texts: string[], start: number, onVerse: (i: number) => void, onEnd: () => void, lang = 'en', onWord?: (i: number, word: number) => void) {
   quiet('reading');
   stopNatural();
   const english = lang === 'en';
-  if (english && speakNatural(texts, start, listenRate(), onVerse, onEnd)) return true;
+  if (english && speakNatural(texts, start, listenRate(), onVerse, onEnd, onWord)) return true;
   if (!('speechSynthesis' in window)) return false;
   speechSynthesis.cancel();
   const voice = english ? bestVoice() : voiceFor(lang); if (!english && !voice) return false; const rate = listenRate();
   texts.slice(start).forEach((t, k) => {
-    const u = new SpeechSynthesisUtterance(t.replace(/\s+/g, ' ').trim());
+    const said = t.replace(/\s+/g, ' ').trim(), u = new SpeechSynthesisUtterance(said);
     if (voice) { u.voice = voice; u.lang = voice.lang; }
+    if (onWord) u.onboundary = (e) => { if (e.name !== 'sentence') onWord(start + k, wordAt(said, e.charIndex)); };
     u.rate = rate; u.pitch = 0.94;
     u.onstart = () => onVerse(start + k);
     if (start + k === texts.length - 1) u.onend = () => onEnd();
