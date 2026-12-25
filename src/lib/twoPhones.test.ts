@@ -83,7 +83,26 @@ describe('two phones, one account', () => {
     edit(a, 'plan-progress', plan(['John 1', 'John 2', 'John 3'])); await sync(a);
     edit(b, 'plan-progress', plan(['John 1', 'John 4'], { paused: true })); await sync(b); await sync(a); // B unticked John 2
     for (const p of [a, b]) { expect(has(p, 'plan-progress').p.read.sort()).toEqual(['John 1', 'John 3', 'John 4']); expect(has(p, 'plan-progress').p.paused).toBe(true); }
+    edit(b, 'plan-progress', { p: { ...has(b, 'plan-progress').p, paused: false } }); edit(a, 'plan-progress', { p: { ...has(a, 'plan-progress').p, read: ['John 1', 'John 3', 'John 4', 'John 5'] } });
+    await sync(b); await sync(a); await sync(b); // a later tick doesn't undo the other phone's change to the plan
+    for (const p of [a, b]) { expect(has(p, 'plan-progress').p.paused).toBe(false); expect(has(p, 'plan-progress').p.read).toContain('John 5'); }
     edit(a, 'plan-progress', {}); await sync(a); await sync(b); expect(has(b, 'plan-progress')).toEqual({});
+  });
+  it('keeps a plan ticked after the other phone deleted it', async () => {
+    const [a, b] = await pair({ 'plan-progress': { p: { start: 's', rest: [], read: ['John 1'] } } });
+    edit(a, 'plan-progress', {}); edit(b, 'plan-progress', { p: { start: 's', rest: [], read: ['John 1', 'John 2'] } }); await sync(a); await sync(b); await sync(a);
+    expect(has(a, 'plan-progress').p.read).toContain('John 2');
+  });
+  it('never lets a change of country switch discreet mode off, and lets the person do it (DISC-001)', async () => {
+    const at = (cc: string, discreet: boolean) => ({ cc, city: '', discreet }), [a, b] = await pair({ 'connect-place': at('ZA', false) });
+    edit(a, 'connect-place', at('ZA', true)); edit(b, 'connect-place', at('KE', false)); await sync(a); await sync(b); await sync(a);
+    for (const p of [a, b]) expect(has(p, 'connect-place')).toEqual(at('KE', true));
+    edit(b, 'connect-place', at('KE', false)); await sync(b); await sync(a); expect(has(a, 'connect-place').discreet).toBe(false);
+  });
+  it("never tells one phone about the other's downloads, or where it was signing in from", async () => {
+    const a = phone({ name: 'T', 'voice-ready': true, 'voice-natural': true, 'way-back': { path: '/chat', at: 1 } }), b = phone();
+    await sync(a); cloud!.data['voice-ready'] = 'true'; // and a backup from before this
+    await sync(b); expect(has(b, 'name')).toBe('T'); for (const k of ['voice-ready', 'voice-natural', 'way-back']) expect(has(b, k)).toBeNull();
   });
   it('keeps everyone blocked on either phone, and both study histories', async () => {
     const [a, b] = await pair({ 'chat-blocks': ['u1'], 'study:log': [{ day: 'd', at: 1 }] });

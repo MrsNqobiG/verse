@@ -13,8 +13,11 @@ const MAPS = new Set(['plan-progress', 'study:level-book', 'study:reflect', 'stu
 const HISTORY = new Set(['study:log', 'connect-praylog']); // only ever added to
 const CAP: Record<string, number> = { inbox: 100, 'connect-praylog': 2000 }; // as many as the app itself keeps
 const PLANS = 'plan-progress';
-type Kind = 'list' | 'set' | 'map' | 'history' | 'one';
-const kindOf = (key: string): Kind => (LISTS.has(key) ? 'list' : SETS.has(key) || key.startsWith('lead:') ? 'set' : MAPS.has(key) || key.startsWith('study:group:') || key.startsWith('compare:') ? 'map' : HISTORY.has(key) ? 'history' : 'one');
+/** Where someone says they are, and discreet mode, are stored together but changed apart: a new country on one phone must
+ *  never switch discreet mode off on another (DISC-001). */
+const PLACE = 'connect-place';
+type Kind = 'list' | 'set' | 'map' | 'history' | 'place' | 'one';
+const kindOf = (key: string): Kind => (key === PLACE ? 'place' : LISTS.has(key) ? 'list' : SETS.has(key) || key.startsWith('lead:') ? 'set' : MAPS.has(key) || key.startsWith('study:group:') || key.startsWith('compare:') ? 'map' : HISTORY.has(key) ? 'history' : 'one');
 
 const parse = (s: string | null | undefined): unknown => { try { return JSON.parse(s ?? 'null'); } catch { return null; } };
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -27,6 +30,7 @@ export const onlyFor = (raw: string, keep: (key: string) => boolean) => JSON.str
 /** A stored value as named parts. Null when it isn't the shape we expect: then it is treated as one thing. */
 function parts(kind: Kind, v: unknown): Map<string, unknown> | null {
   if (kind === 'map') return isObj(v) ? new Map(Object.entries(v)) : null;
+  if (kind === 'place') { if (!isObj(v)) return null; const { discreet, ...where } = v; return new Map<string, unknown>([['discreet', discreet === true], ['where', where]]); }
   if (!Array.isArray(v)) return null;
   if (kind === 'set') return v.every((x) => typeof x === 'string') ? new Map(v.map((x) => [x, x])) : null;
   if (kind === 'list') { const m = new Map(v.map((x) => [isObj(x) && typeof x.id === 'string' ? x.id : '', x])); return m.has('') || m.size !== v.length ? null : m; }
@@ -44,9 +48,10 @@ export function dated(log: Dates, key: string, before: string | null, after: str
   if (kind === 'one' || !x || !y) { mark(key); return next; }
   for (const id of new Set([...x.keys(), ...y.keys()])) {
     if (x.has(id) === y.has(id) && same(x.get(id), y.get(id))) continue;
-    mark(`${key}|${id}`);
+    // Ticking a chapter dates the chapter, not the plan, so it can't undo a pause or a new end date made on another phone.
+    const p = x.get(id), q = y.get(id), a = readOf(p), b = readOf(q);
+    if (key !== PLANS || !isObj(p) || !isObj(q) || !same({ ...p, read: 0 }, { ...q, read: 0 })) mark(`${key}|${id}`);
     if (key !== PLANS) continue;
-    const a = readOf(x.get(id)), b = readOf(y.get(id));
     for (const c of new Set([...a, ...b])) if (a.includes(c) !== b.includes(c)) mark(`${key}|${id}|${c}`);
   }
   return next;
@@ -61,10 +66,13 @@ const FORGET = 400 * 86_400_000; // how long a deletion is remembered, for a pho
 export function mergeEdits(mine: Record<string, string | undefined>, theirs: Record<string, string | undefined>, prefer: 'mine' | 'theirs', now = Date.now()): Record<string, string> {
   const a = readDates(mine[EDITS_KEY]), b = readDates(theirs[EDITS_KEY]), log: Dates = { ...a };
   for (const [k, t] of Object.entries(b)) log[k] = Math.max(log[k] ?? 0, t);
+  /** A plan is as new as its last tick when the other phone has deleted it. */
+  const when = (dates: Dates, id: string, v: unknown, gone: boolean) => Math.max(dates[id] ?? 0, ...(gone && id.startsWith(`${PLANS}|`) ? readOf(v).map((c) => dates[`${id}|${c}`] ?? 0) : []));
   const pick = (id: string, x: unknown, y: unknown): unknown => {
-    const ta = a[id] ?? 0, tb = b[id] ?? 0;
+    const ta = when(a, id, x, y === undefined), tb = when(b, id, y, x === undefined);
     if (ta !== tb) return ta > tb ? x : y;
     if (x === undefined || y === undefined) return x ?? y;
+    if (id === `${PLACE}|discreet`) return x || y;
     if (blank(x) !== blank(y)) return blank(x) ? y : x;
     return prefer === 'mine' ? x : y;
   };
@@ -89,7 +97,7 @@ export function mergeEdits(mine: Record<string, string | undefined>, theirs: Rec
       const r = readOf(p.get(id)), s = readOf(q.get(id));
       if (isObj(v) && p.has(id) && q.has(id)) m.set(id, { ...v, read: [...together(`${key}|${id}`, new Map(r.map((c) => [c, c])), new Map(s.map((c) => [c, c]))).keys()] });
     }
-    out[key] = JSON.stringify(kind === 'map' ? Object.fromEntries(m) : kind === 'set' ? [...m.keys()] : ordered(key, [...m.values()], [...p.values()], [...q.values()]));
+    out[key] = JSON.stringify(kind === 'place' ? { ...m.get('where') as Obj, discreet: m.get('discreet') } : kind === 'map' ? Object.fromEntries(m) : kind === 'set' ? [...m.keys()] : ordered(key, [...m.values()], [...p.values()], [...q.values()]));
   }
   // A deletion old enough that every phone has seen it is forgotten, so the dates never outgrow what they describe.
   const here = new Map<string, Map<string, unknown> | null>();

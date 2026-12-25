@@ -10,6 +10,8 @@ Newest first. Each one names the spec IDs it changes.
 - A backup is only written over the one the phone last saw. If the other phone got there first, it looks again and merges.
 - Deletions are remembered for 400 days. A phone left off longer than that can bring a deleted entry back.
 - Dates for phone-only and private answers are never backed up.
+- Discreet mode is merged apart from the country, so a new country on one phone can't switch it off on another ([[DISC-001]]). What a phone has downloaded is never copied to another.
+- Both phones need this version. An older one still replaces the whole backup when it saves.
 - Changes show up on the other phone when it next opens the app or saves something, not live.
 
 ## 22 Dec 2026: Usage counts by country and city ([[ARC-012]], [[LEG-002]], [[LEG-012]], [[NFR-009]])
