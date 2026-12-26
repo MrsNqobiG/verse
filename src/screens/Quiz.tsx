@@ -84,7 +84,7 @@ export default function Quiz({ id, onClose }: { id: string; onClose: () => void 
       {stage === 'question' && <section className="quiz-q" key={turn} aria-live="polite">
         <p className="kicker">{group ? `${players[pi]} · ` : ''}Question {qi + 1} of {quiz.questions.length}</p>
         <h1 className="quiz-title">{q.q}</h1>
-        <div className="answers">{q.a.map(([label, rid], i) => <button key={label} className="glass answer" style={{ animationDelay: `${i * 50}ms` }} onClick={() => answer(rid)}>{label}</button>)}</div>
+        <div className="answers">{q.a.map(([label, rid], i) => <button key={label} className="answer" style={{ animationDelay: `${i * 50}ms` }} onClick={() => answer(rid)}>{label}</button>)}</div>
       </section>}
 
       {stage === 'reveal' && !group && <ResultCard r={results[0]} quizTitle={quiz.title} again={() => begin([''])} read={() => go(`/bible?ref=${encodeURIComponent(results[0].open)}`)} />}

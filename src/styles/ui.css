@@ -274,10 +274,11 @@ button.row:active:not(:disabled) { background: rgba(250,248,255,.06); }
 .quiz-q, .result { display: flex; flex-direction: column; gap: 14px; animation: q-in .32s var(--ease-out, ease-out) both; }
 .quiz-n { margin: 8px 0 0; font: 600 13px var(--font-body); color: var(--accent-primary); }
 .quiz-title { margin: 0 0 6px; font: 400 30px/1.15 var(--font-display); text-wrap: balance; }
+/* Answers in the games are solid pearls: the fill and the border are one colour, never see-through (user, 25 Dec 2026). */
+:root { --pearl: #43378A; --pearl-spent: #1D1848; --pearl-spent-ink: #B9B4D5; --pearl-yes: #6EE7B7; --pearl-no: #FF8C8C; --pearl-on: #F7B267; --pearl-ink: #0B122C; }
 .answers { display: flex; flex-direction: column; gap: 10px; }
 .answer { min-height: 60px; padding: 14px 18px; border-radius: 18px; text-align: left; color: var(--text-primary); font: 500 16px/1.35 var(--font-body);
-  background: rgba(250,248,255,.07); border: 1.5px solid rgba(250,248,255,.14); animation: q-in .3s ease-out both; transition: transform var(--motion-micro), border-color var(--motion-base); }
-[data-theme=light] .answer { background: #fff; border-color: var(--border-subtle); }
+  background: var(--pearl); border: 1.5px solid var(--pearl); animation: q-in .3s ease-out both; transition: transform var(--motion-micro), border-color var(--motion-base); }
 .answer:active { transform: scale(.97); border-color: var(--accent-primary); }
 .res-name { margin: 0; font: 400 64px/1 var(--font-display); color: var(--accent-primary); }
 .res-body { margin: 0; font: 400 17px/1.55 var(--font-body); }
@@ -302,7 +303,6 @@ button.row:active:not(:disabled) { background: rgba(250,248,255,.06); }
 .quizpg .page-inner { display: flex; flex-direction: column; gap: 22px; padding-top: calc(env(safe-area-inset-top) + 16px); padding-bottom: 120px; }
 .quiz-bar { display: flex; align-items: center; gap: 14px; }
 .quiz-bar .quiz-prog { flex: 1; }
-.quizpg .answer { background: rgba(250,248,255,.06); }
 .quizpg .result { display: flex; flex-direction: column; gap: 16px; padding: 22px 20px; }
 .res-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .res-acts button, .res-ref { min-height: 52px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
@@ -745,7 +745,7 @@ code.uid { display: block; padding: 10px; border-radius: 10px; background: rgba(
 .cmp-order .set-hint { color: #4A4466; }
 
 /* Sepia: the same cards, rows and bottom bar as light, on parchment. Without these they kept their night-sky colours under dark ink. */
-[data-theme=sepia] :is(.group, .tcard, .answer) { background: var(--bg-surface); border-color: var(--border-subtle); }
+[data-theme=sepia] :is(.group, .tcard) { background: var(--bg-surface); border-color: var(--border-subtle); }
 [data-theme=sepia] :is(.ibtn, .seg2, .book, .chn) { background: rgba(90,78,66,.08); }
 [data-theme=sepia] .row + .row { box-shadow: inset 0 1px 0 rgba(90,78,66,.14); }
 [data-theme=sepia] .sw:not([data-on=true]) { background: rgba(90,78,66,.3); }

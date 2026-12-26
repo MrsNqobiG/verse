@@ -125,7 +125,7 @@ export function WhereInBible({ onExit }: Props) {
     <div className="seg" role="radiogroup" aria-label="Map view"><button role="radio" aria-checked={!zoom} onClick={() => setZoom(false)}>Bible lands</button><button role="radio" aria-checked={zoom} onClick={() => setZoom(true)}>Holy Land close up</button></div>
     <BibleMap zoom={zoom} pin={pin} answer={pin ? q.place : undefined} onPin={pin || list ? undefined : answer} label={`Map of the Bible lands. Where is ${q.place.name}?`} />
     {!pin && <button className="btn-ghost lobby-btn" aria-pressed={list} onClick={() => setList(!list)}>{list ? 'Use the map' : 'Choose from a list instead'}</button>}
-    {!pin && list && <div className="moves">{D.placeHints(q).map(({ place: c, text }) => <button key={text} className="chip" onClick={() => answer(D.toXY(c).x, D.toXY(c).y)}>{text}</button>)}</div>}
+    {!pin && list && <div className="moves">{D.placeHints(q).map(({ place: c, text }) => <button key={text} className="chip pearl" onClick={() => answer(D.toXY(c).x, D.toXY(c).y)}>{text}</button>)}</div>}
     {pin && last && <div className="res-acts" aria-live="polite">
       <p className="res-note">{last.d < 5 ? 'Bang on.' : `${Math.round(last.d)} km away.`} {last.pts} points.</p>
       <button className="btn-sunset" onClick={() => { setI(i + 1); setPin(null); setLast(null); }}>Next place</button></div>}

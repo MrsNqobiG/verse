@@ -119,6 +119,33 @@ test('Versle: Enter on a button presses that button, and keys are finger-sized',
   expect(await sideways(page), 'sideways scroll (px)').toBeLessThanOrEqual(1);
 });
 
+// The user asked for solid answers: the fill is the border's own colour, and nothing is see-through.
+const solid = async (l: Locator, fill?: string) => {
+  const s = await l.evaluate((el) => { const c = getComputedStyle(el); return { fill: c.backgroundColor, edge: c.borderTopColor, opacity: c.opacity }; });
+  expect(s).toEqual({ fill: s.edge, edge: s.edge, opacity: '1' }); expect(s.fill).toMatch(/^rgb\(/); if (fill) expect(s.fill).toBe(fill);
+};
+const GREEN = 'rgb(110, 231, 183)', RED = 'rgb(255, 140, 140)';
+test('answers are solid before and after a pick, also when the pick was right', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, 'who-said');
+  let right = 0, wrong = 0;
+  for (let i = 0; i < 8 && !(right && wrong); i++) {
+    await solid(page.locator('.answer').first());
+    await page.locator('.answer').first().click();
+    await solid(page.locator('.answer.right'), GREEN);
+    if (await page.locator('.answer.wrong').count()) { wrong++; await solid(page.locator('.answer.wrong'), RED); } else { right++; await expect(page.locator('.answer.right')).toHaveAttribute('aria-pressed', 'true'); }
+    if (i < 7) await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await open(page, 'book-order');
+  await expect(page.locator('.word-bank .tile').first()).toBeVisible();
+  while (await page.locator('.word-bank .tile').count()) await page.locator('.word-bank .tile').first().click();
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  for (const x of await page.locator('.slot.right').all()) await solid(x, GREEN);
+  for (const x of await page.locator('.slot.wrong').all()) await solid(x, RED);
+  await page.goto('/connect/play?quiz=trope'); await page.getByRole('button', { name: 'Just me' }).click();
+  await solid(page.locator('.answer').first());
+});
+
 // The contrast check cannot see through the sky's gradient, so measure the ink itself: how bright is the text?
 const ink = (l: Locator) => l.evaluate((el) => { const [r, g, b] = getComputedStyle(el).color.match(/[\d.]+/g)!.map(Number); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; });
 for (const theme of ['light', 'sepia']) {

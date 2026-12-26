@@ -2,6 +2,12 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 25 Dec 2026: solid answers in the games (ACC-016)
+
+- The user asked for "no faded or whitewashed pearls", with the fill the same colour and opacity as the border. They mean the game answer buttons.
+- Every answer in the games and in Vibe Check is one solid colour: violet to pick, gold when picked, green when right, red when wrong. The colours are the `--pearl` ones in `src/styles/ui.css`. A word already used goes darker, not see-through.
+- Other rounded buttons keep their look.
+
 ## 22 Dec 2026: Usage counts by country and city (ARC-012, LEG-002, LEG-012, NFR-009)
 - The user: "we should be able to track everything happening on the app, especially, the location, basically by city, for our analytics and improvements". The spec allows this only with consent, so it is off until someone says yes. The app asks once, on the second day. Usage and crash reports are separate yeses.
 - Replaces Firebase Analytics and PostHog in ARC-012 with our own Cloudflare Worker (`workers/usage`), because both of those put an ID on the phone and this doesn't.

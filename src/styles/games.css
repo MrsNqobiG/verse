@@ -52,17 +52,13 @@
 .predict .pq { font: 500 calc(15px * var(--type-scale, 1)) var(--font-body); }
 .narr { margin: 0; padding: 12px 14px; border-radius: 16px; font: italic 400 calc(16px * var(--type-scale, 1))/1.45 var(--font-scripture-serif); background: rgba(155,137,200,.14); }
 .big-prompt { margin: 0; font: 400 calc(26px * var(--type-scale, 1))/1.25 var(--font-display); text-wrap: balance; }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .row2 > :is(.btn-ghost, .btn-sunset) { min-height: 52px; }
 .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .ok { color: #9BE8C4 !important; }
 .bad { color: #FFB4B4 !important; }
-.answer.right { border-color: #6EE7B7; background: rgba(110,231,183,.14); }
-.answer.wrong { border-color: #FF8C8C; background: rgba(255,140,140,.12); }
-.answer[aria-pressed=true] { border-color: var(--accent-primary); background: rgba(247,178,103,.14); }
-.tile-grid { display: grid; gap: 8px; }
-.tile { min-height: 52px; padding: 6px; border-radius: 14px; font: 600 calc(14px * var(--type-scale, 1))/1.15 var(--font-body); color: var(--text-primary); background: rgba(250,248,255,.08); border: 1.5px solid rgba(250,248,255,.14); text-align: center; overflow-wrap: anywhere; }
-.tile[aria-pressed=true] { background: rgba(247,178,103,.22); border-color: var(--verse-gold); }
-.tile:disabled { opacity: .45; }
+.tile-grid { display: grid; gap: 8px; } .gamepg .tile-grid .tile { padding: 6px 2px; font-size: calc(13px * var(--type-scale, 1)); }
+.gamepg .tile { display: grid; place-content: center; min-height: 52px; padding: 6px; border-radius: 14px; font: 600 calc(14px * var(--type-scale, 1))/1.15 var(--font-body); color: var(--text-primary); background: var(--pearl); border: 1.5px solid var(--pearl); text-align: center; overflow-wrap: anywhere; }
+.gamepg .tile:disabled { background: var(--pearl-spent); border-color: var(--pearl-spent); color: var(--pearl-spent-ink); }
 .word-bank { display: flex; flex-wrap: wrap; gap: 8px; }
 .word-bank .tile { min-height: 44px; padding: 0 12px; }
 .built-line { min-height: 64px; padding: 12px; border-radius: 16px; background: rgba(250,248,255,.05); border: 1.5px dashed rgba(250,248,255,.2); display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
@@ -109,9 +105,7 @@
 .slot-n { width: 22px; text-align: right; font: 600 calc(14px * var(--type-scale, 1)) var(--font-body); color: var(--text-secondary); }
 .slot { flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center; }
 .slot.empty { border-radius: 14px; border: 1.5px dashed rgba(250,248,255,.18); color: var(--text-muted, rgba(250,248,255,.4)); font: 400 calc(13px * var(--type-scale, 1)) var(--font-body); }
-.tile.right { border-color: #6EE7B7; background: rgba(110,231,183,.14); }
-.tile.wrong { border-color: #FF8C8C; background: rgba(255,140,140,.12); }
-.tile small { display: block; font-weight: 400; color: #FFD8AE; }
+.tile small { display: block; font-weight: 500; }
 .cites { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font: 400 calc(14px * var(--type-scale, 1)) var(--font-body); }
 .cites span { color: var(--accent-primary); }
 .bw { font: 400 calc(18px * var(--type-scale, 1))/1.6 var(--font-scripture-serif); }
@@ -212,8 +206,7 @@ input[type=range] { width: 100%; min-height: 44px; accent-color: var(--verse-gol
 .pairs-grid { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .pair-tile { width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; border: 1px solid rgba(255,255,255,.18); background: var(--st-pill, #5B3FB0);
   color: #FBF3E6; font: 600 clamp(13px, 3.8vw, calc(17px * var(--type-scale, 1)))/1.2 var(--font-body); padding: 6px; transition: transform .2s ease, background .2s ease; }
-.pair-tile.up { background: rgba(14,18,48,.9); border-color: rgba(247,178,103,.55); }
-.pair-tile.got { border-color: rgba(140,220,170,.7); background: rgba(30,70,60,.55); }
+.pair-tile.up:not(.got) { background: var(--pearl-on); border-color: var(--pearl-on); color: var(--pearl-ink); }
 .pair-tile:not(.up):hover { transform: translateY(-2px); }
 
 /* Fishers of Men, Bible Families */
@@ -292,13 +285,10 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .cv-anchor { padding: 14px 16px; margin: 6px 0 12px; }
 .cv-anchor blockquote { margin: 6px 0 0; font: italic 400 calc(17px * var(--type-scale, 1))/1.45 var(--font-display, serif); }
 .cv-opts { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; gap: 8px; }
-.cv-opt { width: 100%; text-align: left; display: grid; gap: 4px; padding: 12px 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,.16); background: rgba(14,18,48,.7); color: inherit; font: 400 calc(14px * var(--type-scale, 1))/1.4 var(--font-body); }
-.cv-opt b { font-weight: 700; color: var(--st-gold, #F7B267); }
+.cv-opt { width: 100%; text-align: left; display: grid; gap: 4px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--pearl); background: var(--pearl); color: var(--text-primary); font: 400 calc(14px * var(--type-scale, 1))/1.4 var(--font-body); }
+.cv-opt b { font-weight: 700; }
 .cv-opt span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.cv-opt[aria-pressed=true] { border-color: #B79BE6; background: rgba(91,63,176,.45); }
 .cv-tag { justify-self: start; font: 700 calc(13px * var(--type-scale, 1)) var(--font-body); }
-.cv-opt.cv-yes { border-color: rgba(140,220,170,.8); background: rgba(30,90,70,.5); }
-.cv-opt.cv-no { border-color: rgba(255,138,128,.8); background: rgba(110,30,30,.45); }
 .bmap { width: 100%; aspect-ratio: 400 / 228; display: block; border-radius: 18px; border: 1px solid rgba(255,255,255,.18); touch-action: manipulation; margin: 4px 0 10px; }
 .bmap:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .bmap-sea { fill: #0A1430; }
@@ -319,25 +309,27 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .sd-text { margin: 8px 0; font: italic 400 calc(17px * var(--type-scale, 1))/1.45 var(--font-display, serif); }
 .sd-grid { list-style: none; padding: 0; margin: 10px 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .sd-grid.ch { grid-template-columns: repeat(6, 1fr); }
-.sd-b { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(14,18,48,.7); color: inherit; font: 600 calc(13px * var(--type-scale, 1))/1.1 var(--font-body); padding: 4px; }
-.sd-b:active { background: rgba(91,63,176,.6); }
+.sd-b { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--pearl); background: var(--pearl); color: var(--text-primary); font: 600 calc(13px * var(--type-scale, 1))/1.1 var(--font-body); padding: 4px; }
+.sd-b:active { background: var(--pearl-on); border-color: var(--pearl-on); color: var(--pearl-ink); }
 
 /* ---------- Big games (GAM-020, 022 to 025) ---------- */
 .bq-q { margin: 6px 0 12px; }
 .bq-opts { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
-.bq-opt { width: 100%; min-height: 48px; text-align: left; padding: 12px 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,.16); background: rgba(14,18,48,.7); color: inherit; font: 500 calc(15px * var(--type-scale, 1))/1.35 var(--font-body); }
-.bq-opt.yes { border-color: rgba(140,220,170,.8); background: rgba(30,90,70,.5); }
-.bq-opt.no { border-color: rgba(255,138,128,.8); background: rgba(110,30,30,.45); }
+.bq-opt { width: 100%; min-height: 48px; text-align: left; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--pearl); background: var(--pearl); color: var(--text-primary); font: 500 calc(15px * var(--type-scale, 1))/1.35 var(--font-body); }
+/* Every answer, one set of colours. Right and wrong come last, so they win over "tapped". */
+.quizpg :is(.answer, .tile, .cv-opt)[aria-pressed=true] { background: var(--pearl-on); border-color: var(--pearl-on); color: var(--pearl-ink); }
+.quizpg :is(.answer.right, .tile.right, .cv-opt.cv-yes, .bq-opt.yes, .pair-tile.got) { background: var(--pearl-yes); border-color: var(--pearl-yes); color: var(--pearl-ink); }
+.quizpg :is(.answer.wrong, .tile.wrong, .cv-opt.cv-no, .bq-opt.no) { background: var(--pearl-no); border-color: var(--pearl-no); color: var(--pearl-ink); }
+.gamepg .chip.pearl { background: var(--pearl); border-color: var(--pearl); color: var(--text-primary); }
 .chip.off { opacity: .5; }
 .wager { display: grid; grid-template-columns: 1fr 2fr auto; gap: 10px; align-items: center; margin: 8px 0; font: 500 calc(14px * var(--type-scale, 1)) var(--font-body); }
 .wager input { width: 100%; accent-color: #B79BE6; }
 .bingo-call { padding: 14px 16px; margin: 6px 0 12px; text-align: center; }
 .bingo { list-style: none; padding: 0; margin: 8px 0 14px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .bingo li { display: block; min-width: 0; margin: 0; padding: 0; }
-.bingo-sq { width: 100%; aspect-ratio: 1; display: grid; place-items: center; padding: 3px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(14,18,48,.7); color: inherit; font: 600 calc(10.5px * var(--type-scale, 1))/1.15 var(--font-body); overflow: hidden; hyphens: auto; }
-.bingo-sq[aria-pressed=true] { background: rgba(247,178,103,.85); color: #14102E; border-color: #F7B267; }
-.bingo-sq.free { background: rgba(91,63,176,.6); color: #fff; }
-.bingo-sq.bad { outline: 2px solid #FF8A80; }
+.bingo-sq { width: 100%; aspect-ratio: 1; display: grid; place-items: center; padding: 3px; border-radius: 10px; border: 1px solid var(--pearl); background: var(--pearl); color: var(--text-primary); font: 600 calc(10.5px * var(--type-scale, 1))/1.15 var(--font-body); overflow: hidden; hyphens: auto; }
+.bingo-sq[aria-pressed=true] { background: var(--pearl-on); color: var(--pearl-ink); border-color: var(--pearl-on); }
+.bingo-sq.bad[aria-pressed=true] { background: var(--pearl-no); border-color: var(--pearl-no); }
 .bingo-log { margin: 12px 0; font: 400 calc(14px * var(--type-scale, 1))/1.5 var(--font-body); }
 .armour { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap: 6px; }
 .armour li { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 14px; background: rgba(14,18,48,.6); border: 1px solid rgba(255,255,255,.1); }
