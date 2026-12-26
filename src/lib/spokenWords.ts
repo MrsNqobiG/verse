@@ -46,6 +46,19 @@ export function wordStarts(text: string, pcm: Float32Array, rate: number): numbe
   return out;
 }
 
+/** Says when each word is reached, by a clock of what has been heard so far. Asked each time, so a busy phone skips a word
+ *  instead of falling behind. Hands back a way to stop. */
+export function followWords(at: number[], heard: () => number, say: (word: number) => void): () => void {
+  let tick: ReturnType<typeof setTimeout> | undefined;
+  const from = (first: number) => {
+    const now = heard(); let w = first; while (w + 1 < at.length && at[w + 1] <= now) w++;
+    const reached = at[w] <= now; if (reached) say(w);
+    const next = reached ? w + 1 : w; if (next < at.length) tick = setTimeout(() => from(next), Math.max(15, (at[next] - now) * 1000));
+  };
+  if (at.length) from(0);
+  return () => clearTimeout(tick);
+}
+
 // ── On the page. The word is painted with the browser's own highlighter, so nothing in the text is moved or rebuilt and
 // screen readers hear no change. Older browsers without it keep the verse highlight.
 const NAME = 'spoken';

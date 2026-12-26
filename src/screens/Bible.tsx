@@ -169,7 +169,7 @@ export default function Bible() {
   const [sleep, setSleep] = useState(0), sleepAt = useRef(0);
   const talk = useRef(0); // which reading aloud is the current one, so a stopped one can't carry on or start the next chapter
   const stopAll = () => { talk.current++; stopSpeaking(); audioRef.current?.pause(); audioRef.current = null; clearWord(); setReading(null); setListening(false); };
-  useEffect(() => () => { stopSpeaking(); clearWord(); stopHear.current?.(); audioRef.current?.pause(); }, []);
+  const away = useRef(false); useEffect(() => { away.current = false; return () => { away.current = true; stopSpeaking(); clearWord(); stopHear.current?.(); audioRef.current?.pause(); }; }, []);
   useEffect(() => { stopAll(); }, [here]);
   const hush = useRef(stopAll); hush.current = stopAll;
   useEffect(() => onQuiet('reading', () => { carryOn.current = false; hush.current(); }), []);
@@ -197,26 +197,32 @@ export default function Bible() {
     // Listening from the tap, not from the first sound, so a second tap on a slow connection stops it.
     setListening(true); a.play().catch(() => { if (now()) setListening(false); });
   };
+  const shown = useRef(here); shown.current = here; // what is on the page: words are only ever marked in the passage being read
   const listenSynth = (i: number) => {
-    if (!main) return; const mine = ++talk.current, ok = speakVerses(main.map((v) => v.text), i, (k) => { if (talk.current === mine) follow(k); }, () => { if (talk.current === mine) ended(); }, langTag(version), (k, w) => { if (talk.current === mine) followWord(k, w); });
+    if (!main) return; const mine = ++talk.current, now = () => talk.current === mine && shown.current === here;
+    const ok = speakVerses(main.map((v) => v.text), i, (k) => { if (now()) follow(k); }, () => { if (now()) ended(); }, langTag(version), (k, w) => { if (now()) followWord(k, w); });
     setListening(ok); if (!ok) notify(langTag(version) === 'en' ? 'This browser can’t read aloud.' : `This phone has no voice for ${versionName(version)[2]} yet. Add one in the phone’s text-to-speech settings.`);
   };
   // One voice for the whole app: Heart reads everything once downloaded. Human narrators only if chosen in You,
   // or as a stand-in until Heart is on this phone.
   const listenFrom = (i: number) => { const src = chapterAudio(version, book, chapter), heart = naturalOn() && naturalReady(); if (src && (preferHuman() || !heart)) playRecorded(src, i); else listenSynth(i); };
   useEffect(() => { if (main && carryOn.current) { carryOn.current = false; listenFrom(0); } }, [main]);
+  // Reading again after a wait, from the verse being read now, in the chapter and version on the page now. The one the wait
+  // began in may be gone, and its words must not be read or marked over these.
+  const again = useRef(() => {});
+  again.current = () => { if (away.current || !listening || !main) return; const k = reading ? main.findIndex((v) => v.verse === reading) : 0; stopAll(); listenFrom(Math.max(0, k)); };
   const [getting, setGetting] = useState<number | null>(null);
   const getHeart = async () => {
     setGetting(0); localStorage.setItem('verse:voice-natural', 'true');
     const ok = await prepareNatural((p) => setGetting(p)); setGetting(null);
-    if (ok) { notify('Heart is ready. She reads everything now, even offline.'); const k = reading && main ? main.findIndex((v) => v.verse === reading) : 0; stopAll(); listenFrom(Math.max(0, k)); }
+    if (ok) { notify('Heart is ready. She reads everything now, even offline.'); again.current(); }
     else { localStorage.setItem('verse:voice-natural', 'false'); notify("Heart didn't download. Check your connection and try again."); }
   };
   const listen = () => {
     if (listening || !main) { stopAll(); return; }
     listenFrom(place.key === chapKey ? Math.max(0, main.findIndex((v) => v.verse === place.verse)) : 0);
   };
-  const setPace = (r: number) => { tap(); setRate(r); if (audioRef.current) audioRef.current.playbackRate = r; else if (reading && main) { const i = main.findIndex((v) => v.verse === reading); talk.current++; stopSpeaking(); setTimeout(() => listenFrom(Math.max(0, i)), 60); } };
+  const setPace = (r: number) => { tap(); setRate(r); if (audioRef.current) audioRef.current.playbackRate = r; else if (reading && main) { talk.current++; stopSpeaking(); setTimeout(() => again.current(), 60); } };
 
   // ── The verse menu (BIB-014)
   const [sel, setSelRaw] = useState<Verse | null>(null);
