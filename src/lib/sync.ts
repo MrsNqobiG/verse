@@ -5,10 +5,11 @@ import { pullBackup, pushBackup } from './cloud';
 import { MARK_KEYS, mergeMarks } from './scripture/marks';
 import { UPGRADED, upgradeMarks } from './scripture/upgrade';
 import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
+import { EDITS_KEY, mergeEdits, onlyFor } from './edits';
 import { unsaved } from './pending';
 
 const PREFIX = 'verse:';
-const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'consents', 'consent-log', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting', 'pace-samples', 'arena-joined', 'arena-release', 'usage-'];
+const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'consents', 'consent-log', 'signin-email', 'sync-meta', 'focus-run', 'focus-waiting', 'pace-samples', 'arena-joined', 'arena-release', 'usage-', 'voice-ready', 'voice-natural', 'way-back'];
 /** Other people's names, typed into a game on this phone, and what the phone heard at church (BIB-036 says those lists stay
  *  here). Nobody named or heard agreed to a backup, so they stay on the device (LEG-001, LEG-003), but they are cleared with
  *  the rest when the person signs out or someone else takes over. Verses a person chooses to put in their own sermon notes
@@ -24,34 +25,35 @@ export function snapshot(store: Storage = localStorage, pending: Map<string, str
   for (const k of Object.keys(store)) if (syncable(k)) out[k.slice(PREFIX.length)] = store.getItem(k)!;
   for (const [key, v] of pending) if (syncable(PREFIX + key)) out[key] = v;
   if (out[RECORDS_KEY] !== undefined) out[RECORDS_KEY] = forBackup(out[RECORDS_KEY]);
+  if (out[EDITS_KEY] !== undefined) out[EDITS_KEY] = onlyFor(out[EDITS_KEY], (k) => syncable(PREFIX + k));
   return out;
 }
 
-/** Write a backup into this device. Returns the keys that changed. Keys only on this device are kept, and game progress
- *  and Bible marks are merged, so neither copy loses a streak, a badge or points. */
-export function apply(data: Record<string, string>, store: Storage = localStorage): string[] {
-  const changed: string[] = [];
+/** This phone and the backup, brought together. Bible marks and game progress have their own merges; everything else goes by
+ *  when it was last changed (edits.ts). `prefer` settles only what has no dates: a value from before edits were dated. */
+function together(data: Record<string, string>, mine: (k: string) => string | null | undefined, prefer: 'mine' | 'theirs', here: string[]): Record<string, string> {
+  const theirs = (k: string) => (typeof data[k] === 'string' ? data[k] : undefined);
+  const own = (k: string) => MARK_KEYS.has(k) || k === RECORDS_KEY;
+  const pickOut = (keys: string[], get: (k: string) => string | null | undefined) => Object.fromEntries(keys.filter((k) => syncable(PREFIX + k) && !own(k)).flatMap((k) => { const v = get(k); return v == null ? [] : [[k, v]]; }));
+  const out = mergeEdits(pickOut(here, mine), pickOut(Object.keys(data), theirs), prefer);
   // Highlights, notes, bookmarks and their colours come together verse by verse, so neither phone loses one (BIB-012).
-  const text = (r: Record<string, unknown>, k: string) => (typeof r[k] === 'string' ? r[k] as string : undefined);
-  const both = mergeMarks(Object.fromEntries([...MARK_KEYS].map((k) => [k, store.getItem(PREFIX + k)])), Object.fromEntries([...MARK_KEYS].map((k) => [k, text(data, k)])));
-  const touched = [...MARK_KEYS].some((k) => text(data, k) !== undefined);
-  for (const [k, theirs] of Object.entries(touched ? { ...data, ...both } : data)) {
-    if (!syncable(PREFIX + k) || typeof theirs !== 'string') continue;
-    const v = k === RECORDS_KEY ? mergeRecords(store.getItem(PREFIX + k), theirs) : theirs;
-    if (store.getItem(PREFIX + k) !== v) { store.setItem(PREFIX + k, v); changed.push(k); }
-  }
-  return changed;
+  if ([...MARK_KEYS].some((k) => theirs(k) !== undefined)) Object.assign(out, mergeMarks(Object.fromEntries([...MARK_KEYS].map((k) => [k, mine(k)])), Object.fromEntries([...MARK_KEYS].map((k) => [k, theirs(k)]))));
+  if (theirs(RECORDS_KEY) !== undefined) out[RECORDS_KEY] = mergeRecords(mine(RECORDS_KEY) ?? null, data[RECORDS_KEY]);
+  return out;
 }
 
-/** Bring in only what two phones can both add to: Bible marks and game progress. Other settings here may be newer, so they
- *  are left alone. A value this phone has no room to store still counts, and still goes into the backup. */
-export function join(data: Record<string, string>, store: Storage = localStorage, pending: Map<string, string> = unsaved): string[] {
+/** Write a backup into this device. Returns the keys that changed. Keys only on this device are kept, and everything either
+ *  copy added is kept too. Where nothing says which is newer, the backup wins. */
+export function apply(data: Record<string, string>, store: Storage = localStorage, pending: Map<string, string> = unsaved): string[] { return bring(data, 'theirs', store, pending); }
+/** The same before a write, on a phone with changes of its own: where nothing says which is newer, this phone wins. */
+export function join(data: Record<string, string>, store: Storage = localStorage, pending: Map<string, string> = unsaved): string[] { return bring(data, 'mine', store, pending); }
+
+/** A value this phone has no room to store still counts, and still goes into the backup. */
+function bring(data: Record<string, string>, prefer: 'mine' | 'theirs', store: Storage, pending: Map<string, string>): string[] {
   const mine = (k: string) => pending.get(k) ?? store.getItem(PREFIX + k);
-  const theirs = (k: string) => (typeof data[k] === 'string' ? data[k] : undefined);
-  const both = mergeMarks(Object.fromEntries([...MARK_KEYS].map((k) => [k, mine(k)])), Object.fromEntries([...MARK_KEYS].map((k) => [k, theirs(k)])));
-  if (theirs(RECORDS_KEY) !== undefined) both[RECORDS_KEY] = mergeRecords(mine(RECORDS_KEY), data[RECORDS_KEY]);
+  const here = [...new Set([...Object.keys(store).filter((k) => k.startsWith(PREFIX)).map((k) => k.slice(PREFIX.length)), ...pending.keys()])];
   const changed: string[] = [];
-  for (const [k, v] of Object.entries(both)) {
+  for (const [k, v] of Object.entries(together(data, mine, prefer, here))) {
     if (mine(k) === v) continue;
     try { store.setItem(PREFIX + k, v); pending.delete(k); changed.push(k); } catch { pending.set(k, v); }
   }
@@ -141,7 +143,7 @@ let stop: (() => void) | null = null;
 
 /** Start syncing for this person, after claimDevice. The backup is only ever written once this device holds
  *  everything in it: either this device has backed up as this person before (so its settings are newer), or the
- *  backup has just been pulled and merged in. Bible marks and game progress another phone added since are joined in
+ *  backup has just been pulled and merged in. Everything another phone changed since is joined in
  *  before every write, so two phones never undo each other. A failed pull never leads to a push, so an empty or new
  *  phone can't overwrite someone's backup. */
 export async function startSync(uid: string) {
@@ -153,28 +155,34 @@ export async function startSync(uid: string) {
   if (early || meta.uid !== uid) return;
   let ready = !!meta.at && !!meta.dirty;
   let timer: number | undefined, live = true, fresh = false, joining = false;
-  const push = async () => {
+  let seen: number | null = null; // the backup this phone last brought in, by when it was written
+  const push = async (again = 0): Promise<void> => {
     try { if (!ready || readMeta().uid !== uid) return;
       // COST_FLAG: one Firestore read for every write. The free plan allows 50,000 reads a day but 20,000 writes, so writes run out first.
       if (!fresh) {
         const remote = await pullBackup(uid), data = remote && await current(remote.data);
         if (!live || readMeta().uid !== uid) return;
+        seen = remote?.updatedAt ?? null;
         if (data) { joining = true; try { announce(join(data)); } finally { joining = false; } }
       }
       fresh = false;
-      const sent = snapshot(); await pushBackup(uid, sent);
+      const sent = snapshot(); await pushBackup(uid, sent, seen);
       if (readMeta().uid !== uid) return;
       // Something saved during the upload is not in the backup yet: stay unsaved, and send it next.
       const newer = JSON.stringify(snapshot()) !== JSON.stringify(sent);
       writeMeta({ uid, dirty: newer, at: Date.now() });
-      if (newer && live) { clearTimeout(timer); timer = window.setTimeout(push, 1500); }
+      if (newer && live) { clearTimeout(timer); timer = window.setTimeout(() => void push(), 1500); }
     }
-    catch { /* offline: stays dirty and is pushed next time */ }
+    catch (e) {
+      // The other phone backed up between our look and our write: look again, so its changes aren't written over.
+      if ((e as { code?: string })?.code === 'backup-moved' && live && again < 4) return push(again + 1);
+      /* offline: stays dirty and is pushed next time */
+    }
   };
   const onStore = (e: Event) => {
     const key = (e as CustomEvent).detail as string;
     if (joining || key === '*' || !syncable(PREFIX + key)) return;
-    clearTimeout(timer); timer = window.setTimeout(push, 1500);
+    clearTimeout(timer); timer = window.setTimeout(() => void push(), 1500);
   };
   window.addEventListener('verse-store', onStore);
   stop = () => { live = false; clearTimeout(timer); window.removeEventListener('verse-store', onStore); };
@@ -183,6 +191,7 @@ export async function startSync(uid: string) {
       const remote = await pullBackup(uid), data = remote && await current(remote.data);
       // Someone else may have signed in, or sync stopped, while this was loading: then it is not this phone's to keep.
       if (!live || readMeta().uid !== uid) return;
+      seen = remote?.updatedAt ?? null;
       if (data) announce(apply(data));
       ready = fresh = true;
     } catch { return; /* offline: try again next time sync starts; nothing is written meanwhile */ }

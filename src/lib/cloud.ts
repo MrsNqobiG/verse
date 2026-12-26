@@ -79,9 +79,18 @@ const backupRef = async (uid: string) => {
   return { ref: fs.doc(db, 'users', uid, 'backup', 'main'), fs };
 };
 
-export async function pushBackup(uid: string, data: Record<string, string>) {
+/** Write the backup, but only over the one this phone has already brought in (`seen`, null for none). If another phone has
+ *  written since, nothing is written and this throws 'backup-moved'. */
+export async function pushBackup(uid: string, data: Record<string, string>, seen: number | null) {
   const { ref, fs } = await backupRef(uid);
-  await fs.setDoc(ref, { data: JSON.stringify(data), updatedAt: Date.now() });
+  await putBackup(fs, ref, data, seen);
+}
+export async function putBackup(fs: Pick<typeof import('firebase/firestore'), 'runTransaction'>, ref: import('firebase/firestore').DocumentReference, data: Record<string, string>, seen: number | null) {
+  await fs.runTransaction(ref.firestore, async (t) => {
+    const now = await t.get(ref), at = now.exists() ? (now.data() as { updatedAt?: number }).updatedAt ?? null : null;
+    if (at !== seen) throw Object.assign(new Error('Another phone has backed up'), { code: 'backup-moved' });
+    t.set(ref, { data: JSON.stringify(data), updatedAt: Math.max(Date.now(), (at ?? 0) + 1) });
+  });
 }
 
 export async function pullBackup(uid: string): Promise<Backup | null> {
