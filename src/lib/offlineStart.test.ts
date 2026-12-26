@@ -60,6 +60,19 @@ describe('when signal goes while a new version is being saved', () => {
     kept.set('/assets/app-2.js', {}); expect(await w.open()).toBe(2); // the last file was already on its way
     await w.visit(); expect((kept.get('/index.html') as { n: number }).n).toBe(2); expect(kept.has('/index.next.html')).toBe(false);
   });
+  it('a version that already opened with no signal is never lost to one that didn’t finish (SUP-009)', async () => {
+    const kept = new Map<string, unknown>([['/index.html', page(1)], ['/assets/app-1.js', {}], ['/index.next.html', page(2)], ['/assets/app-2.js', {}]]); let signal = false;
+    const w = worker(kept, async (u) => { if (!signal) throw new Error('offline'); if (u === '/index.html') { signal = false; return page(3); } return { ok: true }; });
+    expect(await w.open()).toBe(2); signal = true;
+    await w.visit(); expect(await w.open()).toBe(2); // the third came without its files
+  });
+  it('an old worker and a new one with no locks can’t bring an older page back either', async () => {
+    const kept = new Map<string, unknown>([['/index.html', page(1)]]), dated = (n: number) => ({ ...page(n), headers: new Headers({ date: new Date(Date.UTC(2026, 11, 26, 12, n)).toUTCString() }) });
+    let arrive = () => {}; const slow = new Promise<void>((r) => { arrive = r; });
+    const old = worker(kept, async (u) => { if (u !== '/index.html') return { ok: true }; await slow; return dated(2); }), fresh = worker(kept, async (u) => (u === '/index.html' ? dated(3) : { ok: true }));
+    const late = old.visit(); await fresh.visit(); arrive(); await late;
+    expect((kept.get('/index.html') as { n: number }).n).toBe(3);
+  });
   it('two at once can’t bring an older page back', async () => {
     const kept = new Map<string, unknown>([['/index.html', page(1)]]); let asked = 0;
     // The first to ask is given the older page, and gets it last.

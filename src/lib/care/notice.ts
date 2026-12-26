@@ -40,7 +40,7 @@ const HURT = [
 
 /** Everything someone's words might mean, the most dangerous first. */
 export function needsIn(written: string): Need[] {
-  let t = written.slice(-60_000).toLowerCase().replace(/['’‘`]/g, '').replace(/[ \t\u00a0]+/g, ' ');
+  let t = written.toLowerCase().replace(/['’‘`]/g, '').replace(/[ \t\u00a0]+/g, ' ');
   for (const re of NOT_THIS) t = t.replace(re, ' - ');
   return [...(SELF.some((re) => re.test(t)) ? ['self' as const] : []), ...(HURT.some((re) => re.test(t)) ? ['hurt' as const] : [])];
 }

@@ -15,6 +15,10 @@ describe('spotting that someone may be in danger (SUP-009)', () => {
     'For to me to live is Christ, and to die is gain.', 'I would die for my kids', 'I want to die with Christ and rise with him', 'I want to die to my pride', 'I want to die in the Lord', 'I’m ready to die for my faith', 'I would rather die for the gospel than deny him', 'He wanted to die for me', 'Judas committed suicide. Why?', 'Why did Judas commit suicide?', 'Judas went out and killed himself', 'I think Saul killed himself in the end', 'He died for me', 'My brother beat me at chess', 'My dad beat me at table tennis again', 'She beat me by ten points', 'He beat me to it', 'My husband beat me in the quiz', 'I was tired today',
     'Jesus was killed for my sins', 'I hurt myself at gym so no running this week', "I don't want to be here in this job", 'For a day in thy courts is better than a thousand.', 'My sin is dead', 'Pray for my exam, it is killing me'])('leaves "%s" alone', (t) => expect(noticed(t)).toBeUndefined());
   it('puts the greater danger first, and keeps the other', () => { expect(noticed('He hits me. I want to die.')).toBe('self'); expect(needsIn('He hits me. I want to die.')).toEqual(['self', 'hurt']); });
+  it('reads all of a long page, wherever the words are', () => {
+    const page = 'We walked to church and back. '.repeat(5000);
+    expect(noticed(`I want to die. ${page}`)).toBe('self'); expect(noticed(`${page}I want to die. ${page}`)).toBe('self'); expect(noticed(`${page}I want to die.`)).toBe('self'); expect(noticed(page)).toBeUndefined();
+  });
   it('stays quick however much is written', () => {
     for (const junk of ['i ', 'he is is ', 'my dad ', 'judas ', 'want to ', "'"]) { const t = performance.now(); noticed(junk.repeat(100_000)); expect(performance.now() - t, junk).toBeLessThan(400); }
   });

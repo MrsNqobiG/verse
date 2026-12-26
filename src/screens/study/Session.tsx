@@ -47,7 +47,7 @@ export default function Session() {
   const [qs, setQs] = usePersist<Q[]>('study:questions', []);
   const [ask, setAsk] = useState('');
   useEffect(() => { window.scrollTo({ top: 0 }); }, [at]);
-  const care = useStepCare(live ? steps[at].kind : undefined, r.book, r.chapter, live?.answers[at]);
+  const care = useStepCare(live ? steps[at].kind : undefined, r.book, r.chapter, live?.answers[at], at);
 
   if (!live) return <Page title={ref} hint="Before, through, after. Skip anything you like, and leave whenever you like: it'll open right where you stopped.">
     {headsUp(r.book, r.chapter) && <p className="note-card">{headsUp(r.book, r.chapter)}</p>}
@@ -77,10 +77,11 @@ export default function Session() {
 }
 
 type StepProps = { step: Step; book: string; chapter: number; verses: Verse[] | null | 'err'; level: Level; value: string; set: (v: string) => void; answers: string[][] };
-/** What they write in a step, watched by the screen the steps are on: so the next step, or another tab, doesn't take the card away (SUP-009). */
-export function useStepCare(kind: Step['kind'] | undefined, book: string, chapter: number, value = '') {
+/** What they write in a step, watched by the screen the steps are on: so the next step, or another tab, doesn't take the card away (SUP-009).
+ *  `at` is which step it is: the last words on one are judged on the way to the next. */
+export function useStepCare(kind: Step['kind'] | undefined, book: string, chapter: number, value = '', at = 0) {
   const [after] = usePersist(`journal:${book} ${chapter}`, { text: '', share: 'private' });
-  return useCare([kind === 'digest' ? value : '', kind === 'after' ? after.text : ''], `${book} ${chapter}`);
+  return useCare([kind === 'digest' ? value : '', kind === 'after' ? after.text : ''], `${book} ${chapter} ${at}`);
 }
 export function StepView({ step, book, chapter, verses, level, value, set, answers }: StepProps) {
   const go = useNavigate(), ref = `${book} ${chapter}`;

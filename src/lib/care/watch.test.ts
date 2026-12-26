@@ -33,4 +33,11 @@ it('one put away is put away everywhere for ten minutes, and the other kind stay
   vi.advanceTimersByTime(599_999); b.judge([DIE]); expect(b.cards.self).toBeUndefined();
   vi.advanceTimersByTime(2); b.judge([DIE]); expect(b.cards.self).toBe(0); expect(a.cards.self).toBeUndefined(); a.close(); b.close();
 });
+it('new words on another screen still bring a card, and the same words don’t', () => {
+  const a = place(), b = place(), c = place(); a.write([DIE]); c.write(['I wish I was dead']); vi.advanceTimersByTime(700);
+  a.putAway('self'); expect(a.cards.self).toBeUndefined(); expect(c.cards.self).toBe(0); // its words are different
+  a.judge(['I wish I was never born']); expect(a.cards.self).toBeUndefined(); // the screen they put it away on isn't asked again
+  b.judge([`Dear God. ${DIE}!`]); expect(b.cards.self).toBeUndefined();
+  b.judge(['Bread', `${DIE}. I keep thinking of killing myself`]); expect(b.cards.self).toBe(1); for (const x of [a, b, c]) x.close();
+});
 it('a screen that has gone hears nothing more', () => { const a = place(); a.write([DIE]); a.close(); vi.advanceTimersByTime(5000); expect(a.seen).toEqual([]); });

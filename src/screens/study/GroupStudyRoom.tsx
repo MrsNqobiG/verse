@@ -44,7 +44,7 @@ function Room({ s, g, uid, sid, back, note }: P & { s: GroupStudy }) {
   const at = Math.min(s.step, steps.length - 1), step = steps[at], shown = items && items !== 'err' ? visible(items, blocks) : [], live = role !== 'ended';
   const tab = picked === 'read' && !live ? 'ask' : picked; // the passage goes when the study ends, for everyone at once
   useEffect(() => { window.scrollTo({ top: 0 }); }, [at]);
-  const care = useStepCare(live && ready ? step.kind : undefined, r.book, r.chapter, answers[at]);
+  const care = useStepCare(live && ready ? step.kind : undefined, r.book, r.chapter, answers[at], at);
   const act = async (f: () => Promise<unknown>) => { if (busy) return false; tap(); setBusy(true); const ok = await attempt(f); setBusy(false); return ok; };
   const end = async () => { if (window.confirm('End this study for everyone? The questions and the map stay.') && await act(() => (role === 'leading' ? endStudy(g.id, sid) : takeOver(g.id, sid, '')))) { notify('Finished. The questions and the map are kept.'); setTab('ask'); } };
   const who = { leading: "You're leading.", following: `${g.names[s.leader]} is leading. Your page turns when theirs does.`, stuck: 'Nobody is leading right now.', ended: 'This study has finished.' }[role];

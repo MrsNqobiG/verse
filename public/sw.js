@@ -41,12 +41,15 @@ async function whole(c) {
 // One at a time, across an old worker and a new one too: two at once could finish in the wrong order and bring back an older page.
 let turn = Promise.resolve();
 const inTurn = (f) => (self.navigator?.locks ? self.navigator.locks.request('verse-shell', f) : (turn = turn.then(f, f)));
+// When the server sent it. Without locks an old worker and a new one can overlap, so a page never replaces one sent after it.
+const sent = (r) => Date.parse(r?.headers?.get('date') ?? '') || 0;
+const settle = async (c) => { const now = await whole(c); if (now?.ready) { await c.put('/index.html', now.next); await c.delete(NEXT); } };
 const freshShell = (c) => inTurn(async () => {
-  const res = await get('/index.html', { cache: 'no-cache' });
-  if (res?.ok) await c.put(NEXT, res).catch(() => undefined);
+  await settle(c); // one that is all here is kept before the next is fetched: if signal goes, that's the one that opens
+  const res = await get('/index.html', { cache: 'no-cache' }), have = Math.max(sent(await c.match(NEXT)), sent(await c.match('/index.html')));
+  if (res?.ok && !(sent(res) && sent(res) < have)) await c.put(NEXT, res).catch(() => undefined);
   await Promise.all(((await whole(c))?.needs ?? []).map((u) => save(c, u)));
-  const now = await whole(c);
-  if (now?.ready) { await c.put('/index.html', now.next); await c.delete(NEXT); }
+  await settle(c);
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
