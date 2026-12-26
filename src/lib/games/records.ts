@@ -79,6 +79,8 @@ function countBadges(r: Records) {
   if (Object.keys(r.plays).length >= 5) r.badges.push('allrounder');
   r.badges = [...new Set(r.badges)];
 }
+/** Games that never earn board points: in Make a Quiz you can write the questions yourself. The rules (soloGames) leave them out too. */
+export const NO_POINTS = new Set(['trivia']);
 /** Tells the arena a game was finished and saved (components/ArenaBoot). It decides whether that goes anywhere, and a
  *  game against the computer never earns board points (GAM-008). */
 const finished = (computer = false) => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('verse-game-done', { detail: { computer } })); };
@@ -97,7 +99,7 @@ export function recordGame(game: string, winners: string[], others: string[] = [
   }
   countBadges(r);
   const saved = save(r);
-  if (saved) finished(computer);
+  if (saved) finished(computer || NO_POINTS.has(game));
   return { r, newBadges: saved ? r.badges.filter((b) => !before.has(b)) : [], saved };
 }
 /** "Thabo leads 7–5 in Jubilee" (GAM-017). */

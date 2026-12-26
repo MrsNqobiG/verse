@@ -62,6 +62,7 @@ describe('game records', () => {
     R.recordGame('snap', ['You'], ['Barnabas'], undefined, true); expect(done[1]).toEqual({ computer: true });
     R.markDaily('versle', '2026-12-18'); R.markDaily('versle', '2026-12-18'); expect(done).toHaveLength(3);
     full = true; R.recordGame('snap', ['Ana'], ['Ben']); R.markDaily('versle', '2026-12-19'); expect(done).toHaveLength(3);
+    full = false; R.recordGame('trivia', ['Ana'], ['Ben']); expect(done[3]).toEqual({ computer: true }); // you can write your own questions there, so it never earns board points
   });
   it('adds points and a badge', () => { expect(R.addPoints(5, 'storyteller')).toBe(true); R.addPoints(5, 'storyteller'); expect(R.readRecords()).toMatchObject({ points: 10, badges: ['storyteller'] }); });
   it('promises nothing the phone could not store', () => {

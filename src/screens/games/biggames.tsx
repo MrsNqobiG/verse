@@ -15,7 +15,7 @@ import { EXPANSIONS } from '../../lib/games/content/party';
 type Props = { onExit: () => void };
 
 /** One multiple-choice question. `onAnswer` is called once with whether it was right. */
-function Ask({ q, onAnswer, reveal = true, children }: { q: G.Q; onAnswer?: (right: boolean) => void; reveal?: boolean; children?: ReactNode }) {
+export function Ask({ q, onAnswer, reveal = true, children }: { q: G.Q; onAnswer?: (right: boolean) => void; reveal?: boolean; children?: ReactNode }) {
   const [picked, setPicked] = useState<string | null>(null);
   const done = picked !== null;
   return <section className="bq">
@@ -26,7 +26,7 @@ function Ask({ q, onAnswer, reveal = true, children }: { q: G.Q; onAnswer?: (rig
         aria-label={`${o}${done ? (o === q.a ? ', the answer' : o === picked ? ', your pick' : '') : ''}`}>{o}</button></li>;
     })}</ul>
     {(done || !reveal) && children}
-    {done && reveal && <Reveal refText={q.ref} quote={q.quote} />}
+    {done && reveal && q.ref && <Reveal refText={q.ref} quote={q.quote} />}
   </section>;
 }
 

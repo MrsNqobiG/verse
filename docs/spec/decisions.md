@@ -25,7 +25,7 @@ Newest first. Each one names the spec IDs it changes.
 - Study by country: the user asked for "a public view thing that's country-based for the study sessions". STU-105 bars public boards that rank people by minutes, so only country totals are public, from three people up. The rules refuse to open a smaller total, not only the screen. One limit without a server: a modified app that adds minutes can still work out its own country's small total, so with two people it could learn the other's weekly minutes, though not whose they are. LEGAL_REVIEW: move the sums to a server when Firebase pay-as-you-go is on.
 - Discreet mode (DISC-001) takes the country off the player card and off every board row, and marks the card so no other phone can put it back without asking. Duels never store a country at all.
 - Deleting an account leaves a few empty markers ("already counted", each named after a country), today's limits, and the retired random player id. Without the markers one person could leave, rejoin and be counted twice; without the retired id a newcomer could take it and open old duels. LEGAL_REVIEW: LEG-005.
-- Not live until the new Firestore rules and indexes are deployed, which needs the user's yes.
+- Live since 25 Dec 2026, 18:24 SAST (rules and indexes from main bf20498), on the user's yes.
 
 ## 20 Dec 2026: Spell or Sink, and the look
 - The user asked for **Spell or Sink**, a solo and multiplayer Christian spelling game. It has no spec ID; it lives in the games shelf as a solo game with a pass-the-phone mode. Online play comes with the Firestore rooms (GAM-001/005). The name is LEGAL_REVIEW.
@@ -174,7 +174,7 @@ Newest first. Each one names the spec IDs it changes.
 - "Delete everything" on a shared phone keeps one thing: the note for another account's unfinished leave, which has ids and a time but no names, because nothing else would finish what that person asked for. The app says so first.
 - Known limit: a comment someone adds to a share in the last moments of a leave, or of deleting an account, can stay stored after the share is gone, though it doesn't show in the feed. The app says so before either one starts. Clearing it needs another database rule. On 25 Dec 2026 the user chose to leave that as it is for now.
 - Someone a moderator has paused sees why in Study together, and can still delete, report and leave.
-- NOT LIVE yet: the user has said yes to this rule going live together with the Arena rules. Until then a leader who leaves still ends the study, as before.
+- Live since 25 Dec 2026, 18:24 SAST (rules and indexes from main bf20498), on the user's yes, together with the Arena rules.
 
 ## 23 Dec 2026: A closed group stays closed (STU-100, LEG-005, SAFE-002)
 - The user's go-ahead, passed on by another working session: "yes, fix it now". Before this, deleting a group left other people's messages behind, and anyone who kept its id could make it again and read them.
@@ -196,8 +196,8 @@ Newest first. Each one names the spec IDs it changes.
 - **What can't be enforced:** rules can't see whether a collection is empty, so they can't prove the last person's app cleared everything. The app checks with the server and stops if there's no signal, but a tampered app could skip the clearing. The group still closes, and only staff with an open case could read what is left.
 - Someone who joined before chat became 18 and up may not read messages, so their app can't clear a group they are the last one in. It still closes, so they can delete their account.
 - When the app knows something was left behind, the marker says so: `groupGone` where `left` is true. An admin removes it by hand, checking `cases` and `reports` first. Groups closed by an app version from before this change have an empty marker either way.
-- **Never put back rules from before 23 Dec 2026 (main 0083a70).** Older rules ignore the marker, so a closed group could be made again and what was kept in it read. Once the rules of this entry are live, don't go back to 0083a70 either: it would let the last person clear a reported group whose case is closed. If they cause trouble, fix them forwards.
-- NOT LIVE: publish the app, then deploy these rules straight after. In between, the app already says a reported group's messages are kept, but the rules of 23 Dec still let them be cleared if the case is closed. Reports without a case can be looked for before or after: without a case such a group can be cleared, as it can under the rules live now. Make one for each. If the group has a report still open, its case is open too. If every report about it is resolved, make the case with `open: false`: that keeps the messages without letting staff read them. Each step needs the user's yes, that one too because it reads and writes live data. The app works with the rules live since 23 Dec. The app version from then also works with these, except that deleting an account can stop if a reported group was cut off while closing; leaving that group finishes it.
+- **Never put back rules from before 23 Dec 2026 (main 0083a70).** Older rules ignore the marker, so a closed group could be made again and what was kept in it read. Now the rules of this entry are live, don't go back to 0083a70 either: it would let the last person clear a reported group whose case is closed. If they cause trouble, fix them forwards.
+- Live since 25 Dec 2026, 18:24 SAST (rules and indexes from main bf20498), straight after the test link was refreshed. Reports without a case were looked for in the live project on 25 Dec 2026, 21:26 SAST: there were no reports, cases or groups, so nothing needed changing. The app version from 23 Dec also works with these rules, except that deleting an account can stop if a reported group was cut off while closing; leaving that group finishes it.
 
 ## 23 Dec 2026: a real sky, and less to read
 
@@ -220,3 +220,14 @@ Newest first. Each one names the spec IDs it changes.
 - LEG-001: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out, in every open tab, even when the rest of someone's data has to stay because it isn't backed up. Shows someone follows are backed up like other settings, if they turned backup on.
 - Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
 - NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.
+
+## 25 Dec 2026: Make a Quiz (made while building, open to the user's change)
+
+- GAM-113. A quiz is made from the checked question bank and from the KJV text itself: a missing word, the verse that comes next, or the book it came from. No question is written by AI (GAM-116). A quiz comes out shorter rather than padded, and no question on screen gives away another.
+- The name of God is never the missing word or a wrong answer.
+- DRAFT until content review (PIPE-003): some chapters are never used (Song of Solomon, and chapters such as Genesis 19 and Judges 19), and verses with certain words are skipped, because quizzes are played aloud and from age 13. The lists are `NOT_TONIGHT` and `AWKWARD` in `src/lib/games/trivia.ts`. This chooses quiz questions only. Nothing is hidden in the Bible itself.
+- Themes use OpenBible.info's reader-voted lists (CC BY 4.0, credited on the screen). Each list was read through first, and lists whose verses don't fit their name were left out.
+- Questions people type themselves are marked "not checked by us". They stay on the phone that wrote them: not in the link, not in the backup, and cleared at sign-out. So nothing anyone writes is published, and no review queue is needed yet (GAM-114).
+- A quiz earns no leaderboard points, because people can write their own questions (`NO_POINTS` in `src/lib/games/records.ts`). It still counts towards badges on the phone.
+- NOT LIVE: the usage counter turns away a game it doesn't know, with everything sent alongside it. Deploy its Worker again before an app with this game goes out. That waits for the user's yes.
+- A link carries only the settings (place, level, number, kinds and a random number), and all of it is checked when it is opened.
