@@ -9,7 +9,7 @@ import { naturalOn, naturalReady, preferHuman, prepareNatural } from '../lib/nat
 import { play } from '../lib/sound';
 import { FULL, kept } from '../lib/pending';
 import { usePersist } from '../lib/store';
-import { onQuiet, quiet } from '../lib/quiet';
+import { onQuiet, quiet, sounds } from '../lib/quiet';
 import { cardCredit, verseLink } from '../lib/scripture/card';
 import { chaptersOf, extraBooks, hasBook, info, langTag, nearest, notice, short, stepChapter, versionName, versionWith, type Canon } from '../lib/scripture/catalog';
 import { hueOf, LOG_KEY, markId, readId, stamp, type Hue, type Log } from '../lib/scripture/marks';
@@ -18,6 +18,7 @@ import { cleanOptions, type ReadOptions } from '../lib/scripture/options';
 import { eventsIn } from '../lib/scripture/parallels';
 import type { ChapterText } from '../lib/scripture/provider';
 import { spokenRefs } from '../lib/scripture/spoken';
+import { spokenRef } from '../lib/spoken';
 import { cardRef, withCard, type Card as MemoryCard } from '../lib/study/cards';
 import { toDay } from '../lib/study/plans';
 import { notify, Row, Seg, Sheet, tap, useSwipe } from '../ui/kit';
@@ -115,8 +116,11 @@ export default function Bible() {
 
   const step = (d: 1 | -1) => { const n = stepChapter(version, book, chapter, d, canon); jump.current = 1; setPos(n); window.scrollTo({ top: 0 }); };
   const swipe = useSwipe(() => step(1), () => step(-1), 80);
+  // By voice, a verse at a time (ACC-003). The place is kept at once, so "next verse" twice moves two.
+  const at = (verse: number) => { setPlace({ key: chapKey, verse }); bring(verse); };
+  const turn = (d: 1 | -1) => { if (!main) return; const i = main.findIndex((v) => v.verse === (place.key === chapKey ? place.verse : 1)), v = main[i + d]; if (v) at(v.verse); else step(d); };
   useEffect(() => {
-    const h = (e: Event) => { const s = (e as CustomEvent<string>).detail; if (/next chapter/.test(s)) step(1); else if (/previous chapter|last chapter/.test(s)) step(-1); else { const r = parseRef(s)[0] ?? spokenRefs(s)[0]; if (r) openAt(r.book, r.chapter, r.verse); } };
+    const h = (e: Event) => { const s = (e as CustomEvent<string>).detail; if (/next chapter/.test(s)) step(1); else if (/previous chapter|last chapter/.test(s)) step(-1); else if (/^(next|previous|last) verse$/.test(s)) turn(s[0] === 'n' ? 1 : -1); else if (/^verse \w+( \w+)?$/.test(s)) { const v = parseRef(spokenRef(`${book} ${chapter} ${s}`) ?? '')[0]?.verse; if (v && main?.some((m) => m.verse === v)) at(v); } else { const r = parseRef(s)[0] ?? spokenRefs(s)[0]; if (r) openAt(r.book, r.chapter, r.verse); } };
     window.addEventListener('verse-voice', h); return () => window.removeEventListener('verse-voice', h);
   });
 
@@ -182,7 +186,7 @@ export default function Bible() {
     if (!main) return; quiet('reading');
     const cum = main.reduce<number[]>((acc, v) => [...acc, acc[acc.length - 1] + v.text.length], [0]);
     const total = cum[cum.length - 1] || 1; const LEAD = 2.5;
-    audioRef.current?.pause(); const a = new Audio(src); a.playbackRate = rate; audioRef.current = a; let last = -1; const now = () => audioRef.current === a;
+    audioRef.current?.pause(); const a = sounds('bible', new Audio(src)); a.playbackRate = rate; audioRef.current = a; let last = -1; const now = () => audioRef.current === a;
     a.onloadedmetadata = () => { if (from > 0) a.currentTime = LEAD + (a.duration - LEAD) * (cum[from] / total); };
     a.ontimeupdate = () => {
       if (!a.duration || !now()) return;

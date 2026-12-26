@@ -220,3 +220,12 @@ Newest first. Each one names the spec IDs it changes.
 - LEG-001: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out, in every open tab, even when the rest of someone's data has to stay because it isn't backed up. Shows someone follows are backed up like other settings, if they turned backup on.
 - Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
 - NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.
+
+## 26 Dec 2026: voice control reaches everything on the screen (ACC-003; made while building, open to the user's change)
+- Any control answers to its own name. The page itself is read when someone speaks (`src/lib/voiceScreen.ts`), so a new screen is covered without a list of commands. `src/lib/voiceCommands.ts` decides what was meant, with no page in it, and holds the list shown under "What you can say". A test says every line of that list to it.
+- The microphone hears the room, so it is slow to act. A bare name works only when it is all that was said and the button is in view. Anything hard to undo, or that others see (delete, leave, block, report, send, call and so on), needs "press" first. When two things match, they get numbers. Staff tools can't be pressed by voice.
+- FIXED: the app could take its own voices for commands. Only the phone's built-in voice was being ignored, not Heart, the Bible recordings or videos. While any of those play, and for a second and a half after, only "stop" is heard, and it stops all of them.
+- "Type" writes in the box you're in, and "scratch that" takes it back. The words go only into the box. Nothing heard is kept or sent anywhere by Verse; the LEGAL_REVIEW on the browser's own speech service stands.
+- Letters show beside answers only while voice control is on.
+- STILL NEEDS A TAP: switching voice control on, the phone's own "are you sure" boxes, and opening another site, which browsers allow only from a touch. The list says so. Replacing those boxes with Verse's own is the next step.
+- NOT TRIED with a real voice, a real phone, or by people who rely on voice control.
