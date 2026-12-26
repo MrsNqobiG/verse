@@ -2,6 +2,7 @@
 // LEGAL_REVIEW: Chrome and Safari may send the sound to Google or Apple to do it, so the consent wording must say so).
 // lib/spoken.ts works out what was meant. Two recognisers can't run at once, so voice control steps aside while someone
 // dictates and picks up again after; it also ignores the app's own voice reading aloud.
+import { appSounding, quiet } from './quiet';
 import { bestHeard, commandFor } from './spoken';
 
 type Alt = { transcript: string };
@@ -70,6 +71,13 @@ export function hearOnce({ onPartial, onText, onEnd }: Dictation): (() => void) 
 }
 
 // ---- Voice control: listens until it is switched off
+/** The screen gets first go at what was heard: true if it was meant for something on it (components/VoiceLayer.tsx). */
+let onScreen: ((guesses: string[]) => boolean) | null = null;
+export const hearFor = (f: typeof onScreen) => { onScreen = f; return () => { if (onScreen === f) onScreen = null; }; };
+// Words arrive a moment after they're said, so the end of a reading can still be on its way when the sound has stopped.
+let loudAt = 0, watching: ReturnType<typeof setInterval> | undefined;
+const ourselves = () => { if (appSounding()) loudAt = Date.now(); return Date.now() - loudAt < 1500; };
+
 type Control = { go: (path: string) => void; onState?: (on: boolean) => void; onTrouble?: (t: Trouble) => void; stopTalking: () => void };
 let control: Control | null = null, rec: SR | null = null, retry = 0, fails = 0;
 export const voiceActive = () => control !== null;
@@ -82,10 +90,12 @@ function listen() {
   r.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       if (!e.results[i].isFinal || !control) continue;
-      const heard = guesses(e.results[i]).map(commandFor), c = heard.find((h) => !('say' in h)) ?? heard[0];
+      const words = guesses(e.results[i]), heard = words.map(commandFor), c = heard.find((h) => !('say' in h)) ?? heard[0];
       if (!c) continue; fails = 0;
-      if ('stop' in c) { control.stopTalking(); continue; }
-      if (typeof speechSynthesis !== 'undefined' && speechSynthesis.speaking) continue; // that was us, reading aloud
+      if ('stop' in c) { control.stopTalking(); quiet('microphone'); loudAt = 0; continue; }
+      // That was us: reading aloud, a recording or a video. "Close" still works, or a player that can't be paused would shut voice out.
+      if (ourselves() && !words.some((w) => /^\W*close\W*$/i.test(w))) continue;
+      if (onScreen?.(words)) continue;
       if ('go' in c) control.go(c.go);
       else if ('sound' in c) window.dispatchEvent(new CustomEvent('verse-voice-sound', { detail: c.sound }));
       else window.dispatchEvent(new CustomEvent('verse-voice', { detail: c.say }));
@@ -115,7 +125,7 @@ const onHide = () => { if (document.hidden) letGo(); else resumeVoice(); };
 /** Switches voice control on. False if this browser can't listen. */
 export function startVoice(c: Control): boolean {
   if (!canHear()) return false;
-  tellOnce(); letGo(); control = c; fails = 0; document.addEventListener('visibilitychange', onHide); listen(); c.onState?.(true);
+  tellOnce(); letGo(); control = c; fails = 0; clearInterval(watching); watching = setInterval(ourselves, 400); document.addEventListener('visibilitychange', onHide); listen(); c.onState?.(true);
   return true;
 }
-export function stopVoice() { const c = control; control = null; letGo(); document.removeEventListener('visibilitychange', onHide); c?.onState?.(false); }
+export function stopVoice() { const c = control; control = null; clearInterval(watching); letGo(); document.removeEventListener('visibilitychange', onHide); c?.onState?.(false); }

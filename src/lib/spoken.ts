@@ -76,7 +76,7 @@ function place(book: string, groups: number[][], range: number[] | null): string
   return `${book} ${chapter}${verse ? `:${verse}${end > verse && end <= 176 ? `-${end}` : ''}` : ''}`;
 }
 
-const clean = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(\d)\s*[:.]\s*(\d)/g, '$1 : $2').replace(/(\d)\s*[-–]\s*(\d)/g, '$1 - $2').replace(/[^a-z0-9:\s-]/g, '').replace(/([a-z])-([a-z])/g, '$1 $2').split(/\s+/).filter(Boolean);
+export const clean = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(\d)\s*[:.]\s*(\d)/g, '$1 : $2').replace(/(\d)\s*[-–]\s*(\d)/g, '$1 - $2').replace(/[^a-z0-9:\s-]/g, '').replace(/([a-z])-([a-z])/g, '$1 $2').split(/\s+/).filter(Boolean);
 const LEAD = /^(um|uh|er|please|okay|ok|hey|gabr|can you|could you|open|go to|turn to|take me to|read me|read|show me|show|find me|find|search for|search|look up|the book of|book of|the gospel of|gospel of|the|st|saint)\s+/;
 const trimLead = (words: string[]) => { let s = words.join(' '); for (let p = ''; p !== s;) { p = s; s = s.replace(LEAD, ''); } return s.split(' ').filter(Boolean); };
 

@@ -1,0 +1,24 @@
+/* Voice control (ACC-003). Shown only while the microphone is on. */
+.voice-bar { position: fixed; z-index: 40; top: calc(env(safe-area-inset-top) + 10px); left: 0; right: 0; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+.voice-bar > button { pointer-events: auto; }
+.voice-bar .mic-on { position: static; transform: none; }
+.voice-help { width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; background: #1B1236; color: #F7B267; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+.voice-said { position: fixed; z-index: 90; top: calc(env(safe-area-inset-top) + 62px); left: 0; right: 0; width: fit-content; margin: 0 auto; max-width: min(92vw, 420px); padding: 9px 16px; border-radius: 14px; background: #1B1236; color: #FFF6E6; font: 500 calc(15px * var(--type-scale, 1))/1.35 var(--font-body); text-align: center; pointer-events: none; }
+.voice-said[data-on=false] { visibility: hidden; }
+.voice-tag { position: fixed; z-index: 85; top: 0; left: 0; min-width: 28px; height: 26px; padding: 0 6px; display: grid; place-items: center; border-radius: 8px; background: #F7B267; color: #1B1236; font: 700 15px/1 var(--font-body); font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px #1B1236; pointer-events: none; }
+.voice-hit { outline: 3px solid #F7B267 !important; outline-offset: 3px; }
+/* Room for the bar, so it never sits on a screen's own buttons, or on the verse just asked for. */
+@media (max-width: 1023px) { [data-voice=on] #main { padding-top: 56px; } }
+[data-voice=on] .verses .v { scroll-margin-top: 72px; }
+/* Letters for "answer B", drawn on only while someone can say them. */
+[data-voice=on] :is(.answers, .bq-opts, .cv-opts) { counter-reset: answer; }
+[data-voice=on] :is(.answers .answer, .bq-opt, .cv-opt)::before { counter-increment: answer; content: counter(answer, upper-alpha); display: inline-block; min-width: 1.5em; font-weight: 700; }
+[data-voice=on] .cv-opt { position: relative; padding-left: 44px; } [data-voice=on] .cv-opt::before { position: absolute; left: 16px; top: 12px; }
+.voice-group h3 { margin: 18px 0 4px; font: 600 calc(17px * var(--type-scale, 1))/1.3 var(--font-body); }
+.voice-group dl { margin: 0; }
+.voice-group dl > div { padding: 9px 0; border-bottom: 1px solid var(--border-subtle); }
+.voice-group dt { font: 600 calc(16px * var(--type-scale, 1))/1.35 var(--font-body); color: var(--text-primary); }
+.voice-group dt::before { content: "“"; } .voice-group dt::after { content: "”"; }
+.voice-group dd { margin: 2px 0 0; color: var(--text-secondary); font: 400 calc(15px * var(--type-scale, 1))/1.4 var(--font-body); }
+.voice-note { margin: 18px 0 8px; color: var(--text-secondary); font: 400 calc(15px * var(--type-scale, 1))/1.5 var(--font-body); }
+@media (min-width: 1024px) { .voice-bar { justify-content: flex-end; right: 20px; left: auto; } }

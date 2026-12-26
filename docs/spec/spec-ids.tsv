@@ -1,7 +1,7 @@
 id	status	milestone	section	text	note
 ACC-001	not built	M1 Foundations	3.1 Accessibility (ACC)	Two-in, two-out rule: every feature works with at least two input methods (touch, voice, eyes, switch, keyboard) and at least two output methods (text, audio, captions, haptics).	
 ACC-002	not built	M1 Foundations	3.1 Accessibility (ACC)	WCAG 2.2 AA minimum across the app; aim higher on reading screens.	
-ACC-003	partial	M1 Foundations	3.1 Accessibility (ACC)	Full voice control: global commands ("go to Bible", "next verse", "open journal", "answer B", "draw a lot", "pray for this", "share") plus per-screen commands. A voice-command help sheet.	Voice control setting in You; command set incomplete
+ACC-003	partial	M1 Foundations	3.1 Accessibility (ACC)	Full voice control: global commands ("go to Bible", "next verse", "open journal", "answer B", "draw a lot", "pray for this", "share") plus per-screen commands. A voice-command help sheet.	Any control by its name or a number, places, verses, answers, typing, and a list of what to say. Left: the phone's own "are you sure" boxes, other sites, and switching it on all need a tap; not tried on a real phone
 ACC-004	partial	M1 Foundations	3.1 Accessibility (ACC)	Eye tracking and dwell-to-select using OS accessibility features; large targets; adjustable dwell time.	Dwell-to-click setting
 ACC-005	not built	M1 Foundations	3.1 Accessibility (ACC)	Switch access and full keyboard navigation with visible focus.	
 ACC-006	not built	M1 Foundations	3.1 Accessibility (ACC)	Every drag interaction has a tap and a voice alternative (maps, verse builder, sorting games, planner).	

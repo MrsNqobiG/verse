@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hearingLang, hearOnce, MIC_NOTICE, startVoice, stopVoice, voiceActive } from './hearing';
+import { hearFor, hearingLang, hearOnce, MIC_NOTICE, startVoice, stopVoice, voiceActive } from './hearing';
+import { sounds } from './quiet';
 
 // A stand-in for the browser's recogniser: the test says what it hears.
 class Fake { static all: Fake[] = []; static live = 0; on = false; onresult: any; onerror: any; onend: any; constructor() { Fake.all.push(this); }
@@ -49,6 +50,21 @@ describe('voice control (ACC-003)', () => {
     expect(v.trouble).toHaveBeenCalledWith('blocked'); expect(voiceActive()).toBe(false); expect(v.state).toHaveBeenLastCalledWith(false); expect(Fake.all).toHaveLength(1);
   });
   it('keeps listening when the browser stops by itself', () => { const v = on(); vi.advanceTimersByTime(60_000); last().end(); vi.advanceTimersByTime(500); expect(Fake.all).toHaveLength(2); last().hear(true, 'open bible'); expect(v.go).toHaveBeenCalledWith('/bible'); });
+  it('asks the screen first, and moves on only when it was not for the screen', () => {
+    const asked: string[][] = []; let mine = true; const off = hearFor((g) => { asked.push(g); return mine; });
+    const v = on(); last().hear(true, 'study', 'steady'); expect(asked).toEqual([['study', 'steady']]); expect(v.go).not.toHaveBeenCalled();
+    mine = false; last().hear(true, 'study'); expect(v.go).toHaveBeenCalledWith('/study'); off();
+  });
+  it('never takes the app for a person: only "stop" is heard while a recording or video plays, and just after', () => {
+    const film = sounds('test', { paused: false as boolean }), asked = vi.fn(() => false), off = hearFor(asked), hushed: string[] = [];
+    window.addEventListener('verse-quiet', (e) => hushed.push((e as CustomEvent<string>).detail));
+    const v = on(); vi.advanceTimersByTime(500); last().hear(true, 'go to study'); expect(asked).not.toHaveBeenCalled(); expect(v.go).not.toHaveBeenCalled();
+    last().hear(true, 'Close.'); expect(asked).toHaveBeenCalledTimes(1);
+    film.paused = true; last().hear(true, 'go to study'); expect(v.go).not.toHaveBeenCalled(); // the tail of what was playing
+    vi.advanceTimersByTime(2000); last().hear(true, 'go to study'); expect(v.go).toHaveBeenCalledTimes(1);
+    film.paused = false; last().hear(true, 'stop'); expect(hushed).toContain('microphone'); film.paused = true;
+    last().hear(true, 'go to bible'); expect(v.go).toHaveBeenLastCalledWith('/bible'); off(); // stopping it by voice leaves no wait
+  });
   it('steps aside for dictation and comes back after', () => {
     on(); const { log } = dictate(); expect(Fake.live).toBe(1); last().hear(true, 'Psalm 23'); vi.advanceTimersByTime(3000);
     expect(log).toEqual(['Psalms 23', 'end null']); expect(Fake.live).toBe(1); expect(voiceActive()).toBe(true);

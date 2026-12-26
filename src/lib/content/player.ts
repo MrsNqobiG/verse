@@ -3,6 +3,8 @@
 // Behind it today: YouTube's IFrame Player API, attached to an iframe we draw ourselves. If its script can't load, the
 // iframe still plays; only the controls here are missing. YouTube's own controls, branding and ads are left alone.
 
+import { sounds } from '../quiet';
+
 export type PlayState = 'loading' | 'playing' | 'paused' | 'ended';
 /** Why it can't play: the owner has embedding off, it's gone or private, or something passing. */
 export type PlayFault = 'embed-off' | 'gone' | 'other';
@@ -49,7 +51,7 @@ export const FAULT_TEXT: Record<PlayFault, string> = {
 /** Attaches to a YouTube iframe already on the page. Returns a function that stops listening. */
 export function attachYouTube(frame: HTMLIFrameElement, on: PlayerEvents): () => void {
   let live = true, heard = false, timer = 0;
-  const tell = (code: number) => { heard = true; on.onState?.(stateOf(code)); };
+  const tell = (code: number) => { heard = true; heardVideo.paused = code !== 1 && code !== 3; on.onState?.(stateOf(code)); }, heardVideo = sounds('video', { paused: false as boolean }); // taken as playing until YouTube says otherwise, so voice control never obeys a video
   youtubeApi().then((yt) => {
     if (!live) return;
     const p = new yt.Player(frame, { events: {
@@ -59,6 +61,7 @@ export function attachYouTube(frame: HTMLIFrameElement, on: PlayerEvents): () =>
           play: () => p.playVideo(), pause: () => p.pauseVideo(), seek: (s) => p.seekTo(Math.max(0, s), true),
           position: () => p.getCurrentTime?.() ?? 0, duration: () => p.getDuration?.() ?? 0,
         });
+        const now = p.getPlayerState?.(); if (now !== undefined && now !== 1 && now !== 3) heardVideo.paused = true;
         // On a slow phone the video can start before the script arrives, and that change is never announced: ask instead.
         let tries = 0;
         timer = window.setInterval(() => {
@@ -71,5 +74,5 @@ export function attachYouTube(frame: HTMLIFrameElement, on: PlayerEvents): () =>
       onError: (e) => { if (live) on.onFault?.(faultOf(e.data)); },
     } });
   }).catch(() => { /* the iframe plays without it */ });
-  return () => { live = false; window.clearInterval(timer); };
+  return () => { live = false; heardVideo.paused = true; window.clearInterval(timer); };
 }
