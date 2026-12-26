@@ -13,7 +13,7 @@ const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'c
  *  here). Nobody named or heard agreed to a backup, so they stay on the device (LEG-001, LEG-003), but they are cleared with
  *  the rest when the person signs out or someone else takes over. Verses a person chooses to put in their own sermon notes
  *  are backed up with the notes; the sheet says so first (Live.tsx). */
-const GUESTS = ['games:names', 'games:people', 'heard', 'pod-listening']; // and which podcasts you listen to (MED-030)
+const GUESTS = ['games:names', 'games:people', 'games:night', 'heard', 'pod-listening']; // and which podcasts you listen to (MED-030)
 const isGuest = (fullKey: string) => GUESTS.some((g) => fullKey === PREFIX + g);
 export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !isGuest(fullKey) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
 

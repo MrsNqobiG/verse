@@ -220,3 +220,12 @@ Newest first. Each one names the spec IDs it changes.
 - [[LEG-001]]: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out, in every open tab, even when the rest of someone's data has to stay because it isn't backed up. Shows someone follows are backed up like other settings, if they turned backup on.
 - Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
 - NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.
+
+## 25 Dec 2026: Game Night ([[GAM-004]], [[GAM-006]]; made while building, open to the user's change)
+
+- Every game gives 5 points for first, 3 for second, 2 for third and 1 for everyone else, because games score in lamps, laps and leftover cards. People who are level get the same points.
+- Sides are compared by points per person, so a smaller side isn't behind before it starts.
+- Everyone goes home with one award. A win earns that game's title; anyone without one gets a title that is true of anybody who stayed.
+- Never Have I Ever stays anonymous in a game night if the group chose that: no names, so no points.
+- The evening's names and scores stay on the phone, never in a backup, and go when someone taps "Say goodnight" or signs out.
+- "Start game night" on Play now opens this. It used to open the quiz of the week, which is still on the shelf below.

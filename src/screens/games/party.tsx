@@ -2,7 +2,7 @@
 // Secret answers happen behind a "pass the phone" screen. Write-ins only exist here, in the room, never online.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Flame, Heart, MessageCircle, SkipForward, Users } from 'lucide-react';
-import { Countdown, GameFrame, Pass, Players, Podium, Reveal, ScoreStrip, StoryTime, useAdults, useSettings, type Score } from './kit';
+import { Countdown, GameFrame, Pass, Players, Podium, Reveal, ScoreStrip, StoryTime, useAdults, useNight, useSettings, type Score } from './kit';
 import { notify, tap } from '../../ui/kit';
 import { play } from '../../lib/sound';
 import { Lots, newSeed } from '../../lib/games/lots';
@@ -27,6 +27,7 @@ function Secret<T>({ players, ask, onDone, note }: { players: string[]; ask: (wh
 
 // ---------- Never Have I Ever (GAM-042, A.10) ----------
 export function NeverHaveI({ onExit }: P) {
+  const night = useNight();
   const [s] = useSettings();
   const adults = useAdults();
   const [players, setPlayers] = useState<string[]>([]);
@@ -63,7 +64,8 @@ export function NeverHaveI({ onExit }: P) {
   const finish = () => { if (anon) recordGame('nhie', []); setStage('end'); };
   if (stage === 'end' && anon) return <GameFrame title="Never Have I Ever" gam="GAM-042" onExit={onExit} help={help}><section className="podium" aria-live="polite"><p className="kicker">Done</p>
     <h2 className="res-name sm">What's said here stays here</h2><p className="narr">{round + 1} card{round ? 's' : ''}, {haves} "I have"{haves === 1 ? '' : 's'} between you, and nobody's name on any of them.</p>
-    <button className="btn-sunset lobby-btn" onClick={reset}>Again</button></section></GameFrame>;
+    {night && <p className="res-note">No names, so no points tonight either.</p>}
+    <button className="btn-sunset lobby-btn" onClick={night ? night.onDone : reset}>{night ? 'On with the night' : 'Again'}</button></section></GameFrame>;
   if (stage === 'end') return <GameFrame title="Never Have I Ever" gam="GAM-042" onExit={onExit}><Podium game="nhie" title="Never Have I Ever" scores={asScores(players, lamps)} unit="lamps" onRematch={reset} winners={winners.length ? winners : undefined} note={winners.length > 0 && <p className="narr">{winners.join(' and ')} kept the lamp burning. Matthew 25:4 energy.</p>} /></GameFrame>;
   return <GameFrame title="Never Have I Ever" gam="GAM-042" onExit={onExit} help={help}>
     {!anon && <ScoreStrip scores={asScores(players, lamps)} />}
@@ -84,7 +86,7 @@ export function NeverHaveI({ onExit }: P) {
 
 // ---------- Two Truths and a Lie: Obscure Bible Facts (GAM-043, A.11) ----------
 export function TwoTruths({ onExit }: P) {
-  const [mode, setMode] = useState<'' | 'spot' | 'bluff'>('');
+  const [mode, setMode] = useState<'' | 'spot' | 'bluff'>(useNight() ? 'bluff' : ''); // a Game Night needs everyone playing
   const [seed, setSeed] = useState(newSeed);
   const [picked, setPicked] = useState(-1);
   const [score, setScore] = useState(0);
