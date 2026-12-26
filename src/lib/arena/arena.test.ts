@@ -1,3 +1,4 @@
+import { NO_POINTS } from '../games/records';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BANK, BANKS, BOTS, SAMPLES, bankOf, DUELS, MAX_SCORE, ROUNDS, botAnswers, duelRound, fingerprint, keepRun, keyOf, right, scoreOf } from './duel';
@@ -57,8 +58,8 @@ describe('which phones may meet', () => {
     runs = keepRun(runs, 'first', '0123'); expect(Object.keys(runs).at(-1)).toBe('first'); expect(Object.keys(runs)).toHaveLength(90);
   });
   it('games with a computer seat all say so when they end', () => {
-    const src = ['cards', 'boards'].map((f) => readFileSync(`src/screens/games/${f}.tsx`, 'utf8')).join('');
-    for (const g of ['"snap"', '"pairs"', '{mode}', '"amen"', '"serpents"', '"refuge"', '"manna"', '"frogs"']) expect(src).toContain(`<Podium game=${g} computer={`);
+    const src = ['cards', 'boards', 'pilgrim'].map((f) => readFileSync(`src/screens/games/${f}.tsx`, 'utf8')).join('');
+    for (const g of ['"snap"', '"pairs"', '{mode}', '"amen"', '"serpents"', '"refuge"', '"manna"', '"frogs"', '"pilgrim"']) expect(src).toContain(`<Podium game=${g} computer={`);
   });
 });
 describe('the computer', () => {
@@ -117,7 +118,7 @@ describe('firestore.rules agree with the app', () => {
   it('on games, points, limits and names', () => {
     expect(list('duelGames')).toEqual(DUELS.map((d) => keyOf(d.id)));
     const shelf = [...readFileSync('src/screens/games/index.tsx', 'utf8').matchAll(/\{ id: '([^']+)', gam:/g)].map((m) => keyOf(m[1]));
-    expect(list('soloGames').sort()).toEqual([...new Set(shelf)].sort());
+    expect(list('soloGames').sort()).toEqual([...new Set(shelf)].filter((g) => !NO_POINTS.has(g)).sort());
     expect(rules).toContain(`? ${AWARD.win} : mine() == theirs() ? ${AWARD.draw} : ${AWARD.loss}`);
     for (const [k, n] of [['c', DAILY_CAP], ['m', DUELS_A_DAY], ['s', STUDY_CAP]]) expect(rules).toContain(`d().${k} <= ${n}`);
     expect(rules).toContain(`d.a < ${FIRST.length}`); expect(rules).toContain(`d.b < ${LAST.length}`);

@@ -229,3 +229,13 @@ Newest first. Each one names the spec IDs it changes.
 - A moderator can't be warned when the report still waiting is about them, because that would tell them they were reported. Their closing the case only pauses access: another moderator still has the report, and opening it opens the case again. The messages are kept either way.
 - If the Connect queue can't load, it says so, instead of "Nothing waiting here." With no signal, the chat queue says it can't reach the reports, and fills in once it does.
 - NOT LIVE: needs four new indexes. The emulator doesn't check indexes, so after deploying them, open the staff screen signed in as staff and confirm both queues load. Deploy those first and wait until they are built, then publish the app, or the staff queues can't load. The rules don't change. Both wait for the user's yes.
+
+## 26 Dec 2026: Pilgrim's Road (GAM-027)
+
+- It is not a race. Everyone gets the same number of days (8 or 12), and at sunset on the last one everybody is Home, however far they walked. The end screen says that part was a gift (Ephesians 2:8-9). Points only count fruit.
+- Each turn you draw two lots and choose which to walk, so there is a decision without a die. Every step gives fruit, and the score is the number of fruit cards. All nine kinds make a full basket, worth three more. Treasures in heaven only settle a tie.
+- Callings and roads are all worth exactly the same, and a test holds that. Real Life cards give the same fruit whether you answer or pass, so nobody is paid to open up.
+- The nine fruits use everyday names. The KJV's longsuffering, gentleness, faith, meekness and temperance are our patience, kindness, faithfulness, gentleness and self-control.
+- Landmarks are told in our own words, checked against the public domain text of The Pilgrim's Progress. All the card text is a draft until someone has reviewed it (PIPE-001).
+- It earns no leaderboard points (`NO_POINTS`), because it isn't a race. That also means the live rules don't need to change.
+- The usage counter has to know the name `pilgrim` before this goes out, like Make a Quiz.
