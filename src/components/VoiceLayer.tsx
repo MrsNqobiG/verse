@@ -61,7 +61,7 @@ export default function VoiceLayer() {
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard users must reach it to scroll */}
       <div role="group" aria-label="Things to say" tabIndex={0}>{SAYINGS.map((g) => <section key={g.title} className="voice-group"><h3>{g.title}</h3>
         <dl>{g.say.map(([s, does]) => <div key={s}><dt>{s}</dt><dd>{does}</dd></div>)}</dl></section>)}</div>
-      <p className="voice-note">While Verse is reading or playing something, it only listens for “stop”. Some things still need a tap: opening other sites, and your phone’s own “are you sure” boxes. If a screen reader is talking, use earphones so the microphone doesn’t hear it.</p>
+      <p className="voice-note">While Verse is reading or playing something, it only listens for “stop” and “close”. Some things still need a tap: opening other sites, and your phone’s own “are you sure” boxes. If a screen reader is talking, use earphones so the microphone doesn’t hear it.</p>
     </Sheet>
   </>;
 }

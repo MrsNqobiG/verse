@@ -93,7 +93,8 @@ function listen() {
       const words = guesses(e.results[i]), heard = words.map(commandFor), c = heard.find((h) => !('say' in h)) ?? heard[0];
       if (!c) continue; fails = 0;
       if ('stop' in c) { control.stopTalking(); quiet('microphone'); loudAt = 0; continue; }
-      if (ourselves()) continue; // that was us: reading aloud, a recording or a video
+      // That was us: reading aloud, a recording or a video. "Close" still works, or a player that can't be paused would shut voice out.
+      if (ourselves() && !words.some((w) => /^\W*close\W*$/i.test(w))) continue;
       if (onScreen?.(words)) continue;
       if ('go' in c) control.go(c.go);
       else if ('sound' in c) window.dispatchEvent(new CustomEvent('verse-voice-sound', { detail: c.sound }));

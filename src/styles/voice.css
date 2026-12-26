@@ -12,8 +12,8 @@
 [data-voice=on] .verses .v { scroll-margin-top: 72px; }
 /* Letters for "answer B", drawn on only while someone can say them. */
 [data-voice=on] :is(.answers, .bq-opts, .cv-opts) { counter-reset: answer; }
-[data-voice=on] :is(.answers .answer, .bq-opt, .cv-opt)::before { counter-increment: answer; content: counter(answer, upper-alpha); display: inline-block; min-width: 1.5em; font-weight: 700; color: var(--st-gold, #F7B267); }
-[data-voice=on]:is([data-theme=light], [data-theme=sepia]) .answers .answer::before { color: inherit; }
+[data-voice=on] :is(.answers .answer, .bq-opt, .cv-opt)::before { counter-increment: answer; content: counter(answer, upper-alpha); display: inline-block; min-width: 1.5em; font-weight: 700; }
+[data-voice=on] .cv-opt { position: relative; padding-left: 44px; } [data-voice=on] .cv-opt::before { position: absolute; left: 16px; top: 12px; }
 .voice-group h3 { margin: 18px 0 4px; font: 600 calc(17px * var(--type-scale, 1))/1.3 var(--font-body); }
 .voice-group dl { margin: 0; }
 .voice-group dl > div { padding: 9px 0; border-bottom: 1px solid var(--border-subtle); }

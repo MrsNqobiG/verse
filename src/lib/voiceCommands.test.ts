@@ -22,7 +22,14 @@ describe('pressing by name (ACC-003)', () => {
   });
   it('numbers them when several match, rather than guessing', () => {
     const two = screen([c('Share'), c('Save'), c('Share')]); expect(hear(two, 'share')).toEqual({ choose: [0, 2] });
-    const n = { ...two, numbered: [0, 2] }; expect(hear(n, 'number two')).toEqual({ press: 2 }); expect(hear(n, 'to')).toEqual({ press: 2 }); expect(hear(n, 'three')).toBeNull(); expect(hear(two, 'two')).toBeNull();
+    const n = { ...two, numbered: [0, 2] }; expect(hear(n, 'number two')).toEqual({ press: 2 }); expect(hear(n, 'two')).toEqual({ press: 2 }); expect(hear(n, 'number to')).toEqual({ press: 2 }); expect(hear(n, 'to')).toBeNull(); expect(hear(n, 'three')).toBeNull(); expect(hear(two, 'two')).toBeNull();
+  });
+  it('never does something serious from a stray number, half a name or "share"', () => {
+    const s = screen([c('Remove from my list'), c('Share to the Prayer Wall'), c('Continue'), c('Share with Ana')], { numbered: [0, 1] });
+    expect(hear(s, 'one')).toEqual({ say: 'To press that one, say “number 1”.' }); expect(hear(s, 'number one')).toEqual({ press: 0 }); expect(hear(s, 'press number two')).toEqual({ press: 1 });
+    expect(hear(s, 'share')).toBeNull(); expect(hear(s, 'press share')).toMatchObject({ say: expect.stringContaining('Nothing here') }); expect(hear(s, 'press share to the prayer wall')).toEqual({ press: 1 }); expect(hear(s, 'press remove')).toEqual({ press: 0 });
+    expect(hear(s, 'continue')).toEqual({ say: 'To press “continue”, say “press continue”.' }); expect(hear(s, 'press continue')).toEqual({ press: 2 });
+    expect(hear(screen([c('Account, delete')]), 'press account')).toMatchObject({ say: expect.stringContaining('Nothing here') });
   });
   it('prefers what is on screen to the same name further down', () => expect(hear(screen([c('Share this', { seen: false }), c('Share')]), 'press share')).toEqual({ press: 1 }));
   it('takes a good second guess over a poor first one', () => expect(hear(s, 'clothes', 'close')).toEqual({ press: 1 }));

@@ -5,6 +5,8 @@ import AxeBuilder from '@axe-core/playwright';
 // is what the phone heard. docs/MASTERY.md: phone work is checked at 375px, the narrowest common phone.
 test.use({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' });
 
+test.setTimeout(90_000); // each test walks through several screens
+
 type W = Window & { said?: (...g: string[]) => void; SpeechRecognition: unknown; webkitSpeechRecognition: unknown };
 const start = async (page: Page, store: Record<string, unknown> = {}) => {
   await page.addInitScript((kv) => {

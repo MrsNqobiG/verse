@@ -59,6 +59,7 @@ describe('voice control (ACC-003)', () => {
     const film = sounds('test', { paused: false as boolean }), asked = vi.fn(() => false), off = hearFor(asked), hushed: string[] = [];
     window.addEventListener('verse-quiet', (e) => hushed.push((e as CustomEvent<string>).detail));
     const v = on(); vi.advanceTimersByTime(500); last().hear(true, 'go to study'); expect(asked).not.toHaveBeenCalled(); expect(v.go).not.toHaveBeenCalled();
+    last().hear(true, 'Close.'); expect(asked).toHaveBeenCalledTimes(1);
     film.paused = true; last().hear(true, 'go to study'); expect(v.go).not.toHaveBeenCalled(); // the tail of what was playing
     vi.advanceTimersByTime(2000); last().hear(true, 'go to study'); expect(v.go).toHaveBeenCalledTimes(1);
     film.paused = false; last().hear(true, 'stop'); expect(hushed).toContain('microphone'); film.paused = true;

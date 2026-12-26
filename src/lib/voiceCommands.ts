@@ -13,8 +13,8 @@ const DIGITS: Record<string, string> = { one: '1', two: '2', three: '3', four: '
 /** One spelling for what is heard and what is written, so "Let's play 2 rounds" and "lets play two rounds" match. */
 export const flat = (s: string) => clean(s.replace(/&/g, ' and ').replace(/['’]/g, '')).map((w) => DIGITS[w] ?? w).filter((w) => w !== ':' && w !== '-').join(' ');
 
-/** Talk nearby can match a one-word button. These do things that are hard to undo or that other people see, so they need "press" first. */
-const CAREFUL = /\b(delete|remove|leave|block|report|sign (in|out)|log out|clear|erase|send|post|submit|withdraw|end|call|confirm|publish|reset|start over|join|turn off|ban|suspend)\b/;
+/** Talk nearby can match a one-word button. These do things that are hard to undo, that other people see, or that agree to something, so they need "press" first. */
+const CAREFUL = /\b(delete|remove|leave|block|report|sign (in|out)|log out|clear|erase|send|post|submit|withdraw|end|call|confirm|publish|reset|start over|join|turn (on|off)|ban|suspend|share (to|with)|yes|agree|accept|allow|approve|continue)\b/;
 /** What phones write for a letter said by itself. */
 const LETTER: Record<string, number> = { a: 0, ay: 0, eh: 0, hey: 0, b: 1, be: 1, bee: 1, c: 2, see: 2, sea: 2, d: 3, dee: 3, e: 4, f: 5, '1': 0, '2': 1, to: 1, too: 1, '3': 2, '4': 3, for: 3, '5': 4, '6': 5 };
 const NUMBER: Record<string, number> = { won: 1, to: 2, too: 2, tree: 3, free: 3, for: 4, fore: 4, ate: 8 };
@@ -27,7 +27,7 @@ const TO = /^(open|go to|go|show me|show|take me to) /;
 
 /** Ordinary words for buttons whose names differ from screen to screen. */
 const ALSO: [RegExp, RegExp][] = [
-  [/^draw (a |the )?lots?$/, /\bdraw\b.*\blots?\b/], [/^share( (this|it))?$/, /^share\b/], [/^(i prayed|pray for (this|it|them)|pray)$/, /^(i prayed|pray$|pray for)/],
+  [/^draw (a |the )?lots?$/, /\bdraw\b.*\blots?\b/], [/^share( (this|it))?$/, /^share\b(?! (to|with)\b)/], [/^(i prayed|pray for (this|it|them)|pray)$/, /^(i prayed|pray$|pray for)/],
   [/^(listen|read (this |it )?(aloud|out loud|to me))$/, /^listen( to .+)?$/], [/^next( one)?$/, /^next\b/], [/^(previous|previous one)$/, /^previous\b/],
 ];
 
@@ -46,7 +46,8 @@ const called = (screen: Screen, test: (name: string) => boolean, seen: boolean) 
 
 /** Finds what a name belongs to: the whole name first, then how it starts, then words inside it. What is on screen beats what is further down. */
 function find(screen: Screen, name: string): number[] {
-  const starts = (n: string) => n.startsWith(`${name} `), within = (n: string) => ` ${n} `.includes(` ${name} `) && !CAREFUL.test(n);
+  const safe = (n: string) => !CAREFUL.test(n) || CAREFUL.test(name); // "press account" is not enough for "Delete my account"
+  const starts = (n: string) => n.startsWith(`${name} `) && safe(n), within = (n: string) => ` ${n} `.includes(` ${name} `) && !CAREFUL.test(n);
   for (const test of [(n: string) => n === name, starts, within]) for (const seen of [true, false]) { const f = called(screen, test, seen); if (f.length) return f; }
   return [];
 }
@@ -63,7 +64,12 @@ export function understand(guesses: string[], screen: Screen): Act | null {
     ?? first(({ raw }) => { const m = raw.match(/^type[,:]?\s+(.+)$/i); return m ? { type: m[1] } : null; })
     ?? first(({ s }) => { const m = s.match(/^(?:answer|option|letter) (?:number |letter )?(\w+)$/); if (!m || !(m[1] in LETTER)) return null;
       const at = screen.answers[LETTER[m[1]]]; return at === undefined ? { say: screen.answers.length ? 'That answer isn’t here.' : 'There’s no question to answer on this screen.' } : { press: at }; })
-    ?? first(({ s }) => { const m = s.match(/^(?:number |press |press number )?(\w+)$/), n = m && screen.numbered ? numberIn(m[1]) : 0, at = n ? screen.numbered?.[n - 1] : undefined; return at === undefined ? null : { press: at }; })
+    ?? first(({ s }) => {
+      const m = s.match(/^(number |press |press number )?(\w+)$/); if (!m || !screen.numbered) return null;
+      // By itself, only a plain number counts: "to" and "for" are in every other sentence.
+      const n = m[1] ? numberIn(m[2]) : /^\d+$/.test(m[2]) ? Number(m[2]) : 0, at = screen.numbered[n - 1]; if (at === undefined) return null;
+      return !m[1] && screen.controls[at]?.names.some((x) => CAREFUL.test(x)) ? { say: `To press that one, say “number ${n}”.` } : { press: at };
+    })
     // A bare name presses only what can be seen, and only when it is the whole of what was said.
     ?? first(({ s }) => { if (elsewhere(s)) return null; const f = called(screen, (n) => n === s, true); if (!f.length) return null; return CAREFUL.test(s) ? { say: `To press “${s}”, say “press ${s}”.` } : pick(f); })
     ?? first(({ s }) => /^(go )?back$/.test(s) ? pick(called(screen, (n) => n === 'back', false)) ?? { back: true } : null)
