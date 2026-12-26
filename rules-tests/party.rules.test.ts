@@ -363,7 +363,7 @@ describe('a group that is closing', () => {
 it('leaving still works where the rules for parties aren\'t live yet (LEG-005)', async () => {
   const all = readFileSync('firestore.rules', 'utf8'), from = all.indexOf('match /party/{id} {'), to = all.indexOf('// The quiet room', from);
   expect(from).toBeGreaterThan(0); expect(to).toBeGreaterThan(from);
-  const old = await initializeTestEnvironment({ projectId: 'demo-verse-old', firestore: { rules: all.slice(0, from) + all.slice(to), host: '127.0.0.1', port: 8085 } });
+  const old = await initializeTestEnvironment({ projectId: 'demo-verse-no-party', firestore: { rules: all.slice(0, from) + all.slice(to), host: '127.0.0.1', port: 8085 } });
   const now = env; env = old;
   try {
     for (const [u, by] of [['ana', Y - 30], ['ben', Y - 40]] as const) await seed(`profiles/${u}`, { by, bm: 1, name: u });
@@ -372,5 +372,5 @@ it('leaving still works where the rules for parties aren\'t live yet (LEG-005)',
     as = 'ana'; await (await import('../src/lib/chat')).leaveGroup('g1', 'ana'); // the last one out closes it
     let there = true, marker: unknown; await old.withSecurityRulesDisabled(async (c) => { there = (await getDoc(doc(c.firestore(), G))).exists(); marker = (await getDoc(doc(c.firestore(), 'groupGone/g1'))).data(); });
     expect(there).toBe(false); expect(marker).toEqual({}); // refused a party isn't "something they wrote was kept"
-  } finally { env = now; await old.cleanup(); }
+  } finally { env = now; await old.clearFirestore(); await old.cleanup(); } // a project of its own, left empty: a marker still here would stop another file closing its group
 });
