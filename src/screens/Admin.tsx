@@ -5,7 +5,7 @@ import { useAccount } from '../lib/useAccount';
 import { cloudConfigured } from '../lib/cloud';
 import type { Message, Sanction } from '../lib/chat';
 import {
-  byDue, closeCase, context, openCase, sanctionOf, dueText, groupFor, listStaff, recentAudit, roleOf, sanction, setHidden, setRole, setStatus, shielded, watchReports,
+  byDue, closeCaseIfDone, context, countAbout, more, QUEUE, openCase, sanctionOf, dueText, groupFor, listStaff, recentAudit, roleOf, sanction, setHidden, setRole, setStatus, shielded, watchReports,
   type AuditEntry, type Report, type Role, type Staff,
 } from '../lib/moderation';
 import { Head, Seg, notify, tap, TitleBar } from '../ui/kit';
@@ -45,6 +45,8 @@ function Console({ uid, role }: { uid: string; role: Role }) {
   const [tab, setTab] = useState<Tab>('urgent');
   const [view, setView] = useState<'queue' | 'connect' | 'content' | 'staff' | 'audit' | 'usage'>('queue');
   const [, tick] = useState(0);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 6000); return () => clearTimeout(t); }, []);
   useEffect(() => { let off: (() => void) | undefined; watchReports(uid, setReports, () => notify(FAILED)).then((f) => { off = f; }).catch(() => notify(FAILED)); return () => off?.(); }, []);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
 
@@ -57,8 +59,9 @@ function Console({ uid, role }: { uid: string; role: Role }) {
       closed: r.filter((x) => x.status === 'closed').sort((a, b) => (b.handledAt ?? 0) - (a.handledAt ?? 0)).slice(0, 50),
     };
   }, [reports]);
+  const over = more(reports ?? []), n = (x: Report[], full: boolean) => reports ? `${x.length}${full ? '+' : ''}` : '…'; // never "0" before we know
   const open = params.get('r') ? reports?.find((r) => r.id === params.get('r')) : null;
-  if (open) return <Detail uid={uid} role={role} r={open} all={reports ?? []} back={() => setParams({})} />;
+  if (open) return <Detail uid={uid} role={role} key={open.id} r={open} back={() => setParams({})} />;
 
   return <div className="scr"><div className="scr-in">
     <TitleBar title="Moderation" lead={<button className="ibtn" aria-label="Back" onClick={() => go('/you')}><ArrowLeft size={20} /></button>} />
@@ -66,9 +69,10 @@ function Console({ uid, role }: { uid: string; role: Role }) {
     {view === 'connect' ? <StaffConnect uid={uid} role={role} /> : view === 'content' ? <StaffContent uid={uid} /> : view === 'staff' ? <StaffPanel uid={uid} /> : view === 'audit' ? <AuditPanel /> : view === 'usage' ? <StaffUsage /> : <>
       <p className="hint">Targets: urgent within an hour, everything else within a day. Urgent covers sexual content, grooming signs, violence and self-harm.</p>
       <Seg label="Queue" value={tab} onChange={setTab} options={[
-        { id: 'urgent', label: `Urgent ${lists.urgent.length}` }, { id: 'normal', label: `Normal ${lists.normal.length}` },
-        { id: 'escalated', label: `Up ${lists.escalated.length}` }, { id: 'closed', label: 'Done' }]} />
-      {reports === null ? <p className="hint" role="status">Loading…</p>
+        { id: 'urgent', label: `Urgent ${n(lists.urgent, over.urgent)}` }, { id: 'normal', label: `Normal ${n(lists.normal, over.normal)}` },
+        { id: 'escalated', label: `Up ${n(lists.escalated, over.urgent || over.normal)}` }, { id: 'closed', label: 'Done' }]} />
+      {(over.urgent || over.normal) && tab !== 'closed' && <p className="note-card">There may be more than shown here. The {QUEUE} that have waited longest come first, and the rest show up as you handle them.</p>}
+      {reports === null ? <p className={slow ? 'note-card' : 'hint'} role="status">{slow ? 'We can\'t reach the reports yet, so there may be some waiting. Check your connection. They\'ll show here once we get through.' : 'Loading…'}</p>
         : lists[tab].length === 0 ? <p className="empty">{tab === 'closed' ? 'Nothing handled yet.' : 'Nothing waiting here.'}</p>
         : <div className="group">{lists[tab].map((r) => {
           const due = dueText(r);
@@ -83,25 +87,25 @@ function Console({ uid, role }: { uid: string; role: Role }) {
   </div></div>;
 }
 
-function Detail({ uid, role, r, all, back }: { uid: string; role: Role; r: Report; all: Report[]; back: () => void }) {
+function Detail({ uid, role, r, back }: { uid: string; role: Role; r: Report; back: () => void }) {
   const [group, setGroup] = useState<Awaited<ReturnType<typeof groupFor>>>(null);
   const [msgs, setMsgs] = useState<Message[] | null>(null);
   const [show, setShow] = useState(!shielded(r.reason));
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [current, setCurrent] = useState<Sanction | null | undefined>(undefined);
+  const [others, setOthers] = useState(0);
   const loadContext = () => context(r.gid, r.coll, r.mid).then(setMsgs).catch(async () => {
     // Older reports have no open case yet; a live report lets a moderator open one (audited).
     if (r.status === 'closed') return setMsgs([]);
     try { await openCase(uid, r); setMsgs(await context(r.gid, r.coll, r.mid)); } catch { setMsgs([]); }
   });
   const loadSanction = () => sanctionOf(r.about).then(setCurrent).catch(() => setCurrent(null));
-  useEffect(() => { groupFor(r.gid).then(setGroup).catch(() => setGroup(null)); loadContext(); loadSanction(); }, [r.gid]);
+  useEffect(() => { groupFor(r.gid).then(setGroup).catch(() => setGroup(null)); loadContext(); loadSanction(); countAbout(r.about).then((n) => setOthers(n - 1)).catch(() => {}); }, [r.gid]);
   const active = !!current && (current.kind === 'ban' || (current.kind === 'suspend' && (current.until ?? 0) > Date.now()));
   const name = (u: string) => group?.names[u] ?? 'Someone who left';
   const reported = msgs?.find((m) => m.id === r.mid);
   const due = dueText(r);
-  const others = all.filter((x) => x.about === r.about && x.id !== r.id);
 
   const run = async (label: string, f: () => Promise<void>, close?: string) => {
     if (busy) return;
@@ -111,8 +115,7 @@ function Detail({ uid, role, r, all, back }: { uid: string; role: Role; r: Repor
       await f();
       if (close) {
         await setStatus(uid, r, 'closed', close, note || undefined);
-        const stillOpen = all.some((x) => x.gid === r.gid && x.id !== r.id && x.status !== 'closed');
-        if (!stillOpen) await closeCase(uid, r.gid);
+        await closeCaseIfDone(uid, r.gid);
       }
       notify(`Done: ${label.toLowerCase()}.`);
       if (close) back(); else { loadContext(); loadSanction(); }
@@ -134,7 +137,7 @@ function Detail({ uid, role, r, all, back }: { uid: string; role: Role; r: Repor
         {!reported && msgs && msgs.length > 0 && <p className="row-sub">The sender has since deleted it. This copy was checked when the report was filed.</p>}
       </div>
       <p className="row-sub">In {group ? `${group.name} (${group.kind}${group.church ? `, ${group.church}` : ''}, ${group.memberIds.length} people)` : 'a group that no longer exists'}.
-        {others.length ? ` ${others.length} other report${others.length > 1 ? 's' : ''} about this person.` : ''}</p>
+        {others ? ` ${others} other report${others > 1 ? 's' : ''} about this person.` : ''}</p>
       {current && current.kind !== 'lifted' && <p className="note-card"><Ban size={16} aria-hidden="true" />{current.kind === 'ban' ? 'Already banned.'
         : current.kind === 'suspend' ? ((current.until ?? 0) > Date.now() ? `Suspended until ${when(current.until ?? 0)}.` : 'An earlier suspension has ended.') : 'Warned before.'} {current.reason}</p>}
 
