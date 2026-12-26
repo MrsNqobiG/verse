@@ -117,7 +117,7 @@ export default function Quiz({ id, onClose }: { id: string; onClose: () => void 
       {stage === 'question' && <section className="quiz-q" key={turn} aria-live="polite">
         <p className="kicker">{group ? `${players[pi]} · ` : duo ? `${pair} · ` : ''}Question {qi + 1} of {quiz.questions.length}</p>
         <h1 className="quiz-title">{q.q}</h1>
-        <div className="answers">{q.a.map(([label, rid], i) => <button key={label} className="glass answer" style={{ animationDelay: `${i * 50}ms` }} onClick={() => answer(rid)}>{label}</button>)}</div>
+        <div className="answers">{q.a.map(([label, rid], i) => <button key={label} className="answer" style={{ animationDelay: `${i * 50}ms` }} onClick={() => answer(rid)}>{label}</button>)}</div>
       </section>}
 
       {stage === 'guess-pass' && <Hand key={guesser} kicker="Guess the results" to={players[guesser]} note="You know these people. Prove it." onReady={() => setStage('guess')} />}
@@ -193,7 +193,7 @@ function WhoSaid({ rounds, players, onDone }: { rounds: { q: string; label: stri
     <p className="kicker">Who said that? {i + 1} of {rounds.length}</p>
     <p className="res-note left">{r.q}</p>
     <h1 className="quiz-title">“{r.label.replace(/^"|"$/g, '')}”</h1>
-    <div className="answers" role="group" aria-label="Who said it?">{players.map((p, n) => <button key={p} className={`glass answer${pick !== null && r.who.includes(n) ? ' right' : pick === n ? ' wrong' : ''}`} aria-disabled={pick !== null} onClick={() => choose(n)}>{p}</button>)}</div>
+    <div className="answers" role="group" aria-label="Who said it?">{players.map((p, n) => <button key={p} className={`answer${pick !== null && r.who.includes(n) ? ' right' : pick === n ? ' wrong' : ''}`} aria-disabled={pick !== null} onClick={() => choose(n)}>{p}</button>)}</div>
     <div role="status">{pick !== null && <p className="res-body">{r.who.includes(pick) ? 'You know your people.' : 'Not this time.'} It was {r.who.map((n) => players[n]).join(' and ')}.{last ? ` The room got ${right} of ${rounds.length}.` : ''}</p>}</div>
     {pick !== null && <button className="btn-sunset lobby-btn" onClick={() => { if (last) onDone(); else { tap(); setI(i + 1); setPick(null); } }}>{last ? 'To the results' : 'Next one'}</button>}
   </section>;
