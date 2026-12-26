@@ -8,6 +8,7 @@ import type { Report } from '../src/lib/moderation';
 let env: RulesTestEnvironment, conn: Firestore;
 vi.mock('../src/lib/cloud', () => ({ cloud: async () => ({ db: conn, auth: {} }) }));
 const base = { by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'Something else', status: 'open', priority: 'normal' };
+const church = { name: 'Grace', denom: 'Baptist', address: '1 Main Rd', cc: 'ZA', city: 'Durban', times: 'Sundays 9:00', stream: '', admin: 'ana', verified: false };
 const at = (min: number) => new Date(Date.now() - min * 60_000);
 const seed = (docs: Record<string, object>) => env.withSecurityRulesDisabled(async (c) => {
   const f = c.firestore(), all = Object.entries(docs);
@@ -58,12 +59,40 @@ describe('the staff queue', () => {
     const all = await (await import('../src/lib/connect/staff')).postReports();
     expect(all.slice(0, 2).map((r) => r.id)).toEqual(['new', 'old']); expect(all.every((r) => r.status === 'open')).toBe(true);
   });
+  it('shows every partner application that waits, however many were decided, and puts those waiting on us first', async () => {
+    const app = { name: 'Hope', kind: 'npo', cc: 'ZA', status: 'pending' };
+    await seed(Object.fromEntries(Array.from({ length: 310 }, (_, i) => [`orgApps/a${String(i).padStart(3, '0')}`, { ...app, at: at(i), status: 'approved' }])));
+    await seed({ 'orgApps/z1': { ...app, at: at(5) }, 'orgApps/z2': { ...app, at: at(50) }, 'orgApps/z0': { ...app, at: at(500), status: 'more' } });
+    expect((await (await import('../src/lib/connect/staff')).applications()).map((a) => a.uid)).toEqual(['z2', 'z1', 'z0']);
+  });
+  it('shows the church listings that have waited longest first', async () => {
+    await seed(Object.fromEntries(Array.from({ length: 310 }, (_, i) => [`churches/a${String(i).padStart(3, '0')}`, { ...church, at: at(i) }])));
+    await seed({ 'churches/zz': { ...church, at: at(9000) }, 'churches/done': { ...church, at: at(9999), verified: true } });
+    const all = await (await import('../src/lib/connect/staff')).churchesToCheck();
+    expect(all[0].id).toBe('zz'); expect(all.some((c) => c.id === 'done')).toBe(false);
+  });
+  it('never lists a church whose words changed after staff read them', async () => {
+    await seed({ 'churches/c1': { ...church, at: at(9) } });
+    const s = await import('../src/lib/connect/staff'), [seen] = await s.churchesToCheck();
+    await seed({ 'churches/c1': { ...church, at: at(9), stream: 'https://elsewhere.example' } });
+    await expect(s.verifyChurch('max', seen, true, 'called them')).rejects.toThrow('changed'); expect((await peek('churches/c1'))?.verified).toBe(false);
+    const [again] = await s.churchesToCheck(); await s.verifyChurch('max', again, true, 'called them');
+    expect(await peek('churches/c1')).toMatchObject({ verified: true, stream: 'https://elsewhere.example' });
+  });
+  it('never approves a partner whose application changed after staff read it', async () => {
+    const app = { name: 'Hope', kind: 'npo', cc: 'ZA', region: '', city: '', regNo: '1', pbo: '', website: '', email: 'a@b.co', refs: 'two references', founding: false, status: 'pending' };
+    await seed({ 'orgApps/ana': { ...app, at: at(9) } });
+    const s = await import('../src/lib/connect/staff'), [seen] = await s.applications();
+    await seed({ 'orgApps/ana': { ...app, at: at(1), founding: true } });
+    await expect(s.decide('max', seen, 'approved', '')).rejects.toThrow('changed'); expect(await peek('orgs/ana')).toBeUndefined();
+    await s.decide('max', (await s.applications())[0], 'approved', ''); expect(await peek('orgs/ana')).toMatchObject({ name: 'Hope', status: 'active' });
+  });
   it('never passes off "no signal" as "nothing waiting"', async () => {
     await seed({ 'reports/a': { ...base, at: at(1) } });
     const m = await load(), seen: string[][] = [];
     await disableNetwork(conn);
     const off = await m.watchReports('max', (r) => seen.push(r.map((x) => x.id)), () => {});
-    await expect((await import('../src/lib/connect/staff')).postReports()).rejects.toThrow();
+    const s = await import('../src/lib/connect/staff'); for (const get of [s.postReports, s.applications, s.churchesToCheck]) await expect(get()).rejects.toThrow();
     await new Promise((r) => setTimeout(r, 500)); expect(seen).toEqual([]);
     await enableNetwork(conn); await vi.waitFor(() => expect(seen.at(-1)).toEqual(['a']), 10_000); off();
   });

@@ -10,6 +10,6 @@ tags: [spec, safe, partial]
 
 Report button on all user-generated content and profiles, with categories matching legal requirements ([[LEG-020]]): child sexual abuse material, incitement/violence, hate speech, harassment, self-harm risk, scam/fraud, copyright, self-promotion, other.
 
-**Status:** partial · Report on every chat message, and on everything in Study together, with legal categories. Nobody reads reports until [[ADM-001]] exists
+**Status:** partial · Report on every chat message, and on everything in Study together, with legal categories. Staff read them in the moderation screen ([[ADM-001]])
 
 Section: [[3.9 Moderation and safety (SAFE)]] · Milestone: [[Cross-cutting]]
