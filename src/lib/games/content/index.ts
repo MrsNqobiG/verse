@@ -5,3 +5,4 @@ export * from './lines';
 export * from './party';
 export * from './spell';
 export * from './cards';
+export * from './pilgrim';

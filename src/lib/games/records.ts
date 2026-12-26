@@ -84,6 +84,8 @@ function countBadges(r: Records) {
 const finished = (computer = false) => { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('verse-game-done', { detail: { computer } })); };
 /** Record a finished game. Everyone in `winners` won (more than one is a tie, and a tie is not a win over each other).
  *  `saved` is false, and there are no new badges, if this phone could not store the result. */
+/** Games that never earn board points: Pilgrim's Road isn't a race. The rules (soloGames) leave them out too. */
+export const NO_POINTS = new Set(['pilgrim']);
 export function recordGame(game: string, winners: string[], others: string[] = [], r = readRecords(), computer = false): { r: Records; newBadges: string[]; saved: boolean } {
   const before = new Set(r.badges);
   r.plays[game] = (r.plays[game] ?? 0) + 1;
@@ -97,7 +99,7 @@ export function recordGame(game: string, winners: string[], others: string[] = [
   }
   countBadges(r);
   const saved = save(r);
-  if (saved) finished(computer);
+  if (saved) finished(computer || NO_POINTS.has(game));
   return { r, newBadges: saved ? r.badges.filter((b) => !before.has(b)) : [], saved };
 }
 /** "Thabo leads 7–5 in Jubilee" (GAM-017). */

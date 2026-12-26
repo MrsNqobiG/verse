@@ -9,23 +9,10 @@ import { play } from '../../lib/sound';
 import { Lots, newSeed } from '../../lib/games/lots';
 import * as B from '../../lib/games/boards';
 import { startingWith } from '../../lib/games/party';
+import { BOT_MS, COLOURS, SHAPES, Seat, Token, seats } from './seats';
 import { CLIMBS, FALLS, VIPER, REFUGE, MANNA, STAFF } from '../../lib/games/content/cards';
 
 type Props = { onExit: () => void };
-const SHAPES = ['●', '▲', '■', '◆', '★', '⬟'];
-const SHAPE_NAMES = ['circle', 'triangle', 'square', 'diamond', 'star', 'pentagon'];
-const COLOURS = ['#F7B267', '#7FB2FF', '#C79BFF', '#FF8A80', '#8CE0B0', '#F2E58C'];
-/** Solo play fills the other seats with the computer. */
-const seats = (names: string[], bots = 1) => names.length === 1 ? ['You', ...['Barnabas', 'Lydia', 'Silas'].slice(0, bots)] : names;
-const BOT_MS = 1300;
-
-function Token({ p, small }: { p: number; small?: boolean }) {
-  return <span className={`tok ${small ? 'sm' : ''}`} style={{ color: COLOURS[p] }} aria-hidden="true">{SHAPES[p]}</span>;
-}
-function Seat({ names, turn, extra }: { names: string[]; turn: number; extra?: (i: number) => string }) {
-  return <ul className="amen-seats" aria-label="Players">{names.map((n, i) => <li key={n} aria-current={i === turn ? 'true' : undefined}>
-    <Token p={i} small /><span>{n}<span className="sr-only">, {SHAPE_NAMES[i]}</span></span>{extra && <b>{extra(i)}</b>}</li>)}</ul>;
-}
 
 // ------------------------------------------------------------------ Serpents & Ladders ----------
 export function SerpentsLadders({ onExit }: Props) {

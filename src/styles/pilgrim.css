@@ -1,0 +1,39 @@
+/* Pilgrim's Road (GAM-027). Solid steps on a warm road, night sky behind (ACC-016). Nothing flashes. */
+.pr-board { width: 100%; height: auto; overflow: visible; display: block; }
+.pr-verge, .pr-road { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pr-verge { stroke: #D9A08F; stroke-width: 15; }
+.pr-road { stroke: #3A2D63; stroke-width: 12; }
+.pr-step > circle { fill: #43378A; stroke: #8E7BD6; stroke-width: 1.5; }
+.pr-step svg { color: #F4EFFF; }
+.pr-step.calling > circle, .pr-step.road > circle { fill: #F7B267; stroke: #F7B267; }
+.pr-step.calling svg, .pr-step.road svg, .pr-step.home svg { color: #1B1240; }
+.pr-step.mark > circle { fill: #8A3F63; stroke: #E9B9AE; }
+.pr-step.home > circle { fill: #F9D9A2; stroke: #F7B267; stroke-width: 3; }
+.pr-step > circle.pr-halo { fill: none; stroke: #FFFFFF; stroke-width: 3; }
+.pr-tok { transition: transform .5s cubic-bezier(.3,.7,.3,1); }
+.pr-tok circle { fill: #0F1330; stroke-width: 2; }
+.pr-tok text { font: 700 11px var(--font-body); }
+@media (prefers-reduced-motion: reduce) { .pr-tok { transition: none; } }
+/* Answers are solid: the fill is the border's colour. */
+.quizpg.gamepg :is(.pr-walk, .pr-way, .pr-who) { background: #43378A; border-color: #43378A; }
+.gamepg .pr-event { scroll-margin: 80px 0 124px; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+.pr-event .kicker, .pr-event .quiz-title { margin: 0; }
+.gamepg .pr-event .quiz-title { font-size: calc(23px * var(--type-scale, 1)); line-height: 1.25; outline: none; }
+.pr-event .answers { gap: 8px; }
+.gamepg .pr-way { display: grid; gap: 2px; min-height: 56px; padding: 10px 16px; text-align: left; }
+.pr-way b { font: 600 calc(17px * var(--type-scale, 1)) var(--font-body); } .pr-way span { font: 400 calc(14.5px * var(--type-scale, 1))/1.35 var(--font-body); }
+.gamepg .pr-who { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.pr-walks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gamepg .pr-walk { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px; min-height: 72px; padding: 10px 12px; text-align: left; }
+.pr-walk b { font: 500 calc(30px * var(--type-scale, 1))/1 var(--font-display); font-variant-numeric: lining-nums; }
+.pr-walk span { font: 600 calc(14.5px * var(--type-scale, 1))/1.25 var(--font-body); min-width: 0; } .pr-walk small { display: block; font-weight: 400; font-size: calc(13px * var(--type-scale, 1)); }
+.pr-got { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.pr-got li { padding: 6px 12px; border-radius: 999px; background: #6EE7B7; color: #0B122C; font: 600 calc(14px * var(--type-scale, 1)) var(--font-body); }
+.pr-got li.gem { background: #F7B267; }
+.ask-log p { margin: 0; } .ask-log p + p { margin-top: 6px; }
+.gamepg .pr-pack { padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+.pr-pack fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .pr-pack legend { padding: 0 0 6px; font: 600 calc(16px * var(--type-scale, 1)) var(--font-body); }
+.pr-pack label { display: grid; gap: 4px; min-width: 0; font: 500 calc(13.5px * var(--type-scale, 1)) var(--font-body); color: var(--text-secondary); }
+.pr-pack select { width: 100%; min-height: 48px; padding: 0 10px; border-radius: 12px; border: 1.5px solid #8E7BD6; background: #2A2260; color: var(--text-primary); font: 500 calc(15px * var(--type-scale, 1)) var(--font-body); }
+.gamepg .pr-life { padding: 16px; display: grid; gap: 10px; text-align: left; } .pr-life h3 { margin: 0; font: 600 calc(16px * var(--type-scale, 1)) var(--font-body); } .pr-life p { margin: 0; font: 400 calc(16px * var(--type-scale, 1))/1.5 var(--font-body); }
+.pr-life .btn-ghost { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }

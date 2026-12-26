@@ -220,3 +220,13 @@ Newest first. Each one names the spec IDs it changes.
 - LEG-001: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out, in every open tab, even when the rest of someone's data has to stay because it isn't backed up. Shows someone follows are backed up like other settings, if they turned backup on.
 - Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
 - NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.
+
+## 26 Dec 2026: Pilgrim's Road (GAM-027)
+
+- It is not a race. Everyone gets the same number of days (8 or 12), and at sunset on the last one everybody is Home, however far they walked. The end screen says that part was a gift (Ephesians 2:8-9). Points only count fruit.
+- Each turn you draw two lots and choose which to walk, so there is a decision without a die. Every step gives fruit, and the score is the number of fruit cards. All nine kinds make a full basket, worth three more. Treasures in heaven only settle a tie.
+- Callings and roads are all worth exactly the same, and a test holds that. Real Life cards give the same fruit whether you answer or pass, so nobody is paid to open up.
+- The nine fruits use everyday names. The KJV's longsuffering, gentleness, faith, meekness and temperance are our patience, kindness, faithfulness, gentleness and self-control.
+- Landmarks are told in our own words, checked against the public domain text of The Pilgrim's Progress. All the card text is a draft until someone has reviewed it (PIPE-001).
+- It earns no leaderboard points (`NO_POINTS`), because it isn't a race. That also means the live rules don't need to change.
+- The usage counter has to know the name `pilgrim` before this goes out, like Make a Quiz.
