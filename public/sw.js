@@ -21,24 +21,41 @@ self.addEventListener('activate', (e) => {
 // What the page loaded before this worker was running (src/lib/offlineStart.ts), so one visit is enough to work offline.
 self.addEventListener('message', (e) => {
   const urls = Array.isArray(e.data?.keep) ? e.data.keep.filter((u) => new URL(u, location.origin).origin === location.origin) : [];
-  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(urls.map(async (u) => {
-    if (await c.match(u, SAME)) return;
-    const res = await fetch(u).catch(() => null);
-    if (res?.ok) await c.put(u, res);
-  })).then(() => freshShell(c))));
+  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(urls.map((u) => save(c, u))).then(() => freshShell(c))));
 });
-// The page that opens with no signal follows the app: without this, an old install keeps opening the version it began with.
-// Only once every file that page starts from is saved, or it would open to nothing.
-async function freshShell(c) {
-  const res = await fetch('/index.html', { cache: 'no-cache' }).catch(() => null); if (!res?.ok) return;
-  const needs = [...(await res.clone().text()).matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]);
-  if ((await Promise.all(needs.map((u) => c.match(u, SAME)))).every(Boolean)) await c.put('/index.html', res);
+const get = (u, how = {}) => fetch(u, { ...how, signal: AbortSignal.timeout?.(30000) }).catch(() => null); // never held up for good by a dead line
+async function save(c, u) {
+  if (await c.match(u, SAME)) return;
+  const res = await get(u);
+  if (res?.ok) await c.put(u, res).catch(() => undefined); // cut off half-way through the file: next time, then
 }
+// The page that opens with no signal follows the app: without this, an old install keeps opening the version it began with.
+// The new page is put by first, then the files it starts from. It takes over once they're all here, or it would open to
+// nothing. If signal goes half-way, what is put by is picked up again next time, and opens with no signal if it's complete.
+const NEXT = '/index.next.html';
+async function whole(c) {
+  const next = await c.match(NEXT); if (!next) return null;
+  const needs = [...(await next.clone().text()).matchAll(/(?:src|href)="(\/[^"]+)"/g)].map((m) => m[1]);
+  return { next, needs, ready: (await Promise.all(needs.map((u) => c.match(u, SAME)))).every(Boolean) };
+}
+// One at a time, across an old worker and a new one too: two at once could finish in the wrong order and bring back an older page.
+let turn = Promise.resolve();
+const inTurn = (f) => (self.navigator?.locks ? self.navigator.locks.request('verse-shell', f) : (turn = turn.then(f, f)));
+const freshShell = (c) => inTurn(async () => {
+  const res = await get('/index.html', { cache: 'no-cache' });
+  if (res?.ok) await c.put(NEXT, res).catch(() => undefined);
+  await Promise.all(((await whole(c))?.needs ?? []).map((u) => save(c, u)));
+  const now = await whole(c);
+  if (now?.ready) { await c.put('/index.html', now.next); await c.delete(NEXT); }
+});
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => caches.match('/index.html')));
+    e.respondWith(fetch(req).catch(async () => {
+      const c = await caches.open(VERSION), now = await whole(c);
+      return now?.ready ? now.next : c.match('/index.html');
+    }));
     return;
   }
   e.respondWith(

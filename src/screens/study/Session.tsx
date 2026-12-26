@@ -80,7 +80,7 @@ type StepProps = { step: Step; book: string; chapter: number; verses: Verse[] | 
 /** What they write in a step, watched by the screen the steps are on: so the next step, or another tab, doesn't take the card away (SUP-009). */
 export function useStepCare(kind: Step['kind'] | undefined, book: string, chapter: number, value = '') {
   const [after] = usePersist(`journal:${book} ${chapter}`, { text: '', share: 'private' });
-  return useCare([kind === 'digest' ? value : '', kind === 'after' ? after.text : '']);
+  return useCare([kind === 'digest' ? value : '', kind === 'after' ? after.text : ''], `${book} ${chapter}`);
 }
 export function StepView({ step, book, chapter, verses, level, value, set, answers }: StepProps) {
   const go = useNavigate(), ref = `${book} ${chapter}`;

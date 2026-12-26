@@ -17,13 +17,14 @@ export const PLACES: [string, string, string][] = [
   ['Notifications', '/notifications', 'alerts, reminders'],
   ['Sources', '/sources', 'credits, licences, where it comes from, copyright, reviewed'],
   ['You', '/you', 'profile, settings, theme, text size, sounds, privacy, delete my data, download my data'],
-  ['Get help now', '/help', 'helpline, crisis, emergency, suicide, self harm, abuse, depressed, anxious, talk to someone, counsellor'],
+  ['Get help now', '/help', 'helplines, crisis, emergency, suicide, self harm, abuse, depressed, anxious, talk to someone, counsellor'],
 ];
 const ICONS = [House, BookOpen, GraduationCap, Clapperboard, Hand, Puzzle, Bell, Library, UserRound, Phone];
 const TRY = ['Psalm 23', 'John 3:16', 'Romans 8', 'Genesis 1'];
+const plain = (s: string) => s.toLowerCase().replace(/[-\u2010-\u2015\s]+/g, ' ').trim(); // self-harm is self harm
 export function searchPlaces(q: string) {
-  const t = q.trim().toLowerCase(); if (!t) return [];
-  return PLACES.filter(([n, to, k]) => n.toLowerCase().includes(t) || k.includes(t) || (to === '/help' && !!noticed(q)));
+  const t = plain(q); if (!t) return [];
+  return PLACES.filter(([n, to, k]) => plain(n).includes(t) || plain(k).includes(t) || (to === '/help' && !!noticed(q)));
 }
 
 export default function Search() {

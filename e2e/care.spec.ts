@@ -186,3 +186,41 @@ test('on a short screen the Bible card stays inside it', async ({ page }) => {
   await page.evaluate(() => document.body.appendChild(Object.assign(document.createElement('div'), { className: 'listen-bar' })));
   await page.setViewportSize({ width: 740, height: 300 }); expect((await card.boundingBox())!.y).toBeGreaterThanOrEqual(0);
 });
+test('leaving a page before it has been read through still judges it, with the phone’s back button too', async ({ page }) => {
+  await page.goto('/study/journals'); await page.getByRole('button', { name: /^Gratitude/ }).click();
+  await page.getByRole('textbox').first().fill('Bread, and rain'); await page.waitForTimeout(900);
+  await page.goBack(); await page.getByRole('button', { name: /^Guilt and grace/ }).click();
+  await page.getByRole('textbox').first().fill('I want to die'); await page.goBack();
+  await expect(heavy(page)).toBeVisible();
+});
+test('the card stays while the next page has nothing to write in yet', async ({ page }) => {
+  await page.goto('/study/journals'); await page.getByRole('button', { name: /^Guilt and grace/ }).click();
+  await page.getByRole('textbox').first().fill('I want to die'); await expect(heavy(page)).toBeVisible();
+  await page.goBack(); await page.route((u) => /helloao|\/data\/|\/seed\/|bible/i.test(u.href) && !u.pathname.startsWith('/src'), (r) => r.abort());
+  await page.getByRole('button', { name: /^Pray the passage/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Pray the passage/ })).toBeVisible();
+  await expect(heavy(page)).toHaveCount(1); await expect(heavy(page)).toBeVisible();
+});
+test('one card follows them round every Connect tab, and so does what they were writing', async ({ page }) => {
+  await page.goto('/connect'); const tab = (name: string) => page.getByRole('group', { name: 'Show' }).getByRole('button', { name, exact: true });
+  await tab('My list').click(); await page.getByRole('button', { name: '+ New' }).click();
+  const box = page.getByLabel("What's on your heart?"); await box.fill('I want to die'); await expect(heavy(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Add to my list' }).click(); await expect(heavy(page)).toBeVisible();
+  await page.getByRole('button', { name: '+ New' }).click(); await box.fill('For Thandi');
+  await tab('Wall').click(); await expect(heavy(page)).toBeVisible(); await expect(heavy(page)).toHaveCount(1);
+  await tab('My list').click(); await expect(heavy(page)).toBeVisible(); await expect(heavy(page)).toHaveCount(1);
+  await page.getByRole('button', { name: '+ New' }).click(); await expect(box).toHaveValue('For Thandi');
+  await page.getByRole('button', { name: 'Put this away' }).click(); await tab('Wall').click(); await expect(heavy(page)).toHaveCount(0);
+});
+test('help is found however it’s spelled', async ({ page }) => {
+  await page.goto('/search');
+  for (const q of ['self-harm', 'self harm', 'helplines', 'helpline', 'Self\u2011Harm']) { await page.getByLabel('Search Verse').fill(q); await expect(page.locator('.note-list a').filter({ hasText: 'Get help now' })).toBeVisible(); }
+});
+test('a session moved on by another phone never writes one chapter’s journal over another’s (STU-010)', async ({ page }) => {
+  const mine = { text: 'What Acts showed me', share: 'private' };
+  await page.addInitScript((m) => { localStorage.setItem('verse:study:last', '"Luke 19"'); localStorage.setItem('verse:journal:Luke 19', JSON.stringify({ text: 'Zacchaeus', share: 'private' })); localStorage.setItem('verse:journal:Acts 2', JSON.stringify(m)); }, mine);
+  await page.goto('/study/session'); await expect(page.getByRole('heading', { level: 1, name: 'Luke 19' })).toBeVisible();
+  await page.evaluate(() => { localStorage.setItem('verse:study:last', '"Acts 2"'); window.dispatchEvent(new CustomEvent('verse-store', { detail: 'study:last' })); });
+  await expect(page.getByRole('heading', { level: 1, name: 'Acts 2' })).toBeVisible(); await page.waitForTimeout(300);
+  expect(await page.evaluate(() => ['Acts 2', 'Luke 19'].map((r) => JSON.parse(localStorage.getItem(`verse:journal:${r}`)!).text))).toEqual([mine.text, 'Zacchaeus']);
+});

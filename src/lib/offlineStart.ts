@@ -12,6 +12,8 @@ export function startOffline() {
   // Whenever a worker takes over, first visit or update: the list may have gone to the one before it, which can save the files
   // but doesn't know to move the start page.
   sw.addEventListener('controllerchange', keep);
+  // And when signal comes back, in case it went while the new version was being saved.
+  window.addEventListener('online', keep);
   // Later visits too: a new version has new files, and the saved start page moves to it once they're all here.
   if (sw.controller) { if (document.readyState === 'complete') keep(); else window.addEventListener('load', keep, { once: true }); }
   sw.register('/sw.js').catch(() => undefined); // private windows and some in-app browsers refuse it; the app still works online

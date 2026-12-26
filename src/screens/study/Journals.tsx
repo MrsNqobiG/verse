@@ -22,7 +22,7 @@ export default function Journals() {
   const old = entries.find((e) => e.id === params.get('e'));
   const today = new Date().toISOString().slice(0, 10);
   const [sharing, setSharing] = useState<ToShare | null>(null);
-  const [words, setWords] = useState<string[]>([]), care = useCare(words); // of the page being written, held here so the card stays once it's kept or closed (SUP-009)
+  const [words, setWords] = useState<string[]>([]), care = useCare(words, params.toString()); // of the page being written, held here so the card stays once it's kept or closed (SUP-009)
   const keep = (e: Entry) => { setEntries((l) => [e, ...l]); setParams({}); };
   if (old) { const sealed = isSealed(old, today);
     return <Page title={sealed ? 'Sealed letter' : journal(old.kind)?.title ?? SERIES.find((s) => s.id === old.kind)?.title ?? 'Journal'} hint={`${old.ref ? `${old.ref} · ` : ''}${when(old.at)}`} back={() => setParams({})}>
@@ -65,7 +65,7 @@ function Write({ j, at, kind, keep, care, onWords, back }: { care: Care; onWords
     {ref && j.id !== 'life' && j.id !== 'pray' && <Passage key={ref} of={ref} listen />}
     {j.id === 'guilt-grace' && <p className="note-card">Guilt says "I did something wrong", and there's usually something to put right. Shame says "I am something wrong", and that's where grace comes in. Read Romans 8:1 whenever you need it.</p>}
     {j.id === 'guilt-grace' && <Draft />}
-    {j.id === 'pray' ? (!verses || verses === 'err' ? <Waiting v={verses} /> : lines.map((l) => field(l, true)))
+    {j.id === 'pray' ? (!verses || verses === 'err' ? <><Waiting v={verses} /><CareCard care={care} /></> : lines.map((l) => field(l, true)))
       : j.pace ? <>{field(lines[n])}<div className="btn-row"><button className="btn quiet" disabled={n === 0} onClick={() => setN(n - 1)}>Back</button><span className="hint">Step {n + 1} of {lines.length}. Take as long as you like.</span>{n < lines.length - 1 && <button className="btn" onClick={() => setN(n + 1)}>When you're ready</button>}</div></>
       : lines.map((l) => field(l))}
     {j.id === 'letter' && <div className="group"><button className="row" aria-pressed={seal} onClick={() => { tap(); setSeal(!seal); }}><span className="row-label">Seal it for a year<small className="row-sub">For a letter to yourself</small></span></button></div>}

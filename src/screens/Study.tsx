@@ -140,7 +140,7 @@ export default function Study() {
   const [q, setQ] = useState('');
   const [saved, setSaved] = usePersist(`bm:${ref}`, false);
   const [journal, setJournal] = usePersist(`journal:${ref}`, { text: '', share: 'private' });
-  const care = useCare(step === 'AFTER' ? journal.text : ''); // stays when they go to another step (SUP-009)
+  const care = useCare(step === 'AFTER' ? journal.text : '', ref); // stays when they go to another step (SUP-009)
   const world = useMemo(() => meanwhileFor(book, chapter), [book, chapter]);
   const named = useMemo(() => (verses ? peopleIn(book, chapter, verses.map((v) => v.text).join(' ')) : []), [verses, book, chapter]);
 

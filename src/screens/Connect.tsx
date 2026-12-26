@@ -157,10 +157,12 @@ export default function Connect() {
   };
   const fromList = (r: Req) => { setView('wall'); setWriting({ body: r.body, tag: (TOPICS as readonly string[]).includes(r.tag) ? r.tag as Topic : 'Other', from: r.id }); };
 
-  const care = useCare(writing?.body ?? ''); // outlasts the form, which closes when the request goes up (SUP-009)
+  // One for the whole screen, both boxes: the card outlasts the form and follows them from tab to tab (SUP-009).
+  const [listDraft, setListDraft] = useState(''), care = useCare([writing?.body ?? '', listDraft]);
+  const cardInside = view === 'list' || (view === 'wall' && !!ready && posts !== null); // those two show it by their own form
   const wallBody = () => {
     // Your own list lives on this phone, so it opens without an account.
-    if (view === 'list') return <PrivateList lot={(req) => setLot({ kind: 'list', req })} onShare={ready?.canPost ? fromList : undefined} />;
+    if (view === 'list') return <PrivateList draft={listDraft} setDraft={setListDraft} care={care} lot={(req) => setLot({ kind: 'list', req })} onShare={ready?.canPost ? fromList : undefined} />;
     if (!ready) return <div className="gate"><CommunityGate c={c} what="the Prayer Wall" /></div>;
     if (posts === null) return <p className="set-hint" role="status">Loading the wall…</p>;
     if (view === 'mine') return <Mine posts={mine} log={log} witness={witness} onBadges={() => setSheet('badges')} reload={() => loadMine(ready.uid)} />;
@@ -218,7 +220,7 @@ export default function Connect() {
               {([['wall', 'Wall'], ['answered', 'Answered'], ['mine', 'Mine'], ['list', 'My list']] as const).filter(([id]) => ready || id === 'wall' || id === 'list').map(([id, l]) =>
                 <button key={id} className="chip" aria-pressed={view === id || (!ready && id === 'wall' && view !== 'list')} onClick={() => { if (id !== view) morph(() => setView(id)); }}>{l}</button>)}
             </div>
-            <CareCard care={care} here={view !== 'wall' && view !== 'list'} />
+            <CareCard care={care} here={!cardInside} />
             {wallBody()}
           </div>
         </div>
