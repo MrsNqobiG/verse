@@ -234,4 +234,5 @@ Newest first. Each one names the spec IDs it changes.
 - Applications used to load any 300, decided ones included, and churches any 200. Now only what still waits is loaded, longest waiting first, up to 300 of each. Applications waiting on us come before those waiting on the organisation. If there may be more, the screen says so. COST_FLAG: a read for each one shown.
 - Approving or declining an application, and listing a church, are refused if the words changed after staff opened them. The new version is shown instead, so nobody approves something they never read. The app checks this, not the rules.
 - If either can't load, the screen says so, instead of saying nothing is waiting.
+- One without a date would not show. The rules refuse those, and the live project had no applications or churches on 25 Dec 2026.
 - NOT LIVE: needs two new indexes (`orgApps`, `churches`). Deploy those first and wait until they are built, then merge, or these two staff tabs can't load. The rules don't change. The deploy waits for the user's yes.

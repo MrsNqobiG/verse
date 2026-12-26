@@ -83,7 +83,7 @@ describe('the staff queue', () => {
     const app = { name: 'Hope', kind: 'npo', cc: 'ZA', region: '', city: '', regNo: '1', pbo: '', website: '', email: 'a@b.co', refs: 'two references', founding: false, status: 'pending' };
     await seed({ 'orgApps/ana': { ...app, at: at(9) } });
     const s = await import('../src/lib/connect/staff'), [seen] = await s.applications();
-    await seed({ 'orgApps/ana': { ...app, at: at(1), regNo: '2' } });
+    await seed({ 'orgApps/ana': { ...app, at: at(1), founding: true } });
     await expect(s.decide('max', seen, 'approved', '')).rejects.toThrow('changed'); expect(await peek('orgs/ana')).toBeUndefined();
     await s.decide('max', (await s.applications())[0], 'approved', ''); expect(await peek('orgs/ana')).toMatchObject({ name: 'Hope', status: 'active' });
   });

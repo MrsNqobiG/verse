@@ -60,7 +60,7 @@ export async function decide(uid: string, a: AppRow, status: 'approved' | 'decli
   const app = await ref(`orgApps/${a.uid}`), org = await ref(`orgs/${a.uid}`);
   const steps: Step[] = [{ action: `partner ${status}`, target: app.path, write: (b, audit) => b.update(app, { status, reason: reason.slice(0, 500), audit }) }];
   if (status === 'approved') steps.push({ action: 'verify partner', target: org.path, write: (b, audit, now) => b.set(org, { name: a.name, kind: a.kind, cc: a.cc, region: a.region, city: a.city, website: a.website, status: 'active', since: now, audit }) });
-  await staff(uid, steps, reason, { path: app.path, was: a, keys: ['name', 'kind', 'cc', 'region', 'city', 'regNo', 'pbo', 'website', 'email', 'refs', 'status'] });
+  await staff(uid, steps, reason, { path: app.path, was: a, keys: ['name', 'kind', 'cc', 'region', 'city', 'regNo', 'pbo', 'website', 'email', 'refs', 'founding', 'status'] });
 }
 export async function setOrgStatus(uid: string, o: Org, status: Org['status'], note: string) {
   const org = await ref(`orgs/${o.uid}`);
