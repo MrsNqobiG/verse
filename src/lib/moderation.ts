@@ -91,6 +91,10 @@ async function audited(uid: string, action: string, target: string, note: string
 }
 const docRef = async (path: string) => { const [{ db }, f] = await fs(); return f.doc(db, path); };
 
+/** Whether this is the message that was reported, and not another its sender has since put in its place under the same id: the
+ *  rules refuse to remove or restore that on this report. A report filed without what it pointed to can't be held to it. */
+export const isReported = (r: Pick<Report, 'mid' | 'about' | 'text' | 'ref' | 'kind'>, m: Pick<Message, 'id' | 'from' | 'text' | 'ref' | 'kind' | 'hidden'>) =>
+  m.id === r.mid && m.from === r.about && (!!m.hidden || m.text === r.text) && (!r.ref || m.ref === r.ref) && (!r.kind || m.kind === r.kind);
 /** Remove blanks the text for every member; restore puts back the copy the report holds (the rules check both). */
 export async function setHidden(uid: string, r: Report, hidden: boolean, note?: string) {
   const ref = await docRef(`groups/${r.gid}/${r.coll ?? 'messages'}/${r.mid}`);

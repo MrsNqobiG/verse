@@ -15,7 +15,7 @@ const FAKES: Record<string, string> = {
   'src/lib/chat.ts': `const G = ${JSON.stringify(G)}; let msgs = [{ id: 'm1', from: 'ben', text: 'This one takes me back', at: Date.now() - 6e4 }, { id: 'm2', from: 'cal', text: 'Pinned 1:05', ref: '${SONG}@65', kind: 'pin', at: Date.now() - 5e4 }]; const ls = new Set();
     export const getProfile = async () => { if (window.__noprofile) throw new Error('unavailable'); return ({ name: 'Thandi', by: 1990, bm: 1 }); }; export const watchGroups = async (u, cb) => { cb([G]); return () => {}; }; export const getGroup = async () => G; export const mySanction = async () => null;
     export const watchSanction = async (u, cb, no) => { const f = () => window.__noanswer ? no() : cb(window.__paused ? { kind: 'suspend', until: Date.now() + 9e7, reason: 'Hate speech' } : null); window.__standing = f; f(); return () => {}; };
-    export const watchMessages = async (g, cb) => { const f = () => cb([...msgs]); ls.add(f); f(); return () => ls.delete(f); };
+    export const watchMessages = async (g, cb) => { const f = () => window.__nochat || cb([...msgs]); window.__chat = f; ls.add(f); f(); return () => ls.delete(f); };
     export const send = async (g, from, text, ref, kind) => { if (window.__nosend) { await new Promise((ok) => { window.__fail = ok; }); throw new Error('unavailable'); } msgs = [...msgs, { id: 'm' + msgs.length + 1, from, text, ref, kind, at: Date.now() }]; window.__sent.push(['say', text, ref, kind]); ls.forEach((f) => f()); };
     export const report = async (...a) => { window.__sent.push(['report', a[2].id, a[3]]); };`,
   'src/lib/content/partyCloud.ts': `
@@ -25,13 +25,13 @@ const FAKES: Record<string, string> = {
     export const serverNow = () => now() + (window.__ahead ?? 0); export const watchParty = async (g, cb) => { ls.add(cb); cb(window.__party && structuredClone(window.__party)); return () => ls.delete(cb); };
     export const partiesIn = async () => window.__party ? { g1: window.__party } : {};
     export const startParty = async (g, uid, o) => { window.__party = { ...o, host: uid, n: 0, playing: false, pos: 0, at: now(), began: now(), mark: 1, until: now() + 9e5, played: [], here: { [uid]: { at: now() } }, asks: {}, votes: {} }; did('start', o); };
-    export const comeIn = async (g, u, still) => { window.__still = still; if (window.__noseat) throw new Error('unavailable'); await new Promise((ok) => setTimeout(ok, 200)); window.__ahead = 0; if (!window.__party) return; window.__party.here[u] = { at: now() }; tellAll(); }; export const getUp = async (g, u) => { if (window.__party) delete window.__party.here[u]; did('up'); };
+    export const comeIn = async (g, u, p, still) => { window.__still = still; if (window.__noseat) { window.__party.here[u] = { at: now() }; tellAll(); throw new Error('unavailable'); } await new Promise((ok) => setTimeout(ok, 200)); window.__ahead = 0; if (!window.__party) return; window.__party.here[u] = { at: now() }; tellAll(); }; export const getUp = async (g, u) => { if (window.__party) delete window.__party.here[u]; did('up'); };
     export const react = async (g, u, r) => { window.__party.here[u] = { at: now(), r }; did('react', r); }; export const ask = async (g, u, id) => { (window.__party.asks[u] ??= []).push(id); did('ask', id); }; export const unask = async (g, u, id) => { window.__party.asks[u] = window.__party.asks[u].filter((x) => x !== id); did('unask', id); };
     export const vote = async (g, u, id) => { if (id) window.__party.votes[u] = id; else delete window.__party.votes[u]; did('vote', id); };
     const until = (playing, pos, dur) => now() + (playing ? dur > 0 ? (dur - pos) * 1000 + 6e4 : 108e5 : 9e5);
     export const tell = async (g, p, playing, pos, dur) => { Object.assign(window.__party, { playing, pos, at: now(), until: until(playing, pos, dur) }); did('tell', playing, Math.round(pos)); };
     export const putOn = async (g, p, track) => { Object.assign(window.__party, { track, n: p.n + 1, playing: true, pos: 0, at: now(), until: until(true, 0, 0), played: [...p.played, p.track.id] }); did('putOn', track.id); };
-    export const playNext = async (g, p, members) => { const up = lineUp(window.__party, members)[0]; if (up) await putOn(g, p, { kind: 'video', id: up.id }); return !!up; };
+    export const playNext = async (g, p) => { const up = lineUp(window.__party, ['me', 'ben', 'cal'])[0]; if (up) await putOn(g, p, { kind: 'video', id: up.id }); return !!up; };
     export const passOver = async (g, id) => { window.__party.played.push(id); did('passOver', id); }; export const setHow = async (g, how) => { window.__party.how = how; did('how', how); };
     export const takeOver = async (g, uid, pos) => { window.__party.here[uid] = { at: now() }; Object.assign(window.__party, { host: uid, playing: false, pos, at: now(), until: now() + 9e5 }); did('takeOver'); }; export const endParty = async () => { window.__party = null; did('end'); };`,
 };
@@ -270,9 +270,10 @@ test('with no answer there is a way to try again, and no player until I have my 
   await open(page, '/content/party?g=g1', on());
   await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
   await expect(page.getByText("We couldn't get you in.")).toBeVisible(); await expect(page.locator('iframe')).toHaveCount(0); await clean(page);
+  const seated = () => page.evaluate(() => 'me' in (window as any).__party.here); await expect.poll(seated).toBe(false); // nobody sees me there
   await page.evaluate(() => { (window as any).__noseat = false; });
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.locator('iframe')).toHaveCount(1);
+  await expect(page.locator('iframe')).toHaveCount(1); await page.waitForTimeout(300); expect(await seated()).toBe(true);
 });
 
 test('a party started over the old one waits for a new tap, then plays its own video, even with the same number (MED-060)', async ({ page }) => {
@@ -359,6 +360,28 @@ test('when YouTube\'s controls don\'t load it says so, and trying again brings t
   await page.waitForFunction(() => (window as any).__yt?.getPlayerState() === 1);
 });
 
+test('two unsent messages that say the same are sent one at a time, and neither is lost', async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__nochat = true; });
+  await open(page, '/content/party?g=g1', on());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  const log = page.getByRole('log'); await expect(log).toContainText('Loading'); await expect(log).not.toContainText('Quiet so far');
+  await page.evaluate(() => { const w = window as any; w.__nochat = false; w.__chat(); w.__nosend = true; }); await expect(log).toContainText('This one takes me back');
+  const box = page.getByLabel('Message', { exact: true }), failed = page.getByText('This didn\'t send: "Amen"');
+  for (const n of [1, 2]) {
+    await box.fill('Amen'); await page.getByRole('button', { name: 'Send', exact: true }).click(); await expect(box).toHaveValue('');
+    await box.fill('Next'); await page.evaluate(() => (window as any).__fail()); await expect(failed).toHaveCount(n);
+  }
+  await page.evaluate(() => { (window as any).__nosend = false; });
+  await page.getByRole('button', { name: 'Send it again' }).first().click(); await expect(failed).toHaveCount(1);
+  await page.getByRole('button', { name: 'Send it again' }).click(); await expect(failed).toHaveCount(0); await expect(log.getByText('Amen')).toHaveCount(2);
+});
+test('"Listen with friends" opens a listen party with that song, one of ours or not (MED-061)', async ({ page }) => {
+  await open(page, '/content/party?v=aaaaaaaaaaa&k=listen', null);
+  await page.getByRole('link', { name: /Tuesday Table/ }).or(page.getByRole('button', { name: /Tuesday Table/ })).click({ timeout: 20_000 });
+  await expect(page.getByRole('tab', { name: 'Listen', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: 'Start the party' }).click(); await did(page, 'start');
+  expect((await sent(page)).find((x) => x[0] === 'start')![1]).toMatchObject({ kind: 'listen', track: { id: 'aaaaaaaaaaa' } });
+});
 test('a message that doesn\'t send never replaces the one I\'m writing', async ({ page }) => {
   await open(page, '/content/party?g=g1', on());
   await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });

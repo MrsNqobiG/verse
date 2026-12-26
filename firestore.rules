@@ -165,7 +165,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'audit', 'text'])
           && request.resource.data.hidden is bool
           && audited('groups/' + gid + '/messages/' + mid)
-          && (request.resource.data.hidden ? request.resource.data.text == '' : reportedCopy('messages', gid, mid));
+          && reportedOne('messages', gid, mid) && (request.resource.data.hidden ? request.resource.data.text == '' : reportedCopy());
       }
 
       // ==== Study together (STU-018, STU-032, STU-100, STU-102 to STU-104, STU-107). Same people as the chat: members, 18 and up.
@@ -212,7 +212,7 @@ service cloud.firestore {
         allow update: if isMod() && caseOpen(gid)
           && s().diff(was()).affectedKeys().hasOnly(['hidden', 'audit', 'text']) && s().hidden is bool
           && audited('groups/' + gid + '/shared/' + id)
-          && (s().hidden ? s().text == '' : reportedCopy('shared', gid, id));
+          && reportedOne('shared', gid, id) && (s().hidden ? s().text == '' : reportedCopy());
         // My own, except while I close a reported group. Whoever shared something can also clear the comments under it, so nothing
         // is left hanging, but not once a reported group is closing or gone: those are someone else's words.
         allow delete: if signedIn() && (clears() || (was().from == me() && !held()) || (was().kind == 'comment' && !sealed() && item(was().on).from == me()));
@@ -335,10 +335,19 @@ service cloud.firestore {
     match /{path=**}/studies/{sid} {
       allow list: if signedIn() && resource.data.leader == me();
     }
-    // The text a report holds, from the same place in the same group. Restoring can only put back exactly that.
-    function reportedCopy(coll, gid, mid) {
-      let r = get(/databases/$(database)/documents/reports/$(auditOf().report)).data;
-      return r.gid == gid && r.mid == mid && r.get('coll', 'messages') == coll && request.resource.data.text == r.text;
+    // Staff act on what was reported and nothing else. A sender can delete a message and put another under the same id, so what
+    // is there now must still match the report: who wrote it, what it said (unless it's removed already) and what it points to.
+    // An older app reports without what it pointed to: that can still be removed.
+    function reportOf() { return get(/databases/$(database)/documents/reports/$(auditOf().report)).data; }
+    function reportedOne(coll, gid, mid) {
+      let r = reportOf(); let d = resource.data;
+      return r.gid == gid && r.mid == mid && r.get('coll', 'messages') == coll && d.from == r.about
+        && (d.get('hidden', false) == true || d.text == r.text)
+        && (!('ref' in r) || d.get('ref', null) == r.ref) && (!('kind' in r) || d.get('kind', '') == r.kind);
+    }
+    // Restoring can only put back exactly the text the report holds, and a video only if the report was about one.
+    function reportedCopy() {
+      return request.resource.data.text == reportOf().text && (resource.data.get('kind', '') != 'pin' || reportOf().get('kind', '') == 'pin');
     }
     // The marker a closed group leaves behind. Written once, in the step that deletes the group; holds nobody's data. `left`
     // says something is still stored under that id, for an admin to find. It is the app's word: rules can't see whether a

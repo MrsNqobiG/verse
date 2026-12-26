@@ -5,7 +5,7 @@ import { clock, readPin } from '../lib/content/party';
 import { useAccount } from '../lib/useAccount';
 import { cloudConfigured } from '../lib/cloud';
 import type { Message, Sanction } from '../lib/chat';
-import {
+import { isReported,
   byDue, closeCaseIfDone, context, countAbout, more, QUEUE, openCase, sanctionOf, dueText, groupFor, listStaff, recentAudit, roleOf, sanction, setHidden, setRole, setStatus, shielded, watchReports,
   type AuditEntry, type Report, type Role, type Staff,
 } from '../lib/moderation';
@@ -111,7 +111,7 @@ function Detail({ uid, role, r, back }: { uid: string; role: Role; r: Report; ba
   useEffect(() => { groupFor(r.gid).then(setGroup).catch(() => setGroup(null)); loadContext(); loadSanction(); countAbout(r.about).then((n) => setOthers(n - 1)).catch(() => {}); }, [r.gid]);
   const active = !!current && (current.kind === 'ban' || (current.kind === 'suspend' && (current.until ?? 0) > Date.now()));
   const name = (u: string) => group?.names[u] ?? 'Someone who left';
-  const reported = msgs?.find((m) => m.id === r.mid);
+  const reported = msgs?.find((m) => isReported(r, m));
   const due = dueText(r);
 
   const run = async (label: string, f: () => Promise<void>, close?: string) => {
@@ -150,7 +150,7 @@ function Detail({ uid, role, r, back }: { uid: string; role: Role; r: Report; ba
 
       <Head icon={History} title="Conversation around it" info="Visible only while this group has an open report. Closing the last report ends your access." />
       {msgs === null ? <p className="hint" role="status">Loading…</p> : msgs.length === 0 ? <p className="hint">No messages can be shown.</p> :
-        <ol className="evidence-log">{msgs.map((m) => <li key={m.id} className={`${m.id === r.mid ? 'hit' : ''} ${m.from === r.about ? 'same' : ''}`}>
+        <ol className="evidence-log">{msgs.map((m) => <li key={m.id} className={`${m === reported ? 'hit' : ''} ${m.from === r.about ? 'same' : ''}`}>
           <b>{name(m.from)}</b> <time>{when(m.at)}</time>{m.hidden && <em> · removed</em>}
           <p>{m.hidden ? '(removed)' : show || m.id !== r.mid ? m.text : '(hidden until you choose to look)'}</p>
           {!m.hidden && (show || m.id !== r.mid) && <PointsTo of={m.ref} kind={m.kind} />}

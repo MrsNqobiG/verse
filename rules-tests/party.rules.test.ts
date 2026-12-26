@@ -204,9 +204,9 @@ describe('the app\'s own code', () => {
     await app.endParty('g1', first); await start(); await app.ask('g1', 'ana', A);
     // The same host, the same number, another party.
     await expect(app.tell('g1', first, true, 99, 180)).rejects.toThrow(); await expect(app.putOn('g1', first, { kind: 'video', id: B })).rejects.toThrow();
-    expect(await app.playNext('g1', first, ['ana'])).toBe(false);
+    expect(await app.playNext('g1', first)).toBe(false);
     await app.getUp('g1', 'ana', first);
-    for (const late of [() => app.react('g1', 'ana', 'amen', first), () => app.vote('g1', 'ana', A, first), () => app.setHow('g1', 'dj', first), () => app.ask('g1', 'ana', B, first), () => app.unask('g1', 'ana', A, first), () => app.passOver('g1', A, first)])
+    for (const late of [() => app.comeIn('g1', 'ana', first), () => app.react('g1', 'ana', 'amen', first), () => app.vote('g1', 'ana', A, first), () => app.setHow('g1', 'dj', first), () => app.ask('g1', 'ana', B, first), () => app.unask('g1', 'ana', A, first), () => app.passOver('g1', A, first)])
       await expect(late()).rejects.toThrow();
     const d = (await peek())!; expect([d.pos, d.track.id, d.here.ana && 'in', d.asks.ana]).toEqual([0, X, 'in', [A]]);
     expect([d.how, d.here.ana.r, d.votes, d.played]).toEqual(['vote', undefined, {}, []]);
@@ -217,13 +217,36 @@ describe('the app\'s own code', () => {
     await app.getUp('g1', 'ana', second); expect((await peek())!.here.ana).toBeUndefined(); // still the one I was in
     // Its host has gone. Taking over is for the party that was on the screen, not an earlier one.
     as = 'ben'; await expect(app.takeOver('g1', 'ben', 40, first)).rejects.toThrow(); expect((await peek())!.host).toBe('ana');
-    await app.takeOver('g1', 'ben', 40, second); expect((await peek())!.host).toBe('ben');
+    await expect(app.takeOver('g1', 'ben', 40, second)).rejects.toThrow(); expect((await peek())!.host).toBe('ana'); // 40 seconds into the last song, not this one
+    await app.takeOver('g1', 'ben', 40, await now()); expect((await peek())!.host).toBe('ben');
   });
   it('the next one goes by the votes as they are, not as the host\'s phone last saw them (MED-061)', async () => {
     await on({ how: 'vote', asks: { ben: [A, B] }, votes: { ben: A } }); const seen = (await app.partiesIn(['g1'])).g1;
     as = 'ben'; await app.vote('g1', 'ben', B);
-    as = 'ana'; expect(await app.playNext('g1', seen, ['ana', 'ben'])).toBe(true);
-    expect((await peek())!.track.id).toBe(B); expect(await app.playNext('g1', seen, ['ana', 'ben'])).toBe(false); // once
+    as = 'ana'; expect(await app.playNext('g1', seen)).toBe(true);
+    expect((await peek())!.track.id).toBe(B); expect(await app.playNext('g1', seen)).toBe(false); // once
+  });
+  it('someone who has just joined the group counts when the next one is picked (MED-061)', async () => {
+    await on({ how: 'vote', asks: { ben: [A, B] } }); const seen = (await app.partiesIn(['g1'])).g1;
+    await seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben', 'cal'], names: { ana: 'Ana', ben: 'Ben', cal: 'Cal' }, at: new Date() });
+    as = 'cal'; await app.vote('g1', 'cal', B); as = 'ana'; expect(await app.playNext('g1', seen)).toBe(true); expect((await peek())!.track.id).toBe(B);
+  });
+  it('giving back a seat I never got to use leaves what I asked for, and only in that party (MED-060)', async () => {
+    await on({ asks: { ben: [A] }, votes: { ben: A } }); const p = (await app.partiesIn(['g1'])).g1; as = 'ben';
+    await app.getUp('g1', 'ben', { mark: Timestamp.fromMillis(1) } as never, ['here']); expect((await peek())!.here.ben).toBeDefined();
+    await app.getUp('g1', 'ben', p, ['here']); const d = (await peek())!; expect([d.here.ben, d.asks.ben, d.votes.ben]).toEqual([undefined, [A], A]);
+  });
+  it('a group I join from another phone while my account is going is cleared too, party and all (LEG-005)', async () => {
+    const c = await import('../src/lib/study/togetherCloud'), { deleteChat } = await import('../src/lib/chat'), G2 = 'groups/g2'; let joined = false;
+    // The last of my groups has been left, and my profile is about to go. Now my other phone joins one and sits down.
+    const spy = vi.spyOn(c, 'handBackLeft').mockImplementation(async () => { if (joined) return; joined = true;
+      await seed(G2, { kind: 'circle', name: 'D', church: '', owner: 'ben', memberIds: ['ben', 'ana'], names: { ana: 'Ana', ben: 'Ben' }, at: new Date() });
+      await seed(`${G2}/party/now`, { ...fresh('ben'), at: new Date(), began: new Date(), until: soon(), here: { ben: { at: new Date() }, ana: { at: new Date() } }, asks: { ana: [A] }, votes: { ana: A } });
+      await seed(`${G2}/messages/m1`, { from: 'ana', text: 'Hello', at: new Date() }); });
+    try { await deleteChat('ana'); } finally { spy.mockRestore(); }
+    expect(joined).toBe(true); const left: unknown[] = [];
+    await env.withSecurityRulesDisabled(async (x) => { for (const p of ['profiles/ana', G2, `${G2}/party/now`, `${G2}/messages/m1`]) left.push((await getDoc(doc(x.firestore(), p))).data()); });
+    expect(left[0]).toBeUndefined(); expect(left[1]).toMatchObject({ memberIds: ['ben'] }); expect(left[2]).toBeDefined(); expect(JSON.stringify(left)).not.toMatch(/"ana"|Ana/); expect(left[3]).toBeUndefined();
   });
   it('someone under 18 since correcting their birth date keeps everything if the leave is called off (LEG-005)', async () => {
     await on({ host: 'ben', asks: { ben: [A] } }); await seed('profiles/ben', { by: Y - 15, bm: 1, name: 'ben' }); as = 'ben';

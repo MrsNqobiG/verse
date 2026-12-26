@@ -47,11 +47,11 @@ function Pick({ uid }: { uid: string }) {
   const [on, setOn] = useState<Record<string, TParty>>({});
   const list = groups && groups !== 'err' ? groups : [], ids = list.map((g) => g.id).join();
   useEffect(() => { let live = true; if (ids) partiesIn(ids.split(',')).then((x) => live && setOn(x)).catch(() => {}); return () => { live = false; }; }, [ids]);
-  const v = params.get('v');
+  const v = params.get('v'), k = params.get('k');
   return <Page title="Together" hint="Who's coming?" back={() => go('/content')}>
     {groups === null ? <p className="hint" role="status">Loading…</p> : groups === 'err' ? <p className="hint">We couldn't fetch your groups. Check your connection, then open this again.</p>
       : list.length ? <div className="group">{list.map((g) => { const p = on[g.id], now = p && !hostGone(p, g.memberIds, serverNow());
-        return <Go key={g.id} icon={g.kind === 'partner' ? HeartHandshake : Users} label={g.name} to={`/content/party?g=${g.id}${v ? `&v=${v}` : ''}`}
+        return <Go key={g.id} icon={g.kind === 'partner' ? HeartHandshake : Users} label={g.name} to={`/content/party?g=${g.id}${v ? `&v=${v}${k ? `&k=${k}` : ''}` : ''}`}
           sub={now ? `${WORD[p.kind].party} on now, hosted by ${who(g, p.host, uid)}` : g.memberIds.filter((x) => x !== uid).map((x) => g.names[x]).join(', ') || 'Waiting for someone to join'} />; })}</div>
       : <><p>Nobody here yet. Parties are better with people.</p><button className="btn-sunset block" onClick={() => go('/connect/partners')}>Start a Partner or a Circle</button></>}
   </Page>;
@@ -83,9 +83,10 @@ function Room({ gid, uid }: { gid: string; uid: string }) {
   if (!g || !p || stranger || !standing.known) return <Page title="Together" back={back}><p className="hint" role="status">Loading…</p></Page>;
   // SAFE-005: a pause takes effect at once, even mid-party, and not knowing isn't the same as all clear.
   if (held) return <Page title={g.name} back={back}><SanctionNote of={standing} />{!standing.failed && <p className="hint">Parties are part of chat, so they open again when chat does.</p>}</Page>;
-  if ('off' in p) return <Start g={g} uid={uid} first={params.get('v')} back={back} onStart={() => setInside('mine')} />;
+  const k = params.get('k'), as = k === 'listen' || k === 'watch' ? k : undefined;
+  if ('off' in p) return <Start g={g} uid={uid} first={params.get('v')} as={as} back={back} onStart={() => setInside('mine')} />;
   if (inside) return <Live p={p} g={g} uid={uid} onLeave={() => { setInside(null); go('/content/party'); }} />;
-  return <Door p={p} g={g} uid={uid} first={params.get('v')} back={back} onIn={() => { tap(); setInside(p.began); }} onStart={() => setInside('mine')} />;
+  return <Door p={p} g={g} uid={uid} first={params.get('v')} as={as} back={back} onIn={() => { tap(); setInside(p.began); }} onStart={() => setInside('mine')} />;
 }
 
 function useName(t: Track): Named | null {
@@ -95,10 +96,10 @@ function useName(t: Track): Named | null {
 }
 
 /** The tap here is what lets the sound start, and why nothing plays before it. */
-function Door({ p, g, uid, first, back, onIn, onStart }: P & { p: TParty; first: string | null; back: () => void; onIn: () => void; onStart: () => void }) {
+function Door({ p, g, uid, first, as, back, onIn, onStart }: P & { p: TParty; first: string | null; as?: TParty['kind']; back: () => void; onIn: () => void; onStart: () => void }) {
   const name = useName(p.track), here = seats(p, g.memberIds), gone = hostGone(p, g.memberIds, serverNow()), [anew, setAnew] = useState(false);
   useHostDeadline(quietAt(p));
-  if (anew) return <Start g={g} uid={uid} first={first} back={() => setAnew(false)} onStart={onStart} />;
+  if (anew) return <Start g={g} uid={uid} first={first} as={as} back={() => setAnew(false)} onStart={onStart} />;
   return <Page title={g.name} back={back} className="wp-page">
     <div className="wp-door"><Thumb embed={embedOf(p.track)} music={p.kind === 'listen'} />
       <h2>{name?.title ?? WORD[p.kind].party}</h2>{name?.by && <p>{name.by}</p>}</div>
@@ -109,9 +110,10 @@ function Door({ p, g, uid, first, back, onIn, onStart }: P & { p: TParty; first:
   </Page>;
 }
 
-function Start({ g, uid, first, back, onStart }: P & { first: string | null; back: () => void; onStart: () => void }) {
+/** `as` is what they chose on the way here, to listen or to watch. Without it, one of our own songs means listen. */
+function Start({ g, uid, first, as, back, onStart }: P & { first: string | null; as?: TParty['kind']; back: () => void; onStart: () => void }) {
   const song = SEED.some((s) => s.id === first);
-  const [kind, setKind] = useState<TParty['kind']>(first && !song ? 'watch' : 'listen'), [how, setHowTo] = useState<TParty['how']>('dj');
+  const [kind, setKind] = useState<TParty['kind']>(as ?? (first && !song ? 'watch' : 'listen')), [how, setHowTo] = useState<TParty['how']>('dj');
   const [track, setTrack] = useState<Track | null>(first ? trackOf({ platform: 'youtube', kind: 'video', id: first }) : null), [picking, setPicking] = useState(false), [busy, setBusy] = useState(false);
   const one = WORD[kind].one;
   const start = async () => {
@@ -211,12 +213,17 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
   // My seat: taken on the way in, and again if the party was restarted. Given back on the way out.
   const lost = seat === 'mine' && !p.here[uid];
   const seated = useRef(true); useEffect(() => { seated.current = true; return () => { seated.current = false; }; }, []); // leaving stops it trying, or it would sit me down again
-  useEffect(() => { if (lost) comeIn(g.id, uid, () => seated.current).catch(() => {}); }, [lost, g.id, uid]);
+  useEffect(() => { if (lost) comeIn(g.id, uid, now.current.p, () => seated.current).catch(() => {}); }, [lost, g.id, uid]);
   useEffect(() => { let live = true, waiting = true; setSeat('taking');
-    soon(comeIn(g.id, uid, () => waiting)).then(() => { if (!live) return;
+    const into = now.current.p, going = comeIn(g.id, uid, into, () => waiting);
+    soon(going).then(() => { if (!live) return;
       const { p } = now.current; mem.current.n = p.n; mem.current.id = p.track.id; mem.current.since = Date.now();
       setFirst(p.track); setFrom(spot(p)); setStill(waits(p)); setSeat('mine');
-    }).catch(() => { waiting = false; if (live) setSeat('failed'); });
+    }).catch(() => { waiting = false; if (!live) return; setSeat('failed');
+      // I may have a seat all the same, so the others would see me there and a host would seem to be in. Give it back once that has
+      // settled, unless I've tried again or left by then: a new try has its own seat, and leaving clears it anyway.
+      void going.catch(() => {}).then(() => { if (live) return getUp(g.id, uid, into, ['here']); }).catch(() => {});
+    });
     return () => { live = waiting = false; }; }, [g.id, uid, tries]);
   useEffect(() => {
     const bye = () => { void getUp(g.id, uid, now.current.p).catch(() => {}); };
@@ -238,7 +245,7 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
     if (host) {
       if (me.state === 'ended') {
         if (m.next === p.n) return;
-        if (lineUp(p, g.memberIds).length) { m.next = p.n; const again = () => { if (m.next === p.n) m.next = -1; }; playNext(g.id, p, g.memberIds).then((on) => { if (!on) again(); }, again); }
+        if (lineUp(p, g.memberIds).length) { m.next = p.n; const again = () => { if (m.next === p.n) m.next = -1; }; playNext(g.id, p).then((on) => { if (!on) again(); }, again); }
         else if (p.playing) tell(g.id, p, false, me.dur, me.dur).catch(() => {});
       } else if (hostMoved(p, me, t) && Date.now() - m.told > ((me.state === 'playing') === p.playing ? 2500 : 800)) {
         m.told = Date.now(); tell(g.id, p, me.state === 'playing', me.pos, me.dur).catch(() => {});
@@ -368,13 +375,13 @@ function Chat({ g, uid, playing, jump }: P & { /** The video on now, if this pho
   const post = async (e: React.FormEvent) => { e.preventDefault(); const t = text.trim(); if (!t || problem) return; tap(); setText(''); if (!await attempt(() => send(g.id, uid, t))) notSent(t); };
   // One that didn't send goes back in the box, unless they have started another: then it waits beside it.
   const box = useRef(''); box.current = text;
-  const [unsent, setUnsent] = useState<string[]>([]);
-  const notSent = (t: string) => box.current ? setUnsent((x) => [...x, t]) : setText(t);
-  const resend = async (t: string) => { tap(); setUnsent((x) => x.filter((y) => y !== t)); if (!await attempt(() => send(g.id, uid, t))) setUnsent((x) => [...x, t]); };
+  const [unsent, setUnsent] = useState<{ id: number; t: string }[]>([]), count = useRef(0); // numbered, because two can say the same
+  const notSent = (t: string) => { if (box.current) { const id = ++count.current; setUnsent((x) => [...x, { id, t }]); } else setText(t); };
+  const resend = async (m: { id: number; t: string }) => { tap(); setUnsent((x) => x.filter((y) => y.id !== m.id)); if (!await attempt(() => send(g.id, uid, m.t))) setUnsent((x) => [...x, m]); };
   return <section className="stack" aria-labelledby="wp-chat"><Head id="wp-chat" icon={MessageCircle} title="Chat" />
     {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- it scrolls, so the keyboard must be able to reach it */}
     <div ref={log} className="wp-log" role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
-      {all === 'err' ? <p className="hint">We couldn't fetch the chat.</p> : list.length === 0 && <p className="hint">Quiet so far. Say something.</p>}
+      {all === 'err' ? <p className="hint">We couldn't fetch the chat.</p> : all === null ? <p className="hint">Loading…</p> : list.length === 0 && <p className="hint">Quiet so far. Say something.</p>}
       {list.map((m) => { const at = m.kind === 'pin' ? readPin(m.ref) : null; return <div key={m.id} className="wp-msg"><p><b>{who(g, m.from, uid)}</b> {m.hidden ? <i>Removed by a moderator.</i> : m.text}</p>
         {at && at.id === playing && !m.hidden && <button className="chip" onClick={() => jump(at.s)}>Go to {clock(at.s)}</button>}
         {m.from !== uid && !m.hidden && <button className="ibtn" aria-label={`Report or hide ${who(g, m.from, uid)}`} onClick={() => setAbout(m)}><MoreHorizontal size={16} /></button>}</div>; })}
@@ -383,7 +390,7 @@ function Chat({ g, uid, playing, jump }: P & { /** The video on now, if this pho
       <input className="field2" aria-label="Message" placeholder="Message" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
       <button className="ibtn send" aria-label="Send" disabled={!text.trim() || !!problem}><Send size={20} /></button></form>
     {problem && <p className="row-sub warn" role="alert">{problem}</p>}
-    {unsent.map((t, i) => <div key={`${i}${t}`} className="stack" role="alert"><p className="row-sub warn">This didn't send: "{t}"</p><button className="btn quiet" onClick={() => void resend(t)}><RefreshCw size={16} aria-hidden="true" />Send it again</button></div>)}
+    {unsent.map((m) => <div key={m.id} className="stack" role="alert"><p className="row-sub warn">This didn't send: "{m.t}"</p><button className="btn quiet" onClick={() => void resend(m)}><RefreshCw size={16} aria-hidden="true" />Send it again</button></div>)}
     <Sheet open={!!about} onClose={() => setAbout(null)} title="What's wrong?" icon={Flag}>{about && <div className="stack wp-more">
       <p className="row-sub">A person on the Verse team will look at it. The sender isn't told who reported it. If you're in danger right now, call 10111, or Childline on 116 for free.</p>
       <div className="group">{REPORT_REASONS.map((r) => <Row key={r} icon={Flag} label={r} onClick={async () => { const m = about; setAbout(null); if (await attempt(() => report(uid, g.id, m, r))) notify('Reported. Thank you for looking out for people.'); }} />)}

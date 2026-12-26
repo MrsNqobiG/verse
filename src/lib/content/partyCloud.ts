@@ -46,13 +46,14 @@ export async function startParty(gid: string, uid: string, o: Pick<Party, 'kind'
  *  by the time I look (another phone of mine left), the clock isn't set, so I'm not in: they can try again.
  *  The server's time falls somewhere between sending and reading it back (a reaction in between moves it, and one still on
  *  its way has no time yet), so an answer that took too long could put this phone further out than people would notice. The first one also opens the connection and is often slow, so it gets another go.
+ *  `p` is the party they tapped to go into: one started over it since refuses this, so nobody is shown somewhere they never went.
  *  `still` says whether anyone is waiting for this: once they have given up, a late answer changes nothing. */
-export async function comeIn(gid: string, uid: string, still = () => true) {
+export async function comeIn(gid: string, uid: string, p?: Pick<Party, 'mark'>, still = () => true) {
   const [{ db }, f] = await fs();
   const ref = f.doc(db, ...PATH(gid));
   for (let tries = 0; tries < 3 && still(); tries++) {
     const t0 = Date.now();
-    await f.updateDoc(ref, { [`here.${uid}`]: { at: f.serverTimestamp() } });
+    await f.updateDoc(ref, { ...meant(p), [`here.${uid}`]: { at: f.serverTimestamp() } });
     const mySeat = (await f.getDoc(ref)).data()?.here?.[uid], out = (Date.now() - t0) / 2;
     if (!mySeat) throw new Error('No seat to set the clock by');
     const at = (mySeat.at as T)?.toMillis?.();
@@ -80,15 +81,15 @@ export const tell = (gid: string, p: Pick<Party, 'n' | 'mark'>, playing: boolean
 }));
 /** Lists are worked out from the party as the server has it: from what this phone last saw, something just taken off on
  *  another phone would come back, and something just added there would go. Null changes nothing, and the answer is false.
- *  With `p`, only that party is changed, and never one started since. */
-const fromNow = async (gid: string, change: (f: typeof import('firebase/firestore'), now: Party) => Record<string, unknown> | null, p?: Pick<Party, 'began'>) => {
+ *  With `p`, only that party is changed, and never one started since. With `group`, who is in the group is read in the same step. */
+const fromNow = async (gid: string, change: (f: typeof import('firebase/firestore'), now: Party, members: string[]) => Record<string, unknown> | null, p?: Pick<Party, 'began'>, group = false) => {
   const [{ db }, f] = await fs();
   const ref = f.doc(db, ...PATH(gid));
   return f.runTransaction(db, async (t) => {
-    const d = await t.get(ref);
+    const [d, g] = await Promise.all([t.get(ref), group ? t.get(f.doc(db, 'groups', gid)) : null]);
     const now = d.exists() ? toParty(d.data()) : null;
     if (now && p && now.began !== p.began) throw new Error('Another party has started since');
-    const to = now && change(f, now);
+    const to = now && change(f, now, (g?.data()?.memberIds as string[] | undefined) ?? []);
     if (to) t.update(ref, to);
     return !!to;
   });
@@ -115,18 +116,19 @@ const put = (f: Fs, p: Party, now: Party, track: Track) => ({
 });
 /** Put on the one the host chose. The rules take each number once, so two taps can't skip two songs. */
 export const putOn = (gid: string, p: Party, track: Track) => fromNow(gid, (f, now) => put(f, p, now, track), p);
-/** Put on whatever is next when one ends, by the votes as the server has them at that moment, not as this phone last saw
- *  them. False if there is nothing, or if another phone of mine has already moved it on. */
-export const playNext = (gid: string, p: Party, members: string[]) => fromNow(gid, (f, now) => {
+/** Put on whatever is next when one ends, by the votes and the people in the group as the server has them at that moment, not
+ *  as this phone last saw them: someone who has just joined counts. False if there is nothing, or if another phone of mine has already moved it on. */
+export const playNext = (gid: string, p: Party) => fromNow(gid, (f, now, members) => {
   const up = now.began === p.began && now.n === p.n ? lineUp(now, members)[0] : undefined;
   return up ? put(f, p, now, { kind: 'video', id: up.id }) : null;
-});
+}, undefined, true);
 /** Take one off the list without playing it. */
 export const passOver = (gid: string, id: string, p?: Pick<Party, 'began'>) => fromNow(gid, (_, now) => ({ played: playedWith(now, id) }), p);
 export const setHow = (gid: string, how: Party['how'], p?: Pick<Party, 'mark'>) => mine(gid, () => ({ ...meant(p), how }));
-/** Pick up from a host who has gone, paused where I am. The seat goes with it: a host without one counts as gone. */
-export const takeOver = (gid: string, uid: string, pos: number, p?: Pick<Party, 'mark'>) => mine(gid, (f) => ({
-  ...meant(p),
+/** Pick up from a host who has gone, paused where I am. The seat goes with it: a host without one counts as gone. Where I am is
+ *  a place in one video, so it goes with that video's number: if another came on first, the rules refuse it. */
+export const takeOver = (gid: string, uid: string, pos: number, p?: Pick<Party, 'mark' | 'n'>) => mine(gid, (f) => ({
+  ...meant(p), ...(p ? { n: p.n } : {}),
   host: uid, [`here.${uid}`]: { at: f.serverTimestamp() }, at: f.serverTimestamp(), playing: false, pos, until: f.Timestamp.fromMillis(untilFor(false, 0, 0, serverNow())),
 }));
 /** End this one, and no other: a step on the server, so it never waits for signal and then ends a party started since. */
@@ -140,11 +142,11 @@ export async function endParty(gid: string, p: Pick<Party, 'began'>) {
 }
 const PARTS = ['here', 'asks', 'votes'] as const;
 const code = (e: unknown) => (e as { code?: string })?.code;
-const nothingOfMine = (f: typeof import('firebase/firestore'), uid: string) => Object.fromEntries(PARTS.map((k) => [`${k}.${uid}`, f.deleteField()]));
+const nothingOfMine = (f: typeof import('firebase/firestore'), uid: string, parts: readonly (typeof PARTS)[number][] = PARTS) => Object.fromEntries(parts.map((k) => [`${k}.${uid}`, f.deleteField()]));
 /** Get up: my seat, my requests and my vote all go, from the party I was in and no later one. No party, or rules that aren't
- *  live yet, means nothing to clear. */
-export async function getUp(gid: string, uid: string, p?: Pick<Party, 'mark'>) {
-  try { await mine(gid, (f) => ({ ...meant(p), ...nothingOfMine(f, uid) })); }
+ *  live yet, means nothing to clear. With `parts`, only those go: just the seat, say, when going in didn't work. */
+export async function getUp(gid: string, uid: string, p?: Pick<Party, 'mark'>, parts?: readonly (typeof PARTS)[number][]) {
+  try { await mine(gid, (f) => ({ ...meant(p), ...nothingOfMine(f, uid, parts) })); }
   catch (e) { if (code(e) !== 'not-found' && code(e) !== 'permission-denied') throw e; }
 }
 type Step = (t: import('firebase/firestore').Transaction) => Promise<() => void>;

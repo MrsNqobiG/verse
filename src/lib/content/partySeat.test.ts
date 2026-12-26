@@ -42,6 +42,6 @@ it('and if they all do, I am not in', async () => {
 });
 it('once I have given up waiting, a late answer changes nothing', async () => {
   seat = { at: { toMillis: () => Date.now() - 60_000 } }; let waiting = true;
-  const going = comeIn('g1', 'me', () => waiting); waiting = false; await going.catch(() => {});
+  const going = comeIn('g1', 'me', undefined, () => waiting); waiting = false; await going.catch(() => {});
   expect(serverNow()).toBe(Date.now());
 });

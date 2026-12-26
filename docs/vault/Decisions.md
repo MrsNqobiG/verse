@@ -200,6 +200,9 @@ Newest first. Each one names the spec IDs it changes.
   - "Download my data" includes my own part in any party: seat, reaction, requests, vote and whether I host. It has everything of mine in partner chat too, whether chat is on or off, because switching chat off deletes nothing.
   - My own pause lasts through everything the host does, a new video included, until I tap Catch up.
   - The host's time runs out a minute after the video ends once its length is known (one extra write per video. COST_FLAG).
+  - Someone who couldn't get in isn't shown as there. Taking over is for the song on the screen: if another came on first, it's refused and they tap again. The next song counts everyone in the group at that moment (26 Dec 2026).
+  - Staff can remove or restore only the message that was reported. If its sender has put another in its place, it counts as deleted. A pin reported from an older copy of the app can be removed but not put back.
+  - Deleting an account looks through groups, parties and messages once more after the profile goes, in case another phone joined one meanwhile ([[LEG-005]]).
   - What a phone sends about one party can't land on the next. If a play, pause, song, request, vote, reaction, takeover or goodbye arrives late, after the party was replaced, it is refused (26 Dec 2026).
   - When a song ends, the next one goes by the votes on the server at that moment.
   - When a party ends, or someone starts another over it, the next one needs a new tap to go in, so sound never starts by itself. Joining while the host has it paused shows the video waiting.
