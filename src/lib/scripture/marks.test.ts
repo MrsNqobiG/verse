@@ -37,6 +37,10 @@ describe('reading options (BIB-011)', () => {
     expect(cleanOptions(null)).toEqual(READ_DEFAULTS);
     expect(cleanOptions({ size: 99, font: 'wingdings' as never, layout: 'paragraph', numbers: false })).toEqual({ ...READ_DEFAULTS, layout: 'paragraph', numbers: false });
   });
+  it('keeps the letter spacing and ruler you chose, and nothing odd (ACC-016)', () => {
+    expect(cleanOptions({ gap: 0.12, ruler: true })).toEqual({ ...READ_DEFAULTS, gap: 0.12, ruler: true });
+    expect(cleanOptions({ gap: 5, ruler: 'yes' as never })).toEqual(READ_DEFAULTS);
+  });
   it('steps size within its ends and counts pages', () => {
     expect(stepSize(1, 1)).toBe(1.15); expect(stepSize(2, 1)).toBe(2); expect(stepSize(0.85, -1)).toBe(0.85);
     expect(pageCount(340, 340, 40)).toBe(1); expect(pageCount(1100, 340, 40)).toBe(3);

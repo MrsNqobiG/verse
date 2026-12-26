@@ -167,7 +167,8 @@
 }
 
 /* Accessibility Overrides */
-[data-dyslexia-font="true"] {
+/* :root as well, so this beats the title face stellara.css sets later. */
+:root[data-dyslexia-font="true"] {
   --font-display: var(--font-accessible);
   --font-brand: var(--font-accessible);
   --font-body: var(--font-accessible);

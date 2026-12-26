@@ -1,6 +1,6 @@
 # M1 Foundations
 
-66 not built, 17 partial, 1 overridden, 1 mockup
+65 not built, 18 partial, 1 overridden, 1 mockup
 
 Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM)]] · [[3.0 Architecture (ARC)]] · [[3.13 Legal compliance (LEG) — South Africa first]] · [[3.5 Notifications (NOT)]] · [[3.2 Identity and onboarding (ONB)]]
 
@@ -19,7 +19,7 @@ Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM
 - [[ACC-013]] (not built) Visual alternatives for every sound alert.
 - [[ACC-014]] (not built) South African Sign Language content prioritised in content sourcing.
 - [[ACC-015]] (not built) Everything works without speaking: typing, tap-to-answer, symbol boards (AAC); voice games have non-voice mode…
-- [[ACC-016]] (not built) Plain-language mode, dyslexia-friendly font option, reading ruler, reduced motion, predictable layouts, short …
+- [[ACC-016]] (partial) Plain-language mode, dyslexia-friendly font option, reading ruler, reduced motion, predictable layouts, short …
 - [[ACC-017]] (not built) No flashing content anywhere (seizure safety), including game animations.
 - [[ACC-018]] (partial) Simple mode, large text, high contrast, data-light mode for older users and low-end phones.
 - [[ACC-019]] (not built) Accessibility profile set at onboarding ("How do you like to use your phone?"); a carer can complete setup on …

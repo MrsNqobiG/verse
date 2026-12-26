@@ -1,7 +1,7 @@
 /* Bible reader (spec section 5). Light by default, as in the approved mockup; sepia and dark change these values only. */
 .bible, .sheet {
   --rd-paper: #FBF8FD; --rd-ink: #15153A; --rd-soft: #5B5680; --rd-line: rgba(75, 46, 131, .16); --rd-accent: #4B2E83; --rd-on-accent: #FFFFFF;
-  --rd-warm: #9A5220; --rd-brand: #B8692A; --rd-glass: rgba(255, 255, 255, .78); --rd-edge: rgba(255, 255, 255, .95); --rd-fill: rgba(75, 46, 131, .06); --rd-red: #A81E1E; --rd-lit: 42%;
+  --rd-warm: #9A5220; --rd-brand: #B8692A; --rd-glass: rgba(255, 255, 255, .78); --rd-edge: rgba(255, 255, 255, .95); --rd-fill: rgba(75, 46, 131, .06); --rd-red: #A81E1E; --rd-lit: 37%;
 }
 [data-theme=sepia] :is(.bible, .sheet) {
   --rd-paper: #F3ECE0; --rd-ink: #261F18; --rd-soft: #5A4E42; --rd-line: rgba(90, 78, 66, .22); --rd-accent: #7A4300; --rd-warm: #7F4600; --rd-brand: #8A4F14;
@@ -9,10 +9,10 @@
 }
 :root:not([data-theme=light], [data-theme=sepia]) :is(.bible, .sheet) {
   --rd-paper: #0B1026; --rd-ink: #F1EFFA; --rd-soft: #B9B5D3; --rd-line: rgba(250, 248, 255, .16); --rd-accent: #D9C8FF; --rd-on-accent: #1B1240;
-  --rd-warm: #F7C08A; --rd-brand: #F7B267; --rd-glass: rgba(40, 38, 84, .82); --rd-edge: rgba(250, 248, 255, .2); --rd-fill: rgba(250, 248, 255, .07); --rd-red: #FF9C95; --rd-lit: 34%;
+  --rd-warm: #F7C08A; --rd-brand: #F7B267; --rd-glass: rgba(40, 38, 84, .82); --rd-edge: rgba(250, 248, 255, .2); --rd-fill: rgba(250, 248, 255, .07); --rd-red: #FF9C95; --rd-lit: 31%;
 }
 .bible.frame { background: var(--rd-paper); color: var(--rd-ink); }
-[data-theme=sepia] .bible > .art { opacity: .45; filter: sepia(.8); }
+[data-theme=sepia] .bible > .art { opacity: .45; filter: sepia(.8); mask-image: linear-gradient(#000 60%, transparent); }
 :root:not([data-theme=light], [data-theme=sepia]) .bible > .art { display: none; }
 .bible .grow { flex: 1; }
 .bible .pick, .bible .round { background: var(--rd-glass); border-color: var(--rd-edge); color: var(--rd-ink); position: relative; }
@@ -34,7 +34,10 @@
 .bible.font-sans { --rd-face: var(--font-body); } .bible.font-serif { --rd-face: var(--font-scripture-serif); } .bible.font-easy { --rd-face: 'Atkinson Hyperlegible Next Variable', var(--font-body); }
 .bible .verses { margin-inline: var(--rd-margin); color: var(--rd-ink); }
 .bible .verses .lines { display: flex; flex-direction: column; gap: inherit; }
-.bible .v { cursor: pointer; font-family: var(--rd-face); color: var(--rd-ink); font-size: calc(17px * var(--type-scale) * var(--rd-size)); line-height: calc(1.5 * var(--rd-line)); -webkit-touch-callout: none; }
+.bible .v { cursor: pointer; font-family: var(--rd-face); color: var(--rd-ink); font-size: calc(17px * var(--type-scale) * var(--rd-size)); line-height: calc(1.5 * var(--rd-lead, 1)); -webkit-touch-callout: none; }
+/* Wider letters, with the gaps between words opening up too. Joined-up scripts stay joined (ACC-016). */
+.bible :is(.v, .v-alt) { letter-spacing: var(--rd-gap, 0); word-spacing: calc(var(--rd-gap, 0em) * 1.34); }
+.bible :is(.v, .v-alt, .v-alt *):lang(ar) { letter-spacing: 0; }
 .bible .verse .v { display: block; }
 .bible .v > span { white-space: pre-line; }
 .bible .v sup { color: var(--rd-soft); }
@@ -44,7 +47,7 @@
 .bible.red .jesus { color: var(--rd-red); }
 .bible.no-nums .v sup { display: none; }
 .bible .paragraph { display: block; }
-.bible .paragraph .para { margin: 0 0 1em; line-height: calc(1.7 * var(--rd-line)); font-size: calc(17px * var(--type-scale) * var(--rd-size)); }
+.bible .paragraph .para { margin: 0 0 1em; line-height: calc(1.7 * var(--rd-lead, 1)); font-size: calc(17px * var(--type-scale) * var(--rd-size)); }
 .bible .paragraph .v { display: inline; padding: 1px 0; margin: 0; border-radius: 4px; line-height: inherit; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .bible .paragraph .v.reading { box-shadow: 0 2px 0 var(--rd-brand); }
 .bible .sec-head { margin: 8px 0 0; font: 600 calc(17px * var(--type-scale) * var(--rd-size))/1.35 var(--font-body); color: var(--rd-accent); break-after: avoid; }
@@ -146,3 +149,16 @@
 @media (max-width: 1023px) { .bible .pickers .round { padding: 0; gap: 5px; } .bible .pickers .round[data-label=Compare] { flex-grow: 1.35; } }
 /* Verse numbers follow the reader's theme; the shared rule is a light-paper colour. */
 .bible .v sup { color: var(--rd-soft) !important; }
+
+/* The reading ruler (ACC-016): a line above and a line below the two lines of text you are on. Nothing is laid over the
+   words, as any tint there takes contrast from the verse numbers and red letters. */
+.ruler { position: fixed; z-index: 10; left: 0; right: 0; pointer-events: none; border-block: 2px solid var(--rd-accent); }
+.ruler-keys { position: fixed; z-index: 19; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 20.2vw + 14px); display: grid; gap: 8px; }
+.pages { position: relative; } .pages .ruler { position: absolute; left: -8px; right: -8px; }
+/* The arrows get their own row, and the page gives up that height, so the page buttons stay clear of the tab bar. */
+.bible .ruled .pages-box { height: max(230px, calc(100dvh - 486px)); }
+.pages .ruler-keys { position: static; display: flex; justify-content: center; margin-top: 12px; }
+.ruler-keys button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--rd-accent); background: var(--rd-paper); color: var(--rd-accent); }
+.ruler-keys button:focus-visible { outline: 2px solid var(--rd-accent); outline-offset: 3px; }
+@media (min-width: 1024px) { .ruler { left: 232px; } .ruler-keys { right: 24px; bottom: 24px; } }
+body:has(.listen-bar) .ruler-keys { bottom: calc(env(safe-area-inset-bottom) + 216px); }

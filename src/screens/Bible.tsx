@@ -29,6 +29,7 @@ import { ParallelSheet } from './bible/Parallel';
 import { BookSheet, HuePicker, OptionsSheet, SavedSheet, VersionSheet } from './bible/Sheets';
 import { MicSheet } from './bible/Speech';
 import { Chapter, Pages, type Pager, type VerseLook } from './bible/Text';
+import { ReadingRuler } from './bible/Ruler';
 import { VersePage } from './bible/Verse';
 
 // Mockup set-1/03 (Cloudlight). A plain, distraction-free reader with "Shazam for the Bible" search (spec section 5).
@@ -242,7 +243,7 @@ export default function Bible() {
         : <Chapter text={text} version={version} book={book} options={o} look={look} onOpen={openVerse} />;
 
   return (
-    <div className={`page px frame bg-cloud bible font-${o.font}${grid ? ' cmp' : ''}${focus ? ' focus-read' : ''}${o.red ? ' red' : ''}${o.numbers ? '' : ' no-nums'}`} style={{ minHeight: '100dvh', ['--rd-size' as string]: o.size, ['--rd-line' as string]: o.line, ['--rd-margin' as string]: `${o.margin}px` }}>
+    <div className={`page px frame bg-cloud bible font-${o.font}${grid ? ' cmp' : ''}${focus ? ' focus-read' : ''}${o.red ? ' red' : ''}${o.numbers ? '' : ' no-nums'}`} style={{ minHeight: '100dvh', ['--rd-size' as string]: o.size, ['--rd-lead' as string]: o.line, ['--rd-gap' as string]: `${o.gap}em`, ['--rd-margin' as string]: `${o.margin}px` }}>
       <div className="art" aria-hidden="true" />
       <div className="page-inner">
         <h1 className="sr-only">{refLabel(pos)}, {versionName(version)[2]}</h1>
@@ -276,8 +277,9 @@ export default function Bible() {
           <Seg label="Compare" value={layout} onChange={setLayout} options={[{ id: 'stack', label: 'Verse by verse' }, { id: 'cols', label: 'Chapter by chapter' }]} />
           {!grid && <div className="ver-tabs" role="group" aria-label="Read this chapter in">{tabs.map((v) => <button key={v} aria-pressed={v === version} aria-label={versionName(v)[2]} onClick={() => { tap(); flip(v); }}>{short(v)}</button>)}</div>}
         </div>}
-        {pages && main ? <Pages ref={pager} chapterKey={here} dir={info(version).dir} resetKey={`${here}${JSON.stringify(o)}`} onPast={(d) => step(d)} onPlace={(verse) => setPlace({ key: chapKey, verse })}>{page}</Pages>
+        {pages && main ? <Pages ref={pager} ruler={o.ruler} chapterKey={here} dir={info(version).dir} resetKey={`${here}${JSON.stringify(o)}`} onPast={(d) => step(d)} onPlace={(verse) => setPlace({ key: chapKey, verse })}>{page}</Pages>
           : <div className="reading-area" {...(grid && layout === 'cols' ? {} : swipe)}>{page}</div>}
+        {o.ruler && !pages && <ReadingRuler />}
         <div className="reader-foot">
           <button onClick={() => step(-1)}>‹ Previous chapter</button>
           <button onClick={() => step(1)}>Next chapter ›</button>
