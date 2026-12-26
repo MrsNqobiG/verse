@@ -286,6 +286,19 @@ test('the ruler starts each page at the top when you turn pages (ACC-016)', asyn
   await fits(page, 'ruler with pages'); expect(await serious(page)).toEqual([]);
 });
 
+for (const [what, url, store] of [['Hebrew', '/bible?ref=Genesis%201', { version: 'wlc' }], ['versions compared verse by verse', '/bible?ref=John%203', { version: 'kjv', 'compare-versions': ['bsb'] }]] as const) test(`the ruler sits on whole lines in ${what} (ACC-016)`, async ({ page }) => {
+  await start(page, url, { ...store, 'reader-options': { ruler: true } }); if ('compare-versions' in store) { await button(page, 'Compare versions').click(); await expect(page.locator('.v-alt').nth(5)).not.toContainText('Loading'); }
+  await settle(page); await page.evaluate(() => scrollBy(0, 260));
+  // Every line of words on the screen, in any version, against the ruler's two edges.
+  const cut = () => page.evaluate(() => {
+    const r = document.querySelector('.ruler')!.getBoundingClientRect(), hit: string[] = []; let within = 0;
+    document.querySelectorAll('.bible :is(.v, .v-alt)').forEach((v) => { const w = document.createTreeWalker(v, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.parentElement!.closest('sup, .sr-only, .moved, .vlab')) continue; const t = document.createRange(); t.selectNodeContents(n); for (const l of t.getClientRects()) { const mid = (l.top + l.bottom) / 2, core = l.height * .3; if (Math.abs(mid - r.top) < core || Math.abs(mid - r.bottom) < core) hit.push(n.textContent!.slice(0, 20)); else if (mid > r.top && mid < r.bottom) within++; } } });
+    return { hit, within: within > 0 };
+  });
+  await expect.poll(cut).toEqual({ hit: [], within: true });
+  for (let i = 0; i < 6; i++) { await button(page, 'Move the ruler down a line').click(); expect(await cut(), `after ${i + 1}`).toEqual({ hit: [], within: true }); }
+});
+
 for (const theme of ['light', 'sepia', 'dark'] as const) test(`words stay readable on every highlight and between the ruler's lines, ${theme} (ACC-016)`, async ({ page }) => {
   await start(page, '/bible?ref=John%203&v=kjv', { a11y: { dwell: false, big: false, theme }, highlights: { 'John 3:1': 'gold', 'John 3:2': 'violet', 'John 3:3': 'rose', 'John 3:4': 'sky' }, 'reader-options': { ruler: true, red: true } });
   await expect(page.locator('#v5')).toBeVisible(); await settle(page);
