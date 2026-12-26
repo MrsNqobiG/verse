@@ -313,7 +313,7 @@
   },
   "ADM-001": {
     "s": "partial",
-    "note": "Chat reports queue with urgent/normal targets (1h/24h), evidence view scoped to open cases, remove/restore/warn/suspend/ban/escalate, audit log, team roles. Covers chat only; other content types later."
+    "note": "Chat reports queue with urgent/normal targets (1h/24h), evidence view scoped to open cases, remove/restore/warn/suspend/ban/escalate, audit log, team roles. Urgent, normal and handled reports load separately, longest waiting first, so none that waits is left out (needs the new indexes deployed). Covers chat and Study together; Connect posts have their own queue."
   },
   "SAFE-002": {
     "s": "partial",
