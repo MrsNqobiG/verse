@@ -58,7 +58,7 @@ describe('when signal goes while a new version is being saved', () => {
     const w = worker(kept, async (u) => { if (!signal) throw new Error('offline'); if (u === '/index.html') { signal = false; return page(2); } return { ok: true }; });
     await w.visit(); expect(await w.open()).toBe(1); // the page came, its files didn't
     kept.set('/assets/app-2.js', {}); expect(await w.open()).toBe(2); // the last file was already on its way
-    await w.visit(); expect((kept.get('/index.html') as { n: number }).n).toBe(2); expect(kept.has('/index.next.html')).toBe(false);
+    await w.visit(); expect((kept.get('/index.html') as { n: number }).n).toBe(2);
   });
   it('a version that already opened with no signal is never lost to one that didn’t finish (SUP-009)', async () => {
     const kept = new Map<string, unknown>([['/index.html', page(1)], ['/assets/app-1.js', {}], ['/index.next.html', page(2)], ['/assets/app-2.js', {}]]); let signal = false;
@@ -72,6 +72,12 @@ describe('when signal goes while a new version is being saved', () => {
     const old = worker(kept, async (u) => { if (u !== '/index.html') return { ok: true }; await slow; return dated(2); }), fresh = worker(kept, async (u) => (u === '/index.html' ? dated(3) : { ok: true }));
     const late = old.visit(); await fresh.visit(); arrive(); await late;
     expect((kept.get('/index.html') as { n: number }).n).toBe(3);
+  });
+  it('one worker finishing never throws away a newer page another has just put by', async () => {
+    const kept = new Map<string, unknown>([['/index.html', page(1)], ['/index.next.html', page(2)], ['/assets/app-2.js', {}]]), set = kept.set.bind(kept);
+    kept.set = (k, v) => { if (k === '/index.html') set('/index.next.html', page(3)); return set(k, v); }; // the other worker, at the worst moment
+    const w = worker(kept, async () => { throw new Error('offline'); }); await w.visit();
+    expect(await w.open()).toBe(2); set('/assets/app-3.js', {}); expect(await w.open()).toBe(3); // its last file came
   });
   it('two at once can’t bring an older page back', async () => {
     const kept = new Map<string, unknown>([['/index.html', page(1)]]); let asked = 0;

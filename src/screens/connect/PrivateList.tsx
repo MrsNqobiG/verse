@@ -13,7 +13,8 @@ import { ago } from './common';
 // Your own prayer list (TOD-005's journal side): real requests you write, kept on your phone only. "Only you can see
 // this" stays true: nothing here goes to the wall unless you tap "Share to the wall" on that one item (CON-012, SHR-005).
 export type Req = { id: string; tag: string; body: string; at: number; prayed: number; last?: number; verse?: string; answered?: number; shared?: boolean };
-const TOPICS = ['Family', 'Health', 'Work', 'Faith', 'Friends', 'Other'];
+export const TOPIC = 'Family'; // what a new one starts as
+const TOPICS = [TOPIC, 'Health', 'Work', 'Faith', 'Friends', 'Other'];
 const SAMPLE_IDS = new Set(['r1', 'r2', 'r3']); // the old built-in samples, cleared from phones that still have them
 export const today = (t?: number) => !!t && new Date(t).toDateString() === new Date().toDateString();
 
@@ -23,13 +24,12 @@ export function usePrivateList() {
   return [reqs, setReqs] as const;
 }
 
-/** The words being written and the card they may bring up belong to Connect, so both outlast a look at another tab (SUP-009). */
-export default function PrivateList({ onShare, lot, draft, setDraft, care }: { draft: string; setDraft: (t: string) => void; care: Care; onShare?: (r: Req) => void; lot: (r: Req) => void }) {
+/** The words being written, their topic and the card they may bring up belong to Connect, so they outlast a look at another tab (SUP-009). */
+export default function PrivateList({ onShare, lot, draft, setDraft, topic, setTopic, care }: { draft: string; setDraft: (t: string) => void; topic: string; setTopic: (t: string) => void; care: Care; onShare?: (r: Req) => void; lot: (r: Req) => void }) {
   const go = useNavigate();
   const [reqs, save] = usePrivateList();
   const [view, setView] = useState<'open' | 'answered'>('open');
   const [writing, setWriting] = useState(false);
-  const [topic, setTopic] = useState('Family');
   const [verseFor, setVerseFor] = useState<Req | null>(null);
   const [ref, setRef] = useState('');
   const open = reqs.filter((r) => !r.answered).sort((a, b) => b.at - a.at);
@@ -41,7 +41,7 @@ export default function PrivateList({ onShare, lot, draft, setDraft, care }: { d
     e.preventDefault(); const body = draft.trim(); if (!body) return;
     play('success'); haptic(12);
     save([{ id: `p${Date.now().toString(36)}`, tag: topic, body, at: Date.now(), prayed: 0 }, ...reqs]);
-    setDraft(''); setWriting(false); setView('open'); notify('On your list. Pray it as often as it comes to mind.');
+    setDraft(''); setTopic(TOPIC); setWriting(false); setView('open'); notify('On your list. Pray it as often as it comes to mind.');
   };
   const pray = (r: Req) => { if (today(r.last)) return; play('achievement'); haptic([10, 40, 20]); edit(r.id, (x) => ({ ...x, prayed: x.prayed + 1, last: Date.now() })); };
   const answer = (r: Req) => { play('achievement'); haptic([10, 40, 20]); edit(r.id, (x) => ({ ...x, answered: Date.now() })); notify('Answered. Write down how, so you remember.'); };

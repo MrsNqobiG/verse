@@ -32,6 +32,8 @@ async function save(c, u) {
 // The page that opens with no signal follows the app: without this, an old install keeps opening the version it began with.
 // The new page is put by first, then the files it starts from. It takes over once they're all here, or it would open to
 // nothing. If signal goes half-way, what is put by is picked up again next time, and opens with no signal if it's complete.
+// It stays put by after it takes over: without locks another worker may have just put a newer one there, and clearing the place
+// would lose that. Offline the one put by is looked at first, so the newest complete one opens.
 const NEXT = '/index.next.html';
 async function whole(c) {
   const next = await c.match(NEXT); if (!next) return null;
@@ -43,7 +45,7 @@ let turn = Promise.resolve();
 const inTurn = (f) => (self.navigator?.locks ? self.navigator.locks.request('verse-shell', f) : (turn = turn.then(f, f)));
 // When the server sent it. Without locks an old worker and a new one can overlap, so a page never replaces one sent after it.
 const sent = (r) => Date.parse(r?.headers?.get('date') ?? '') || 0;
-const settle = async (c) => { const now = await whole(c); if (now?.ready) { await c.put('/index.html', now.next); await c.delete(NEXT); } };
+const settle = async (c) => { const now = await whole(c); if (now?.ready) await c.put('/index.html', now.next); };
 const freshShell = (c) => inTurn(async () => {
   await settle(c); // one that is all here is kept before the next is fetched: if signal goes, that's the one that opens
   const res = await get('/index.html', { cache: 'no-cache' }), have = Math.max(sent(await c.match(NEXT)), sent(await c.match('/index.html')));

@@ -206,10 +206,10 @@ test('one card follows them round every Connect tab, and so does what they were 
   await tab('My list').click(); await page.getByRole('button', { name: '+ New' }).click();
   const box = page.getByLabel("What's on your heart?"); await box.fill('I want to die'); await expect(heavy(page)).toBeVisible();
   await page.getByRole('button', { name: 'Add to my list' }).click(); await expect(heavy(page)).toBeVisible();
-  await page.getByRole('button', { name: '+ New' }).click(); await box.fill('For Thandi');
+  await page.getByRole('button', { name: '+ New' }).click(); await box.fill('For Thandi'); await page.getByRole('radio', { name: 'Health' }).click();
   await tab('Wall').click(); await expect(heavy(page)).toBeVisible(); await expect(heavy(page)).toHaveCount(1);
   await tab('My list').click(); await expect(heavy(page)).toBeVisible(); await expect(heavy(page)).toHaveCount(1);
-  await page.getByRole('button', { name: '+ New' }).click(); await expect(box).toHaveValue('For Thandi');
+  await page.getByRole('button', { name: '+ New' }).click(); await expect(box).toHaveValue('For Thandi'); await expect(page.getByRole('radio', { name: 'Health' })).toBeChecked();
   await page.getByRole('button', { name: 'Put this away' }).click(); await tab('Wall').click(); await expect(heavy(page)).toHaveCount(0);
 });
 test('help is found however it’s spelled', async ({ page }) => {

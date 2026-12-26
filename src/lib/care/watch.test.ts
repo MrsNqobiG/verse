@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { careWatch, type Cards } from './watch';
+import { careWatch, held, type Cards } from './watch';
 
 // The clock is ours here. Each test starts an hour on, so nothing put away in one is still away in the next.
 let now = Date.UTC(2026, 11, 26);
@@ -32,6 +32,11 @@ it('one put away is put away everywhere for ten minutes, and the other kind stay
   a.putAway('self'); expect(a.cards).toEqual({ hurt: 1 }); expect(b.cards).toEqual({ hurt: 1 });
   vi.advanceTimersByTime(599_999); b.judge([DIE]); expect(b.cards.self).toBeUndefined();
   vi.advanceTimersByTime(2); b.judge([DIE]); expect(b.cards.self).toBe(0); expect(a.cards.self).toBeUndefined(); a.close(); b.close();
+});
+it('lets go of the sentences after ten minutes, though nobody writes again (LEG-001)', () => {
+  const a = place(); a.write([`Bread and rain. ${DIE}. Amen`]); vi.advanceTimersByTime(700); const before = held(); a.putAway('self'); a.close();
+  expect(held()).toBe(before + 1); // that sentence, and not the rest of the page
+  vi.advanceTimersByTime(599_999); expect(held()).toBeGreaterThan(0); vi.advanceTimersByTime(1); expect(held()).toBe(0);
 });
 it('new words on another screen still bring a card, and the same words don’t', () => {
   const a = place(), b = place(), c = place(); a.write([DIE]); c.write(['I wish I was dead']); vi.advanceTimersByTime(700);

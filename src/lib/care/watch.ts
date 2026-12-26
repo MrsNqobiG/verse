@@ -1,13 +1,19 @@
 import { needsIn, type Need } from './notice';
 
 // Putting a card away keeps it away for ten minutes: on that screen whatever they write, and on every other screen for the same
-// words. New words somewhere else still bring it up. The sentences are held in memory for those ten minutes and nowhere else.
+// words. New words somewhere else still bring it up. Only the sentences that brought it up are held, in memory, and they
+// go when the ten minutes are up whether or not anyone writes again.
 const TEN = 600_000;
 let answered: { need: Need; line: string; until: number }[] = [];
+const expire = () => { answered = answered.filter((a) => a.until > Date.now()); };
+/** For tests: how many sentences are held. */
+export const held = () => answered.length;
 const linesOf = (t: string) => t.split(/[.!?\n]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+/** The sentences that sound like danger of this kind, and none of the rest. */
+const behind = (n: Need, words: string) => linesOf(words).filter((l) => needsIn(l).includes(n));
 /** Whether there is danger of this kind in these words beyond what a card was already put away for. */
 function isNew(n: Need, words: string): boolean {
-  answered = answered.filter((a) => a.until > Date.now());
+  expire();
   const known = new Set(answered.filter((a) => a.need === n).map((a) => a.line));
   return !known.size || needsIn(linesOf(words).filter((l) => !known.has(l)).join('. ')).includes(n);
 }
@@ -18,17 +24,17 @@ export type Cards = Partial<Record<Need, number>>;
 
 /** Watches one screen's writing, and calls `show` when its cards change (SUP-009). Nothing here is ever stored. */
 export function careWatch(show: (c: Cards) => void) {
+  const why: Partial<Record<Need, string[]>> = {}, quiet: Partial<Record<Need, number>> = {}; // the sentences behind each card showing, and how long this screen leaves that kind alone
   let cards: Cards = {}, waiting: string[] = [], from = '', timer: ReturnType<typeof setTimeout> | undefined;
-  const set = (n: Need, at?: number) => { if (cards[n] !== at) { cards = { ...cards, [n]: at }; show(cards); } };
-  const why: Partial<Record<Need, string>> = {}, quiet: Partial<Record<Need, number>> = {}; // the words behind each card, and how long this screen leaves that kind alone
-  const drop = (n: Need) => { if (cards[n] !== undefined && !isNew(n, why[n] ?? '')) set(n); };
+  const set = (n: Need, at?: number) => { if (at === undefined) delete why[n]; if (cards[n] !== at) { cards = { ...cards, [n]: at }; show(cards); } };
+  const drop = (n: Need) => { if (cards[n] !== undefined && !isNew(n, (why[n] ?? []).join('. '))) set(n); };
   const judge = (words: string[]) => {
     const needs = words.map(needsIn);
     // Each kind is kept with the box it came from, and the most dangerous shows. Putting that one away brings up the other.
     for (const n of ['self', 'hurt'] as const) {
       if (cards[n] !== undefined || Date.now() <= (quiet[n] ?? 0)) continue;
       const at = needs.findIndex((x, i) => x.includes(n) && isNew(n, words[i]));
-      if (at >= 0) { why[n] = words[at]; set(n, at); }
+      if (at >= 0) { why[n] = behind(n, words[at]); set(n, at); }
     }
   };
   return {
@@ -45,7 +51,7 @@ export function careWatch(show: (c: Cards) => void) {
     judge,
     putAway(n: Need) {
       const until = Date.now() + TEN; quiet[n] = until;
-      answered.push(...linesOf(why[n] ?? '').filter((l) => needsIn(l).includes(n)).map((line) => ({ need: n, line, until })));
+      answered.push(...(why[n] ?? []).map((line) => ({ need: n, line, until }))); setTimeout(expire, TEN);
       set(n); holders.forEach((d) => d(n));
     },
   };
