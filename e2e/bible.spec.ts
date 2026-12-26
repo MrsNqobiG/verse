@@ -250,3 +250,68 @@ test('a second tap on Listen stops the first recording, and only one ever plays 
   await button(page, 'Listen to this chapter').click(); await page.locator('.round[data-label=Listen]').click(); await button(page, 'Listen to this chapter').click();
   expect(await page.evaluate(() => (window as unknown as { made: { paused: boolean }[] }).made.map((a) => a.paused))).toEqual([true, false]);
 });
+
+// The ruler's edges against the lines of text it should be hugging: no line of words may be cut by either edge.
+const ruling = (page: Page) => page.evaluate(() => {
+  const r = document.querySelector('.ruler')!.getBoundingClientRect(), box = document.querySelector('.pages-box')?.getBoundingClientRect(), lines: DOMRect[] = [];
+  document.querySelectorAll('.bible .v').forEach((v) => { const w = document.createRange(); w.selectNodeContents(v.querySelector('span:last-of-type') ?? v); lines.push(...[...w.getClientRects()].filter((l) => l.height > 16 && (!box || (l.left < box.right && l.right > box.left)))); });
+  const cut = lines.filter((l) => (l.top + 4 < r.top + 2 && l.bottom - 4 > r.top) || (l.top + 4 < r.bottom && l.bottom - 4 > r.bottom - 2)).length;
+  return { top: r.top, bottom: r.bottom, cut, inside: new Set(lines.filter((l) => l.top >= r.top && l.bottom <= r.bottom).map((l) => Math.round(l.top))).size, fromPage: box ? r.top - box.top : 0, pageLeft: box ? box.bottom - r.bottom : 0 };
+});
+
+test('the reading ruler sits on two whole lines, moves by a line and lets taps through (ACC-016)', async ({ page }) => {
+  await start(page, '/bible?ref=John%203&v=kjv'); await expect(page.locator('#v3')).toBeVisible();
+  await button(page, 'Text and reading options').click(); await page.getByRole('switch', { name: 'Reading ruler' }).click(); await inside(page, 'Reading options'); await settle(page); expect(await serious(page)).toEqual([]);
+  await page.keyboard.press('Escape'); await settle(page); const ruler = page.locator('.ruler'); await expect(ruler).toBeVisible();
+  const whole = async (what: string) => { await expect.poll(async () => { const r = await ruling(page); return [r.cut, r.inside]; }, { message: what }).toEqual([0, 2]); return ruling(page); };
+  await whole('at first'); await page.evaluate(() => scrollBy(0, 307)); const before = await whole('after scrolling');
+  await button(page, 'Move the ruler down a line').click(); const after = await whole('a line down'); expect(after.top - before.top).toBeGreaterThan(15); expect(after.top).toBeLessThan(before.bottom);
+  await button(page, 'Move the ruler up a line').focus(); await page.keyboard.press('Enter'); expect((await whole('back up')).top).toBeCloseTo(before.top, 0);
+  // The verse under the ruler still opens.
+  const at = await page.evaluate(() => { const r = document.querySelector('.ruler')!.getBoundingClientRect(); for (let y = r.top + 6; y < r.bottom - 4; y += 4) for (let x = 40; x < 280; x += 20) if ((document.elementFromPoint(x, y) as HTMLElement | null)?.closest('.v')) return { x, y }; return null; });
+  expect(at, 'a verse under the ruler').not.toBeNull(); await page.mouse.click(at!.x, at!.y); await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Escape'); await settle(page);
+  await fits(page, 'ruler'); expect(await serious(page)).toEqual([]);
+  await page.reload(); await expect(ruler).toBeVisible();
+});
+
+test('the ruler starts each page at the top when you turn pages (ACC-016)', async ({ page }) => {
+  await start(page, '/bible?ref=John%203&v=kjv', { 'reader-options': { move: 'pages', ruler: true } }); await expect(page.locator('#v3')).toBeAttached(); await settle(page);
+  const atTop = () => expect.poll(async () => { const r = await ruling(page); return r.cut === 0 && r.fromPage > -8 && r.fromPage < 12; }).toBe(true);
+  await atTop(); const down = button(page, 'Move the ruler down a line'); await down.click(); await down.click(); expect((await ruling(page)).fromPage).toBeGreaterThan(20);
+  await button(page, 'Next page').click(); await atTop();
+  for (let i = 0; i < 30; i++) await down.click();
+  const last = await ruling(page); expect(last.cut).toBe(0); expect(last.pageLeft).toBeGreaterThan(-8);
+  // The arrows take a row of their own, and the page buttons stay clear of the tab bar.
+  expect(await page.evaluate(() => document.querySelector('.dock')!.getBoundingClientRect().top - document.querySelector('.pages-nav')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
+  await fits(page, 'ruler with pages'); expect(await serious(page)).toEqual([]);
+});
+
+for (const theme of ['light', 'sepia', 'dark'] as const) test(`words stay readable on every highlight and between the ruler's lines, ${theme} (ACC-016)`, async ({ page }) => {
+  await start(page, '/bible?ref=John%203&v=kjv', { a11y: { dwell: false, big: false, theme }, highlights: { 'John 3:1': 'gold', 'John 3:2': 'violet', 'John 3:3': 'rose', 'John 3:4': 'sky' }, 'reader-options': { ruler: true, red: true } });
+  await expect(page.locator('#v5')).toBeVisible(); await settle(page);
+  const low = await page.evaluate(() => {
+    const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!, bible = document.querySelector('.bible')!, css = getComputedStyle;
+    const probe = bible.appendChild(document.createElement('i')), colour = (v: string) => { probe.style.color = v; return css(probe).color; };
+    const lum = (layers: string[]) => { c.clearRect(0, 0, 1, 1); for (const l of layers) { c.fillStyle = l; c.fillRect(0, 0, 1, 1); } const [r, g, b] = [...c.getImageData(0, 0, 1, 1).data].map((n) => { const s = n / 255; return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+    const paper = colour('var(--rd-paper)'), bad: string[] = [];
+    if (css(document.querySelector('.ruler')!).backgroundColor !== 'rgba(0, 0, 0, 0)') bad.push('the ruler tints the words');
+    const backs: Record<string, string[]> = { page: [paper], reading: [paper, colour('color-mix(in srgb, var(--rd-brand) 18%, transparent)')] };
+    document.querySelectorAll('.v.lit').forEach((v) => { backs[v.id] = [paper, css(v).backgroundColor]; });
+    if (Object.keys(backs).length < 5) bad.push('no highlights to check');
+    for (const [on, back] of Object.entries(backs)) for (const ink of ['--rd-ink', '--rd-soft', '--rd-red']) {
+      const a = lum(back), b = lum([...back, colour(`var(${ink})`)]), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+      if (ratio < 4.5) bad.push(`${ink} on ${on}: ${ratio.toFixed(2)}`);
+    }
+    probe.remove(); return bad;
+  });
+  expect(low).toEqual([]);
+});
+
+test('wider letters and easy-read letters change the words and stay (ACC-016)', async ({ page }) => {
+  await start(page, '/bible?ref=John%203&v=kjv'); await expect(page.locator('#v3')).toBeVisible();
+  const look = () => page.locator('#v3').evaluate((el) => { const s = getComputedStyle(el); return { gap: parseFloat(s.letterSpacing) || 0, word: parseFloat(s.wordSpacing) || 0, size: parseFloat(s.fontSize), face: s.fontFamily }; });
+  await button(page, 'Text and reading options').click(); await page.getByRole('tab', { name: 'Wide' }).first().click(); await page.getByRole('switch', { name: 'Easy-read letters on every screen' }).click();
+  await expect(page.getByRole('tab', { name: 'Bookish' })).toHaveCount(0); await page.keyboard.press('Escape'); await settle(page);
+  const l = await look(); expect(l.gap).toBeCloseTo(l.size * .12, 1); expect(l.word).toBeCloseTo(l.size * .16, 1); expect(l.face).toMatch(/^"?Atkinson/);
+  await fits(page, 'wide letters'); await page.reload(); await expect(page.locator('#v3')).toBeVisible(); expect((await look()).face).toMatch(/^"?Atkinson/);
+});

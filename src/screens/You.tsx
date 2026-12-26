@@ -22,8 +22,8 @@ import { stopSpeaking } from '../lib/a11y';
 import { announceVoice, canHear, startVoice, stopVoice, TROUBLE, voiceActive } from '../lib/hearing';
 import { NARRATORS } from '../lib/bible';
 import { SKY_MOTIONS, type SkyMotion } from '../ui/sky/Sky';
+import { A11Y, type A11y } from '../lib/theme';
 
-type A11y = { dwell: boolean; big: boolean; theme: 'auto' | 'dark' | 'light' | 'sepia' };
 const THEMES: [A11y['theme'], string][] = [['auto', 'Automatic'], ['dark', 'Twilight'], ['light', 'Cloudlight'], ['sepia', 'Parchment']];
 
 function Toggle({ label, hint, tip, on, set, disabled }: { label: string; hint?: string; tip?: string; on: boolean; set: (v: boolean) => void; disabled?: boolean }) {
@@ -40,7 +40,7 @@ export default function You() {
   const [voiceOn, setVoiceOn] = useState(voiceActive());
   useEffect(() => { const on = (e: Event) => setVoiceOn((e as CustomEvent<boolean>).detail); window.addEventListener('verse-voice-state', on); return () => window.removeEventListener('verse-voice-state', on); }, []);
   const toggleVoice = (on: boolean) => { if (!on) stopVoice(); else if (!startVoice({ go, onState: announceVoice, onTrouble: (t) => notify(TROUBLE[t]), stopTalking: stopSpeaking })) notify('Voice control needs speech recognition. Try Chrome, Edge or Safari.'); };
-  const [a11y, setA11y] = usePersist<A11y>('a11y', { dwell: false, big: false, theme: 'auto' });
+  const [a11y, setA11y] = usePersist<A11y>('a11y', A11Y);
   const [sky, setSky] = usePersist<SkyMotion>('sky', 'full');
   const [consents, setConsents] = usePersist<Consents>('consents', CONSENT_DEFAULTS), [, setQuiet] = usePersist(QUIET, false);
   const [sound, setSound] = useState(getSoundPrefs);
@@ -165,6 +165,7 @@ export default function You() {
         <div className="seg" role="radiogroup" aria-label="Sky motion">{SKY_MOTIONS.map(([m, l]) =>
           <button key={m} role="radio" aria-checked={(sky === 'full') === (m === 'full')} onClick={() => setSky(m)}>{l}</button>)}</div></div>
       <Toggle label="Larger text" tip="Makes reading text bigger across the app." on={a11y.big} set={(big) => setA11y({ ...a11y, big })} />
+      <Toggle label="Easy-read letters" tip="Plainer letters on every screen, drawn so that ones like I, l and 1 are harder to mix up." on={!!a11y.easy} set={(easy) => setA11y({ ...a11y, easy })} />
       <Toggle label="Voice control" hint={canHear() ? 'Say “open Bible”, “go to Study” or “sounds off”. Listens only while this is on. Your browser turns speech into text and may do that online.' : 'Needs speech recognition, which this browser doesn’t have. Try Chrome, Edge or Safari.'} on={voiceOn} set={toggleVoice} disabled={!canHear()} />
       <Toggle label="Dwell to click" tip="Rest the pointer on a button to press it. Helps if tapping is hard." on={a11y.dwell} set={(dwell) => setA11y({ ...a11y, dwell })} />
       <Toggle label="Sounds" tip="Soft sounds when you tap, and a reward when you finish something." on={sound.on} set={(on) => { sounds({ ...sound, on }); if (on) play('toggleOn'); }} />

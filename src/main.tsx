@@ -12,6 +12,8 @@ import '@fontsource/josefin-sans/300.css';
 import '@fontsource/josefin-sans/400.css';
 import '@fontsource/josefin-sans/600.css';
 import { startOffline } from './lib/offlineStart';
+import { peek } from './lib/pending';
+import { A11Y, dress } from './lib/theme';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/phone.css';
@@ -28,5 +30,6 @@ import './styles/scenes.css';
 import './styles/bible.css';
 import './styles/motion.css';
 
+dress(document.documentElement, peek('a11y', A11Y));
 createRoot(document.getElementById('root')!).render(<StrictMode><MovingRouter><App /></MovingRouter></StrictMode>);
 if (import.meta.env.PROD) startOffline();

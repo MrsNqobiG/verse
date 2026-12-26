@@ -1,4 +1,4 @@
-import { themeFor } from '../lib/theme';
+import { A11Y, dress, themeFor } from '../lib/theme';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Logo } from './Icons';
@@ -24,7 +24,7 @@ function Tabs() {
 export default function Shell() {
   const go = useNavigate();
   const { pathname } = useLocation();
-  const [prefs, setPrefs] = usePersist('a11y', { dwell: false, big: false, theme: 'auto' as 'auto' | 'dark' | 'light' | 'sepia' });
+  const [prefs, setPrefs] = usePersist('a11y', A11Y);
   const [voiceOn, setVoiceOn] = useState(voiceActive);
   const [sound, setSound] = useState(getSoundPrefs);
   const firstPath = useRef(true);
@@ -36,7 +36,7 @@ export default function Shell() {
   useEffect(() => { if (firstPath.current) { firstPath.current = false; return; } play('nav'); }, [pathname]);
 
   useEffect(() => { setDwell(prefs.dwell); }, [prefs.dwell]);
-  useEffect(() => { document.documentElement.dataset.big = String(prefs.big); }, [prefs.big]);
+  useEffect(() => { dress(document.documentElement, prefs); }, [prefs]);
   // Bible reader is Cloudlight by default (mockup set-1/03); user theme overrides everywhere.
   useEffect(() => {
     const t = themeFor(prefs.theme, pathname);

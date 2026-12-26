@@ -1,13 +1,13 @@
 // The reader's sheets: books, versions, reading options and everything saved (BIB-001, 003, 005, 007, 010 to 012, 035).
 import { useEffect, useState } from 'react';
-import { BookOpen, Check, ChevronLeft, Download, FileDown, Library, Minus, Plus, Trash2, Type } from 'lucide-react';
+import { BookOpen, Check, ChevronLeft, Download, FileDown, Library, Minus, Plus, Ruler, Trash2, Type } from 'lucide-react';
 import { BOOKS, getChapter, refLabel, type VersionId } from '../../lib/bible';
 import { downloadTranslation, isDownloaded, removeTranslation } from '../../lib/offlineBible';
 import { byLanguage, CANONS, CANON_SOURCE, chaptersOf, firstChapter, extraBooks, hasBook, notice, short, versionName, versionWith, type Canon } from '../../lib/scripture/catalog';
 import { allHues, exportMarks, hueOf, inOrder, readId, type Hue, type Saved } from '../../lib/scripture/marks';
 import { toNative } from '../../lib/scripture/numbering';
-import { LINES, MARGINS, SIZES, stepSize, type ReadOptions } from '../../lib/scripture/options';
-import type { ThemeChoice } from '../../lib/theme';
+import { GAPS, LINES, MARGINS, SIZES, stepSize, type ReadOptions } from '../../lib/scripture/options';
+import { A11Y, type ThemeChoice } from '../../lib/theme';
 import { usePersist } from '../../lib/store';
 import { notify, Row, Seg, Sheet, tap } from '../../ui/kit';
 
@@ -65,24 +65,27 @@ export function VersionSheet({ open, onClose, version, book, onPick, many }: { o
 const THEMES: { id: ThemeChoice; label: string }[] = [{ id: 'auto', label: 'Auto' }, { id: 'light', label: 'Light' }, { id: 'sepia', label: 'Sepia' }, { id: 'dark', label: 'Dark' }];
 /** Reading options (BIB-011). */
 export function OptionsSheet({ open, onClose, o, set, focus, setFocus }: { open: boolean; onClose: () => void; o: ReadOptions; set: (p: Partial<ReadOptions>) => void; focus: boolean; setFocus: (f: boolean) => void }) {
-  const [prefs, setPrefs] = usePersist('a11y', { dwell: false, big: false, theme: 'auto' as ThemeChoice });
+  const [prefs, setPrefs] = usePersist('a11y', A11Y);
   return <Sheet open={open} onClose={onClose} title="Reading options" icon={Type} tall>
     <div className="read-opts">
       <h3>Theme</h3><Seg label="Theme" value={prefs.theme} onChange={(theme) => setPrefs({ ...prefs, theme })} options={THEMES} />
-      <h3>Lettering</h3><Seg label="Font" value={o.font} onChange={(font) => set({ font })} options={[{ id: 'sans', label: 'Clean' }, { id: 'serif', label: 'Bookish' }, { id: 'easy', label: 'Easy read' }]} />
+      {!prefs.easy && <><h3>Lettering</h3><Seg label="Font" value={o.font} onChange={(font) => set({ font })} options={[{ id: 'sans', label: 'Clean' }, { id: 'serif', label: 'Bookish' }, { id: 'easy', label: 'Easy read' }]} /></>}
       <div className="size-row"><span id="rs">Text size</span><button className="icon-btn" aria-label="Smaller text" disabled={o.size === SIZES[0]} onClick={() => { tap(); set({ size: stepSize(o.size, -1) }); }}><Minus size={18} /></button><output aria-labelledby="rs">{Math.round(o.size * 100)}%</output><button className="icon-btn" aria-label="Bigger text" disabled={o.size === SIZES[SIZES.length - 1]} onClick={() => { tap(); set({ size: stepSize(o.size, 1) }); }}><Plus size={18} /></button></div>
+      <h3>Space between letters</h3><Seg label="Letter spacing" value={String(o.gap)} onChange={(x) => set({ gap: Number(x) })} options={GAPS.map(([n, label]) => ({ id: String(n), label }))} />
       <h3>Space between lines</h3><Seg label="Line spacing" value={String(o.line)} onChange={(x) => set({ line: Number(x) })} options={LINES.map(([n, label]) => ({ id: String(n), label }))} />
       <h3>Margins</h3><Seg label="Margins" value={String(o.margin)} onChange={(x) => set({ margin: Number(x) })} options={MARGINS.map(([n, label]) => ({ id: String(n), label }))} />
       <h3>Layout</h3><Seg label="Layout" value={o.layout} onChange={(layout) => set({ layout })} options={[{ id: 'verse', label: 'A line per verse' }, { id: 'paragraph', label: 'Paragraphs' }]} />
       <h3>Moving through a chapter</h3><Seg label="Scroll or turn pages" value={o.move} onChange={(move) => set({ move })} options={[{ id: 'scroll', label: 'Scroll' }, { id: 'pages', label: 'Turn pages' }]} />
     </div>
     <div className="group">
+      <Row icon={Ruler} label="Reading ruler" sw={{ on: o.ruler, set: (ruler) => set({ ruler }) }} />
+      <Row icon={Type} label="Easy-read letters on every screen" sw={{ on: !!prefs.easy, set: (easy) => setPrefs({ ...prefs, easy }) }} />
       <Row icon={Type} label="Verse numbers" sw={{ on: o.numbers, set: (numbers) => set({ numbers }) }} />
       <Row icon={Type} label="Section headings" sw={{ on: o.headings, set: (headings) => set({ headings }) }} />
       <Row icon={Type} label="Words of Jesus in red" sw={{ on: o.red, set: (red) => set({ red }) }} />
       <Row icon={Type} label="Focus: just the words" sw={{ on: focus, set: setFocus }} />
     </div>
-    <p className="set-hint sheet-note">Headings and red letters show in versions whose translators marked them. Your theme choice carries to the other paper pages in the app.</p>
+    <p className="set-hint sheet-note">The ruler stays put while you scroll. Move it up or down a line with its two arrows. Headings and red letters show in versions whose translators marked them. Your theme choice carries to the other paper pages in the app.</p>
   </Sheet>;
 }
 
