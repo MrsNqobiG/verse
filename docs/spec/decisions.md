@@ -228,4 +228,10 @@ Newest first. Each one names the spec IDs it changes.
 - Before a case closes, the server is asked whether another report on the group still waits.
 - A moderator can't be warned when the report still waiting is about them, because that would tell them they were reported. Their closing the case only pauses access: another moderator still has the report, and opening it opens the case again. The messages are kept either way.
 - If the Connect queue can't load, it says so, instead of "Nothing waiting here." With no signal, the chat queue says it can't reach the reports, and fills in once it does.
-- NOT LIVE: needs four new indexes. The emulator doesn't check indexes, so after deploying them, open the staff screen signed in as staff and confirm both queues load. Deploy those first and wait until they are built, then publish the app, or the staff queues can't load. The rules don't change. Both wait for the user's yes.
+- The four indexes this needs were deployed and built on 26 Dec 2026, on the user's yes. The emulator doesn't check indexes, so once the test link is refreshed, open the staff screen signed in as staff and confirm both queues load.
+
+## 26 Dec 2026: Partner applications and church listings wait in order too (CON-022, ADM-007, ADM-008; made while building, open to the user's change)
+- Applications used to load any 300, decided ones included, and churches any 200. Now only what still waits is loaded, longest waiting first, up to 300 of each. Applications waiting on us come before those waiting on the organisation. If there may be more, the screen says so. COST_FLAG: a read for each one shown.
+- Approving or declining an application, and listing a church, are refused if the words changed after staff opened them. The new version is shown instead, so nobody approves something they never read. The app checks this, not the rules.
+- If either can't load, the screen says so, instead of saying nothing is waiting.
+- NOT LIVE: needs two new indexes (`orgApps`, `churches`). Deploy those first and wait until they are built, then merge, or these two staff tabs can't load. The rules don't change. The deploy waits for the user's yes.
