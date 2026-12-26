@@ -229,3 +229,10 @@ Newest first. Each one names the spec IDs it changes.
 - A moderator can't be warned when the report still waiting is about them, because that would tell them they were reported. Their closing the case only pauses access: another moderator still has the report, and opening it opens the case again. The messages are kept either way.
 - If the Connect queue can't load, it says so, instead of "Nothing waiting here." With no signal, the chat queue says it can't reach the reports, and fills in once it does.
 - NOT LIVE: needs four new indexes. The emulator doesn't check indexes, so after deploying them, open the staff screen signed in as staff and confirm both queues load. Deploy those first and wait until they are built, then publish the app, or the staff queues can't load. The rules don't change. Both wait for the user's yes.
+
+## 25 Dec 2026: Vibe Check together (GAM-102 to GAM-107, GAM-111; made while building, open to the user's change)
+
+- "Which Bible duo are you two?" is answered together: one phone, one agreed answer each time.
+- "Who said that?" tells the room whose answer it was, so it is off until the group turns it on, the switch says what it does, and the first question says it again.
+- Only results from quizzes someone took alone are kept, under You. Nothing from a duo or a group is saved, because it is about other people too.
+- A group of three or more is named after what most of its results bring. When two are level it is "the whole body" (1 Corinthians 12:14).
