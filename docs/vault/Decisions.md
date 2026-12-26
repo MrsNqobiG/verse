@@ -184,6 +184,34 @@ Newest first. Each one names the spec IDs it changes.
 - What people share in Study together closes the same way: shares, comments, questions and map notes are kept if a report is open; goals, studies and quiet room chairs go at once.
 - LIVE since 23 Dec 2026, 03:19: these rules, deployed from main 0083a70 after the test link was refreshed, as reported by the session that deployed them. They went live before their CodeRabbit review (PR 23). An older copy of the app can't delete a group under them.
 
+## 23 Dec 2026: Watch and listen party choices (made while building, open to the user's change)
+- The user asked for watch and listen parties on 22 Dec, on YouTube's own player with its ads ([[MED-060]], [[MED-061]]).
+- A party belongs to a Partner or Circle people already have, so it is 18 and up and by invite link only. No public parties, scheduling, reminders or RSVP ([[MED-063]]), and no View Parties yet ([[MED-062]]).
+- Any YouTube video or live channel can be played by link. Playlists are left out: phones would fall out of step.
+- The host plays, pauses and jumps for everyone. Someone who pauses their own phone stays paused until they tap Catch up. When the host goes quiet, anyone there can take over.
+- No mute or remove at a party yet ([[MED-064]]). Messages can be reported and hidden, as in the chat.
+- The party stores who is there, YouTube ids, votes, reactions and times. No free text: messages and pinned moments go in the group's chat. COST_FLAG: Firestore reads and writes.
+- Phones are pulled back into step when they are more than 2.5 seconds out. Playback stops when the screen locks, which is YouTube's rule for its player.
+- LEGAL_REVIEW: the partner chat consent now also covers parties.
+- Added 25 Dec 2026 after the CodeRabbit review of PR 24:
+  - Leaving a group takes my seat, requests and vote out of its party in the same step. The rules won't delete a group while its party is still there. An older copy of the app can't close a group that has one until it updates.
+  - Only someone still in the group and not paused can end a party, host or not. Taking over takes a seat in the same write.
+  - A report keeps what the message pointed to (a verse, or the video and second of a pinned moment), checked against the message, and moderators see it. A pin can only point to a video, and a phone number can't be put where the verse goes.
+  - "Download my data" includes my own part in any party: seat, reaction, requests, vote and whether I host. It has everything of mine in partner chat too, whether chat is on or off, because switching chat off deletes nothing.
+  - My own pause lasts through everything the host does, a new video included, until I tap Catch up.
+  - The host's time runs out a minute after the video ends once its length is known (one extra write per video. COST_FLAG).
+  - Someone who couldn't get in isn't shown as there. Taking over is for the song on the screen: if another came on first, it's refused and they tap again. The next song counts everyone in the group at that moment (26 Dec 2026).
+  - Staff can remove or restore only the message that was reported. If its sender has put another in its place, it counts as deleted. A pin reported from an older copy of the app can be removed but not put back.
+  - Deleting an account looks through groups, parties and messages once more after the profile goes, in case another phone joined one meanwhile ([[LEG-005]]).
+  - What a phone sends about one party can't land on the next. If a play, pause, song, request, vote, reaction, takeover or goodbye arrives late, after the party was replaced, it is refused (26 Dec 2026).
+  - When a song ends, the next one goes by the votes on the server at that moment.
+  - When a party ends, or someone starts another over it, the next one needs a new tap to go in, so sound never starts by itself. Joining while the host has it paused shows the video waiting.
+  - A new host has fifteen minutes to start playing before someone else can take over.
+  - A moderator sees what a report was filed with, and nothing from a message put in its place since.
+  - Once these rules are live, don't roll them back past this version: older rules would close a group without clearing its party.
+  - Order for going live: the app first, then the rules. An older copy still open can't take someone out of a party. If they delete their account from it, their messages go and then it stops, with the account still there. Nothing is lost that they hadn't asked to delete, and trying again after the app updates finishes it.
+- NOT LIVE: the new Firestore rules wait for the user's yes to deploy. They cover parties, pinned moments in chat, what a report can hold and when a group can be deleted.
+
 ## 24 Dec 2026: Closing a group, after CodeRabbit's review ([[STU-100]], [[LEG-005]], [[SAFE-002]])
 - **Reported groups are never cleared.** This changes the 23 Dec choice, which kept messages only while a report was open. Once anything in a group has been reported, closing it keeps what people wrote, the last person's own words too, even after the case is closed. A moderator isn't shown reports about themselves, so a closed case can't prove that no report is still waiting. **The user's decision, 25 Dec 2026: "Keep them for now".** No end date is set: how long these messages may be kept is a question for the lawyer. LEGAL_REVIEW. Until then an admin removes them by hand.
 - What marks a group as reported is its case (`cases`), and every new report must come with one. A report from before cases existed may have none. Then the group is cleared like any other, and only the report's own copy is kept.

@@ -1083,6 +1083,26 @@
     "s": "built",
     "note": "Six backgrounds, three shapes, reference and version on the card, a description that goes along when shared, and a link back to the verse"
   },
+  "MED-060": {
+    "s": "partial",
+    "note": "Watch parties for Partners and Circles: one YouTube video at a time in step, chat, reactions, pinned moments. No playlists. Not live until the Firestore rules are deployed"
+  },
+  "MED-061": {
+    "s": "partial",
+    "note": "Listen parties for Partners and Circles: shared queue, host picks or everyone votes, requests, reactions. Not live until the Firestore rules are deployed"
+  },
+  "MED-064": {
+    "s": "partial",
+    "note": "Reports and hiding from the group chat; 18 and up only. No mute or remove at a party"
+  },
+  "MED-065": {
+    "s": "partial",
+    "note": "Chat and reactions at watch and listen parties. No voice or video rooms"
+  },
+  "MED-066": {
+    "s": "partial",
+    "note": "Captions asked for where the channel has them; chat and reactions announced to screen readers. Not tried with a screen reader on a phone"
+  },
   "ARC-012": {
     "s": "partial",
     "note": "Consent-gated usage counts by country and city through our own Worker (workers/usage), no IDs. Not deployed yet"

@@ -108,10 +108,17 @@ service cloud.firestore {
           && n().memberIds == g().memberIds.removeAll([me()]) && n().memberIds.size() > 0 // the last person closes it instead
           && n().names.diff(g().names).affectedKeys().hasOnly([me()]) && !(me() in n().names)
           // Nobody leaves their name behind in the quiet room (STU-107).
-          && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()));
+          && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()))
+          && !partyHasMe();
+      }
+      // Nor in the party (MED-060), whatever app they use: once they are out, nothing of theirs would lead back to it (LEG-005).
+      function partyHasMe() {
+        let at = /databases/$(database)/documents/groups/$(gid)/party/now;
+        return existsAfter(at) && (getAfter(at).data.host == me() || me() in getAfter(at).data.here || me() in getAfter(at).data.asks || me() in getAfter(at).data.votes);
       }
 
       allow delete: if signedIn() && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()))
+        && !existsAfter(/databases/$(database)/documents/groups/$(gid)/party/now) // nor a party nobody could reach again (MED-060)
         && lastOne(g()) && closing(g()) && existsAfter(/databases/$(database)/documents/groupGone/$(gid));
 
       // Who may clear what other people wrote: only the last person, while closing, and never if anything there was ever
@@ -147,8 +154,10 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
           && !request.resource.data.text.matches('(?s).*\\d[\\d .()/-]{7,}\\d.*')
-          && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 40))
-          && (!('kind' in request.resource.data) || request.resource.data.kind in ['nudge', 'checkin']); // STU-104
+          && (request.resource.data.get('kind', '') == 'pin'
+            ? request.resource.data.get('ref', '').matches('^[A-Za-z0-9_-]{11}@[0-9]{1,6}$')
+            : !('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 40 && !request.resource.data.ref.matches('(?s).*\\d[\\d .()/-]{7,}\\d.*')))
+          && (!('kind' in request.resource.data) || request.resource.data.kind in ['nudge', 'checkin', 'pin']); // STU-104, MED-060
         allow delete: if signedIn() && ((resource.data.from == me() && !held()) || clears());
         // Remove blanks the text for everyone; the report keeps the verified copy as evidence (ADM-001).
         // Restore puts back exactly that copy, from a report about this message.
@@ -156,7 +165,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'audit', 'text'])
           && request.resource.data.hidden is bool
           && audited('groups/' + gid + '/messages/' + mid)
-          && (request.resource.data.hidden ? request.resource.data.text == '' : reportedCopy('messages', gid, mid));
+          && reportedOne('messages', gid, mid) && (request.resource.data.hidden ? request.resource.data.text == '' : reportedCopy());
       }
 
       // ==== Study together (STU-018, STU-032, STU-100, STU-102 to STU-104, STU-107). Same people as the chat: members, 18 and up.
@@ -203,7 +212,7 @@ service cloud.firestore {
         allow update: if isMod() && caseOpen(gid)
           && s().diff(was()).affectedKeys().hasOnly(['hidden', 'audit', 'text']) && s().hidden is bool
           && audited('groups/' + gid + '/shared/' + id)
-          && (s().hidden ? s().text == '' : reportedCopy('shared', gid, id));
+          && reportedOne('shared', gid, id) && (s().hidden ? s().text == '' : reportedCopy());
         // My own, except while I close a reported group. Whoever shared something can also clear the comments under it, so nothing
         // is left hanging, but not once a reported group is closing or gone: those are someone else's words.
         allow delete: if signedIn() && (clears() || (was().from == me() && !held()) || (was().kind == 'comment' && !sealed() && item(was().on).from == me()));
@@ -246,6 +255,67 @@ service cloud.firestore {
         allow delete: if takesPart() || sweeps();
       }
 
+      // A watch or listen party (MED-060, MED-061): one per group, called 'now'. It holds account ids, YouTube ids and times
+      // and no words at all, so there is nothing in it to report. Only the host moves the player.
+      match /party/{id} {
+        function s() { return request.resource.data; }
+        function was() { return resource.data; }
+        function changed() { return s().diff(was()).affectedKeys(); }
+        function video(x) { return x is string && x.matches('^[A-Za-z0-9_-]{11}$'); }
+        function track(t) {
+          return t.keys().hasOnly(['kind', 'id']) && ((t.kind == 'video' && video(t.id)) || (t.kind == 'channel' && t.id is string && t.id.matches('^UC[A-Za-z0-9_-]{22}$')));
+        }
+        // How long the host may go quiet for before someone else can take over.
+        function quietBy() { return s().until is timestamp && s().until > request.time && s().until <= request.time + duration.value(6, 'h'); }
+        function place() { return s().playing is bool && s().pos is number && s().pos >= 0 && s().pos <= 86400 && s().at == request.time && quietBy(); }
+        function past() { return s().played is list && s().played.size() <= 80 && (s().played.size() == 0 || (s().played.join(',').size() <= 960 && s().played.join(',').matches('^[A-Za-z0-9_,-]+$'))); }
+        function seat(x) { return x.keys().hasOnly(['at', 'r']) && x.at == request.time && (!('r' in x) || x.r in ['amen', 'love', 'wow', 'laugh', 'pray']); }
+        function starts() {
+          return s().keys().hasOnly(['host', 'kind', 'how', 'track', 'n', 'playing', 'pos', 'at', 'until', 'played', 'here', 'asks', 'votes', 'began'])
+            && s().began == request.time // never changes after, so ending one can't end the next
+            && s().host == me() && s().kind in ['watch', 'listen'] && s().how in ['dj', 'vote'] && track(s().track) && s().n == 0
+            && s().playing == false && s().pos == 0 && s().at == request.time && s().until == request.time && s().played == [] && s().asks == {} && s().votes == {}
+            && s().here.keys().hasOnly([me()]) && seat(s().here[me()]);
+        }
+        // A new party's time isn't set yet: it ends as it began, because a phone hasn't set its clock by the server's until it
+        // has sat down. That means fifteen minutes, as for a pause, until the host first says where they are.
+        function deadline() { return was().until == was().began ? was().began + duration.value(15, 'm') : was().until; }
+        function hostGone() { return !(was().host in room().memberIds) || !(was().host in was().here) || request.time > deadline(); }
+        // Each song has its number and is put on once, so two taps can't skip two songs. The app sends the number and the
+        // start of the party it means with what it says: those never change here, so what arrives late for another is refused.
+        function hosts() {
+          return was().host == me() && changed().hasOnly(['track', 'n', 'playing', 'pos', 'at', 'until', 'played', 'how'])
+            && s().how in ['dj', 'vote'] && past()
+            && (!changed().hasAny(['track', 'n', 'playing', 'pos', 'at', 'until']) || place())
+            && (changed().hasAny(['track', 'n']) ? s().n == was().n + 1 && track(s().track) : true);
+        }
+        // My own seat, requests and vote, and nobody else's.
+        function own(k) { return s()[k].diff(was()[k]).affectedKeys().hasOnly([me()]); }
+        function owns() { return changed().hasOnly(['here', 'asks', 'votes']) && own('here') && own('asks') && own('votes'); }
+        function gone() { return !(me() in s().here) && !(me() in s().asks) && !(me() in s().votes); }
+        // Leaving the group: a host takes their name off it too, and anyone still there can pick it up.
+        function stepsDown() {
+          return changed().hasOnly(['host', 'here', 'asks', 'votes']) && was().host == me() && s().host == ''
+            && own('here') && own('asks') && own('votes') && gone();
+        }
+        function sits() {
+          return (!changed().hasAny(['here']) || !(me() in s().here) || seat(s().here[me()]))
+            && (!changed().hasAny(['asks']) || !(me() in s().asks) || (s().asks[me()] is list && s().asks[me()].size() <= 5 && s().asks[me()].join(',').matches('^[A-Za-z0-9_-]{11}(,[A-Za-z0-9_-]{11}){0,4}$')))
+            && (!changed().hasAny(['votes']) || !(me() in s().votes) || video(s().votes[me()]));
+        }
+        // Taking over is sitting down as the host, in one write: a host without a seat counts as gone.
+        function takesOver() {
+          return changed().hasOnly(['host', 'playing', 'pos', 'at', 'until', 'here']) && own('here')
+            && s().host == me() && me() in s().here && seat(s().here[me()]) && s().playing == false && place();
+        }
+        allow read: if belongs();
+        allow create: if id == 'now' && takesPart() && starts();
+        allow update: if (takesPart() && ((owns() && sits()) || hosts() || (hostGone() && (starts() || takesOver()))))
+          // Getting up always works, even after leaving the group or while paused by a moderator (LEG-005).
+          || (signedIn() && ((owns() && gone()) || stepsDown()));
+        allow delete: if (takesPart() && (was().host == me() || hostGone())) || sweeps();
+      }
+
       // The quiet room (STU-107, SUP-002): "I'm here until". Written once, so it costs one read each, and gone after.
       match /quiet/{uid} {
         allow read: if belongs();
@@ -265,10 +335,19 @@ service cloud.firestore {
     match /{path=**}/studies/{sid} {
       allow list: if signedIn() && resource.data.leader == me();
     }
-    // The text a report holds, from the same place in the same group. Restoring can only put back exactly that.
-    function reportedCopy(coll, gid, mid) {
-      let r = get(/databases/$(database)/documents/reports/$(auditOf().report)).data;
-      return r.gid == gid && r.mid == mid && r.get('coll', 'messages') == coll && request.resource.data.text == r.text;
+    // Staff act on what was reported and nothing else. A sender can delete a message and put another under the same id, so what
+    // is there now must still match the report: who wrote it, what it said (unless it's removed already) and what it points to.
+    // An older app reports without what it pointed to: that can still be removed.
+    function reportOf() { return get(/databases/$(database)/documents/reports/$(auditOf().report)).data; }
+    function reportedOne(coll, gid, mid) {
+      let r = reportOf(); let d = resource.data;
+      return r.gid == gid && r.mid == mid && r.get('coll', 'messages') == coll && d.from == r.about
+        && (d.get('hidden', false) == true || d.text == r.text)
+        && (!('ref' in r) || d.get('ref', null) == r.ref) && (!('kind' in r) || d.get('kind', '') == r.kind);
+    }
+    // Restoring can only put back exactly the text the report holds, and a video only if the report was about one.
+    function reportedCopy() {
+      return request.resource.data.text == reportOf().text && (resource.data.get('kind', '') != 'pin' || reportOf().get('kind', '') == 'pin');
     }
     // The marker a closed group leaves behind. Written once, in the step that deletes the group; holds nobody's data. `left`
     // says something is still stored under that id, for an admin to find. It is the app's word: rules can't see whether a
@@ -293,7 +372,7 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/groups/$(request.resource.data.gid)/$(request.resource.data.get('coll', 'messages'))/$(request.resource.data.mid)).data;
       }
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['by', 'gid', 'mid', 'about', 'text', 'reason', 'at', 'status', 'priority', 'coll'])
+        && request.resource.data.keys().hasOnly(['by', 'gid', 'mid', 'about', 'text', 'reason', 'at', 'status', 'priority', 'coll', 'ref', 'kind'])
         && request.resource.data.get('coll', 'messages') in ['messages', 'shared']
         && request.resource.data.by == me() && request.resource.data.at == request.time
         && me() in get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.memberIds
@@ -302,6 +381,10 @@ service cloud.firestore {
         // The quote must be the real message from the real sender, so nobody can be framed.
         && said().from == request.resource.data.about
         && said().text == request.resource.data.text
+        // What it points to, such as the video and second of a pinned moment. Optional, so an older app can still report.
+        && (!('ref' in request.resource.data) || request.resource.data.ref == said().get('ref', null))
+        // Said to be a pinned moment only if it is one: nothing else is shown to staff as a video.
+        && (!('kind' in request.resource.data) || (request.resource.data.kind == 'pin' && request.resource.data.get('coll', 'messages') == 'messages' && said().get('kind', '') == 'pin'))
         && request.resource.data.reason in reasons()
         && request.resource.data.text is string && request.resource.data.text.size() <= 3000
         && request.resource.data.status == 'open'
