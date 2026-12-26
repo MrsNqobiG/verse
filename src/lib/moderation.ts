@@ -43,7 +43,8 @@ export async function watchReports(uid: string, cb: (r: Report[]) => void, fail:
   const waiting = (p: Report['priority']) => f.query(all, f.where('priority', '==', p), f.where('status', 'in', ['open', 'escalated']), mine, f.orderBy('at', 'asc'), f.limit(QUEUE));
   const parts: (Report[] | undefined)[] = [undefined, undefined, undefined];
   let t: ReturnType<typeof setTimeout> | undefined;
-  const offs = [waiting('urgent'), waiting('normal'), f.query(all, f.where('status', '==', 'closed'), mine, f.orderBy('handledAt', 'desc'), f.limit(HANDLED))].map((q, i) => f.onSnapshot(q, (s) => {
+  const offs = [waiting('urgent'), waiting('normal'), f.query(all, f.where('status', '==', 'closed'), mine, f.orderBy('handledAt', 'desc'), f.limit(HANDLED))].map((q, i) => f.onSnapshot(q, { includeMetadataChanges: true }, (s) => {
+    if (!parts[i] && s.metadata.fromCache) return; // no signal yet: an empty phone is not an empty queue
     parts[i] = s.docs.map((d) => {
       const x = d.data({ serverTimestamps: 'estimate' });
       return { ...(x as Omit<Report, 'id' | 'at' | 'handledAt'>), id: d.id, at: ms(x.at), handledAt: x.handledAt ? ms(x.handledAt) : undefined, priority: isUrgent(x.reason) ? 'urgent' : 'normal' };

@@ -24,10 +24,10 @@ const ref = async (path: string) => { const [{ db }, f] = await fs(); return f.d
 // ---- Post reports (SAFE-001 on the wall and Verse Drop)
 export type PostReport = { id: string; path: string; text: string; reason: string; at: number; status: 'open' | 'closed'; priority: 'urgent' | 'normal'; outcome?: string };
 /** What still waits, the longest waiting first. Urgent ones are asked for on their own, so nothing handled and no pile of normal
- *  ones can push them out of sight (SAFE-002). COST_FLAG: one read per report. */
+ *  ones can push them out of sight (SAFE-002). Asks the server itself: with no signal, this fails instead of coming back empty. COST_FLAG: one read per report. */
 export async function postReports(): Promise<PostReport[]> {
   const [{ db }, f] = await fs();
-  const waiting = (p: PostReport['priority']) => f.getDocs(f.query(f.collection(db, 'postReports'), f.where('priority', '==', p), f.where('status', '==', 'open'), f.orderBy('at', 'asc'), f.limit(QUEUE)));
+  const waiting = (p: PostReport['priority']) => f.getDocsFromServer(f.query(f.collection(db, 'postReports'), f.where('priority', '==', p), f.where('status', '==', 'open'), f.orderBy('at', 'asc'), f.limit(QUEUE)));
   const [urgent, normal] = await Promise.all([waiting('urgent'), waiting('normal')]);
   return [...urgent.docs, ...normal.docs].map((d) => { const x = d.data(); return { id: d.id, path: x.path, text: x.text, reason: x.reason, at: ms(x.at), status: x.status, priority: x.priority, outcome: x.outcome }; });
 }

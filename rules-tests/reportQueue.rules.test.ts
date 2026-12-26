@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, writeBatch, type Firestore } from 'firebase/firestore';
+import { disableNetwork, doc, enableNetwork, getDoc, writeBatch, type Firestore } from 'firebase/firestore';
 import type { Report } from '../src/lib/moderation';
 
 // The staff queue (ADM-001, SAFE-002): however many reports there are, one that still waits is never left out.
@@ -58,6 +58,16 @@ describe('the staff queue', () => {
     const all = await (await import('../src/lib/connect/staff')).postReports();
     expect(all.slice(0, 2).map((r) => r.id)).toEqual(['new', 'old']); expect(all.every((r) => r.status === 'open')).toBe(true);
   });
+  it('never passes off "no signal" as "nothing waiting"', async () => {
+    await seed({ 'reports/a': { ...base, at: at(1) } });
+    const m = await load(), seen: string[][] = [];
+    await disableNetwork(conn);
+    const off = await m.watchReports('max', (r) => seen.push(r.map((x) => x.id)), () => {});
+    await expect((await import('../src/lib/connect/staff')).postReports()).rejects.toThrow();
+    await new Promise((r) => setTimeout(r, 500)); expect(seen).toEqual([]);
+    await enableNetwork(conn); await vi.waitFor(() => expect(seen.at(-1)).toEqual(['a']), 10_000); off();
+  });
+  it('says so when there really is nothing', async () => { expect(await queue()).toEqual([]); });
   it('counts every report about a person, not only the ones on screen', async () => {
     await seed(many(30, (i) => ({ ...base, at: at(i), status: 'closed', handledAt: at(i) })));
     expect(await (await load()).countAbout('ben')).toBe(30);
