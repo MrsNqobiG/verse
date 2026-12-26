@@ -63,9 +63,10 @@ export function PilgrimsRoad({ onExit }: { onExit: () => void }) {
   const [say, region] = useAnnounce();
   const head = useRef<HTMLHeadingElement>(null);
   const players = names ? seats(names, 2) : [], solo = names?.length === 1;
+  const top = () => scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
   const clear = () => { setLots(null); setLanded(null); setDone(null); setIdea(null); setAlone(false); };
-  const lobby = (n: string[]) => { const s = newSeed(); setNames(n); setKits(seats(n, 2).map((_, i) => packFor(i, s % 10000))); setG(null); setLog([]); clear(); };
-  const go = (n = players.length) => { clear(); setLog([]); setG(P.setOut(n, newSeed(), opts)); };
+  const lobby = (n: string[]) => { const s = newSeed(); setNames(n); setKits(seats(n, 2).map((_, i) => packFor(i, s % 10000))); setG(null); setLog([]); clear(); top(); };
+  const go = (n = players.length) => { clear(); setLog([]); setG(P.setOut(n, newSeed(), opts)); top(); };
   const step = landed ? `${g?.day}-${g?.turn}-${done ? 2 : idea ? 1 : alone ? 3 : 0}` : '';
   // Move focus to what just happened, and bring the whole card clear of the tab bar (or its top, if it is taller than the screen).
   useEffect(() => {
@@ -120,7 +121,7 @@ export function PilgrimsRoad({ onExit }: { onExit: () => void }) {
   const walk = (lot: number) => { const r = P.walk(g, lot); tap(6); play('tap'); setLots(null); setLog([]); setLanded(r); const what = r.card?.line ?? r.mark?.line; say(`Step ${r.at}. ${P.KIND_NAME[r.kind]}. ${what ?? ''} ${r.got.length ? `${r.got.join(', ')}.` : ''}`); };
   const cheer = () => { const n = P.welcome(g); setLog([]); setLanded({ g: n, at: n.ps[p].pos, kind: 'home', got: [], company: [] }); };
   const take = (w: Way) => finish(P.takeWay(landed!.g, w.id), `${w.name}. ${w.line}`, [w.fruit], w);
-  const nextUp = () => { const n = P.pass(landed!.g); clear(); setG(n); scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); };
+  const nextUp = () => { const n = P.pass(landed!.g); clear(); setG(n); top(); };
   const title = (t: string) => <h2 ref={head} tabIndex={-1} className="quiz-title">{t}</h2>;
 
   const event = () => {

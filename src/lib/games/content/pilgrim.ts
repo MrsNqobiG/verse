@@ -111,5 +111,5 @@ export const REAL_LIFE = [
 /** Small, silly things to forgive. Nobody has to bring up a real one. */
 export const TO_FORGIVE = ['eating the snacks before we set off', 'the singing', 'reading the map upside down', '"it\'s just round this corner"', 'the shortcut', 'packing eleven pairs of shoes', 'saying "are we there yet" on day one', 'the snoring', 'the good umbrella', 'walking ahead and then saying "keep up"'];
 /** What a pilgrim wears and brings. Looks only: it changes nothing (GAM-019). */
-export const FEET = ['sandals', 'church shoes', 'wellies', 'odd socks', 'new trainers', 'borrowed boots'];
-export const BRINGS = ['a squeaky cart', 'a flask of tea', 'a very big Bible', 'a guitar with five strings', 'a packed lunch', 'an optimistic umbrella'];
+export const FEET = ['sandals', 'church shoes', 'wellies', 'odd socks', 'new trainers', 'big boots'];
+export const BRINGS = ['a squeaky cart', 'a flask of tea', 'a very big Bible', 'a five-string guitar', 'a packed lunch', 'a hopeful umbrella'];

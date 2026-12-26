@@ -32,8 +32,8 @@
 .pr-got li.gem { background: #F7B267; }
 .ask-log p { margin: 0; } .ask-log p + p { margin-top: 6px; }
 .gamepg .pr-pack { padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
-.pr-pack fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .pr-pack legend { padding: 0 0 6px; font: 600 calc(16px * var(--type-scale, 1)) var(--font-body); }
+.pr-pack fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 5fr 7fr; gap: 10px; } .pr-pack legend { padding: 0 0 6px; font: 600 calc(16px * var(--type-scale, 1)) var(--font-body); }
 .pr-pack label { display: grid; gap: 4px; min-width: 0; font: 500 calc(13.5px * var(--type-scale, 1)) var(--font-body); color: var(--text-secondary); }
-.pr-pack select { width: 100%; min-height: 48px; padding: 0 10px; border-radius: 12px; border: 1.5px solid #8E7BD6; background: #2A2260; color: var(--text-primary); font: 500 calc(15px * var(--type-scale, 1)) var(--font-body); }
+.pr-pack select { width: 100%; min-height: 48px; padding: 0 6px; border-radius: 12px; border: 1.5px solid #8E7BD6; background: #2A2260; color: var(--text-primary); font: 500 calc(14px * var(--type-scale, 1)) var(--font-body); }
 .gamepg .pr-life { padding: 16px; display: grid; gap: 10px; text-align: left; } .pr-life h3 { margin: 0; font: 600 calc(16px * var(--type-scale, 1)) var(--font-body); } .pr-life p { margin: 0; font: 400 calc(16px * var(--type-scale, 1))/1.5 var(--font-body); }
 .pr-life .btn-ghost { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
