@@ -220,3 +220,11 @@ Newest first. Each one names the spec IDs it changes.
 - [[LEG-001]]: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out, in every open tab, even when the rest of someone's data has to stay because it isn't backed up. Shows someone follows are backed up like other settings, if they turned backup on.
 - Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
 - NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.
+
+## 26 Dec 2026: No waiting report is left out of the staff queue ([[ADM-001]], [[SAFE-002]]; made while building, open to the user's change)
+- The chat queue used to load the first 300 reports in order of the reported person's id, handled ones too, so after 300 some waiting ones would never have shown. The Connect queue loaded the newest 200, so the longest waiting dropped out first. Nobody was affected in chat: on 25 Dec 2026 the live project had no reports.
+- Urgent, normal and handled reports are now loaded separately, the longest waiting first, up to 300 of each kind that waits. If there may be more, the screen says so. COST_FLAG: a read for each report shown.
+- Before a case closes, the server is asked whether another report on the group still waits.
+- A moderator can't be warned when the report still waiting is about them, because that would tell them they were reported. Their closing the case only pauses access: another moderator still has the report, and opening it opens the case again. The messages are kept either way.
+- If the Connect queue can't load, it says so, instead of "Nothing waiting here."
+- NOT LIVE: needs four new indexes. Deploy those first and wait until they are built, then publish the app, or the staff queues can't load. The rules don't change. Both wait for the user's yes.

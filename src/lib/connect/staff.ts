@@ -1,6 +1,7 @@
 // Staff side of Global Connect (ADM-007, ADM-008, SAFE-002). Every change writes its audit entry in the same batch,
 // one entry per document changed, and the rules refuse the change without it.
 import { cloud } from '../cloud';
+import { QUEUE } from '../moderation';
 import type { Church, Org, OrgApp } from './network';
 
 const fs = () => Promise.all([cloud(), import('firebase/firestore')]);
@@ -22,10 +23,13 @@ const ref = async (path: string) => { const [{ db }, f] = await fs(); return f.d
 
 // ---- Post reports (SAFE-001 on the wall and Verse Drop)
 export type PostReport = { id: string; path: string; text: string; reason: string; at: number; status: 'open' | 'closed'; priority: 'urgent' | 'normal'; outcome?: string };
+/** What still waits, the longest waiting first. Urgent ones are asked for on their own, so nothing handled and no pile of normal
+ *  ones can push them out of sight (SAFE-002). COST_FLAG: one read per report. */
 export async function postReports(): Promise<PostReport[]> {
   const [{ db }, f] = await fs();
-  const s = await f.getDocs(f.query(f.collection(db, 'postReports'), f.orderBy('at', 'desc'), f.limit(200)));
-  return s.docs.map((d) => { const x = d.data(); return { id: d.id, path: x.path, text: x.text, reason: x.reason, at: ms(x.at), status: x.status, priority: x.priority, outcome: x.outcome }; });
+  const waiting = (p: PostReport['priority']) => f.getDocs(f.query(f.collection(db, 'postReports'), f.where('priority', '==', p), f.where('status', '==', 'open'), f.orderBy('at', 'asc'), f.limit(QUEUE)));
+  const [urgent, normal] = await Promise.all([waiting('urgent'), waiting('normal')]);
+  return [...urgent.docs, ...normal.docs].map((d) => { const x = d.data(); return { id: d.id, path: x.path, text: x.text, reason: x.reason, at: ms(x.at), status: x.status, priority: x.priority, outcome: x.outcome }; });
 }
 /** Hide (or keep) the post and close the report together. */
 export async function settleReport(uid: string, r: PostReport, hide: boolean, note?: string) {
