@@ -14,7 +14,7 @@ import { BRINGS, CALLINGS, FEET, LANDMARKS, ROADS, ROAD_CITES, type Fruit, type 
 import '../../styles/pilgrim.css';
 
 const ICON: Record<P.Kind, LucideIcon> = { start: Footprints, life: Sun, help: HandHelping, forgive: HeartHandshake, give: Gift, rest: Moon, real: MessageCircle, calling: Compass, road: Signpost, mark: Landmark, home: House };
-const COLS = 6, W = 340, GAP = 56, R = 17;
+const COLS = 6, W = 340, GAP = 51, R = 17;
 /** The road winds up the page: left to right, then back again, with Home at the top. */
 function spot(i: number, steps: number): readonly [number, number] {
   const rows = Math.floor(steps / COLS), row = Math.floor(i / COLS), c = i % COLS, col = row % 2 ? COLS - 1 - c : c;
@@ -74,6 +74,9 @@ export function PilgrimsRoad({ onExit }: { onExit: () => void }) {
     h.focus({ preventScroll: true });
     card.scrollIntoView({ block: card.getBoundingClientRect().height > innerHeight - 220 ? 'start' : 'end', behavior: reduced() ? 'auto' : 'smooth' });
   }, [step]);
+
+  const walks = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (lots) walks.current?.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }, [lots]);
 
   // The computer takes its whole turn at once, and says what it did in a line.
   useEffect(() => {
@@ -152,7 +155,7 @@ export function PilgrimsRoad({ onExit }: { onExit: () => void }) {
     {landed ? <section className="glass pr-event">{event()}</section>
       : !mine ? <p className="res-note">{me} is walking…</p>
       : atHome ? <button className="btn-sunset lobby-btn" onClick={cheer}>{you ? "You're Home. Cheer someone on" : `${me} is Home. Cheer someone on`}</button>
-      : lots ? <div className="pr-walks" role="group" aria-label={`${me} drew ${lots[0]} and ${lots[1]}. Which will you walk?`}>{lots.map((l) => { const at = P.landing(g, p, l), k = g.road[at].kind, I = ICON[k], with_ = g.ps.flatMap((q, i) => (i !== p && q.pos === at && k !== 'home' ? [players[i]] : []));
+      : lots ? <div ref={walks} className="pr-walks" role="group" aria-label={`${me} drew ${lots[0]} and ${lots[1]}. Which will you walk?`}>{lots.map((l) => { const at = P.landing(g, p, l), k = g.road[at].kind, I = ICON[k], with_ = g.ps.flatMap((q, i) => (i !== p && q.pos === at && k !== 'home' ? [players[i]] : []));
           return <button key={l} className="answer pr-walk" onClick={() => walk(l)}><b><span className="sr-only">Walk </span>{l}</b><I size={22} aria-hidden="true" /><span>{g.road[at].mark !== undefined ? LANDMARKS[g.road[at].mark].name : P.KIND_NAME[k]}{with_.length > 0 && <small>with {with_.join(' and ')}</small>}</span></button>; })}</div>
       : <button className="btn-sunset lobby-btn" onClick={() => { const two = P.drawTwo(g); tap([6, 30, 6]); play('tap'); setLots(two); say(`${me} drew ${two[0]} and ${two[1]}. Choose one to walk.`); }}>{you ? 'Draw two lots' : `${me}: draw two lots`}</button>}
   </>);

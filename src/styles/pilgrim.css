@@ -23,7 +23,7 @@
 .gamepg .pr-way { display: grid; gap: 2px; min-height: 56px; padding: 10px 16px; text-align: left; }
 .pr-way b { font: 600 calc(17px * var(--type-scale, 1)) var(--font-body); } .pr-way span { font: 400 calc(14.5px * var(--type-scale, 1))/1.35 var(--font-body); }
 .gamepg .pr-who { display: flex; align-items: center; gap: 12px; min-height: 52px; }
-.pr-walks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pr-walks { scroll-margin-bottom: 124px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .gamepg .pr-walk { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px; min-height: 72px; padding: 10px 12px; text-align: left; }
 .pr-walk b { font: 500 calc(30px * var(--type-scale, 1))/1 var(--font-display); font-variant-numeric: lining-nums; }
 .pr-walk span { font: 600 calc(14.5px * var(--type-scale, 1))/1.25 var(--font-body); min-width: 0; } .pr-walk small { display: block; font-weight: 400; font-size: calc(13px * var(--type-scale, 1)); }
