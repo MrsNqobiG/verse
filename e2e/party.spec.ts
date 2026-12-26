@@ -265,6 +265,11 @@ test('the ways in to a party follow Larger text (MED-060)', async ({ page }) => 
   await page.evaluate(() => { localStorage.setItem('verse:a11y', JSON.stringify({ dwell: false, big: true, theme: 'light' })); window.dispatchEvent(new CustomEvent('verse-store', { detail: 'a11y' })); });
   await expect(page.locator('html')).toHaveAttribute('data-big', 'true'); expect(await size()).toBeGreaterThan(17); await clean(page);
 });
+test('a party the server has not answered for yet has no door, and opens when it has (MED-060)', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on({ mark: null })); // as this phone sees one it has only just started
+  await expect(page.getByText('Loading…')).toBeVisible({ timeout: 20_000 }); await page.waitForTimeout(500); await expect(page.getByRole('button', { name: 'Join in' })).toHaveCount(0);
+  await page.evaluate(() => (window as any).__set({ mark: 1 })); await expect(page.getByRole('button', { name: 'Join in' })).toBeVisible();
+});
 test('with no answer there is a way to try again, and no player until I have my seat', async ({ page }) => {
   await page.addInitScript(() => { (window as any).__noseat = true; });
   await open(page, '/content/party?g=g1', on());

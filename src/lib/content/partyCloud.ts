@@ -47,8 +47,10 @@ export async function startParty(gid: string, uid: string, o: Pick<Party, 'kind'
  *  The server's time falls somewhere between sending and reading it back (a reaction in between moves it, and one still on
  *  its way has no time yet), so an answer that took too long could put this phone further out than people would notice. The first one also opens the connection and is often slow, so it gets another go.
  *  `p` is the party they tapped to go into: one started over it since refuses this, so nobody is shown somewhere they never went.
+ *  One the server hasn't heard of yet can't be told apart from the next, so nothing is written for it.
  *  `still` says whether anyone is waiting for this: once they have given up, a late answer changes nothing. */
-export async function comeIn(gid: string, uid: string, p?: Pick<Party, 'mark'>, still = () => true) {
+export async function comeIn(gid: string, uid: string, p: Pick<Party, 'mark'>, still = () => true) {
+  if (!p.mark) throw new Error('This party hasn\'t reached the server yet');
   const [{ db }, f] = await fs();
   const ref = f.doc(db, ...PATH(gid));
   for (let tries = 0; tries < 3 && still(); tries++) {

@@ -80,7 +80,8 @@ function Room({ gid, uid }: { gid: string; uid: string }) {
   const back = () => go('/content/party');
   if (g === null) return <Page title="Together" back={back}><p className="hint">This group doesn't exist any more.</p></Page>;
   if (g === 'err' || p === 'err') return <Page title="Together" back={back}><p className="hint">We couldn't open this party. Check your connection, then try again.</p></Page>;
-  if (!g || !p || stranger || !standing.known) return <Page title="Together" back={back}><p className="hint" role="status">Loading…</p></Page>;
+  // One of mine the server hasn't answered for yet has no start time to go in by, so there's no door until it has.
+  if (!g || !p || stranger || !standing.known || (!('off' in p) && !p.mark)) return <Page title="Together" back={back}><p className="hint" role="status">Loading…</p></Page>;
   // SAFE-005: a pause takes effect at once, even mid-party, and not knowing isn't the same as all clear.
   if (held) return <Page title={g.name} back={back}><SanctionNote of={standing} />{!standing.failed && <p className="hint">Parties are part of chat, so they open again when chat does.</p>}</Page>;
   const k = params.get('k'), as = k === 'listen' || k === 'watch' ? k : undefined;

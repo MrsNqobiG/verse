@@ -169,8 +169,8 @@ describe('the app\'s own code', () => {
   it('runs a whole party between two people', async () => {
     const me = async <T,>(uid: string, go: () => Promise<T>) => { as = uid; return go(); };
     await me('ana', () => app.startParty('g1', 'ana', { kind: 'listen', how: 'vote', track: { kind: 'video', id: X } }));
-    await me('ana', () => app.comeIn('g1', 'ana'));
-    await me('ben', () => app.comeIn('g1', 'ben'));
+    await me('ana', async () => app.comeIn('g1', 'ana', (await app.partiesIn(['g1'])).g1));
+    await me('ben', async () => app.comeIn('g1', 'ben', (await app.partiesIn(['g1'])).g1));
     await me('ben', () => app.ask('g1', 'ben', A)); await me('ben', () => app.ask('g1', 'ben', B));
     await me('ana', () => app.vote('g1', 'ana', B));
     await me('ben', () => app.react('g1', 'ben', 'amen'));
@@ -266,7 +266,7 @@ describe('the app\'s own code', () => {
   });
   it('sets the phone\'s clock by the server\'s', async () => {
     await on(); app.setAhead(9e9);
-    await app.comeIn('g1', 'ana');
+    await app.comeIn('g1', 'ana', (await app.partiesIn(['g1'])).g1);
     expect(Math.abs(app.serverNow() - Date.now())).toBeLessThan(3000);
   });
   it('two things taken off at once both stay off, and so does one the next song didn\'t know about', async () => {
