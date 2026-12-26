@@ -10,14 +10,14 @@ const FAKES: Record<string, string> = {
   'src/lib/moderation.ts': `const r = (i, x) => ({ id: 'r' + i, by: 'ana', gid: 'g1', mid: 'm1', about: 'ben', text: 'nasty', reason: 'Something else', at: Date.now() - i * 6e4, status: 'open', priority: 'normal', ...x });
     export const roleOf = async () => 'moderator'; export const countAbout = async () => 412; export const sanctionOf = async () => null; export const context = async () => [];
     export const groupFor = async () => ({ name: 'Tuesday Table', kind: 'circle', church: '', names: { ben: 'Ben' }, memberIds: ['ana', 'ben'] });
-    export const watchReports = async (u, cb) => { cb([r(1, { reason: 'Something sexual', priority: 'urgent' }), ...Array.from({ length: window.__many ?? 2 }, (_, i) => r(i + 2))]); return () => {}; };`,
+    export const watchReports = async (u, cb) => { if (window.__many < 0) return () => {}; cb([r(1, { reason: 'Something sexual', priority: 'urgent' }), ...Array.from({ length: window.__many ?? 2 }, (_, i) => r(i + 2))]); return () => {}; };`,
   'src/lib/connect/staff.ts': `export const postReports = async () => { if (window.__cut) throw new Error('offline'); return []; };`,
 };
 const open = async (page: Page, many = 2) => {
   await page.addInitScript((n) => { (window as unknown as Record<string, unknown>).__many = n; localStorage.setItem('verse:onboarded', 'true'); }, many);
   for (const [file, js] of Object.entries(FAKES)) await page.route((u) => u.pathname === `/${file}` && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/${file}?real';\n${js}` }));
   await page.goto('/admin');
-  await expect(page.getByText('Urgent 1')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(many < 0 ? 'Urgent …' : 'Urgent 1')).toBeVisible({ timeout: 20_000 });
 };
 const clean = async (page: Page) => {
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
@@ -37,6 +37,12 @@ test('a report shows how many others there are about that person, also ones that
   await expect(page.getByText('Normal 2', { exact: true })).toBeVisible(); expect(await page.getByText(/There may be more/).count()).toBe(0);
   await page.getByRole('button', { name: /Something sexual/ }).click();
   await expect(page.getByText(/411 other reports about this person/)).toBeVisible();
+});
+test('when the chat reports cannot be reached, it says so and never says nothing is waiting', async ({ page }) => {
+  await open(page, -1);
+  await expect(page.getByText(/can't reach the reports yet, so there may be some waiting/)).toBeVisible({ timeout: 15_000 });
+  expect(await page.getByText('Nothing waiting here.').count()).toBe(0);
+  await clean(page);
 });
 test('when the Connect reports cannot be loaded, it never says nothing is waiting', async ({ page }) => {
   await open(page);

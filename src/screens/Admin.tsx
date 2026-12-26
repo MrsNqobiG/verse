@@ -45,6 +45,8 @@ function Console({ uid, role }: { uid: string; role: Role }) {
   const [tab, setTab] = useState<Tab>('urgent');
   const [view, setView] = useState<'queue' | 'connect' | 'content' | 'staff' | 'audit' | 'usage'>('queue');
   const [, tick] = useState(0);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 6000); return () => clearTimeout(t); }, []);
   useEffect(() => { let off: (() => void) | undefined; watchReports(uid, setReports, () => notify(FAILED)).then((f) => { off = f; }).catch(() => notify(FAILED)); return () => off?.(); }, []);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
 
@@ -57,7 +59,7 @@ function Console({ uid, role }: { uid: string; role: Role }) {
       closed: r.filter((x) => x.status === 'closed').sort((a, b) => (b.handledAt ?? 0) - (a.handledAt ?? 0)).slice(0, 50),
     };
   }, [reports]);
-  const over = more(reports ?? []), n = (x: Report[], full: boolean) => `${x.length}${full ? '+' : ''}`;
+  const over = more(reports ?? []), n = (x: Report[], full: boolean) => reports ? `${x.length}${full ? '+' : ''}` : '…'; // never "0" before we know
   const open = params.get('r') ? reports?.find((r) => r.id === params.get('r')) : null;
   if (open) return <Detail uid={uid} role={role} key={open.id} r={open} back={() => setParams({})} />;
 
@@ -70,7 +72,7 @@ function Console({ uid, role }: { uid: string; role: Role }) {
         { id: 'urgent', label: `Urgent ${n(lists.urgent, over.urgent)}` }, { id: 'normal', label: `Normal ${n(lists.normal, over.normal)}` },
         { id: 'escalated', label: `Up ${n(lists.escalated, over.urgent || over.normal)}` }, { id: 'closed', label: 'Done' }]} />
       {(over.urgent || over.normal) && tab !== 'closed' && <p className="note-card">There may be more than shown here. The {QUEUE} that have waited longest come first, and the rest show up as you handle them.</p>}
-      {reports === null ? <p className="hint" role="status">Loading…</p>
+      {reports === null ? <p className={slow ? 'note-card' : 'hint'} role="status">{slow ? 'We can\'t reach the reports yet, so there may be some waiting. Check your connection. They\'ll show here once we get through.' : 'Loading…'}</p>
         : lists[tab].length === 0 ? <p className="empty">{tab === 'closed' ? 'Nothing handled yet.' : 'Nothing waiting here.'}</p>
         : <div className="group">{lists[tab].map((r) => {
           const due = dueText(r);
