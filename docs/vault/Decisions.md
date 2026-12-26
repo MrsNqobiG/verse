@@ -2,6 +2,19 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 25 Dec 2026: getting someone to real help ([[SUP-009]], made while building, open to the user's change)
+- When a journal page, note, prayer, Prayer Wall request or Verse Drop sounds like suicide, self-harm or being hurt by someone, a card appears with a number to call. It never stops anyone writing, keeping or posting.
+- The words are checked on the phone against a list of phrases. What is found is never saved, counted or sent ([[LEG-001]]), and staff are not told. The card says so. Opening Get help now is never counted either, even with usage counts on: not as a visit, a day of use, a screen, a failure or a crash. The page's address never says why someone came.
+- The card stays until it is put away or they leave that screen, whichever box, note or step it came from. When two things are noticed, wanting to die comes before being hurt by someone, and putting that card away brings up the other.
+- A card put away stays away for ten minutes: on that screen whatever is written, and on other screens for the same words. New words on another screen still bring it up. The sentences are kept in memory for those ten minutes, and never stored.
+- The words are also checked when someone leaves a page or tab straight after typing, and the card stays with them on every Connect tab.
+- An old install now opens the newest version with no signal, once all of that version's start files are saved. If signal goes half-way, it carries on when signal comes back, and an older version can't replace a newer one. A version that already opens with no signal is kept until the next is complete. The first update from an install made before Get help needs one visit long enough to download it: until then the old version opens with no signal, and Get help isn't in it. Study may need opening once more online after an update.
+- It is a list of phrases, not a judgement. It will miss things, and will sometimes show for nothing. Things believers write often ("die to myself", "take my life and let it be") are left out on purpose.
+- English only. Phrases in other languages must come from people who speak them.
+- Every number was read on the service's own site on 25 December 2026, and src/lib/care/lines.ts names the page. Where no official page confirmed something it is left out: US and Irish emergency numbers, Lifeline's hours, and other African countries, which go to findahelpline.com. Childline's own pages show both 116 and an older 0800 number; 116 is used because its crisis-line page says so.
+- The country comes from the phone's clock and is not stored. The person can change it on the page.
+- BEFORE LAUNCH: ring every number, have a mental-health professional read the wording, and check the numbers again every few months.
+
 ## 22 Dec 2026: Usage counts by country and city ([[ARC-012]], [[LEG-002]], [[LEG-012]], [[NFR-009]])
 - The user: "we should be able to track everything happening on the app, especially, the location, basically by city, for our analytics and improvements". The spec allows this only with consent, so it is off until someone says yes. The app asks once, on the second day. Usage and crash reports are separate yeses.
 - Replaces Firebase Analytics and PostHog in [[ARC-012]] with our own Cloudflare Worker (`workers/usage`), because both of those put an ID on the phone and this doesn't.

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { CareCard } from '../../components/CareNote';
+import type { Care } from '../../lib/care/useCare';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { Icon } from '../../components/Icons';
@@ -21,12 +23,13 @@ export function usePrivateList() {
   return [reqs, setReqs] as const;
 }
 
-export default function PrivateList({ onShare, lot }: { onShare?: (r: Req) => void; lot: (r: Req) => void }) {
+/** The words being written and the card they may bring up belong to Connect, so both outlast a look at another tab (SUP-009). */
+export default function PrivateList({ onShare, lot, draft, setDraft, care }: { draft: string; setDraft: (t: string) => void; care: Care; onShare?: (r: Req) => void; lot: (r: Req) => void }) {
   const go = useNavigate();
   const [reqs, save] = usePrivateList();
   const [view, setView] = useState<'open' | 'answered'>('open');
   const [writing, setWriting] = useState(false);
-  const [draft, setDraft] = useState(''); const [topic, setTopic] = useState('Family');
+  const [topic, setTopic] = useState('Family');
   const [verseFor, setVerseFor] = useState<Req | null>(null);
   const [ref, setRef] = useState('');
   const open = reqs.filter((r) => !r.answered).sort((a, b) => b.at - a.at);
@@ -62,6 +65,7 @@ export default function PrivateList({ onShare, lot }: { onShare?: (r: Req) => vo
       <button className="chip" aria-expanded={writing} onClick={() => setWriting(!writing)}>+ New</button>
       {open.length > 0 && <button className="chip" onClick={() => { const pool = open.filter((r) => !today(r.last)); const l = pool.length ? pool : open; const w = l.map((r) => 1 / (1 + r.prayed)); let x = Math.random() * w.reduce((a, b) => a + b, 0); lot(l.find((_, i) => (x -= w[i]) <= 0) ?? l[0]); }}>Cast Lots</button>}
     </div>
+    <CareCard care={care} />
     {writing && <form className="glass req compose" onSubmit={post}>
       <label className="set-label" htmlFor="pr-body">What's on your heart?</label>
       <textarea id="pr-body" className="field" rows={3} maxLength={500} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Be as honest as you like. Only you can see this." />

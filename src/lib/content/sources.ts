@@ -51,6 +51,8 @@ export const GROUPS: Group[] = [
     { name: 'Kokoro-82M', use: 'The natural reading voice. It runs on your phone.', licence: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M', also: ['Kokoro'] },
     { name: 'Transformers.js, Hugging Face', use: 'Runs the voice and the story search on your phone.', licence: 'Apache 2.0', url: 'https://github.com/huggingface/transformers.js', hosts: ['cdn.jsdelivr.net'] },
     { name: 'React and React Router', use: 'What the app is built with.', licence: 'MIT', url: 'https://react.dev' },
+    { name: 'The helplines’ own websites', use: 'The numbers on Get help now, each read on that service’s own page.', licence: 'Facts only. The words are ours', hosts: ['www.childlinesa.org.za', 'www.sadag.org', 'lifelinesa.co.za', 'gbv.org.za', 'www.lifeline.org.au', '988.ca', 'www.pieta.ie', '1737.org.nz', 'giveusashout.org', 'www.samaritans.org', '988lifeline.org'] },
+    { name: 'WhatsApp', use: 'Opens a chat with a helpline that has one, when you tap it.', licence: 'A link only', hosts: ['wa.me'] },
     { name: 'Firebase', use: 'Sign-in, backup and everything you do with other people.', licence: 'Google’s terms. The code is Apache 2.0', url: 'https://firebase.google.com' },
   ] },
 ];

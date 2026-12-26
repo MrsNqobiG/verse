@@ -15,15 +15,19 @@ export function write(key: string, v: unknown, again = false) {
   ours = true; try { window.dispatchEvent(new CustomEvent('verse-store', { detail: key })); } finally { ours = false; }
 }
 export function usePersist<T>(key: string, init: T) {
-  const [v, setV] = useState<T>(() => read(key, init));
+  // Held with the key it came from. When the key changes, the new one's value is read before anything can be written to it:
+  // otherwise one chapter's journal would be stored over the next one's.
+  const [held, setHeld] = useState<{ key: string; v: T }>(() => ({ key, v: read(key, init) }));
+  const now = held.key === key ? held : { key, v: read(key, init) }, v = now.v;
+  if (now !== held) setHeld(now);
   useEffect(() => write(key, v), [key, v]);
   // Saved as it is set, not only after the next render: a screen that sets something and closes never gets that render.
   const set = useCallback((x: SetStateAction<T>) => {
     const next = typeof x === 'function' ? (x as (p: T) => T)(read(key, init)) : x;
-    write(key, next, true); setV(next);
+    write(key, next, true); setHeld({ key, v: next });
   }, [key]);
   useEffect(() => {
-    const on = (e: Event) => { if ((e as CustomEvent).detail === key || (e as CustomEvent).detail === '*') setV(read(key, init)); };
+    const on = (e: Event) => { if ((e as CustomEvent).detail === key || (e as CustomEvent).detail === '*') setHeld({ key, v: read(key, init) }); };
     window.addEventListener('verse-store', on); return () => window.removeEventListener('verse-store', on);
   }, [key]);
   return [v, set] as const;

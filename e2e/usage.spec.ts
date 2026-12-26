@@ -40,6 +40,25 @@ test('a yes sends counts with no id, no address and nothing typed', async ({ pag
   expect(body.e).toContainEqual(['visit', 'new']); expect(body.e).toContainEqual(['view', 'today']); expect(body.e).toContainEqual(['view', 'bible']);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('verse:consent-log')!).map((x: { what: string; yes: boolean }) => [x.what, x.yes]))).toEqual([['usage', true], ['crashReports', true]]);
 });
+test('opening Get help is never counted, whatever happens there (SUP-009)', async ({ page }) => {
+  const sent: string[] = [];
+  await page.route('https://usage.example.workers.dev/**', (r) => { sent.push(r.request().postData() ?? ''); return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); });
+  const said = ['usage', 'crashReports'].map((what) => ({ what, yes: true, at: '2026-12-23T08:00:00.000Z', version: '2026-12-23' }));
+  await page.addInitScript((log) => { for (const [k, v] of Object.entries({ onboarded: true, 'usage-asked': true, consents: { usage: true, crashReports: true }, 'consent-log': log })) if (!localStorage.getItem('verse:' + k)) localStorage.setItem('verse:' + k, JSON.stringify(v)); }, said);
+  const leave = () => page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  for (const path of ['/help', '/HELP', '/%68elp']) {
+    await page.goto(path); await expect(page.getByRole('heading', { name: 'Get help now' })).toBeVisible({ timeout: 20_000 });
+    await page.evaluate(() => { window.dispatchEvent(new CustomEvent('verse-note', { detail: 'Check your connection' })); window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('x') })); });
+    await page.waitForTimeout(500); await leave(); expect(sent, path).toEqual([]);
+    expect(await page.evaluate(() => localStorage.getItem('verse:usage-visit') ?? '""'), path).toBe('""'); expect(await page.evaluate(() => localStorage.getItem('verse:usage-days') ?? '[]'), path).toBe('[]');
+  }
+  // Somewhere else afterwards is a visit as usual, without how long opening Get help took.
+  await page.goto('/help'); await expect(page.getByRole('heading', { name: 'Get help now' })).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { history.pushState({}, '', '/you'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(500); await leave(); await expect.poll(() => sent.length).toBeGreaterThan(0);
+  const e = sent.flatMap((b) => JSON.parse(b).e as string[][]); expect(e).toContainEqual(['visit', 'new']); expect(e).toContainEqual(['view', 'you']); expect(e.some(([k, w]) => k === 'load' || w === 'other')).toBe(false);
+});
 test('the team view reads well on a phone, and a country narrows it down', async ({ page }) => {
   const stats = {
     days: Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-${16 + i}`, visits: 40 + i * 9 })), countries: [{ cc: 'ZA', visits: 320, fresh: 80 }, { cc: 'KE', visits: 90, fresh: 60 }, { cc: 'ZZ', visits: 12, fresh: 3 }],

@@ -53,8 +53,8 @@ export const SERIES: Series[] = [
   S('day', 'A day in their life', 'Ordinary people, ordinary work.', [['A fisherman', 'Luke 5:1–7', 'What would your hands feel like by morning?'], ['A shepherd', 'Luke 15:3–7', 'What does going back for one cost him?'], ['A widow', 'Mark 12:41–44', 'What do you think dinner looked like that night?'], ['A Roman soldier', 'Matthew 8:5–13', 'What did it take for him to ask?'], ['A Pharisee', 'John 3:1–12', 'Why come at night?'], ['A slave sent home', 'Philemon 1:8–18', 'What was he walking back into?']]),
   S('shared', 'Been there', 'Things people have always gone through.', [['Waiting', 'Psalm 13:1–6', 'What are you waiting for?'], ['Betrayal', 'Psalm 55:12–17', 'Who does this bring to mind?'], ['Grief', 'John 11:32–36', 'What helps when words do not?'], ['Starting over', 'Ruth 1:16–22', 'What did you have to leave?'], ['Doubt', 'Mark 9:20–27', 'Can you say both halves of that prayer?'], ['Being left out', 'John 5:1–9', 'Who has nobody to help them, near you?']]),
 ];
-/** Where to point someone when a heavy page is open. A finder for every country, and nothing read or judged by the app. */
-export const HELP = { text: 'If any of this is heavier than a journal can hold, please talk to someone today. This finds a free helpline where you live.', url: 'https://findahelpline.com', name: 'Find a helpline' };
+/** Where to point someone when a heavy page is open: our own Get help page, which works with no signal (SUP-009). */
+export const HELP = { text: 'If any of this is heavier than a journal can hold, please talk to someone today.', to: '/help', name: 'Get help now' };
 
 /** STU-121: something gentle instead of today's plan. */
 export const GENTLE = [

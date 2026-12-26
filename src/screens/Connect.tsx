@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CareCard } from '../components/CareNote';
+import { useCare } from '../lib/care/useCare';
 import { useNavigate } from 'react-router-dom';
 import { Award, Clock, Flag, Globe, MapPin, SlidersHorizontal, Trash2, Flame, Lock } from 'lucide-react';
 import { Tip } from '../ui/Tip';
@@ -143,7 +145,7 @@ export default function Connect() {
     const body = writing.body.trim(), problem = postProblem(body); if (problem) return notify(problem);
     const v = String(f.get('verse') ?? '').trim(), ref = v ? verseRef(v) : null;
     if (v && !ref) return notify('That verse doesn\'t look right. Try something like Psalm 46:1.');
-    setBusy('post');
+    setBusy('post'); care.sent(body); // what goes up, even if they change the box before it has gone
     try {
       // Posts carry a country only. Under 18 they are always anonymous too (decisions 20 Dec 2026; the rules check both).
       const teen = !ready.profile.adult;
@@ -155,9 +157,12 @@ export default function Connect() {
   };
   const fromList = (r: Req) => { setView('wall'); setWriting({ body: r.body, tag: (TOPICS as readonly string[]).includes(r.tag) ? r.tag as Topic : 'Other', from: r.id }); };
 
+  // One for the whole screen, both boxes: the card outlasts the form and follows them from tab to tab (SUP-009).
+  const [listDraft, setListDraft] = useState(''), care = useCare([writing?.body ?? '', listDraft]);
+  const cardInside = view === 'list' || (view === 'wall' && !!ready && posts !== null); // those two show it by their own form
   const wallBody = () => {
     // Your own list lives on this phone, so it opens without an account.
-    if (view === 'list') return <PrivateList lot={(req) => setLot({ kind: 'list', req })} onShare={ready?.canPost ? fromList : undefined} />;
+    if (view === 'list') return <PrivateList draft={listDraft} setDraft={setListDraft} care={care} lot={(req) => setLot({ kind: 'list', req })} onShare={ready?.canPost ? fromList : undefined} />;
     if (!ready) return <div className="gate"><CommunityGate c={c} what="the Prayer Wall" /></div>;
     if (posts === null) return <p className="set-hint" role="status">Loading the wall…</p>;
     if (view === 'mine') return <Mine posts={mine} log={log} witness={witness} onBadges={() => setSheet('badges')} reload={() => loadMine(ready.uid)} />;
@@ -175,6 +180,7 @@ export default function Connect() {
         </div>
         {!ready.profile && <AgeSetup uid={ready.uid} onDone={ready.setProfile} />}
         {ready.paused && <p className="note-card" role="status"><Flag size={16} aria-hidden="true" />A moderator has paused your posting for now. You can still read.</p>}
+        <CareCard care={care} />
         {writing && <Compose writing={writing} setWriting={setWriting} busy={busy === 'post'} onSubmit={submit} name={ready.profile?.name ?? ''} teen={!ready.profile?.adult} where={place.discreet ? 'Discreet mode: no country is shown.' : countryName(shared.cc) || 'No country set'} />}
       </>}
       {shown.length === 0 && <p className="set-hint" style={{ margin: '16px 4px' }}>{view === 'answered' ? 'Answered prayers show up here when people come back to say so.'
@@ -214,6 +220,7 @@ export default function Connect() {
               {([['wall', 'Wall'], ['answered', 'Answered'], ['mine', 'Mine'], ['list', 'My list']] as const).filter(([id]) => ready || id === 'wall' || id === 'list').map(([id, l]) =>
                 <button key={id} className="chip" aria-pressed={view === id || (!ready && id === 'wall' && view !== 'list')} onClick={() => { if (id !== view) morph(() => setView(id)); }}>{l}</button>)}
             </div>
+            <CareCard care={care} here={!cardInside} />
             {wallBody()}
           </div>
         </div>

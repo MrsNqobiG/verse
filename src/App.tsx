@@ -25,6 +25,7 @@ import CrashScreen from './components/CrashScreen';
 import You from './screens/You';
 import Notifications from './screens/Notifications';
 import Search from './screens/Search';
+import Help from './screens/Help';
 import CloudBoot from './components/CloudBoot';
 import Sky from './ui/sky/Sky';
 
@@ -72,6 +73,7 @@ export default function App() {
         <Route path="/sources" element={<Suspense fallback={<p className="hint" role="status" style={{ padding: 24 }}>Opening…</p>}><Sources /></Suspense>} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/search" element={<Search />} />
+        <Route path="/help" element={<Help />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
