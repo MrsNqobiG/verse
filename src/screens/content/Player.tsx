@@ -37,7 +37,7 @@ export function PlayerSheet({ playing, onPlay, onClose }: { playing: Playing | n
       <div className="player">{why ? <p className="player-fault" role="alert">{FAULT_TEXT[why]}</p>
         : <YouTubeFrame key={key} embed={playing.embed} title={playing.title} start={playing.start} onFault={(f) => setFault({ key, why: f })} />}</div>
       <div className="player-now"><h3>{playing.title}</h3>{playing.by && <p>{playing.by}</p>}
-        {playing.embed.kind === 'video' && <button className="btn quiet" onClick={() => { tap(); onClose(); go(`/content/party?v=${playing.embed.id}`); }}><Users size={16} aria-hidden="true" />{playing.music ? 'Listen' : 'Watch'} with friends</button>}</div>
+        {playing.embed.kind === 'video' && <button className="btn quiet to-party" onClick={() => { tap(); onClose(); go(`/content/party?v=${playing.embed.id}`); }}><Users size={16} aria-hidden="true" />{playing.music ? 'Listen' : 'Watch'} with friends</button>}</div>
       {next.length > 0 && <section aria-labelledby="up-next">
         <h4 id="up-next" className="player-next">More to {playing.music ? 'hear' : 'watch'}</h4>
         <div className="pod-list">{next.map((t) => <button key={keyOf(t.embed)} className="pod-row track" onClick={() => { tap(); onPlay({ ...playing, ...t, start: undefined }); }}>

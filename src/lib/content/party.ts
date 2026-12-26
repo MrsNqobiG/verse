@@ -16,6 +16,8 @@ export type Party = {
   until: number;
   /** When it was started. A party started over this one has another. */
   began: number;
+  /** The same to the microsecond, as the server has it. Sent back with a write to say which party it is for. */
+  mark?: unknown;
   played: string[]; here: Record<string, Seat>; asks: Record<string, string[]>; votes: Record<string, string>;
 };
 
@@ -85,8 +87,10 @@ function wrongUntil(until: number, me: Local, now: number): boolean {
   const want = untilFor(true, me.pos, me.dur, now), off = until - want, capped = want - now >= 6 * 60 * MIN - MIN;
   return off > 2 * MIN || (off < -2 * MIN && (!capped || until - now < 60 * MIN));
 }
+/** When the host counts as gone. A new party's time isn't set until its host has sat down, so it gets as long as a pause. */
+export const quietAt = (p: Pick<Party, 'until' | 'began'>) => p.until === p.began ? p.began + 15 * MIN : p.until;
 /** Anyone in the group can take over when the host has left the group, left the party, or gone quiet. */
-export const hostGone = (p: Party, members: string[], now: number) => !members.includes(p.host) || !p.here[p.host] || now > p.until;
+export const hostGone = (p: Party, members: string[], now: number) => !members.includes(p.host) || !p.here[p.host] || now > quietAt(p);
 
 export type Ask = { id: string; by: string[]; votes: string[] };
 /** What's lined up, next one first. Votes decide in a vote; otherwise the host's own come first. Then everyone's first

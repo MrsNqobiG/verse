@@ -74,7 +74,7 @@ export default function Content() {
             </div>
           </article>}
 
-          {show('WATCH') && <button className="more-art" onClick={() => { tap(); go('/content/party'); }}><Users size={18} aria-hidden="true" /> Watch or listen with friends</button>}
+          {show('WATCH') && <button className="more-art to-party" onClick={() => { tap(); go('/content/party'); }}><Users size={18} aria-hidden="true" /> Watch or listen with friends</button>}
 
           {tab === 'WATCH' && <label className="con-search"><Search size={18} aria-hidden="true" />
             <input className="field2" type="search" aria-label="Search videos by title, channel, church or theme" placeholder="Title, channel, church or theme" value={q} onChange={(e) => setQ(e.target.value)} />

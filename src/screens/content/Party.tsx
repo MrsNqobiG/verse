@@ -9,8 +9,8 @@ import { SEED, listMedia, lookUp, matches } from '../../lib/content/catalog';
 import { parseLink, thumbUrl } from '../../lib/content/embeds';
 import { VIDEOS } from '../../lib/media';
 import { FAULT_TEXT, type MediaPlayer, type PlayFault, type PlayState } from '../../lib/content/player';
-import { MAX_ASKS, REACTIONS, REACT_MS, clock, embedOf, follow, hostGone, hostMoved, lineUp, pinRef, readPin, seats, target, trackOf, waiting, type Party as TParty, type Reaction, type Track } from '../../lib/content/party';
-import { ask, comeIn, endParty, getUp, nameOf, partiesIn, passOver, putOn, react, serverNow, setHow, startParty, takeOver, tell, unask, vote, watchParty, type Named } from '../../lib/content/partyCloud';
+import { MAX_ASKS, REACTIONS, REACT_MS, clock, embedOf, follow, hostGone, hostMoved, lineUp, pinRef, quietAt, readPin, seats, target, trackOf, waiting, type Party as TParty, type Reaction, type Track } from '../../lib/content/party';
+import { ask, comeIn, endParty, getUp, nameOf, partiesIn, passOver, playNext, putOn, react, serverNow, setHow, startParty, takeOver, tell, unask, vote, watchParty, type Named } from '../../lib/content/partyCloud';
 import { usePersist } from '../../lib/store';
 import { Head, Row, Seg, Sheet, notify, tap } from '../../ui/kit';
 import { Go, Page } from '../study/bits';
@@ -66,6 +66,8 @@ function Room({ gid, uid }: { gid: string; uid: string }) {
   useEffect(() => { if (held) setInside(false); }, [held]); // once it lifts they choose to come back in, so sound never starts by itself
   useEffect(() => { let live = true; getGroup(gid).then((x) => live && setG(x)).catch(() => live && setG('err')); return () => { live = false; }; }, [gid]);
   const p = useWatch<TParty | { off: true }>((cb, no) => watchParty(gid, (x) => cb(x ?? { off: true }), no), gid);
+  const over = !!p && p !== 'err' && 'off' in p;
+  useEffect(() => { if (over) setInside(false); }, [over]); // the next one is a new invitation: they tap to go in, or sound would start by itself
   const stranger = !!g && g !== 'err' && !g.memberIds.includes(uid);
   useEffect(() => { if (stranger) go(`/connect/partners?join=${gid}`, { replace: true }); }, [stranger, gid, go]);
   // Someone who joined the group since I opened this has no name yet: fetch the group again.
@@ -91,7 +93,7 @@ function useName(t: Track): Named | null {
 /** The tap here is what lets the sound start, and why nothing plays before it. */
 function Door({ p, g, uid, first, back, onIn }: P & { p: TParty; first: string | null; back: () => void; onIn: () => void }) {
   const name = useName(p.track), here = seats(p, g.memberIds), gone = hostGone(p, g.memberIds, serverNow()), [anew, setAnew] = useState(false);
-  useHostDeadline(p.until);
+  useHostDeadline(quietAt(p));
   if (anew) return <Start g={g} uid={uid} first={first} back={() => setAnew(false)} onStart={onIn} />;
   return <Page title={g.name} back={back}>
     <div className="wp-door"><Thumb embed={embedOf(p.track)} music={p.kind === 'listen'} />
@@ -198,11 +200,12 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
   const mem = useRef({ n: p.n, id: p.track.id, fix: 0, told: 0, next: -1, since: Date.now() });
   const name = useName(p.track), line = lineUp(p, g.memberIds), gone = !host && hostGone(p, g.memberIds, serverNow());
   const spot = (p: TParty) => p.track.kind === 'video' ? target(p, serverNow()) : 0;
-  useAwake(); useHostDeadline(p.until);
+  useAwake(); useHostDeadline(quietAt(p));
 
   // My seat: taken on the way in, and again if the party was restarted. Given back on the way out.
   const lost = seat === 'mine' && !p.here[uid];
-  useEffect(() => { if (lost) comeIn(g.id, uid).catch(() => {}); }, [lost, g.id, uid]);
+  const seated = useRef(true); useEffect(() => { seated.current = true; return () => { seated.current = false; }; }, []); // leaving stops it trying, or it would sit me down again
+  useEffect(() => { if (lost) comeIn(g.id, uid, () => seated.current).catch(() => {}); }, [lost, g.id, uid]);
   useEffect(() => { let live = true, waiting = true; setSeat('taking');
     soon(comeIn(g.id, uid, () => waiting)).then(() => { if (!live) return;
       const { p } = now.current; mem.current.n = p.n; mem.current.id = p.track.id; mem.current.since = Date.now();
@@ -210,7 +213,7 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
     }).catch(() => { waiting = false; if (live) setSeat('failed'); });
     return () => { live = waiting = false; }; }, [g.id, uid, tries]);
   useEffect(() => {
-    const bye = () => { void getUp(g.id, uid).catch(() => {}); };
+    const bye = () => { void getUp(g.id, uid, now.current.p).catch(() => {}); };
     window.addEventListener('pagehide', bye);
     return () => { window.removeEventListener('pagehide', bye); bye(); };
   }, [g.id, uid]);
@@ -229,11 +232,10 @@ function Live({ p, g, uid, onLeave }: P & { p: TParty; onLeave: () => void }) {
     if (host) {
       if (me.state === 'ended') {
         if (m.next === p.n) return;
-        const up = lineUp(p, g.memberIds)[0];
-        if (up) { m.next = p.n; putOn(g.id, p, { kind: 'video', id: up.id }).catch(() => { m.next = -1; }); }
-        else if (p.playing) tell(g.id, false, me.dur, me.dur).catch(() => {});
+        if (lineUp(p, g.memberIds).length) { m.next = p.n; const again = () => { if (m.next === p.n) m.next = -1; }; playNext(g.id, p, g.memberIds).then((on) => { if (!on) again(); }, again); }
+        else if (p.playing) tell(g.id, p, false, me.dur, me.dur).catch(() => {});
       } else if (hostMoved(p, me, t) && Date.now() - m.told > ((me.state === 'playing') === p.playing ? 2500 : 800)) {
-        m.told = Date.now(); tell(g.id, me.state === 'playing', me.pos, me.dur).catch(() => {});
+        m.told = Date.now(); tell(g.id, p, me.state === 'playing', me.pos, me.dur).catch(() => {});
       }
       return;
     }

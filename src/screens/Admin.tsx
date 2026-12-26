@@ -136,7 +136,7 @@ function Detail({ uid, role, r, all, back }: { uid: string; role: Role; r: Repor
       <Head icon={Flag} title={r.coll ? 'Reported in Study together' : 'Reported message'} />
       <div className="evidence">
         <b>{name(r.about)}</b>
-        {show ? <><p>{r.text}</p><PointsTo of={r.ref ?? reported?.ref} kind={r.kind ?? reported?.kind} /></> : <button className="btn-ghost" onClick={() => setShow(true)}><Eye size={16} />Show the message</button>}
+        {show ? <><p>{r.text}</p><PointsTo of={r.ref} kind={r.kind} />{/* only what was filed: the message there now may not be the one reported */}</> : <button className="btn-ghost" onClick={() => setShow(true)}><Eye size={16} />Show the message</button>}
         {reported?.hidden && <p className="row-sub">Removed from the group. This copy is kept with the report.</p>}
         {!reported && msgs && msgs.length > 0 && <p className="row-sub">The sender has since deleted it. This copy was checked when the report was filed.</p>}
       </div>

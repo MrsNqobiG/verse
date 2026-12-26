@@ -139,18 +139,20 @@ async function stepOut(gid: string, uid: string): Promise<boolean> {
   // leaves their name behind, and a leave that is called off changes nothing.
   const { seated, led } = await (await import('./study/togetherCloud')).beforeLeaving(gid, uid);
   const party = await (await import('./content/partyCloud')).leavingParty(gid, uid); // MED-060: my seat, requests and vote, in the same step
-  const go = (leader: '' | 'left') => f.runTransaction(db, async (t) => {
+  const go = (step: (typeof party)[number], leader: '' | 'left') => f.runTransaction(db, async (t) => {
     const s = await t.get(ref);
     if (!s.exists() || leaving(asGroup(gid, s.data()), uid) !== 'leave') return false;
-    const [getUp, ...now] = await Promise.all([party?.(t), ...led.map((r) => t.get(r))] as const);
+    const [getUp, ...now] = await Promise.all([step?.(t), ...led.map((r) => t.get(r))] as const);
     getUp?.();
     for (const x of now) if (x.data()?.leader === uid) t.update(x.ref, { leader });
     if (seated) t.delete(f.doc(db, 'groups', gid, 'quiet', uid));
     t.update(ref, { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
     return true;
   });
-  // The rules live since 23 Dec 2026 only know how to end a study, so that is the second try.
-  return go('left').catch((e) => { if (!denied(e) || !led.length) throw e; return go(''); });
+  // The rules live since 23 Dec 2026 only know how to end a study, so that is the second try. Each is one whole step: refused, it did nothing.
+  const ways = party.flatMap((step) => (led.length ? ['left', ''] as const : ['left'] as const).map((leader) => () => go(step, leader)));
+  for (const way of ways.slice(0, -1)) try { return await way(); } catch (e) { if (!denied(e) && (e as { code?: string }).code !== 'not-found') throw e; }
+  return ways[ways.length - 1]();
 }
 /** What leaving does: the last person out closes the group for good. Null if they aren't in it. */
 export const leaving = (g: Group | null, uid: string) => !g?.memberIds.includes(uid) ? null : g.memberIds.length > 1 ? 'leave' : 'close';

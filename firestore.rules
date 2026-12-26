@@ -274,11 +274,15 @@ service cloud.firestore {
           return s().keys().hasOnly(['host', 'kind', 'how', 'track', 'n', 'playing', 'pos', 'at', 'until', 'played', 'here', 'asks', 'votes', 'began'])
             && s().began == request.time // never changes after, so ending one can't end the next
             && s().host == me() && s().kind in ['watch', 'listen'] && s().how in ['dj', 'vote'] && track(s().track) && s().n == 0
-            && s().playing == false && s().pos == 0 && place() && s().played == [] && s().asks == {} && s().votes == {}
+            && s().playing == false && s().pos == 0 && s().at == request.time && s().until == request.time && s().played == [] && s().asks == {} && s().votes == {}
             && s().here.keys().hasOnly([me()]) && seat(s().here[me()]);
         }
-        function hostGone() { return !(was().host in room().memberIds) || !(was().host in was().here) || request.time > was().until; }
-        // Each song has its number and is put on once, so two taps can't skip two songs.
+        // A new party's time isn't set yet: it ends as it began, because a phone hasn't set its clock by the server's until it
+        // has sat down. That means fifteen minutes, as for a pause, until the host first says where they are.
+        function deadline() { return was().until == was().began ? was().began + duration.value(15, 'm') : was().until; }
+        function hostGone() { return !(was().host in room().memberIds) || !(was().host in was().here) || request.time > deadline(); }
+        // Each song has its number and is put on once, so two taps can't skip two songs. The app sends the number and the
+        // start of the party it means with what it says: those never change here, so what arrives late for another is refused.
         function hosts() {
           return was().host == me() && changed().hasOnly(['track', 'n', 'playing', 'pos', 'at', 'until', 'played', 'how'])
             && s().how in ['dj', 'vote'] && past()

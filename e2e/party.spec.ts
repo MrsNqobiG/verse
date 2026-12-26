@@ -19,17 +19,19 @@ const FAKES: Record<string, string> = {
     export const send = async (g, from, text, ref, kind) => { if (window.__nosend) { await new Promise((ok) => { window.__fail = ok; }); throw new Error('unavailable'); } msgs = [...msgs, { id: 'm' + msgs.length + 1, from, text, ref, kind, at: Date.now() }]; window.__sent.push(['say', text, ref, kind]); ls.forEach((f) => f()); };
     export const report = async (...a) => { window.__sent.push(['report', a[2].id, a[3]]); };`,
   'src/lib/content/partyCloud.ts': `
+    import { lineUp } from '/src/lib/content/party.ts';
     const ls = new Set(); const now = () => Date.now(); window.__party ??= null; const tellAll = () => ls.forEach((f) => f(window.__party && structuredClone(window.__party)));
     const did = (...a) => { window.__sent.push(a); tellAll(); }; window.__set = (o) => { window.__party = o && { ...window.__party, ...o }; tellAll(); };
     export const serverNow = () => now() + (window.__ahead ?? 0); export const watchParty = async (g, cb) => { ls.add(cb); cb(window.__party && structuredClone(window.__party)); return () => ls.delete(cb); };
     export const partiesIn = async () => window.__party ? { g1: window.__party } : {};
     export const startParty = async (g, uid, o) => { window.__party = { ...o, host: uid, n: 0, playing: false, pos: 0, at: now(), until: now() + 9e5, played: [], here: { [uid]: { at: now() } }, asks: {}, votes: {} }; did('start', o); };
-    export const comeIn = async (g, u) => { if (window.__noseat) throw new Error('unavailable'); await new Promise((ok) => setTimeout(ok, 200)); window.__ahead = 0; if (!window.__party) return; window.__party.here[u] = { at: now() }; tellAll(); }; export const getUp = async (g, u) => { if (window.__party) delete window.__party.here[u]; did('up'); };
+    export const comeIn = async (g, u, still) => { window.__still = still; if (window.__noseat) throw new Error('unavailable'); await new Promise((ok) => setTimeout(ok, 200)); window.__ahead = 0; if (!window.__party) return; window.__party.here[u] = { at: now() }; tellAll(); }; export const getUp = async (g, u) => { if (window.__party) delete window.__party.here[u]; did('up'); };
     export const react = async (g, u, r) => { window.__party.here[u] = { at: now(), r }; did('react', r); }; export const ask = async (g, u, id) => { (window.__party.asks[u] ??= []).push(id); did('ask', id); }; export const unask = async (g, u, id) => { window.__party.asks[u] = window.__party.asks[u].filter((x) => x !== id); did('unask', id); };
     export const vote = async (g, u, id) => { if (id) window.__party.votes[u] = id; else delete window.__party.votes[u]; did('vote', id); };
     const until = (playing, pos, dur) => now() + (playing ? dur > 0 ? (dur - pos) * 1000 + 6e4 : 108e5 : 9e5);
-    export const tell = async (g, playing, pos, dur) => { Object.assign(window.__party, { playing, pos, at: now(), until: until(playing, pos, dur) }); did('tell', playing, Math.round(pos)); };
+    export const tell = async (g, p, playing, pos, dur) => { Object.assign(window.__party, { playing, pos, at: now(), until: until(playing, pos, dur) }); did('tell', playing, Math.round(pos)); };
     export const putOn = async (g, p, track) => { Object.assign(window.__party, { track, n: p.n + 1, playing: true, pos: 0, at: now(), until: until(true, 0, 0), played: [...p.played, p.track.id] }); did('putOn', track.id); };
+    export const playNext = async (g, p, members) => { const up = lineUp(window.__party, members)[0]; if (up) await putOn(g, p, { kind: 'video', id: up.id }); return !!up; };
     export const passOver = async (g, id) => { window.__party.played.push(id); did('passOver', id); }; export const setHow = async (g, how) => { window.__party.how = how; did('how', how); };
     export const takeOver = async (g, uid, pos) => { window.__party.here[uid] = { at: now() }; Object.assign(window.__party, { host: uid, playing: false, pos, at: now(), until: now() + 9e5 }); did('takeOver'); }; export const endParty = async () => { window.__party = null; did('end'); };`,
 };
@@ -234,6 +236,35 @@ test('a host whose phone clock is a minute fast doesn\'t take everyone a minute 
   expect(where).toBeLessThan(140);
 });
 
+test('when a party ends, the next one waits for a tap: nothing plays by itself (MED-060)', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 }); await expect(page.locator('iframe')).toHaveCount(1);
+  const next = on({ n: 0, track: { kind: 'video', id: JIREH } });
+  await page.evaluate(() => (window as any).__set(null)); await expect(page.getByRole('button', { name: 'Start the party' })).toBeVisible();
+  await page.evaluate((p) => (window as any).__set(p), next);
+  await expect(page.getByRole('button', { name: 'Join in' })).toBeVisible(); await expect(page.locator('iframe')).toHaveCount(0);
+});
+test('once I leave, nothing goes on trying to sit me down again (LEG-005)', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on());
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 }); await expect(page.locator('iframe')).toHaveCount(1);
+  await page.evaluate(() => { const w = window as any; w.__still = null; w.__set({ here: { ben: { at: Date.now() } } }); }); // my seat has gone: it takes it again
+  await expect.poll(() => page.evaluate(() => (window as any).__still?.())).toBe(true);
+  await page.getByRole('button', { name: 'Leave the party' }).click(); await did(page, 'up');
+  expect(await page.evaluate(() => (window as any).__still())).toBe(false);
+});
+test('the yes to partner chat is asked under the words about parties (LEG-002)', async ({ page }) => {
+  await open(page, '/connect/partners', null);
+  await page.evaluate(() => { localStorage.setItem('verse:consents', JSON.stringify({ chat: false, community: true })); window.dispatchEvent(new CustomEvent('verse-store', { detail: 'consents' })); });
+  await expect(page.getByRole('button', { name: 'Turn on partner chat' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/At a watch or listen party, your group also sees/)).toBeVisible(); await clean(page);
+});
+test('the ways in to a party follow Larger text (MED-060)', async ({ page }) => {
+  await open(page, '/content', on());
+  const link = page.getByRole('button', { name: 'Watch or listen with friends' }), size = () => link.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  await expect(link).toBeVisible({ timeout: 20_000 }); expect(await size()).toBe(15);
+  await page.evaluate(() => { localStorage.setItem('verse:a11y', JSON.stringify({ dwell: false, big: true, theme: 'light' })); window.dispatchEvent(new CustomEvent('verse-store', { detail: 'a11y' })); });
+  await expect(page.locator('html')).toHaveAttribute('data-big', 'true'); expect(await size()).toBeGreaterThan(17); await clean(page);
+});
 test('with no answer there is a way to try again, and no player until I have my seat', async ({ page }) => {
   await page.addInitScript(() => { (window as any).__noseat = true; });
   await open(page, '/content/party?g=g1', on());

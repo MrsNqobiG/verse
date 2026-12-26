@@ -17,8 +17,8 @@ const db = (uid: string) => env.authenticatedContext(uid).firestore();
 const seed = (path: string, data: object) => env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), path), data); });
 const peek = async () => { let d: Record<string, any> | undefined; await env.withSecurityRulesDisabled(async (c) => { d = (await getDoc(doc(c.firestore(), P))).data(); }); return d; };
 const A = 'aaaaaaaaaaa', B = 'bbbbbbbbbbb', X = 'xxxxxxxxxxx', soon = () => Timestamp.fromMillis(Date.now() + 6e5);
-const fresh = (uid: string, o: object = {}) => ({ host: uid, kind: 'listen', how: 'dj', track: { kind: 'video', id: X }, n: 0, playing: false, pos: 0, at: serverTimestamp(), until: soon(), played: [], here: { [uid]: { at: serverTimestamp() } }, asks: {}, votes: {}, began: serverTimestamp(), ...o });
-const on = (o: object = {}) => seed(P, { ...fresh('ana'), at: new Date(), began: new Date(), here: { ana: { at: new Date() }, ben: { at: new Date() } }, ...o });
+const fresh = (uid: string, o: object = {}) => ({ host: uid, kind: 'listen', how: 'dj', track: { kind: 'video', id: X }, n: 0, playing: false, pos: 0, at: serverTimestamp(), until: serverTimestamp(), played: [], here: { [uid]: { at: serverTimestamp() } }, asks: {}, votes: {}, began: serverTimestamp(), ...o });
+const on = (o: object = {}) => seed(P, { ...fresh('ana'), at: new Date(), began: new Date(), until: soon(), here: { ana: { at: new Date() }, ben: { at: new Date() } }, ...o });
 const change = (uid: string, o: object) => updateDoc(doc(db(uid), P), o);
 const place = (o: object = {}) => ({ playing: true, pos: 12.5, at: serverTimestamp(), until: soon(), ...o });
 
@@ -96,6 +96,11 @@ describe('everyone else', () => {
     await assertFails(change('ben', { how: 'vote' }));
     await assertFails(change('cal', { 'votes.cal': A }));
   });
+  it('leaves a host who has just started fifteen minutes to say where they are', async () => {
+    const take = { host: 'ben', 'here.ben': { at: serverTimestamp() }, ...place({ playing: false }) }, ago = (m: number) => { const t = new Date(Date.now() - m * 6e4); return { began: t, until: t }; };
+    await on(ago(14)); await assertFails(change('ben', take));
+    await on(ago(16)); await assertSucceeds(change('ben', take));
+  });
   it('takes over only once the host has gone', async () => {
     const take = { host: 'ben', 'here.ben': { at: serverTimestamp() }, ...place({ playing: false }) };
     await assertFails(change('ben', take));
@@ -169,7 +174,7 @@ describe('the app\'s own code', () => {
     await me('ben', () => app.ask('g1', 'ben', A)); await me('ben', () => app.ask('g1', 'ben', B));
     await me('ana', () => app.vote('g1', 'ana', B));
     await me('ben', () => app.react('g1', 'ben', 'amen'));
-    await me('ana', () => app.tell('g1', true, 3.2, 180));
+    await me('ana', () => app.tell('g1', { n: 0 }, true, 3.2, 180));
     const p = (await me('ana', () => app.partiesIn(['g1', 'nope']))).g1;
     expect([p.playing, p.pos, p.asks.ben, p.votes.ana, p.here.ben.r]).toEqual([true, 3.2, [A, B], B, 'amen']);
     await me('ana', () => app.putOn('g1', p, { kind: 'video', id: B }));
@@ -184,6 +189,50 @@ describe('the app\'s own code', () => {
     await me('ben', () => app.endParty('g1', p));
     expect(await peek()).toBeUndefined();
     await me('ben', () => app.getUp('g1', 'ben')); // nothing there is fine
+  });
+  it('starts from a phone whose clock is twenty minutes out, either way', async () => {
+    for (const out of [-12e5, 12e5]) {
+      app.setAhead(out); await app.startParty('g1', 'ana', { kind: 'listen', how: 'dj', track: { kind: 'video', id: X } });
+      const d = (await peek())!; expect(d.until.toMillis()).toBe(d.began.toMillis());
+      await env.withSecurityRulesDisabled(async (c) => { await deleteDoc(doc(c.firestore(), P)); });
+    }
+  });
+  it('what was meant for one party or song never lands on the next (MED-060)', async () => {
+    const start = () => app.startParty('g1', 'ana', { kind: 'listen', how: 'vote', track: { kind: 'video', id: X } }), now = async () => (await app.partiesIn(['g1'])).g1;
+    await start(); const first = await now();
+    await app.tell('g1', first, true, 5, 180); expect((await peek())!.pos).toBe(5);
+    await app.endParty('g1', first); await start(); await app.ask('g1', 'ana', A);
+    // The same host, the same number, another party.
+    await expect(app.tell('g1', first, true, 99, 180)).rejects.toThrow(); await expect(app.putOn('g1', first, { kind: 'video', id: B })).rejects.toThrow();
+    expect(await app.playNext('g1', first, ['ana'])).toBe(false);
+    await app.getUp('g1', 'ana', first);
+    const d = (await peek())!; expect([d.pos, d.track.id, d.here.ana && 'in', d.asks.ana]).toEqual([0, X, 'in', [A]]);
+    // The same party, one song on.
+    const second = await now(); await app.putOn('g1', second, { kind: 'video', id: B });
+    await expect(app.tell('g1', second, false, 99, 180)).rejects.toThrow(); expect((await peek())!.pos).toBe(0);
+    await app.getUp('g1', 'ana', second); expect((await peek())!.here.ana).toBeUndefined(); // still the one I was in
+  });
+  it('the next one goes by the votes as they are, not as the host\'s phone last saw them (MED-061)', async () => {
+    await on({ how: 'vote', asks: { ben: [A, B] }, votes: { ben: A } }); const seen = (await app.partiesIn(['g1'])).g1;
+    as = 'ben'; await app.vote('g1', 'ben', B);
+    as = 'ana'; expect(await app.playNext('g1', seen, ['ana', 'ben'])).toBe(true);
+    expect((await peek())!.track.id).toBe(B); expect(await app.playNext('g1', seen, ['ana', 'ben'])).toBe(false); // once
+  });
+  it('someone under 18 since correcting their birth date keeps everything if the leave is called off (LEG-005)', async () => {
+    await on({ host: 'ben', asks: { ben: [A] } }); await seed('profiles/ben', { by: Y - 15, bm: 1, name: 'ben' }); as = 'ben';
+    const { leaveGroup } = await import('../src/lib/chat'), before = JSON.stringify(await peek());
+    expect(await app.leavingParty('g1', 'ben')).toHaveLength(3); expect(JSON.stringify(await peek())).toBe(before); // working out how changes nothing
+    await leaveGroup('g1', 'ben', 'leave'); expect(JSON.stringify(await peek())).not.toContain('ben');
+    await seed('profiles/ben', { by: Y - 40, bm: 1, name: 'ben' });
+  });
+  it('and leaves just as well as a guest, or with no party at all', async () => {
+    const { leaveGroup } = await import('../src/lib/chat'), back = () => seed(G, { kind: 'circle', name: 'C', church: '', owner: 'ana', memberIds: ['ana', 'ben'], names: { ana: 'Ana', ben: 'Ben' }, at: new Date() });
+    const members = async () => { let m: string[] = []; await env.withSecurityRulesDisabled(async (c) => { m = (await getDoc(doc(c.firestore(), G))).data()!.memberIds; }); return m; };
+    await back(); await seed('profiles/ben', { by: Y - 15, bm: 1, name: 'ben' }); as = 'ben';
+    await on({ asks: { ben: [A] }, votes: { ben: A } }); await leaveGroup('g1', 'ben', 'leave');
+    expect(JSON.stringify(await peek())).not.toContain('ben'); expect((await peek())!.host).toBe('ana'); expect(await members()).toEqual(['ana']);
+    await back(); await env.withSecurityRulesDisabled(async (c) => { await deleteDoc(doc(c.firestore(), P)); });
+    await leaveGroup('g1', 'ben', 'leave'); expect(await members()).toEqual(['ana']);
   });
   it('sets the phone\'s clock by the server\'s', async () => {
     await on(); app.setAhead(9e9);

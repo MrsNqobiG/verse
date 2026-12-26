@@ -4,7 +4,7 @@ import { ArrowLeft, BookOpen, CalendarCheck, Church, Clapperboard, Hand, EyeOff,
 import { usePersist } from '../lib/store';
 import { useAccount } from '../lib/useAccount';
 import { cloudConfigured } from '../lib/cloud';
-import { CONSENT_DEFAULTS, NOT_KEPT, logConsent, type Consents } from '../lib/privacy';
+import { CONSENT_COPY, CONSENT_DEFAULTS, NOT_KEPT, logConsent, type Consents } from '../lib/privacy';
 import {
   CAP, NUDGES, REPORT_REASONS, ADULT, canNudge, checkinQuestion, weekStart, ageOn, blockedReason, createGroup, createProfile, getGroup, getProfile,
   inviteLink, isAdult, joinBlock, joinGroup, freshGroup, leaveGroup, leaving as howLeaving, report,
@@ -75,6 +75,7 @@ function Intro({ step }: { step: 'sign-in' | 'consent' }) {
       <li>Messages are kept in Johannesburg so your group can read them, and you can delete yours any time.</li>
       <li>Chat is for adults, 18 and up.</li>
     </ul>
+    {step === 'consent' && <p>{CONSENT_COPY.chat[1]}</p> /* the words their yes is recorded against (LEG-002) */}
     {step === 'sign-in'
       ? <button className="btn-sunset block" onClick={() => go('/you')}>Sign in to start</button>
       : <button className="btn-sunset block" onClick={() => { tap(); if (!logConsent('chat', true)) { notify(NOT_KEPT); return; } setConsents({ ...consents, chat: true }); }}>Turn on partner chat</button>}
@@ -189,7 +190,7 @@ function Join({ uid, me, gid }: P & { gid: string }) {
 /** A moment pinned at a watch or listen party (MED-060): opens the video there. */
 function PinnedAt({ m, onOpen }: { m: Message; onOpen: (p: Playing) => void }) {
   const at = readPin(m.ref);
-  return at && <button className="chip" onClick={() => { tap(); onOpen({ embed: { platform: 'youtube', kind: 'video', id: at.id }, title: 'Pinned moment', by: '', start: at.s }); }}><Pin size={14} aria-hidden="true" />Play from {clock(at.s)}</button>;
+  return at && <button className="chip to-party" onClick={() => { tap(); onOpen({ embed: { platform: 'youtube', kind: 'video', id: at.id }, title: 'Pinned moment', by: '', start: at.s }); }}><Pin size={14} aria-hidden="true" />Play from {clock(at.s)}</button>;
 }
 
 function Thread({ uid, gid }: P & { gid: string }) {
@@ -303,7 +304,7 @@ function Thread({ uid, gid }: P & { gid: string }) {
     <p className="row-sub">{others.length ? `With ${others.map((m) => g.names[m]).join(', ')}` : 'Just you so far. Tap the link icon to invite someone.'}</p>
     {g.closing && <p className="note-card">This group was closing when something cut it off. Nobody can post in it any more. Tap Leave, at the top, to finish.</p>}
     <button className="btn quiet block" onClick={() => { tap(); go(`/study/together?g=${gid}`); }}><BookOpen size={16} aria-hidden="true" />Study together</button>
-    <button className="btn quiet block" onClick={() => { tap(); go(`/content/party?g=${gid}`); }}><Clapperboard size={16} aria-hidden="true" />Watch or listen together</button>
+    <button className="btn quiet block to-party" onClick={() => { tap(); go(`/content/party?g=${gid}`); }}><Clapperboard size={16} aria-hidden="true" />Watch or listen together</button>
     <div className="note-card checkin-card">
       <span className="row-sub"><CalendarCheck size={14} aria-hidden="true" /> This week's check-in</span>
       <p>{question}</p>

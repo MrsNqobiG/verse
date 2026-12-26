@@ -109,9 +109,9 @@ export default function You() {
     if (!v && unsaved.has('consents')) notify('Off for now. Your phone is out of space, so this may be on again next time you open the app. Free up some space, then switch it off again.');
   };
   const download = async () => {
-    let text = exportData(user?.uid);
+    let text = exportData(user?.uid), partly = false;
     if (user && consents.chat) {
-      try { const chat = await (await import('../lib/chat')).exportChat(user.uid); const j = JSON.parse(text); j.chat = chat; text = JSON.stringify(j, null, 2); }
+      try { const chat = await (await import('../lib/chat')).exportChat(user.uid); partly = chat.parties.some((x) => 'missing' in x); const j = JSON.parse(text); j.chat = chat; text = JSON.stringify(j, null, 2); }
       catch { notify('Your chat data could not be fetched, so this file has only what is on this phone.'); }
     }
     if (user) {
@@ -124,7 +124,7 @@ export default function You() {
     }
     const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = Object.assign(document.createElement('a'), { href: url, download: `verse-my-data-${new Date().toISOString().slice(0, 10)}.json` });
-    a.click(); URL.revokeObjectURL(url); notify('Your data is downloading. All yours, as it should be.');
+    a.click(); URL.revokeObjectURL(url); notify(partly ? 'Your data is downloading, but we couldn\'t get at every party. The file says which.' : 'Your data is downloading. All yours, as it should be.');
   };
   const erase = async () => {
     stopVoice();

@@ -200,7 +200,11 @@ Newest first. Each one names the spec IDs it changes.
   - "Download my data" includes my own part in any party: seat, reaction, requests, vote and whether I host.
   - My own pause lasts through everything the host does, a new video included, until I tap Catch up.
   - The host's time runs out a minute after the video ends once its length is known (one extra write per video. COST_FLAG).
-  - Left as it is: a phone that was offline when it left one party can, on reconnecting, clear that same person's seat and requests in the next one. The seat comes back by itself; the requests take a tap each.
+  - What a phone sends about one party can't land on the next. If a play, pause, song or goodbye arrives late, after the party was replaced, the rules refuse it (26 Dec 2026).
+  - When a song ends, the next one goes by the votes on the server at that moment.
+  - When a party ends, the next one needs a new tap to go in, so sound never starts by itself.
+  - A new host has fifteen minutes to start playing before someone else can take over.
+  - A moderator sees what a report was filed with, and nothing from a message put in its place since.
   - Once these rules are live, don't roll them back past this version: older rules would close a group without clearing its party.
 - NOT LIVE: the new Firestore rules wait for the user's yes to deploy. They cover parties, pinned moments in chat, what a report can hold and when a group can be deleted.
 

@@ -38,6 +38,8 @@
 .wp-pick { padding: 0 18px 24px; }
 .wp-pick .con-search { margin-top: 4px; }
 .player-now .btn { margin-top: 14px; }
+/* Everything you tap to get to a party, and in one, follows Larger text. */
+:is(.btn.to-party, .wp .btn, .wp-now .btn) { font-size: calc(15.5px * var(--type-scale, 1)); } .more-art.to-party { font-size: calc(15px * var(--type-scale, 1)); } :is(.chip.to-party, .wp .chip) { font-size: calc(17px * var(--type-scale, 1)); }
 .wp-now { display: flex; align-items: flex-start; gap: 12px; }
 .wp-now > div { flex: 1; min-width: 0; }
 .wp .player-fault { align-content: center; gap: 14px; }
