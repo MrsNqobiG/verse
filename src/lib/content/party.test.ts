@@ -34,6 +34,8 @@ describe('a guest following along', () => {
     // Paused together: no needless jump, but a real one is followed.
     expect(follow(party({ playing: false }), at('playing', 11), T, 0, false)).toEqual({ do: 'pause' });
     expect(follow(party({ playing: false, pos: 90 }), at('paused', 10), T, 0, false)).toEqual({ do: 'seek', to: 90 });
+    expect(follow(party({ playing: false, pos: 90 }), at('ended', 200), T, 0, false, true)).toEqual({ do: 'pause', to: 90 }); // moved back from the end, and still paused
+    expect(follow(party({ playing: false, pos: 200 }), at('ended', 200), T, 0, false, true).do).toBe('none');
     expect(follow(party({ playing: false }), at('paused', 11), T, 0, false).do).toBe('none');
     expect(follow(party(), at('paused', 12), T + 5000, 0, true).do).toBe('none');
   });

@@ -206,11 +206,18 @@ describe('the app\'s own code', () => {
     await expect(app.tell('g1', first, true, 99, 180)).rejects.toThrow(); await expect(app.putOn('g1', first, { kind: 'video', id: B })).rejects.toThrow();
     expect(await app.playNext('g1', first, ['ana'])).toBe(false);
     await app.getUp('g1', 'ana', first);
+    for (const late of [() => app.react('g1', 'ana', 'amen', first), () => app.vote('g1', 'ana', A, first), () => app.setHow('g1', 'dj', first), () => app.ask('g1', 'ana', B, first), () => app.unask('g1', 'ana', A, first), () => app.passOver('g1', A, first)])
+      await expect(late()).rejects.toThrow();
     const d = (await peek())!; expect([d.pos, d.track.id, d.here.ana && 'in', d.asks.ana]).toEqual([0, X, 'in', [A]]);
+    expect([d.how, d.here.ana.r, d.votes, d.played]).toEqual(['vote', undefined, {}, []]);
     // The same party, one song on.
     const second = await now(); await app.putOn('g1', second, { kind: 'video', id: B });
     await expect(app.tell('g1', second, false, 99, 180)).rejects.toThrow(); expect((await peek())!.pos).toBe(0);
+    await app.react('g1', 'ana', 'amen', second); await app.vote('g1', 'ana', A, second); await app.setHow('g1', 'dj', second); expect((await peek())!.how).toBe('dj'); // the one they're for
     await app.getUp('g1', 'ana', second); expect((await peek())!.here.ana).toBeUndefined(); // still the one I was in
+    // Its host has gone. Taking over is for the party that was on the screen, not an earlier one.
+    as = 'ben'; await expect(app.takeOver('g1', 'ben', 40, first)).rejects.toThrow(); expect((await peek())!.host).toBe('ana');
+    await app.takeOver('g1', 'ben', 40, second); expect((await peek())!.host).toBe('ben');
   });
   it('the next one goes by the votes as they are, not as the host\'s phone last saw them (MED-061)', async () => {
     await on({ how: 'vote', asks: { ben: [A, B] }, votes: { ben: A } }); const seen = (await app.partiesIn(['g1'])).g1;

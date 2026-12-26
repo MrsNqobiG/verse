@@ -69,8 +69,8 @@ const mine = async (gid: string, change: (f: typeof import('firebase/firestore')
 /** Which party a write is for. It can wait for signal and arrive after that party was replaced: then `began` would change it,
  *  and the rules let nobody do that. Where it is the same party, it changes nothing. */
 const meant = (p?: Pick<Party, 'mark'>) => p?.mark ? { began: p.mark } : {};
-export const react = (gid: string, uid: string, r: Reaction) => mine(gid, (f) => ({ [`here.${uid}`]: { at: f.serverTimestamp(), r } }));
-export const vote = (gid: string, uid: string, id: string | null) => mine(gid, (f) => ({ [`votes.${uid}`]: id ?? f.deleteField() }));
+export const react = (gid: string, uid: string, r: Reaction, p?: Pick<Party, 'mark'>) => mine(gid, (f) => ({ ...meant(p), [`here.${uid}`]: { at: f.serverTimestamp(), r } }));
+export const vote = (gid: string, uid: string, id: string | null, p?: Pick<Party, 'mark'>) => mine(gid, (f) => ({ ...meant(p), [`votes.${uid}`]: id ?? f.deleteField() }));
 
 // ---- The host
 /** Tell everyone where it is. Only on play, pause, a jump, or after an ad. It is about this song in this party: once either
@@ -79,42 +79,42 @@ export const tell = (gid: string, p: Pick<Party, 'n' | 'mark'>, playing: boolean
   ...meant(p), n: p.n, playing, pos, at: f.serverTimestamp(), until: f.Timestamp.fromMillis(untilFor(playing, pos, dur, serverNow())),
 }));
 /** Lists are worked out from the party as the server has it: from what this phone last saw, something just taken off on
- *  another phone would come back, and something just added there would go. Null changes nothing, and the answer is false. */
-const fromNow = async (gid: string, change: (f: typeof import('firebase/firestore'), now: Party) => Record<string, unknown> | null) => {
+ *  another phone would come back, and something just added there would go. Null changes nothing, and the answer is false.
+ *  With `p`, only that party is changed, and never one started since. */
+const fromNow = async (gid: string, change: (f: typeof import('firebase/firestore'), now: Party) => Record<string, unknown> | null, p?: Pick<Party, 'began'>) => {
   const [{ db }, f] = await fs();
   const ref = f.doc(db, ...PATH(gid));
   return f.runTransaction(db, async (t) => {
     const d = await t.get(ref);
-    const to = d.exists() && change(f, toParty(d.data()));
+    const now = d.exists() ? toParty(d.data()) : null;
+    if (now && p && now.began !== p.began) throw new Error('Another party has started since');
+    const to = now && change(f, now);
     if (to) t.update(ref, to);
     return !!to;
   });
 };
 /** Ask for one more. Says why if it couldn't go on. */
-export async function ask(gid: string, uid: string, id: string): Promise<'full' | 'played' | void> {
+export async function ask(gid: string, uid: string, id: string, p?: Pick<Party, 'began'>): Promise<'full' | 'played' | void> {
   let why: 'full' | 'played' | undefined;
   await fromNow(gid, (_, now) => {
     const list = addAsk(now, uid, id);
     why = now.played.includes(id) || now.track.id === id ? 'played' : list ? undefined : 'full';
     return why ? null : { [`asks.${uid}`]: list };
-  });
+  }, p);
   return why;
 }
 /** Take back one of mine. */
-export const unask = (gid: string, uid: string, id: string) => fromNow(gid, (f, now) => {
+export const unask = (gid: string, uid: string, id: string, p?: Pick<Party, 'began'>) => fromNow(gid, (f, now) => {
   const list = waiting(now, uid).filter((x) => x !== id);
   return now.asks[uid]?.includes(id) ? { [`asks.${uid}`]: list.length ? list : f.deleteField() } : null;
-});
+}, p);
 type Fs = typeof import('firebase/firestore');
 const put = (f: Fs, p: Party, now: Party, track: Track) => ({
   track, n: p.n + 1, playing: true, pos: 0, at: f.serverTimestamp(), until: f.Timestamp.fromMillis(untilFor(true, 0, 0, serverNow())),
   played: playedWith(now, now.track.id),
 });
 /** Put on the one the host chose. The rules take each number once, so two taps can't skip two songs. */
-export const putOn = (gid: string, p: Party, track: Track) => fromNow(gid, (f, now) => {
-  if (now.began !== p.began) throw new Error('Another party has started since');
-  return put(f, p, now, track);
-});
+export const putOn = (gid: string, p: Party, track: Track) => fromNow(gid, (f, now) => put(f, p, now, track), p);
 /** Put on whatever is next when one ends, by the votes as the server has them at that moment, not as this phone last saw
  *  them. False if there is nothing, or if another phone of mine has already moved it on. */
 export const playNext = (gid: string, p: Party, members: string[]) => fromNow(gid, (f, now) => {
@@ -122,10 +122,11 @@ export const playNext = (gid: string, p: Party, members: string[]) => fromNow(gi
   return up ? put(f, p, now, { kind: 'video', id: up.id }) : null;
 });
 /** Take one off the list without playing it. */
-export const passOver = (gid: string, id: string) => fromNow(gid, (_, now) => ({ played: playedWith(now, id) }));
-export const setHow = (gid: string, how: Party['how']) => mine(gid, () => ({ how }));
+export const passOver = (gid: string, id: string, p?: Pick<Party, 'began'>) => fromNow(gid, (_, now) => ({ played: playedWith(now, id) }), p);
+export const setHow = (gid: string, how: Party['how'], p?: Pick<Party, 'mark'>) => mine(gid, () => ({ ...meant(p), how }));
 /** Pick up from a host who has gone, paused where I am. The seat goes with it: a host without one counts as gone. */
-export const takeOver = (gid: string, uid: string, pos: number) => mine(gid, (f) => ({
+export const takeOver = (gid: string, uid: string, pos: number, p?: Pick<Party, 'mark'>) => mine(gid, (f) => ({
+  ...meant(p),
   host: uid, [`here.${uid}`]: { at: f.serverTimestamp() }, at: f.serverTimestamp(), playing: false, pos, until: f.Timestamp.fromMillis(untilFor(false, 0, 0, serverNow())),
 }));
 /** End this one, and no other: a step on the server, so it never waits for signal and then ends a party started since. */

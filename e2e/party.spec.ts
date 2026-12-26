@@ -24,7 +24,7 @@ const FAKES: Record<string, string> = {
     const did = (...a) => { window.__sent.push(a); tellAll(); }; window.__set = (o) => { window.__party = o && { ...window.__party, ...o }; tellAll(); };
     export const serverNow = () => now() + (window.__ahead ?? 0); export const watchParty = async (g, cb) => { ls.add(cb); cb(window.__party && structuredClone(window.__party)); return () => ls.delete(cb); };
     export const partiesIn = async () => window.__party ? { g1: window.__party } : {};
-    export const startParty = async (g, uid, o) => { window.__party = { ...o, host: uid, n: 0, playing: false, pos: 0, at: now(), until: now() + 9e5, played: [], here: { [uid]: { at: now() } }, asks: {}, votes: {} }; did('start', o); };
+    export const startParty = async (g, uid, o) => { window.__party = { ...o, host: uid, n: 0, playing: false, pos: 0, at: now(), began: now(), mark: 1, until: now() + 9e5, played: [], here: { [uid]: { at: now() } }, asks: {}, votes: {} }; did('start', o); };
     export const comeIn = async (g, u, still) => { window.__still = still; if (window.__noseat) throw new Error('unavailable'); await new Promise((ok) => setTimeout(ok, 200)); window.__ahead = 0; if (!window.__party) return; window.__party.here[u] = { at: now() }; tellAll(); }; export const getUp = async (g, u) => { if (window.__party) delete window.__party.here[u]; did('up'); };
     export const react = async (g, u, r) => { window.__party.here[u] = { at: now(), r }; did('react', r); }; export const ask = async (g, u, id) => { (window.__party.asks[u] ??= []).push(id); did('ask', id); }; export const unask = async (g, u, id) => { window.__party.asks[u] = window.__party.asks[u].filter((x) => x !== id); did('unask', id); };
     export const vote = async (g, u, id) => { if (id) window.__party.votes[u] = id; else delete window.__party.votes[u]; did('vote', id); };
@@ -39,8 +39,8 @@ const FAKES: Record<string, string> = {
 const YT = `window.YT = { Player: function (el, o) { let s = -1, pos = Number(new URL(el.src).searchParams.get('start') ?? 0), t = Date.now(); const set = (n) => { if (s === 1) pos += (Date.now() - t) / 1000; t = Date.now(); s = n; o.events.onStateChange({ data: n }); };
   const p = window.__yt = { playVideo: () => set(1), pauseVideo: () => set(2), seekTo: (x) => { window.__sent.push(['seek', Math.round(x)]); pos = x; t = Date.now(); if (s === 2) set(3); /* the real one sits loading after this until it is played */ }, loadVideoById: (v) => { window.__sent.push(['load', v.videoId]); pos = v.startSeconds; t = Date.now(); set(1); }, cueVideoById: (v) => { window.__sent.push(['cue', v.videoId]); pos = v.startSeconds; t = Date.now(); set(5); },
     getCurrentTime: () => s === 1 ? pos + (Date.now() - t) / 1000 : pos, getDuration: () => 240, getPlayerState: () => s, end: () => set(0), fail: (n) => o.events.onError({ data: n }) };
-  Object.assign(this, p); setTimeout(() => { o.events.onReady(); set(window.__autoplay === false ? 5 : 1); }, 50); } }; window.onYouTubeIframeAPIReady?.();`;
-const on = (o: object = {}) => ({ host: 'ben', kind: 'listen', how: 'vote', track: { kind: 'video', id: SONG }, n: 1, playing: true, pos: 60, at: Date.now(), until: Date.now() + 9e6, played: [],
+  Object.assign(this, p); setTimeout(() => { o.events.onReady(); set(window.__autoplay === false || el.src.includes('autoplay=0') ? 5 : 1); }, 50); } }; window.onYouTubeIframeAPIReady?.();`;
+const on = (o: object = {}) => ({ host: 'ben', kind: 'listen', how: 'vote', track: { kind: 'video', id: SONG }, n: 1, playing: true, pos: 60, at: Date.now(), began: 1, mark: 1, until: Date.now() + 9e6, played: [],
   here: { ben: { at: Date.now() - 9e4 }, cal: { at: Date.now() - 8e4 } }, asks: { ben: [HYMN], cal: [JIREH] }, votes: { cal: JIREH }, ...o });
 const open = async (page: Page, path: string, party: object | null) => {
   await page.addInitScript((p) => {
@@ -275,12 +275,36 @@ test('with no answer there is a way to try again, and no player until I have my 
   await expect(page.locator('iframe')).toHaveCount(1);
 });
 
-test('a party started over the old one plays its own video, even with the same number', async ({ page }) => {
+test('a party started over the old one waits for a new tap, then plays its own video, even with the same number (MED-060)', async ({ page }) => {
   await open(page, '/content/party?g=g1', on({ n: 0 }));
   await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
   await page.waitForFunction(() => (window as any).__yt?.getPlayerState() === 1);
-  await page.evaluate((id) => (window as any).__set({ host: 'cal', n: 0, playing: true, pos: 0, at: Date.now(), track: { kind: 'video', id } }), JIREH);
-  await expect.poll(async () => (await sent(page)).filter((x) => x[0] === 'load')).toEqual([['load', JIREH]]);
+  await page.evaluate((id) => (window as any).__set({ host: 'cal', n: 0, began: 2, mark: 2, playing: true, pos: 0, at: Date.now(), track: { kind: 'video', id } }), JIREH);
+  await expect(page.getByRole('button', { name: 'Join in' })).toBeVisible(); await expect(page.locator('iframe')).toHaveCount(0);
+  expect((await sent(page)).filter((x) => x[0] === 'load')).toEqual([]);
+  await page.getByRole('button', { name: 'Join in' }).click(); await expect(page.locator('iframe')).toHaveAttribute('src', new RegExp(JIREH));
+});
+
+test('joining while the host has it paused shows it waiting, and it plays when they do (MED-060)', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on({ playing: false }));
+  await page.getByRole('button', { name: 'Join in' }).click({ timeout: 20_000 });
+  await expect(page.locator('iframe')).toHaveAttribute('src', /autoplay=0/); await expect(page.getByText('Ben paused it.')).toBeVisible();
+  const state = () => page.evaluate(() => (window as any).__yt?.getPlayerState());
+  await expect.poll(state).toBe(5); await page.waitForTimeout(1500); expect(await state()).toBe(5);
+  await page.evaluate((id) => (window as any).__set({ n: 2, pos: 0, at: Date.now(), track: { kind: 'video', id } }), JIREH); await did(page, 'cue');
+  expect((await sent(page)).some((x) => x[0] === 'load')).toBe(false);
+  await page.evaluate(() => (window as any).__set({ playing: true, at: Date.now() })); await expect.poll(state).toBe(1);
+});
+
+test('everything at the door, in the room and in its sheets follows Larger text (MED-060)', async ({ page }) => {
+  await open(page, '/content/party?g=g1', on({ host: 'me' }));
+  const big = (on: boolean) => page.evaluate((on) => { localStorage.setItem('verse:a11y', JSON.stringify({ dwell: false, big: on, theme: 'light' })); window.dispatchEvent(new CustomEvent('verse-store', { detail: 'a11y' })); }, on);
+  const grows = async (l: ReturnType<Page['locator']>) => { await expect(l).toBeVisible({ timeout: 20_000 }); const size = () => l.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)); const was = await size(); await big(true); await expect.poll(size).toBeCloseTo(was * 1.25, 0); await big(false); await expect.poll(size).toBeCloseTo(was, 1); };
+  const button = (name: string | RegExp) => page.getByRole('button', { name });
+  await grows(button(/Join in|Go in/)); await button(/Join in|Go in/).click();
+  await grows(page.getByLabel('Message', { exact: true })); await grows(button('Add a song'));
+  await button('Add a song').click(); await grows(page.getByRole('searchbox')); await page.keyboard.press('Escape');
+  await button('Host options').click(); await grows(page.getByText('End the party for everyone')); await clean(page);
 });
 
 test('my own pause outlasts what the host does, until I catch up', async ({ page }) => {

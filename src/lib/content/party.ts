@@ -50,6 +50,8 @@ export const FIX_GAP = 15_000;
 export function follow(p: Party, me: Local, now: number, lastFix: number, held: boolean, news = false): Move {
   const live = p.track.kind === 'channel' || me.dur <= 0, to = target(p, now), off = Math.abs(to - me.pos);
   if (!p.playing) return me.state === 'playing' ? { do: 'pause', ...(live || off <= DRIFT ? {} : { to: p.pos }) }
+    // One that has reached the end starts again when it's moved, so it is paused as well.
+    : me.state === 'ended' && !live && off > DRIFT && now - lastFix > FIX_GAP ? { do: 'pause', to: p.pos }
     : me.state === 'paused' && !live && off > DRIFT && now - lastFix > FIX_GAP ? { do: 'seek', to: p.pos } : NONE;
   if (held || (me.state === 'loading' && !news)) return NONE;
   if (!live && to >= me.dur) return NONE; // it has finished here or is about to

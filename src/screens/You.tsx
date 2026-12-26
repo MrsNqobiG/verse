@@ -110,7 +110,7 @@ export default function You() {
   };
   const download = async () => {
     let text = exportData(user?.uid), partly = false;
-    if (user && consents.chat) {
+    if (user) { // whether or not partner chat is on: switching it off doesn't delete what's already there (LEG-005)
       try { const chat = await (await import('../lib/chat')).exportChat(user.uid); partly = chat.parties.some((x) => 'missing' in x); const j = JSON.parse(text); j.chat = chat; text = JSON.stringify(j, null, 2); }
       catch { notify('Your chat data could not be fetched, so this file has only what is on this phone.'); }
     }

@@ -197,15 +197,16 @@ Newest first. Each one names the spec IDs it changes.
   - Leaving a group takes my seat, requests and vote out of its party in the same step. The rules won't delete a group while its party is still there. An older copy of the app can't close a group that has one until it updates.
   - Only someone still in the group and not paused can end a party, host or not. Taking over takes a seat in the same write.
   - A report keeps what the message pointed to (a verse, or the video and second of a pinned moment), checked against the message, and moderators see it. A pin can only point to a video, and a phone number can't be put where the verse goes.
-  - "Download my data" includes my own part in any party: seat, reaction, requests, vote and whether I host.
+  - "Download my data" includes my own part in any party: seat, reaction, requests, vote and whether I host. It has everything of mine in partner chat too, whether chat is on or off, because switching chat off deletes nothing.
   - My own pause lasts through everything the host does, a new video included, until I tap Catch up.
   - The host's time runs out a minute after the video ends once its length is known (one extra write per video. COST_FLAG).
-  - What a phone sends about one party can't land on the next. If a play, pause, song or goodbye arrives late, after the party was replaced, the rules refuse it (26 Dec 2026).
+  - What a phone sends about one party can't land on the next. If a play, pause, song, request, vote, reaction, takeover or goodbye arrives late, after the party was replaced, it is refused (26 Dec 2026).
   - When a song ends, the next one goes by the votes on the server at that moment.
-  - When a party ends, the next one needs a new tap to go in, so sound never starts by itself.
+  - When a party ends, or someone starts another over it, the next one needs a new tap to go in, so sound never starts by itself. Joining while the host has it paused shows the video waiting.
   - A new host has fifteen minutes to start playing before someone else can take over.
   - A moderator sees what a report was filed with, and nothing from a message put in its place since.
   - Once these rules are live, don't roll them back past this version: older rules would close a group without clearing its party.
+  - Order for going live: the app first, then the rules. An older copy still open can't take someone out of a party. If they delete their account from it, their messages go and then it stops, with the account still there. Nothing is lost that they hadn't asked to delete, and trying again after the app updates finishes it.
 - NOT LIVE: the new Firestore rules wait for the user's yes to deploy. They cover parties, pinned moments in chat, what a report can hold and when a group can be deleted.
 
 ## 24 Dec 2026: Closing a group, after CodeRabbit's review ([[STU-100]], [[LEG-005]], [[SAFE-002]])
