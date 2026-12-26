@@ -189,6 +189,49 @@ test('a verse card has the words as its description (BIB-040)', async ({ page })
   const [file] = await Promise.all([page.waitForEvent('download'), button(page, 'Save picture').click()]); expect(file.suggestedFilename()).toBe('John-3-16.png');
 });
 
+test('each word is highlighted as the phone reads it, readable in every theme, and goes when it stops (BIB-013)', async ({ page }) => {
+  test.setTimeout(120_000);
+  // Psalm 23 and John 3 below are from the World English Bible, public domain, loaded from the Free Use Bible API.
+  // A phone voice that says where it is only when told to, so the test can look at each word.
+  await page.addInitScript(() => {
+    const said: { text: string; onstart?: () => void; onboundary?: (e: unknown) => void }[] = [];
+    (window as unknown as { reach: (i: number, at: string) => void }).reach = (i, at) => { said[i].onstart?.(); said[i].onboundary?.({ name: 'word', charIndex: said[i].text.indexOf(at) }); };
+    Object.defineProperty(window, 'speechSynthesis', { value: { speak: (u: (typeof said)[number]) => said.push(u), cancel() { said.length = 0; }, getVoices: () => [{ name: 'Test', lang: 'en-GB', localService: true }], addEventListener() {} } });
+    (window as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = class { constructor(public text: string) {} };
+  });
+  const lit = () => page.evaluate(() => [...(CSS.highlights.get('spoken') ?? [])].map((r) => (r as Range).toString())), reach = (i: number, at: string) => page.evaluate(([n, w]) => (window as unknown as { reach: (i: number, at: string) => void }).reach(n as number, w as string), [i, at] as const);
+  await start(page, '/bible?ref=Psalm%2023&v=web', { version: 'web' }); await button(page, 'Listen to this chapter').click();
+  await reach(0, 'shepherd'); expect((await lit()).join()).toMatch(/^shepherd\W?$/); await expect(page.locator('#v1')).toHaveClass(/reading/);
+  await reach(1, 'green'); expect(await lit()).toEqual(['green']); await expect(page.locator('#v2')).toHaveClass(/reading/); expect(await page.locator('#v2').getAttribute('aria-label')).toContain('green pastures');
+  await button(page, 'Stop listening').first().click(); expect(await lit()).toEqual([]);
+  await page.goto('/bible?ref=John%203&v=web'); await expect(page.locator('#v16')).toBeVisible({ timeout: 40_000 }); await button(page, 'Listen to this chapter').click();
+  await reach(2, 'born'); expect(await lit()).toEqual(['born']); // words of Jesus, set in red
+  // The word has to stand out from its own background by 4.5 to 1, in light, sepia and dark.
+  const contrast = await page.evaluate(() => ['light', 'sepia', 'dark'].map((theme) => {
+    document.documentElement.dataset.theme = theme; const s = getComputedStyle(document.querySelector('#v3 > span:last-child')!, '::highlight(spoken)');
+    const lum = (c: string) => { const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map((x) => { const v = Number(x) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const [a, b] = [lum(s.color), lum(s.backgroundColor)].sort((x, y) => y - x); return { back: s.backgroundColor, ratio: (a + 0.05) / (b + 0.05) };
+  }));
+  expect(new Set(contrast.map((c) => c.back)).size).toBe(3); for (const c of contrast) expect(c.ratio).toBeGreaterThan(4.5);
+});
+
+test('Heart finishing her download never reads or marks a chapter you have left (BIB-013)', async ({ page }) => {
+  // Heart's worker, answered by hand: the download ends when the test says so, and everything she is asked to say is kept.
+  await page.addInitScript(() => {
+    const w = window as unknown as { asked: string[]; arrive: () => void; Worker: unknown; speechSynthesis: unknown }; w.asked = [];
+    w.Worker = class { onmessage?: (e: unknown) => void; constructor() { w.arrive = () => this.onmessage?.({ data: { type: 'ready' } }); } addEventListener() {} terminate() {} postMessage(m: { type: string; text?: string }) { if (m.type === 'say') w.asked.push(m.text!); } };
+    Object.defineProperty(window, 'speechSynthesis', { value: { speak() {}, cancel() {}, getVoices: () => [{ name: 'Test', lang: 'en-GB', localService: true }], addEventListener() {} } });
+    (window as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = class {};
+  });
+  const asked = () => page.evaluate(() => (window as unknown as { asked: string[] }).asked);
+  await start(page, '/bible?ref=Psalm%2023', { version: 'web' }); await button(page, 'Listen to this chapter').click(); await button(page, /^Use the Heart voice everywhere/).click();
+  await button(page, 'Next chapter ›').click(); await expect(page.getByRole('heading', { level: 1, name: /Psalm 24/ })).toBeAttached(); await expect(page.locator('#v10')).toBeVisible();
+  // Nothing is playing in the new chapter, so nothing starts by itself.
+  await page.evaluate(() => (window as unknown as { arrive: () => void }).arrive()); await expect(page.getByText(/Heart is ready/)).toBeVisible(); await expect(button(page, 'Listen to this chapter')).toBeVisible(); expect(await asked()).toEqual([]);
+  // Asked to read, she reads the chapter on the page.
+  await button(page, 'Listen to this chapter').click(); await expect.poll(async () => (await asked())[0]).toMatch(/^The earth is /);
+});
+
 test('the sleep timer is there while listening (BIB-013)', async ({ page }) => {
   await page.addInitScript(() => { const s = { speak() {}, cancel() {}, getVoices: () => [{ name: 'Test', lang: 'en-GB', localService: true }], addEventListener() {} }; Object.defineProperty(window, 'speechSynthesis', { value: s }); (window as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = class {}; HTMLMediaElement.prototype.play = () => Promise.resolve(); });
   await start(page, '/bible?ref=John%203'); await button(page, 'Listen to this chapter').click(); await button(page, /^Sleep timer: End of this chapter/).click(); await page.getByRole('radio', { name: '15 minutes' }).click();

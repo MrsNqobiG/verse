@@ -2,6 +2,8 @@
 // preparing the next verse while the current one plays, so there are no gaps.
 // Falls back to the phone's own voice (a11y.speakVerses) until the natural voice has been downloaded and switched on.
 
+import { followWords, wordStarts } from './spokenWords';
+
 export const VOICES = [
   ['af_heart', 'Heart', 'Warm and gentle'],
   ['af_bella', 'Bella', 'Bright and friendly'],
@@ -63,7 +65,7 @@ const synth = (text: string, speed: number) => {
 };
 
 /** Speak verses from `start`; returns false when the natural voice isn't available, so callers fall back. */
-export function speakNatural(texts: string[], start: number, speed: number, onVerse: (i: number) => void, onEnd: () => void): boolean {
+export function speakNatural(texts: string[], start: number, speed: number, onVerse: (i: number) => void, onEnd: () => void, onWord?: (i: number, word: number) => void): boolean {
   if (!naturalOn() || !naturalReady()) return false;
   stopNatural();
   const my = ++run;
@@ -84,14 +86,21 @@ export function speakNatural(texts: string[], start: number, speed: number, onVe
       const buf = ctx!.createBuffer(1, got.pcm.length, got.rate); buf.copyToChannel(new Float32Array(got.pcm), 0); // copy: the cached original stays intact
       const src = ctx!.createBufferSource(); src.buffer = buf;
       // A short, soft fade at each edge so verses join smoothly, plus a breath between them.
-      const gain = ctx!.createGain(); const t0 = ctx!.currentTime;
+      // Placing the words takes a moment, so it is done first. The sound, its fades and the words then share one start.
+      const at = onWord ? wordStarts(clean(texts[i]), got.pcm, got.rate) : [];
+      const gain = ctx!.createGain(); const t0 = ctx!.currentTime + 0.02;
       gain.gain.setValueAtTime(0, t0); gain.gain.linearRampToValueAtTime(1, t0 + 0.03);
       gain.gain.setValueAtTime(1, t0 + Math.max(0.05, buf.duration - 0.06)); gain.gain.linearRampToValueAtTime(0, t0 + buf.duration);
       src.connect(gain).connect(ctx!.destination);
       current = src; onVerse(i);
-      await new Promise<void>((r) => { src.onended = () => r(); src.start(); });
-      if (my !== run) return;
-      await new Promise((r) => setTimeout(r, 260));
+      // Bluetooth and some phones play sound a little after it is sent, so the words wait for the ear, not the machine.
+      const late = () => ctx!.outputLatency || 0;
+      const done = followWords(at, () => ctx!.currentTime - t0 - late(), (w) => { if (my === run) onWord!(i, w); });
+      await new Promise<void>((r) => { src.onended = () => r(); src.start(t0); });
+      if (my !== run) { done(); return; }
+      // The last words may still be on their way to the ear, so the breath is never shorter than that.
+      await new Promise((r) => setTimeout(r, Math.max(260, late() * 1000 + 40)));
+      done();
     }
     if (my === run) { current = null; onEnd(); }
   })();
