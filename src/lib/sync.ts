@@ -6,6 +6,7 @@ import { MARK_KEYS, mergeMarks } from './scripture/marks';
 import { UPGRADED, upgradeMarks } from './scripture/upgrade';
 import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
 import { EDITS_KEY, mergeEdits, onlyFor } from './edits';
+import { VIBES_KEY, mergeVibes } from './vibeKept';
 import { unsaved } from './pending';
 
 const PREFIX = 'verse:';
@@ -29,16 +30,17 @@ export function snapshot(store: Storage = localStorage, pending: Map<string, str
   return out;
 }
 
-/** This phone and the backup, brought together. Bible marks and game progress have their own merges; everything else goes by
+/** This phone and the backup, brought together. Bible marks, game progress and kept vibe checks have their own merges; everything else goes by
  *  when it was last changed (edits.ts). `prefer` settles only what has no dates: a value from before edits were dated. */
 function together(data: Record<string, string>, mine: (k: string) => string | null | undefined, prefer: 'mine' | 'theirs', here: string[]): Record<string, string> {
   const theirs = (k: string) => (typeof data[k] === 'string' ? data[k] : undefined);
-  const own = (k: string) => MARK_KEYS.has(k) || k === RECORDS_KEY;
+  const own = (k: string) => MARK_KEYS.has(k) || k === RECORDS_KEY || k === VIBES_KEY;
   const pickOut = (keys: string[], get: (k: string) => string | null | undefined) => Object.fromEntries(keys.filter((k) => syncable(PREFIX + k) && !own(k)).flatMap((k) => { const v = get(k); return v == null ? [] : [[k, v]]; }));
   const out = mergeEdits(pickOut(here, mine), pickOut(Object.keys(data), theirs), prefer);
   // Highlights, notes, bookmarks and their colours come together verse by verse, so neither phone loses one (BIB-012).
   if ([...MARK_KEYS].some((k) => theirs(k) !== undefined)) Object.assign(out, mergeMarks(Object.fromEntries([...MARK_KEYS].map((k) => [k, mine(k)])), Object.fromEntries([...MARK_KEYS].map((k) => [k, theirs(k)]))));
   if (theirs(RECORDS_KEY) !== undefined) out[RECORDS_KEY] = mergeRecords(mine(RECORDS_KEY) ?? null, data[RECORDS_KEY]);
+  if (theirs(VIBES_KEY) !== undefined) out[VIBES_KEY] = mergeVibes(mine(VIBES_KEY), data[VIBES_KEY]);
   return out;
 }
 

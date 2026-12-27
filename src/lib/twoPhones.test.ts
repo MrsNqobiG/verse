@@ -4,6 +4,7 @@ import { pullBackup, pushBackup } from './cloud';
 import { write } from './store';
 import { afterSignOut, startSync, stopSync } from './sync';
 import { EDITS_KEY } from './edits';
+import { VIBES_KEY, forgetVibe, keepVibe, vibes } from './vibeKept';
 
 // Two phones, one account, one backup. A phone is its storage; only one is "in the hand" at a time.
 type Phone = Map<string, string>;
@@ -109,6 +110,14 @@ describe('two phones, one account', () => {
     edit(a, 'chat-blocks', ['u1', 'u2']); edit(a, 'study:log', [{ day: 'd', at: 1 }, { day: 'd', at: 5 }]); await sync(a);
     edit(b, 'chat-blocks', ['u1', 'u3']); edit(b, 'study:log', [{ day: 'd', at: 1 }, { day: 'd', at: 3 }]); await sync(b); await sync(a);
     for (const p of [a, b]) { expect(has(p, 'chat-blocks').sort()).toEqual(['u1', 'u2', 'u3']); expect(has(p, 'study:log').map((x: { at: number }) => x.at)).toEqual([1, 3, 5]); }
+  });
+  it('keeps a vibe check from each phone, and a forgotten one stays forgotten (GAM-107)', async () => {
+    const keeps = (p: Phone, quiz: string, r: string) => { edit(p, 'name', `T${clock}`); keepVibe(quiz, r); }; // changing the name marks the phone as having something to back up
+    const [a, b] = await pair({ name: 'T' }); keeps(a, 'snack', 'manna'); await sync(a); keeps(b, 'duo', 'figs'); await sync(b); await sync(a);
+    for (const p of [a, b]) expect([has(p, VIBES_KEY).snack.r, has(p, VIBES_KEY).duo.r]).toEqual(['manna', 'figs']);
+    edit(a, 'name', 'U'); expect(forgetVibe('snack', vibes().snack)).toBe(true); await sync(a);
+    keeps(b, 'duo', 'honey'); await sync(b); await sync(a);
+    for (const p of [a, b]) expect([has(p, VIBES_KEY).snack.r, has(p, VIBES_KEY).duo.r]).toEqual(['', 'honey']);
   });
   it('looks again when the other phone backs up in the middle', async () => {
     const [a, b] = await pair({ prayers: [] });

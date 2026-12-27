@@ -1,6 +1,6 @@
 // When each thing was last changed, so two phones on one account can be brought together without either losing anything.
-// Bible marks have their own dated log (scripture/marks.ts) and games their own merge (games/progress.ts); this is for
-// everything else that is backed up. Only what a person does is dated. A screen storing its starting value is not, so a
+// Bible marks have their own dated log (scripture/marks.ts) and games and kept vibe checks their own merges
+// (games/progress.ts, vibeKept.ts); this is for everything else that is backed up. Only what a person does is dated. A screen storing its starting value is not, so a
 // page someone merely opened can never replace one they wrote.
 export const EDITS_KEY = 'edits-log';
 type Dates = Record<string, number>;
@@ -9,7 +9,7 @@ type Obj = Record<string, unknown>;
 /** How each stored value is made up. Anything not listed is one thing, and the later edit of it wins whole. */
 const LISTS = new Set(['study:journals', 'study:sermons', 'study:questions', 'study:maps', 'study:cards', 'prayers', 'planner-sessions', 'reminders', 'custom-plans', 'content-podcasts', 'inbox']); // things with an id
 const SETS = new Set(['study:lessons', 'beyond:done', 'drop-helped', 'chat-blocks', 'room-mine', 'room-told', 'verse-compare-added', 'verse-compare-hidden']); // plain strings
-const MAPS = new Set(['plan-progress', 'study:level-book', 'study:reflect', 'study:card-log', 'arena-results', 'arena-run', 'vibe-results', 'connect-seen']); // one entry per name
+const MAPS = new Set(['plan-progress', 'study:level-book', 'study:reflect', 'study:card-log', 'arena-results', 'arena-run', 'connect-seen']); // one entry per name
 const HISTORY = new Set(['study:log', 'connect-praylog']); // only ever added to
 const CAP: Record<string, number> = { inbox: 100, 'connect-praylog': 2000 }; // as many as the app itself keeps
 const PLANS = 'plan-progress';
