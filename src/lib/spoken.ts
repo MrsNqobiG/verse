@@ -99,7 +99,8 @@ export function bestHeard(guesses: string[]): string {
 
 export type Command = { go: string } | { sound: boolean } | { stop: true } | { say: string };
 const PLACES: [RegExp, string][] = [[/^(today|home|my day)$/, '/today'], [/^(the )?bible$/, '/bible'], [/^(study|bible study)$/, '/study'], [/^(content|music|videos?|watch|podcasts?)$/, '/content'], [/^(play|games?)$/, '/connect/play'],
-  [/^(connect|prayer|prayers|the prayer wall|prayer wall)$/, '/connect'], [/^(prayer room)$/, '/connect/room'], [/^(verse drop)$/, '/connect/drop'], [/^(search)$/, '/search'], [/^(settings|my profile|profile|you)$/, '/you']];
+  [/^(connect|prayer|prayers|the prayer wall|prayer wall)$/, '/connect'], [/^(prayer room)$/, '/connect/room'], [/^(verse drop)$/, '/connect/drop'], [/^(search)$/, '/search'], [/^(settings|my profile|profile|you)$/, '/you'],
+  [/^(get )?help now$|^get help$|^i need help$|^(talk to|i need to talk to) someone$|^helplines?$/, '/help']];
 /** What a voice command asks for. Anything unknown is passed on for the open screen to try ("next chapter"). */
 export function commandFor(said: string): Command {
   const s = clean(said).join(' '), bare = s.replace(/^(please |hey |gabr )+/, '').replace(/^(open|go to|go|show me|show|take me to)\s+/, '').replace(/\s+please$/, '');

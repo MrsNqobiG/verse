@@ -1,0 +1,28 @@
+/* The quiet card and the Get help page (SUP-009). Calm on purpose: no motion, no alarm red, big things to tap. */
+.care { position: relative; margin: 14px 0; padding: 18px 18px 14px; border-radius: 20px; text-align: start; background: #FFF4E6; color: #2A1D3D; font: 400 calc(16px * var(--type-scale, 1))/1.5 var(--font-body); }
+.care p { color: inherit; margin: 0 0 10px; } .care .care-h { font-weight: 600; font-size: calc(18px * var(--type-scale, 1)); padding-inline-end: 40px; margin-bottom: 4px; }
+.care .ibtn { position: absolute; top: 6px; inset-inline-end: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: inherit; background: none; border: 0; }
+.care .care-small { font-size: calc(14px * var(--type-scale, 1)); margin: 10px 0 0; color: #55466B; }
+.care-ways, .help-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.care-call, .care-more { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 18px; border-radius: 16px; font: 600 calc(16px * var(--type-scale, 1))/1.25 var(--font-body); text-decoration: none; }
+.care-call { background: #2A1D3D; color: #FFF8EF; flex: 1 1 200px; } :is(.care-call, .care-more) small { display: block; font-weight: 400; font-size: calc(14px * var(--type-scale, 1)); }
+.care .care-more { color: inherit; text-decoration: underline; text-underline-offset: 3px; padding: 8px 6px; }
+.care :is(a, button):focus-visible, .help :is(a, select):focus-visible { outline: 3px solid var(--accent-warm); outline-offset: 3px; } .care :is(a, button):focus-visible { outline-color: #6B3FA0; }
+.help { color: var(--text-primary); font: 400 calc(17px * var(--type-scale, 1))/1.5 var(--font-body); }
+.help h2 { font: 600 calc(19px * var(--type-scale, 1))/1.3 var(--font-body); margin: 0 0 4px; }
+.help-lead { font-size: calc(19px * var(--type-scale, 1)); margin-bottom: 18px; } .help-cc { display: block; margin-bottom: 18px; } .help-cc option { color: #1b1240; background: #fff; }
+.help-urgent { padding: 18px; border-radius: 20px; background: #FFF4E6; color: #2A1D3D; } .help-urgent p { color: inherit; }
+.help-nums { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.help-nums a { flex: 1 1 88px; min-height: 72px; padding: 10px 12px; border-radius: 14px; background: #2A1D3D; color: #FFF8EF; text-decoration: none; } .help-nums b { display: block; font-size: calc(24px * var(--type-scale, 1)); line-height: 1.2; } .help-nums span { font-size: calc(14px * var(--type-scale, 1)); line-height: 1.3; display: block; }
+.help .help-lines { list-style: none; margin: 8px 0 0; padding: 0; } .help-lines li, .help-more { padding: 20px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.help-when { font-size: calc(15px * var(--type-scale, 1)); } .help-ways, .help-more .care-more { margin-top: 12px; }
+.help .care-call { background: #FFF4E6; color: #2A1D3D; flex: 1 1 100%; } .help .care-more { color: inherit; border: 1.5px solid color-mix(in srgb, currentColor 45%, transparent); }
+.help-small { margin-top: 16px; font-size: calc(15px * var(--type-scale, 1)); }
+.help .field { font-size: calc(16px * var(--type-scale, 1)); }
+/* In the reader the note closes over a long chapter, so the card waits at the bottom of the screen, clear of the dock and the listening bar. */
+.care-float { position: fixed; z-index: 35; inset-inline: 14px; bottom: calc(env(safe-area-inset-bottom) + 100px); max-width: 560px; margin-inline: auto; }
+.care-float .care { margin: 0; max-height: min(56svh, 100svh - env(safe-area-inset-bottom) - 116px); overflow-y: auto; box-shadow: 0 14px 40px rgba(5,10,26,.4); }
+body:has(.listen-bar) .care-float { bottom: calc(env(safe-area-inset-bottom) + 176px); } body:has(.listen-bar) .care-float .care { max-height: min(56svh, 100svh - env(safe-area-inset-bottom) - 192px); } body:has(.care-float .care) .toaster { top: calc(env(safe-area-inset-top) + 16px); bottom: auto; }
+/* Links that stand where buttons did look like the buttons beside them. */
+a:is(.btn, .row, .note), .ways a { text-decoration: none; }
+.help-link { margin-bottom: 20px; font-size: calc(15.5px * var(--type-scale, 1)); }
