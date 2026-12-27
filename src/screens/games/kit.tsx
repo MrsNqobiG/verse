@@ -1,7 +1,7 @@
 // The game kit every Verse game is built from (GAM-002, GAM-005 to GAM-006, GAM-011 to GAM-019).
 // One phone, passed around the room, unless a game says otherwise. Every timer can be lengthened or switched off
 // (ACC-007), nothing flashes (ACC-017), reduced motion turns animation off, and game events are announced (ACC-008).
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { podiumOrder } from '../../lib/games/party';
 import { BookOpen, Plus, RotateCcw, Settings2, Share2, Smile, Swords, Timer as TimerIcon, Trophy, Users, X } from 'lucide-react';
@@ -90,10 +90,26 @@ function SettingsPanel() {
   </div>;
 }
 
-/** Lobby: add the players' names. Remembers the last group. */
-export function Players({ min = 2, max = 10, onStart, intro, solo }: { min?: number; max?: number; onStart: (names: string[]) => void; intro?: ReactNode; solo?: string }) {
+/** Set while a game is part of a Game Night (GAM-004): the players are already known, the final scores carry on to the
+ *  next game, and the night decides what comes after. */
+export type NightGame = { names: string[]; onScores: (scores: Score[], end: { winners?: string[]; lowWins?: boolean }) => void; onNext: () => void; /** Finished, with nothing to score. */ onDone: () => void };
+export const NightContext = createContext<NightGame | null>(null);
+export const useNight = () => useContext(NightContext);
+
+/** Lobby: add the players' names. Remembers the last group. In a Game Night the group is already set. */
+type LobbyProps = { min?: number; max?: number; onStart: (names: string[]) => void; intro?: ReactNode; solo?: string; /** For one evening only: these names are not kept for next time. */ tonight?: { names: string[] } };
+export function Players(p: LobbyProps) {
+  const night = useNight();
+  if (!night) return <Lobby {...p} />;
+  return <section className="quiz-q">
+    {p.intro}
+    <ul className="chips-row" aria-label="Players">{night.names.map((n) => <li key={n} className="chip">{n}</li>)}</ul>
+    <button className="btn-sunset lobby-btn" onClick={() => { tap(); play('success'); p.onStart(night.names); }}>Start with {night.names.length}</button>
+  </section>;
+}
+function Lobby({ min = 2, max = 10, onStart, intro, solo, tonight }: LobbyProps) {
   const [last, setLast] = usePersist<string[]>('games:names', []);
-  const [names, setNames] = useState<string[]>(last.filter((n) => !(n in {})).slice(0, max));
+  const [names, setNames] = useState<string[]>((tonight?.names.length ? tonight.names : last).filter((n) => !(n in {})).slice(0, max));
   const [draft, setDraft] = useState('');
   const add = () => {
     const n = draft.trim().slice(0, 16); if (!n) return;
@@ -113,7 +129,7 @@ export function Players({ min = 2, max = 10, onStart, intro, solo }: { min?: num
         <button className="round" type="submit" aria-label="Add player"><Plus size={22} /></button>
       </form>
       {names.length > 0 && <ul className="chips-row" aria-label="Players">{names.map((p) => <li key={p}><button className="chip" aria-label={`Remove ${p}`} onClick={() => setNames(names.filter((x) => x !== p))}>{p} <X size={14} aria-hidden="true" /></button></li>)}</ul>}
-      <button className="btn-sunset lobby-btn" disabled={names.length < min} onClick={() => { tap(); play('success'); setLast(names); onStart(names); }}>
+      <button className="btn-sunset lobby-btn" disabled={names.length < min} onClick={() => { tap(); play('success'); if (!tonight) setLast(names); onStart(names); }}>
         {names.length < min ? `Add at least ${min} players` : `Start with ${names.length}`}
       </button>
       <p className="res-note left">Names stay on this phone.</p>
@@ -201,16 +217,18 @@ export type Score = [name: string, points: number];
 // `winners` is for games won by something other than points. `onRevenge` gets the name of whoever came last, and must
 // start with them; games where everyone plays at once leave it out. `computer` means the computer held a seat: no board points.
 export function Podium({ game, title, scores, onRematch, onRevenge, winners, note, unit = 'pts', lowWins, computer }: { game: string; title: string; scores: Score[]; onRematch: () => void; onRevenge?: (first: string) => void; winners?: string[]; note?: ReactNode; unit?: string; lowWins?: boolean; computer?: boolean }) {
+  const night = useNight(), inNight = !!night && scores.length === night.names.length && scores.every(([n]) => night.names.includes(n));
   const { ranked, top, others, allTied } = podiumOrder(scores, { winners, lowWins });
   const [badges, setBadges] = useState<string[]>([]);
   const done = useRef(false);
   useEffect(() => {
     if (done.current) return; done.current = true;
     play('achievement'); tap([10, 40, 20]);
-    setBadges(recordGame(game, top, others, undefined, computer).newBadges);
+    setBadges((night ? recordGame(game, []) : recordGame(game, top, others, undefined, computer)).newBadges); // a night's results live and end with the night
+    if (inNight) night.onScores(scores, { winners, lowWins });
   }, []);
   const [a, b] = ranked;
-  const riv = a && b && a[0] && b[0] ? rivalry(game, title, a[0], b[0]) : null;
+  const riv = !night && a && b && a[0] && b[0] ? rivalry(game, title, a[0], b[0]) : null;
   const solo = ranked.length === 1;
   const recap = solo ? `${title} on ${APP_NAME}: ${ranked[0][1]} ${unit}.` : `${title} on ${APP_NAME}. ${ranked.map(([n, p], i) => `${i + 1}. ${n} (${p})`).join(', ')}.${riv ? ` ${riv}` : ''}`;
   return <section className="podium" aria-live="polite">
@@ -221,11 +239,11 @@ export function Podium({ game, title, scores, onRematch, onRevenge, winners, not
     {badges.length > 0 && <p className="badge-new">New badge: {badges.map((x) => BADGES[x]).join(', ')}</p>}
     {note}
     {!solo && <p className="res-note">{APPRECIATE[ranked.length % APPRECIATE.length]}</p>}
-    <div className="res-acts">
+    {inNight ? <button className="btn-sunset lobby-btn" onClick={() => { tap(); night.onNext(); }}>On with the night</button> : <div className="res-acts">
       <button className="btn-ghost" onClick={() => { tap(); onRematch(); }}><RotateCcw size={18} aria-hidden="true" />{solo ? 'Again' : 'Rematch'}</button>
       {!solo && !allTied && onRevenge && <button className="btn-ghost" onClick={() => { tap(); notify(`${ranked[ranked.length - 1][0]} wants revenge. Same players, loser goes first.`); onRevenge(ranked[ranked.length - 1][0]); }}><Swords size={18} aria-hidden="true" />Revenge</button>}
       <button className="btn-sunset" onClick={() => share(recap)}><Share2 size={18} aria-hidden="true" />Share</button>
-    </div>
+    </div>}
   </section>;
 }
 

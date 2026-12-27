@@ -12,8 +12,13 @@ const keysOf = () => [...mem.keys()];
 describe('privacy', () => {
   beforeEach(() => { mem.clear(); mem.set('verse:name', '"Thandi"'); mem.set('verse:bible:kjv:John:3', '[]'); mem.set('other:app', 'x'); });
   it('starts with every optional consent off', () => { expect(Object.values(CONSENT_DEFAULTS).every((v) => v === false)).toBe(true); });
-  it('exports personal data but not cached Bible text or other apps', () => {
+  it('exports personal data but not cached Bible text, other apps or the names of people who played games here', () => {
+    mem.set('verse:games:night', '{"names":["Thabo"]}'); mem.set('verse:games:names', '["Thabo"]'); mem.set('verse:games:people', '{}');
     const d = JSON.parse(exportData()).data; expect(d).toEqual({ name: 'Thandi' });
+  });
+  it('exports game progress without the names an old record can still hold', () => {
+    mem.set('verse:games:records', '{"plays":{"snap":4},"wins":{"Thabo":3},"h2h":{"snap|Lerato|Thabo":[1,3]},"badges":["first"],"daily":{},"points":9}');
+    expect(exportData()).not.toContain('Thabo'); expect(JSON.parse(exportData()).data['games:records']).toEqual({ plays: { snap: 4 }, badges: ['first'], daily: {}, points: 9 });
   });
   const note = (uid: string, gid: string) => mem.set(`leaving-verse:${uid}:${gid}`, JSON.stringify({ uid, gid, try: 't', at: 5 }));
   it('leaves out groups another account on this phone is leaving (STU-102)', () => {

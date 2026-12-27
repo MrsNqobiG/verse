@@ -250,3 +250,12 @@ Newest first. Each one names the spec IDs it changes.
 - "Who said that?" tells the room whose answer it was, so it is off until the group turns it on, the switch says what it does, and the first question says it again. The choice is never remembered: each new group turns it on for itself, and changing who is playing turns it off.
 - Only results from quizzes someone took alone are kept, under You. Nothing from a duo or a group is saved, because it is about other people too. Forgetting one keeps the quiz's name and the time, so an older copy on another phone can't bring it back.
 - A group of three or more is named after what most of its results bring. When two are level it is "the whole body" (1 Corinthians 12:14).
+
+## 25 Dec 2026: Game Night ([[GAM-004]], [[GAM-006]]; made while building, open to the user's change)
+
+- Every game gives 5 points for first, 3 for second, 2 for third and 1 for everyone else, because games score in lamps, laps and leftover cards. People who are level get the same points.
+- Sides are compared by points per person, so a smaller side isn't behind before it starts.
+- Everyone goes home with one award. A win earns that game's title; anyone without one gets a title that is true of anybody who stayed.
+- Never Have I Ever stays anonymous in a game night if the group chose that: no names, so no points.
+- The evening's names and scores stay on the phone, never in a backup, and go when someone taps "Say goodnight" or signs out, backed up or not. Nothing from the night is added to the last group's names or to who has beaten whom. Names from any game are left out of "Download my data", because they are other people's.
+- "Start game night" on Play now opens this. It used to open the quiz of the week, which is still on the shelf below.
