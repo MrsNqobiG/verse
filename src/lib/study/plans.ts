@@ -27,8 +27,8 @@ const CH: Chapter[] = BOOKS.flatMap(([book, n]) => Array.from({ length: n }, (_,
 const START = new Map<string, number>();
 CH.forEach((c, i) => { if (c.chapter === 1) START.set(c.book, i); });
 const at = (c: Chapter) => (START.get(c.book) ?? 0) + c.chapter - 1;
-/** Verses in a chapter of the KJV. */
-export const versesIn = (book: string, chapter: number) => (START.has(book) ? VERSES[at({ book, chapter })] ?? 0 : 0);
+/** Verses in a chapter of the KJV, 0 when the book has no such chapter (John 22 is not Acts 1). */
+export const versesIn = (book: string, chapter: number) => { const i = at({ book, chapter }); return CH[i]?.book === book ? VERSES[i] ?? 0 : 0; };
 const verses = (c: Chapter) => (c.from ? `:${c.from}${c.to && c.to !== c.from ? `–${c.to}` : ''}` : '');
 export const key = (c: Chapter) => `${c.book} ${c.chapter}${verses(c)}`;
 /** Words in a reading. Part of a chapter counts for its share of the verses. */

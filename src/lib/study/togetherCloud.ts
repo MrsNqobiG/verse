@@ -45,7 +45,8 @@ export async function takeBack(gid: string, item: Pick<Shared, 'id' | 'kind'>): 
   let seen = true;
   // Someone who has left the group can't see the comments any more, but can still delete their own share.
   const under = item.kind === 'share' ? await f.getDocsFromServer(f.query(all, f.where('on', '==', item.id))).then((s) => s.docs).catch((e) => { if (!denied(e)) throw e; seen = false; return []; }) : [];
-  for (let i = 0; i < under.length; i += 10) { const b = f.writeBatch(db); under.slice(i, i + 10).forEach((d) => b.delete(d.ref)); await b.commit(); }
+  // One by one, because the rules keep other people's comments once a reported group is closing. That must not stop the rest.
+  for (let i = 0; i < under.length; i += 10) await Promise.all(under.slice(i, i + 10).map((d) => f.deleteDoc(d.ref).catch((e) => { if (!denied(e)) throw e; seen = false; })));
   await f.deleteDoc(f.doc(all, item.id));
   return seen;
 }
@@ -120,7 +121,8 @@ export async function getUp(gid: string, uid: string) {
 // ---- Leaving, exporting and deleting (LEG-005, POPIA s.23 and s.24)
 /** Until these rules are deployed the live project refuses these paths. Nothing can have been written there either, so a
  *  refusal means "nothing here", and must never stop someone leaving a group or deleting their account. Any other
- *  failure (no signal, a missing index) is still an error, because then there may be something left. */
+ *  failure (no signal, a missing index) is still an error, because then there may be something left. Not for the quiet
+ *  room: someone who may not look in there can still have a chair (see `clearChair`). */
 const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
 const orNone = async <T,>(q: Promise<T[]>): Promise<T[]> => { try { return await q; } catch (e) { if (denied(e)) return []; throw e; } };
 
@@ -185,11 +187,20 @@ export async function handBackLeft(gid: string, uid: string) {
   const [{ db }, f] = await fs(), save = await saver({ gid, uid });
   for (const d of (await f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid)))).docs) await handBack(d.ref, uid, save);
 }
-/** Before leaving a group: hand back the studies I lead. True if I have a chair in the quiet room, which the leave itself must clear. */
-export async function beforeLeaving(gid: string, uid: string): Promise<boolean> {
-  const [{ db }, f] = await fs(), save = await saver();
-  for (const d of await orNone(f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs))) await handBack(d.ref, uid, save);
-  return (await orNone(f.getDocFromServer(f.doc(db, 'groups', gid, 'quiet', uid)).then((s) => [s.exists()])))[0] ?? false;
+/** My chair in the quiet room, for whoever may not look in there. Nobody can leave while theirs is stored, and someone from
+ *  before chat went adults-only may still have one. Refused only by rules from before there were chairs. In a
+ *  transaction, because without a signal that fails, where a plain delete would keep the person waiting. */
+export async function clearChair(gid: string, uid: string) {
+  const [{ db }, f] = await fs();
+  await f.runTransaction(db, async (t) => { t.delete(f.doc(db, 'groups', gid, 'quiet', uid)); }).catch((e) => { if (!denied(e)) throw e; });
+}
+/** What the leave itself must clear: whether I have a chair in the quiet room, and the studies I lead. Changes nothing for
+ *  anyone who may use the room. */
+export async function beforeLeaving(gid: string, uid: string): Promise<{ seated: boolean; led: Ref[] }> {
+  const [{ db }, f] = await fs();
+  const led = await orNone(f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, 'studies'), f.where('leader', '==', uid))).then((s) => s.docs.map((d) => d.ref)));
+  try { return { led, seated: (await f.getDocFromServer(f.doc(db, 'groups', gid, 'quiet', uid))).exists() }; }
+  catch (e) { if (!denied(e)) throw e; await clearChair(gid, uid); return { led, seated: false }; } // refused is not "no chair"
 }
 export async function exportTogether(uid: string) {
   const [{ db }, f] = await fs();

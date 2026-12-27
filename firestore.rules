@@ -105,7 +105,7 @@ service cloud.firestore {
       }
       function leaves() {
         return me() in g().memberIds
-          && n().memberIds == g().memberIds.removeAll([me()])
+          && n().memberIds == g().memberIds.removeAll([me()]) && n().memberIds.size() > 0 // the last person closes it instead
           && n().names.diff(g().names).affectedKeys().hasOnly([me()]) && !(me() in n().names)
           // Nobody leaves their name behind in the quiet room (STU-107).
           && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()));
@@ -114,12 +114,23 @@ service cloud.firestore {
       allow delete: if signedIn() && !existsAfter(/databases/$(database)/documents/groups/$(gid)/quiet/$(me()))
         && lastOne(g()) && closing(g()) && existsAfter(/databases/$(database)/documents/groupGone/$(gid));
 
-      // Who may clear what other people wrote: only the last person, while closing, and not while a report has the case
-      // open, because then it is evidence (SAFE-002). Staff can't: rules can't tell them about reports they aren't shown,
-      // such as one about themselves. What is kept that way stays unreadable, for an admin to remove by hand.
+      // Who may clear what other people wrote: only the last person, while closing, and never if anything there was ever
+      // reported, because then it is evidence (SAFE-002). An open or closed case is no guide: a moderator isn't shown
+      // reports about themselves, so a case can be closed while one is waiting. Staff can't clear it either, for the same
+      // reason. What is kept that way is for an admin to remove by hand.
       function clears() {
         let x = get(/databases/$(database)/documents/groups/$(gid)).data;
-        return lastOne(x) && closing(x) && !caseOpen(gid);
+        return lastOne(x) && closing(x) && !exists(/databases/$(database)/documents/cases/$(gid));
+      }
+      // My own words wait too, but only while I close a reported group, as the last one there. Before that, once it is gone, and
+      // for anyone who left earlier, they are theirs to delete: nobody's account waits for someone else to finish (LEG-005).
+      function held() {
+        return exists(/databases/$(database)/documents/groups/$(gid)) && lastOne(get(/databases/$(database)/documents/groups/$(gid)).data) && sealed();
+      }
+      // Once a reported group is closing, and after it is gone, what other people wrote stays, whoever asks.
+      function sealed() {
+        return exists(/databases/$(database)/documents/cases/$(gid))
+          && (!exists(/databases/$(database)/documents/groups/$(gid)) || closing(get(/databases/$(database)/documents/groups/$(gid)).data));
       }
 
       // Messages: members only. Phone numbers and bank details are blocked here as well as in the app (SAFE-003).
@@ -138,7 +149,7 @@ service cloud.firestore {
           && !request.resource.data.text.matches('(?s).*\\d[\\d .()/-]{7,}\\d.*')
           && (!('ref' in request.resource.data) || (request.resource.data.ref is string && request.resource.data.ref.size() <= 40))
           && (!('kind' in request.resource.data) || request.resource.data.kind in ['nudge', 'checkin']); // STU-104
-        allow delete: if signedIn() && (resource.data.from == me() || clears());
+        allow delete: if signedIn() && ((resource.data.from == me() && !held()) || clears());
         // Remove blanks the text for everyone; the report keeps the verified copy as evidence (ADM-001).
         // Restore puts back exactly that copy, from a report about this message.
         allow update: if isMod() && caseOpen(gid)
@@ -193,8 +204,9 @@ service cloud.firestore {
           && s().diff(was()).affectedKeys().hasOnly(['hidden', 'audit', 'text']) && s().hidden is bool
           && audited('groups/' + gid + '/shared/' + id)
           && (s().hidden ? s().text == '' : reportedCopy('shared', gid, id));
-        // My own, always. Whoever shared something can also clear the comments under it, so nothing is left hanging.
-        allow delete: if signedIn() && (was().from == me() || clears() || (was().kind == 'comment' && item(was().on).from == me()));
+        // My own, except while I close a reported group. Whoever shared something can also clear the comments under it, so nothing
+        // is left hanging, but not once a reported group is closing or gone: those are someone else's words.
+        allow delete: if signedIn() && (clears() || (was().from == me() && !held()) || (was().kind == 'comment' && !sealed() && item(was().on).from == me()));
       }
 
       // Group study (STU-018): one passage, one pace. Only the leader moves it. Ending it takes the leader's name off.
@@ -258,9 +270,11 @@ service cloud.firestore {
       let r = get(/databases/$(database)/documents/reports/$(auditOf().report)).data;
       return r.gid == gid && r.mid == mid && r.get('coll', 'messages') == coll && request.resource.data.text == r.text;
     }
-    // The empty marker a closed group leaves behind. Written once, in the step that deletes the group; holds nobody's data.
+    // The marker a closed group leaves behind. Written once, in the step that deletes the group; holds nobody's data. `left`
+    // says something is still stored under that id, for an admin to find. It is the app's word: rules can't see whether a
+    // collection is empty, so they can't prove the clearing was done.
     match /groupGone/{gid} {
-      allow create: if signedIn() && request.resource.data.keys().size() == 0
+      allow create: if signedIn() && (request.resource.data.keys().size() == 0 || request.resource.data == {'left': true})
         && get(/databases/$(database)/documents/groups/$(gid)).data.memberIds == [me()]
         && !existsAfter(/databases/$(database)/documents/groups/$(gid));
     }
@@ -283,6 +297,7 @@ service cloud.firestore {
         && request.resource.data.get('coll', 'messages') in ['messages', 'shared']
         && request.resource.data.by == me() && request.resource.data.at == request.time
         && me() in get(/databases/$(database)/documents/groups/$(request.resource.data.gid)).data.memberIds
+        && existsAfter(/databases/$(database)/documents/cases/$(request.resource.data.gid)) // what keeps the group from being cleared
         && request.resource.data.about != me()
         // The quote must be the real message from the real sender, so nobody can be framed.
         && said().from == request.resource.data.about

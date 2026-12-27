@@ -198,6 +198,7 @@ describe('reports and removal (SAFE-001, SAFE-002)', () => {
     return b.commit();
   };
   it('a report quotes the real item from the right place', async () => {
+    await seed('cases/g1', { at: new Date(), open: true });
     await assertSucceeds(setDoc(doc(db('ben'), 'reports/r1'), report()));
     await assertFails(setDoc(doc(db('ben'), 'reports/r2'), report({ text: 'made up' })));
     await assertFails(setDoc(doc(db('ben'), 'reports/r3'), report({ coll: 'messages' })));
@@ -291,7 +292,7 @@ describe('the app\'s own code against these rules', () => {
   it('leaving clears my chair and hands back my study', async () => {
     const c = await load();
     await c.sitDown('g1', 'ana', 25);
-    expect(await c.beforeLeaving('g1', 'ana')).toBe(true);
+    expect(await c.beforeLeaving('g1', 'ana')).toMatchObject({ seated: true, led: [{ path: `${G}/studies/t1` }] }); expect((await peek(`${G}/studies/t1`))?.leader).toBe('ana'); // only looks
     await (await import('../src/lib/chat')).leaveGroup('g1', 'ana');
     expect(await peek(`${G}/quiet/ana`)).toBeUndefined(); expect((await peek(`${G}/studies/t1`))?.leader).toBe('left');
     expect((await peek(G))?.memberIds).toEqual(['ben', 'tia']);

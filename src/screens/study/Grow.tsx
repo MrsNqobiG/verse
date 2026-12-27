@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
+import { CareCard } from '../../components/CareNote';
+import { useCare } from '../../lib/care/useCare';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BarChart3, Bed, BookOpen, Check, GraduationCap, HelpCircle, ListChecks, NotebookPen, Share2, Sparkles } from 'lucide-react';
 import { parseRef } from '../../lib/bible';
@@ -9,7 +11,7 @@ import { HEADINGS_SOURCE, loadHeadings } from '../../lib/study/data';
 import { REFLECT, SKILLS, learned, logLine, openSkills, refresher, rhythm, weekOf, yearRecap, type Activity } from '../../lib/study/growth';
 import { headsUp } from '../../lib/study/headsup';
 import type { StudyMap } from '../../lib/study/mapping';
-import { KINDS, LESSONS } from '../../lib/study/method';
+import { KINDS, LESSONS, METHOD_SOURCE } from '../../lib/study/method';
 import { sortQs, type Q } from '../../lib/study/questions';
 import { QUESTIONS, sections, type Level } from '../../lib/study/session';
 import { toDay, versesIn } from '../../lib/study/plans';
@@ -28,7 +30,7 @@ export function Method() {
   return <Page title="How to study the Bible" hint="The way everything in Study works, out in the open.">
     <div className="group">{LESSONS.map((x, n) => <Go key={x.id} icon={done.includes(x.id) ? Check : GraduationCap} label={`${n + 1}. ${x.title}`} sub={`${x.mins} minutes${done.includes(x.id) ? ' · done' : ''}`} onClick={() => setParams({ l: x.id })} />)}</div>
     <Fold icon={ListChecks} title="What to do with what">{<div className="group">{KINDS.map(([a, b, to]) => <Go key={a} icon={BookOpen} label={a} sub={b} to={to} />)}</div>}</Fold>
-    <Draft /><p className="srcs">Built on learning methods taught by Dr Justin Sung, who isn't involved in the app and hasn't endorsed it.</p>
+    <Draft /><p className="srcs">{METHOD_SOURCE}</p>
   </Page>;
 }
 
@@ -41,7 +43,7 @@ export function Growth() {
   const { mine } = usePlans(); const [year] = useState(today.slice(0, 4));
   const read = Object.values(mine).flatMap((u) => u.read ?? []) as string[];
   const got = learned(log, { cardsKnown: cards.filter((c) => c.every >= 7).length, maps: maps.length, connections: maps.reduce((n, m) => n + m.edges.length, 0), chaptersRead: read });
-  const r = rhythm(log, today), y = yearRecap(log, year), open = openSkills(log), rusty = refresher(log, today), w = weekOf(today), ans = refl[w] ?? ['', ''];
+  const r = rhythm(log, today), y = yearRecap(log, year), open = openSkills(log), rusty = refresher(log, today), w = weekOf(today), ans = refl[w] ?? ['', ''], care = useCare(ans);
   const facts: [number, string][] = [[got.cardsKnown, 'verses you know well'], [got.connections, 'connections made'], [got.maps, 'maps drawn'], [got.books, 'books read from'], [got.sessions, 'sessions']];
   const text = `My ${year} in the Word: ${y.days} days, ${y.books} books${y.topBook ? `, and I kept going back to ${y.topBook}` : ''}.`;
   return <Page title="What you've learned" hint={r.days ? `You've made time on ${r.days} ${r.days === 1 ? 'day' : 'days'} lately. Rest days count, and a quiet day here and there changes nothing.` : 'Welcome back. Whatever you do next goes here.'}>
@@ -49,7 +51,7 @@ export function Growth() {
     <button className="btn quiet block" disabled={r.resting} onClick={() => add({ kind: 'rest', ref: '', mins: 0 })}><Bed size={17} aria-hidden="true" />{r.resting ? "Today's a rest day" : 'Make today a rest day'}</button>
     <section className="stack"><Head icon={GraduationCap} title="Skills" />{rusty && <p className="note-card">It's been a while since you did any {rusty}. Fancy a quick round?</p>}
       <div className="group">{SKILLS.map((s, i) => <Go key={s.id} icon={open.includes(s.id) ? Check : GraduationCap} label={s.name} sub={open.includes(s.id) ? s.how : `${s.how} Best after a few goes at ${SKILLS[i - 1].name.toLowerCase()}, but help yourself.`} to={s.id === 'grouping' ? '/study/session' : '/study/map'} />)}</div></section>
-    <section className="stack"><Head icon={NotebookPen} title="This week" />{REFLECT.map((q, i) => <label key={q} className="stack"><span className="field-label">{q}</span><textarea className="field2 area" rows={2} value={ans[i]} onChange={(e) => setRefl({ ...refl, [w]: ans.map((x, k) => (k === i ? e.target.value : x)) })} /></label>)}</section>
+    <section className="stack"><Head icon={NotebookPen} title="This week" />{REFLECT.map((q, i) => <Fragment key={q}><label className="stack"><span className="field-label">{q}</span><textarea className="field2 area" rows={2} value={ans[i]} onChange={(e) => setRefl({ ...refl, [w]: ans.map((x, k) => (k === i ? e.target.value : x)) })} /></label><CareCard care={care} here={care.at === i} /></Fragment>)}</section>
     <section className="stack"><Head icon={Sparkles} title={`Your ${year} in the Word`} />{y.days ? <><p>{y.days} {y.days === 1 ? 'day' : 'days'}, {y.books} {y.books === 1 ? 'book' : 'books'}{y.topBook && <>, and most of all {y.topBook}</>}.{y.rest > 0 && ` You also rested ${y.rest} ${y.rest === 1 ? 'time' : 'times'}, which is the bit people skip.`}</p><button className="btn quiet" onClick={() => void shareText('My year', text)}><Share2 size={16} aria-hidden="true" />Share it</button></> : <p className="hint">Nothing to look back on yet. Give it a week.</p>}</section>
     {log.length > 0 && <section className="stack"><Head icon={BarChart3} title="Your log" /><ul className="log">{[...log].reverse().slice(0, 40).map((a) => <li key={a.at}><time dateTime={a.day}>{new Date(a.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</time><span>{logLine(a)}</span>{a.kind !== 'rest' && <button className="ibtn" aria-label={`Share: ${logLine(a)}`} onClick={() => { tap(); setSharing(a); }}><Share2 size={16} /></button>}</li>)}</ul></section>}
     <ShareSheet draft={sharing ? { what: 'study', ref: sharing.ref, text: logLine(sharing) } : null} onClose={() => setSharing(null)} />

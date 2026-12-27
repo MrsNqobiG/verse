@@ -82,45 +82,91 @@ export async function joinGroup(g: Group, uid: string, me: Profile) {
   await f.updateDoc(f.doc(db, 'groups', g.id), { memberIds: f.arrayUnion(uid), [`names.${uid}`]: me.name });
 }
 const denied = (e: unknown) => (e as { code?: string })?.code === 'permission-denied';
+/** The group as the server has it now, not as this phone last saw it. No signal is an error. Null once it is gone. */
+export async function freshGroup(gid: string) {
+  const [{ db }, f] = await fs();
+  const s = await f.getDocFromServer(f.doc(db, 'groups', gid));
+  return s.exists() ? asGroup(s.id, s.data()) : null;
+}
 /** Works through a list a page at a time until none are left. Each removal stands on its own, so stopping half-way loses
- *  nothing and starting again simply carries on. Returns how many went. */
+ *  nothing and starting again simply carries on. Returns how many went. It waits for the whole page, and a lost signal
+ *  counts for more than a refusal: a refusal means "this stays", and that must not hide that something wasn't tried. */
 export async function clearPages<T>(page: () => Promise<T[]>, remove: (x: T) => Promise<unknown>): Promise<number> {
-  for (let n = 0; ;) { const xs = await page(); if (!xs.length) return n; await Promise.all(xs.map(remove)); n += xs.length; }
+  for (let n = 0; ;) { const xs = await page(); if (!xs.length) return n;
+    const no = (await Promise.allSettled(xs.map(remove))).flatMap((r) => r.status === 'rejected' ? [r.reason] : []);
+    if (no.length) throw no.find((e) => !denied(e)) ?? no[0];
+    n += xs.length;
+  }
 }
 /** What people wrote for the group. It may be evidence, so the rules hold it back while a report is open (SAFE-002). */
 const WRITTEN = ['messages', 'shared'] as const;
 /** The rest of a group: chairs in the quiet room, goals, and studies with who led them. */
 const REST = ['quiet', 'goals', 'studies'] as const;
-/** Clears a closed group. Anything the rules refuse is skipped and stays unreadable: it is evidence, or those rules
- *  aren't live yet. Any other failure stops here, to be picked up again. COST_FLAG: a read and a delete each. */
-async function clearWritten(gid: string) {
+/** Clears a closed group. True if the rules refused any of it: it was reported, or this person is under 18 and may not
+ *  read it. That stays stored, unreadable, for an admin. Read from the server, so a phone that lost its signal never takes
+ *  "nothing saved here" for "nothing left"; it stops instead, to be picked up again. COST_FLAG: a read and a delete each. */
+async function clearWritten(gid: string, uid: string): Promise<boolean> {
   const [{ db }, f] = await fs();
-  for (const c of [...REST, ...WRITTEN]) await clearPages(async () => (await f.getDocs(f.query(f.collection(db, 'groups', gid, c), f.limit(50)))).docs, (d) => f.deleteDoc(d.ref)).catch((e) => { if (!denied(e)) throw e; });
+  let kept = false;
+  for (const c of [...REST, ...WRITTEN]) await clearPages(async () => (await f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, c), f.limit(50)))).docs, (d) => f.deleteDoc(d.ref)).catch(async (e) => {
+    if (!denied(e)) throw e;
+    kept = true;
+    if (c === 'quiet') await (await import('./study/togetherCloud')).clearChair(gid, uid); // mine must go, or the rules keep the group open
+  });
+  return kept;
 }
 /** The last person out: shut the door, clear what was written, then delete the group and leave the marker that stops its
- *  id being used again. False if the rules refuse, because someone joined just now or because they aren't deployed yet. */
-async function closeGroup(gid: string): Promise<boolean> {
+ *  id being used again. True once it is gone, also if my other phone got there first. False if the group changed. */
+async function closeGroup(gid: string, uid: string): Promise<boolean> {
   const [{ db }, f] = await fs();
   const ref = f.doc(db, 'groups', gid);
-  try { await f.updateDoc(ref, { closing: true }); } catch (e) { if (denied(e)) return false; throw e; }
-  await clearWritten(gid);
-  const b = f.writeBatch(db);
-  b.delete(ref); b.set(f.doc(db, 'groupGone', gid), {});
-  await b.commit();
-  return true;
+  const ok = (write: Promise<void>) => write.then(() => true, (e) => { if (denied(e) || e?.code === 'not-found') return false; throw e; });
+  if (!(await ok(f.updateDoc(ref, { closing: true })))) return !(await freshGroup(gid));
+  // The rules live since 23 Dec 2026 only know an empty marker, so that is the second try.
+  for (const mark of await clearWritten(gid, uid) ? [{ left: true }, {}] : [{}]) {
+    const b = f.writeBatch(db);
+    b.delete(ref); b.set(f.doc(db, 'groupGone', gid), mark);
+    if (await ok(b.commit())) return true;
+  }
+  return !(await freshGroup(gid));
 }
-export async function leaveGroup(gid: string, uid: string) {
+/** Leaves while others stay, decided and done in one step on the server. False if that would leave the group empty. */
+async function stepOut(gid: string, uid: string): Promise<boolean> {
   const [{ db }, f] = await fs();
-  const g = await getGroup(gid);
-  if (g?.memberIds.length === 1 && g.memberIds[0] === uid && await closeGroup(gid)) return;
-  // STU-107: my chair in the quiet room goes in the same step, so nobody leaves their name behind.
-  const seated = await (await import('./study/togetherCloud')).beforeLeaving(gid, uid);
-  const b = f.writeBatch(db);
-  if (seated) b.delete(f.doc(db, 'groups', gid, 'quiet', uid));
-  b.update(f.doc(db, 'groups', gid), { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
-  await b.commit();
-  // They are out, whatever happens next. If this fails, the group can still take the study over, and deleting the account clears the id.
-  await (await import('./study/togetherCloud')).handBackLeft(gid, uid).catch(() => {});
+  const ref = f.doc(db, 'groups', gid);
+  // STU-107, STU-018: my chair in the quiet room goes and the studies I lead are handed back in the same step, so nobody
+  // leaves their name behind, and a leave that is called off changes nothing.
+  const { seated, led } = await (await import('./study/togetherCloud')).beforeLeaving(gid, uid);
+  const go = (leader: '' | 'left') => f.runTransaction(db, async (t) => {
+    const s = await t.get(ref);
+    if (!s.exists() || leaving(asGroup(gid, s.data()), uid) !== 'leave') return false;
+    const now = await Promise.all(led.map((r) => t.get(r)));
+    for (const x of now) if (x.data()?.leader === uid) t.update(x.ref, { leader });
+    if (seated) t.delete(f.doc(db, 'groups', gid, 'quiet', uid));
+    t.update(ref, { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
+    return true;
+  });
+  // The rules live since 23 Dec 2026 only know how to end a study, so that is the second try.
+  return go('left').catch((e) => { if (!denied(e) || !led.length) throw e; return go(''); });
+}
+/** What leaving does: the last person out closes the group for good. Null if they aren't in it. */
+export const leaving = (g: Group | null, uid: string) => !g?.memberIds.includes(uid) ? null : g.memberIds.length > 1 ? 'leave' : 'close';
+/** `agreed` is what the person was told would happen. If the group has changed so that something else would, nothing is
+ *  done and this says 'changed', so they can be asked again. Without it, whichever applies is done (deleting an account). */
+export async function leaveGroup(gid: string, uid: string, agreed?: 'leave' | 'close'): Promise<'changed' | void> {
+  for (let tries = 0; ; tries++) {
+    const now = leaving(await freshGroup(gid), uid);
+    if (!now) return;
+    if (agreed && agreed !== now) return 'changed';
+    try {
+      if (now === 'close' ? await closeGroup(gid, uid) : await stepOut(gid, uid)) {
+        // They are out, whatever happens next. If this fails, the group can still take the study over, and deleting the account clears the id.
+        if (now === 'leave') await (await import('./study/togetherCloud')).handBackLeft(gid, uid).catch(() => {});
+        return;
+      }
+      if (tries === 3) throw Object.assign(new Error('The group kept changing.'), { code: 'aborted' });
+    } catch (e) { if (!denied(e) || tries === 3) throw e; } // refused because someone came or went just now: look again
+  }
 }
 
 export async function watchMessages(gid: string, cb: (m: Message[]) => void, fail: () => void) {
@@ -213,21 +259,12 @@ export async function deleteChat(uid: string) {
   // account), except the last look below, if it was cut off after the profile went.
   // Only the server's word counts for that: a look-up that fails stops here, before anything is deleted, to be tried again.
   if (!(await f.getDocFromServer(f.doc(db, 'profiles', uid))).exists()) { await (await import('./study/togetherCloud')).deleteTogether(uid); return; }
+  const mine = async () => (await f.getDocsFromServer(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs;
+  // A close that was cut off comes first: until it is finished, my own words in a reported group are held.
+  for (const d of await mine()) if (d.data().closing) await leaveGroup(d.id, uid);
   await (await import('./study/togetherCloud')).deleteTogether(uid); // shares, comments, study notes, Amens
-  for (const d of (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
-  for (const d of (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs) {
-    const { owner, memberIds } = d.data();
-    if (memberIds.length === 1 && await closeGroup(d.id)) continue;
-    // Refused: either the rules for closing aren't live yet, where the old delete still works, or someone just joined.
-    let gone = false;
-    if (owner === uid && memberIds.length === 1) {
-      const seated = await (await import('./study/togetherCloud')).beforeLeaving(d.id, uid), b = f.writeBatch(db); // STU-107: my chair goes too
-      if (seated) b.delete(f.doc(db, 'groups', d.id, 'quiet', uid));
-      b.delete(d.ref);
-      gone = await b.commit().then(() => true, (e) => { if (denied(e)) return false; throw e; });
-    }
-    if (!gone) await leaveGroup(d.id, uid);
-  }
+  for (const d of (await f.getDocsFromServer(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
+  for (const d of await mine()) await leaveGroup(d.id, uid);
   const b = f.writeBatch(db); // an empty marker stops the profile being re-made with a new birth date
   b.delete(f.doc(db, 'profiles', uid));
   b.set(f.doc(db, 'profileGone', uid), {});
