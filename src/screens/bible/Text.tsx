@@ -2,6 +2,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref as ReactRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { VersionId } from '../../lib/bible';
+import { ReadingRuler } from './Ruler';
 import { info, langTag } from '../../lib/scripture/catalog';
 import type { ChapterText, Seg } from '../../lib/scripture/provider';
 import { segText } from '../../lib/scripture/provider';
@@ -45,7 +46,7 @@ export type Pager = { show: (verse: number) => void };
 const GAP = 40;
 /** Page-turn reading: the chapter flows into screen-high columns and one page shows at a time. Swipe, tap the arrows or
  *  use the arrow keys; past the last page is the next chapter. */
-export function Pages({ children, onPast, onPlace, ref, resetKey, chapterKey, dir }: { chapterKey: string; dir: string; children: ReactNode; onPast: (d: 1 | -1) => void; onPlace: (verse: number) => void; ref?: ReactRef<Pager>; resetKey: string }) {
+export function Pages({ children, onPast, onPlace, ref, resetKey, chapterKey, dir, ruler }: { chapterKey: string; dir: string; ruler: boolean; children: ReactNode; onPast: (d: 1 | -1) => void; onPlace: (verse: number) => void; ref?: ReactRef<Pager>; resetKey: string }) {
   const box = useRef<HTMLDivElement>(null); const [page, setPage] = useState(0), [count, setCount] = useState(1); const from = useRef<{ x: number; y: number } | null>(null);
   const width = () => box.current?.clientWidth ?? 1;
   // Written right to left, the pages run the other way, so distance is taken without its sign.
@@ -60,7 +61,7 @@ export function Pages({ children, onPast, onPlace, ref, resetKey, chapterKey, di
   useLayoutEffect(() => { const b = box.current; if (!b) return; b.scrollLeft = (rtl ? -1 : 1) * page * (width() + GAP); const held = at.current?.chapter === chapterKey ? find(at.current.verse) : null, top = held && pageOf(held) === page ? held : [...b.querySelectorAll<HTMLElement>('.v[id]')].find((el) => pageOf(el) >= page); if (top) { at.current = { chapter: chapterKey, verse: Number(top.dataset.verse) }; onPlace(at.current.verse); } }, [page, count]);
   useImperativeHandle(ref, () => ({ show: (verse) => { const el = find(verse); if (el) { at.current = { chapter: chapterKey, verse }; onPlace(verse); setPage(pageOf(el)); } } }));
   const turn = (d: 1 | -1) => { tap(); const p = page + d; if (p < 0 || p >= count) onPast(d); else setPage(p); };
-  return <div className="pages">
+  return <div className={`pages${ruler ? ' ruled' : ''}`}>
     {/* The text itself is what the arrow keys turn, so it can be focused (WCAG 2.1.1). */}
     {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
     <div ref={box} className="pages-box" dir={dir} role="region" aria-label="Chapter, one page at a time" tabIndex={0} style={{ columnGap: GAP }}
@@ -68,6 +69,7 @@ export function Pages({ children, onPast, onPlace, ref, resetKey, chapterKey, di
       onFocus={(e) => { const v = (e.target as HTMLElement).closest<HTMLElement>('.v[id]'); if (v) setPage(pageOf(v)); }}
       onPointerDown={(e) => { from.current = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY }; }}
       onPointerUp={(e) => { const s = from.current; from.current = null; if (s && Math.abs(e.clientX - s.x) > 50 && Math.abs(e.clientX - s.x) > Math.abs(e.clientY - s.y)) turn(e.clientX < s.x !== rtl ? 1 : -1); }}>{children}</div>
+    {ruler && <ReadingRuler key={page} page={() => box.current} />}
     <div className="pages-nav" dir={dir}><button className="round" aria-label={page ? 'Previous page' : 'Previous chapter'} onClick={() => turn(-1)}>{rtl ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}</button><span role="status" dir="ltr">Page {page + 1} of {count}</span><button className="round" aria-label={page < count - 1 ? 'Next page' : 'Next chapter'} onClick={() => turn(1)}>{rtl ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}</button></div>
   </div>;
 }
