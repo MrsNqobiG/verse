@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
-import { useNavigate } from 'react-router-dom';
+import { VibeShelf } from '../components/VibeShelf';
+import { Link, useNavigate } from 'react-router-dom';
 import { SubHeader } from '../components/TopActions';
 import { usePersist } from '../lib/store';
 import { onQuiet, quiet } from '../lib/quiet';
@@ -146,6 +147,7 @@ export default function You() {
   return <div className="page px bg-twilight" style={{ minHeight: '100dvh' }}><div className="page-inner you">
     <SubHeader title="You" />
 
+    <Link className="btn block help-link" to="/help">Get help now</Link>
     {staff && <button className="btn block staff-link" onClick={() => go('/admin')}>Open the moderation console</button>}
     <section className="glass set-card" aria-labelledby="h-profile">
       <h2 id="h-profile" className="set-title">Profile</h2>
@@ -199,6 +201,8 @@ export default function You() {
           </form>
         </>}
     </section>}
+
+    <VibeShelf />
 
     <section className="glass set-card" aria-labelledby="h-privacy">
       <h2 id="h-privacy" className="set-title">Privacy</h2>

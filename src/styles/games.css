@@ -365,16 +365,39 @@ button.ac:disabled { opacity: .42; box-shadow: none; }
 .night-art { flex: none; width: 60px; height: 60px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; }
 .night-art > * { width: 100%; height: 100%; object-fit: cover; margin: 0; }
 .night-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.night-what small { font: 500 14px var(--font-body); color: var(--accent-primary); }
-.night-what b { font: 600 17px/1.25 var(--font-body); }
-.night-what span { font: 400 14px/1.35 var(--font-body); color: var(--text-secondary); }
-.night-line li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; font: 500 16px var(--font-body); }
+.night-what small { font: 500 calc(14px * var(--type-scale, 1)) var(--font-body); color: var(--accent-primary); }
+.night-what b { font: 600 calc(17px * var(--type-scale, 1))/1.25 var(--font-body); }
+.night-what span { font: 400 calc(14px * var(--type-scale, 1))/1.35 var(--font-body); color: var(--text-secondary); }
+.night-line li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; font: 500 calc(16px * var(--type-scale, 1)) var(--font-body); }
 .night-line li[data-done="true"] span { color: var(--text-secondary); }
-.night-line small { text-align: right; font: 400 14px/1.35 var(--font-body); color: var(--text-secondary); }
+.night-line small { text-align: right; font: 400 calc(14px * var(--type-scale, 1))/1.35 var(--font-body); color: var(--text-secondary); }
 .night-line li[aria-current] small { color: var(--accent-primary); }
 .night-awards li { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; }
-.night-awards b { font: 500 21px/1.25 var(--font-display); color: var(--accent-primary); }
-.night-awards span { font: 500 16px var(--font-body); overflow-wrap: anywhere; }
-.night-sides { margin: 0; display: flex; flex-direction: column; gap: 6px; font: 400 15px/1.45 var(--font-body); }
+.night-awards b { font: 500 calc(21px * var(--type-scale, 1))/1.25 var(--font-display); color: var(--accent-primary); }
+.night-awards span { font: 500 calc(16px * var(--type-scale, 1)) var(--font-body); overflow-wrap: anywhere; }
+.night-sides { margin: 0; display: flex; flex-direction: column; gap: 6px; font: 400 calc(15px * var(--type-scale, 1))/1.45 var(--font-body); }
 .night-sides div { display: flex; gap: 10px; } .night-sides dt { flex: none; width: 56px; font-weight: 600; } .night-sides dd { margin: 0; color: var(--text-secondary); }
 .night-extras .row { background: none; border: 0; border-block: 1px solid var(--border-subtle); min-height: 56px; padding-inline: 0; }
+
+/* Vibe Check together (GAM-102 to GAM-107) */
+.lobby-add .lobby-in { min-width: 0; }
+.vibe-extras { display: flex; flex-direction: column; }
+.vibe-extras .row { background: none; border: 0; border-top: 1px solid var(--border-subtle); min-height: 56px; padding-inline: 0; }
+.vibe-talk { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--border-subtle); font: 500 calc(16px * var(--type-scale, 1))/1.4 var(--font-body); }
+.vibe-talk svg { flex: none; margin-top: 3px; color: var(--accent-primary); }
+.vibe-room { display: flex; flex-direction: column; gap: 12px; padding: 22px 0; border-block: 1px solid var(--border-subtle); text-align: center; }
+.vibe-guess, .vibe-kept { list-style: none; margin: 0; padding: 0; }
+.vibe-guess { display: flex; flex-direction: column; gap: 14px; }
+.vibe-guess li { display: flex; flex-direction: column; gap: 6px; }
+.vibe-guess label { font: 600 calc(16px * var(--type-scale, 1)) var(--font-body); overflow-wrap: anywhere; }
+.vibe-guess select { flex: none; width: 100%; }
+.vibe-guess option { color: #15142F; background: #FAF8FF; }
+.vibe-kept li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; }
+.vibe-kept li + li { border-top: 1px solid var(--border-subtle); }
+.vibe-open { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; gap: 2px; text-align: left; color: inherit; }
+.vibe-open small { font: 400 calc(14px * var(--type-scale, 1)) var(--font-body); color: var(--text-secondary); }
+.vibe-open b { font: 600 calc(17px * var(--type-scale, 1))/1.25 var(--font-body); }
+.vibe-open span { font: 400 calc(14px * var(--type-scale, 1))/1.35 var(--font-body); color: var(--text-secondary); }
+.vibe-more { flex-basis: 100%; }
+.vibe-more .btn-ghost { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.vibe-more p { margin: 0 0 10px; font: 400 calc(16px * var(--type-scale, 1))/1.45 var(--font-body); }

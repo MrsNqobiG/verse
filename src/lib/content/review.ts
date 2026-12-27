@@ -13,7 +13,7 @@ export const CONTENT: Item[] = [
   { id: 'quiz', title: 'Quiz questions', files: [`${G}facts.ts`], sources: ['King James Version'], stage: 'auto_checked', proof: { test: 'src/lib/games/content.test.ts', says: 'Each answer is in the verse it points to.' }, needs: ['theology'] },
   { id: 'games', title: 'Verses and clues in the other games', files: [`${G}text.ts`, `${G}cards.ts`, `${G}spell.ts`], sources: ['King James Version'], stage: 'auto_checked', proof: { test: 'src/lib/games/content.test.ts', says: 'The names, words and verses are in the passages they point to.' }, needs: ['theology'] },
   { id: 'party', title: 'Party game cards and narrator lines', files: [`${G}party.ts`, `${G}lines.ts`, 'src/lib/games/biggames.ts'], sources: ['Written for the app', 'King James Version'], stage: 'draft', needs: ['theology'] },
-  { id: 'vibe', title: 'Vibe Check quizzes', files: ['src/lib/vibe.ts'], sources: ['Written for the app', 'King James Version'], stage: 'draft', needs: ['theology', 'psychology'] },
+  { id: 'vibe', title: 'Vibe Check quizzes', files: ['src/lib/vibe.ts', `${G}vibe.ts`], sources: ['Written for the app', 'King James Version'], stage: 'draft', needs: ['theology', 'psychology'] },
   { id: 'empathy', title: 'Empathy stories in Study', files: [`${S}empathy/beginnings.ts`, `${S}empathy/jacob.ts`, `${S}empathy/later.ts`], sources: ['King James Version', 'Imagined parts written for the app'], stage: 'draft', needs: ['theology', 'psychology'] },
   { id: 'notes', title: 'Chapter notes in Study', files: [`${S}passages.ts`, `${S}readers.ts`], sources: ['King James Version', 'NEEDS_SOURCE: the works named on each note, checked by a reviewer'], stage: 'draft', needs: ['theology', 'church history'] },
   { id: 'journals', title: 'Journal prompts, and verses for life’s moments', files: [`${S}journals.ts`], sources: ['Written for the app', 'King James Version'], stage: 'draft', needs: ['theology', 'psychology'] },
@@ -25,6 +25,7 @@ export const CONTENT: Item[] = [
   { id: 'method', title: 'How to study the Bible', files: [`${S}method.ts`, `${S}growth.ts`], sources: ['Written for the app', 'Learning research', 'Dr Justin Sung'], stage: 'draft', needs: ['theology', 'psychology'] },
   { id: 'questions', title: 'Questions in Study and for partners', files: [`${S}session.ts`, 'src/lib/chat.ts'], sources: ['Written for the app'], stage: 'draft', needs: ['theology', 'psychology'] },
   { id: 'plans', title: 'Reading plans and themes', files: [`${S}plans.ts`, `${S}themes.ts`], sources: ['Theographic Bible Metadata', 'Nave’s Topical Bible', 'OpenBible.info', 'Written for the app'], stage: 'draft', needs: ['theology'] },
+  { id: 'care', title: 'Get help now, and what each helpline is for', files: ['src/lib/care/lines.ts'], sources: ['Each helpline’s own website, read on 25 Dec 2026', 'Written for the app'], stage: 'draft', needs: ['psychology', 'theology'] },
   { id: 'sky', title: 'What’s in the sky on Today', files: ['src/lib/sky/places.ts'], sources: ['d3-celestial, Olaf Frohn', 'NEEDS_SOURCE: a named source for each description'], stage: 'draft', needs: ['science'] },
 ];
 /** Why a part can't be at the stage it claims, or nothing when it can. */

@@ -177,15 +177,35 @@
   },
   "GAM-100": {
     "s": "partial",
-    "note": "Vibe Check engine and quizzes in src/lib/vibe.ts"
+    "note": "Five quizzes: character, church trope, disciple, snack and duo. Parables and psalms still to come"
   },
   "GAM-101": {
     "s": "partial",
     "note": "Solo result card"
   },
   "GAM-104": {
+    "s": "built",
+    "note": "Up to four answers read out without a name; the room agrees on who, then finds out. Off unless the group turns it on"
+  },
+  "GAM-102": {
     "s": "partial",
-    "note": "Who Said That? round"
+    "note": "On one phone: secret answers, results one by one, then what the group adds up to, with its verse. Phones answering to a shared screen waits on rooms (GAM-001)"
+  },
+  "GAM-103": {
+    "s": "built",
+    "note": "Each player calls everyone else's result before the reveal; one point each"
+  },
+  "GAM-105": {
+    "s": "built",
+    "note": "Which Bible duo are you two? Two people, one phone, one agreed answer per question"
+  },
+  "GAM-106": {
+    "s": "built",
+    "note": "One question to talk about after each reveal; can be switched off"
+  },
+  "GAM-107": {
+    "s": "built",
+    "note": "Results share as a picture card; your own solo results are kept under You, and can be forgotten one by one"
   },
   "GAM-109": {
     "s": "partial",
@@ -309,7 +329,7 @@
   },
   "ADM-001": {
     "s": "partial",
-    "note": "Chat reports queue with urgent/normal targets (1h/24h), evidence view scoped to open cases, remove/restore/warn/suspend/ban/escalate, audit log, team roles. Covers chat only; other content types later."
+    "note": "Chat reports queue with urgent/normal targets (1h/24h), evidence view scoped to open cases, remove/restore/warn/suspend/ban/escalate, audit log, team roles. Urgent, normal and handled reports load separately, longest waiting first, so none that waits is left out (needs the new indexes deployed). Covers chat and Study together; Connect posts have their own queue."
   },
   "SAFE-002": {
     "s": "partial",
@@ -981,7 +1001,7 @@
   },
   "STU-074": {
     "s": "partial",
-    "note": "Built, with a helpline finder. Wording is a draft until a pastor and a psychologist have read it (PIPE-001)"
+    "note": "Built, with a way to the Get help page. Wording is a draft until a pastor and a psychologist have read it (PIPE-001)"
   },
   "STU-060": {
     "s": "built",
@@ -1090,6 +1110,10 @@
   "NFR-009": {
     "s": "partial",
     "note": "Crash and failed-action counts, opening time by country, audit log. Waits for the usage Worker"
+  },
+  "SUP-009": {
+    "s": "partial",
+    "note": "Get help page for seven countries, and a quiet card when writing sounds like danger. English only. On the steps of a group study, but not yet on partner chat, groups or what people share in Study together. Someone must ring each number, and a mental-health professional must read the wording, before launch"
   },
   "PIPE-001": {
     "s": "partial",

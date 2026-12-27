@@ -2,6 +2,20 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 25 Dec 2026: getting someone to real help ([[SUP-009]], made while building, open to the user's change)
+- When a journal page, note, prayer, Prayer Wall request or Verse Drop sounds like suicide, self-harm or being hurt by someone, a card appears with a number to call. It never stops anyone writing, keeping or posting.
+- The words are checked on the phone against a list of phrases. What is found is never saved, counted or sent ([[LEG-001]]), and staff are not told. The card says so. Opening Get help now is never counted either, even with usage counts on: not as a visit, a day of use, a screen, a failure or a crash. The page's address never says why someone came.
+- The card stays until it is put away or they leave that screen, whichever box, note or step it came from. When two things are noticed, wanting to die comes before being hurt by someone, and putting that card away brings up the other.
+- A card put away stays away for ten minutes: on that screen whatever is written, and on other screens for the same words. New words on another screen still bring it up. Only the sentences that brought it up are kept, in memory, for those ten minutes. They are never stored.
+- The words are also checked when someone leaves a page or tab straight after typing, and the card stays with them on every Show tab inside Connect. Opening another part of Connect, such as Verse Drop, is leaving that screen.
+- The card's number is for the country the phone's clock is set to, which can be wrong for someone travelling. So the button names the country, and picking another on Get help changes the card too, until the app closes. That choice is never kept or sent.
+- An old install now opens the newest version with no signal, once all of that version's start files are saved. If signal goes half-way, it carries on when signal comes back, and an older version can't replace a newer one. The one exception is an old browser without Web Locks, when two copies of the app's background worker are saving at once. If they save at the same moment, or the server gave both versions the same time or none, the older one may open with no signal until the next visit online. A version that already opens with no signal is kept until the next is complete. The first update from an install made before Get help needs one visit long enough to download it: until then the old version opens with no signal, and Get help isn't in it. Study may need opening once more online after an update.
+- It is a list of phrases, not a judgement. It will miss things, and will sometimes show for nothing. Things believers write often ("die to myself", "take my life and let it be") are left out on purpose.
+- English only. Phrases in other languages must come from people who speak them.
+- Every number was read on the service's own site on 25 December 2026, and src/lib/care/lines.ts names the page. Where no official page confirmed something it is left out: US and Irish emergency numbers, Lifeline's hours, and other African countries, which go to findahelpline.com. Childline's own pages show both 116 and an older 0800 number; 116 is used because its crisis-line page says so.
+- The country comes from the phone's clock and is not stored. The person can change it on the page.
+- BEFORE LAUNCH: ring every number, have a mental-health professional read the wording, and check the numbers again every few months.
+
 ## 22 Dec 2026: Usage counts by country and city ([[ARC-012]], [[LEG-002]], [[LEG-012]], [[NFR-009]])
 - The user: "we should be able to track everything happening on the app, especially, the location, basically by city, for our analytics and improvements". The spec allows this only with consent, so it is off until someone says yes. The app asks once, on the second day. Usage and crash reports are separate yeses.
 - Replaces Firebase Analytics and PostHog in [[ARC-012]] with our own Cloudflare Worker (`workers/usage`), because both of those put an ID on the phone and this doesn't.
@@ -220,6 +234,22 @@ Newest first. Each one names the spec IDs it changes.
 - [[LEG-001]]: the queue, and where someone stopped in up to 60 episodes, stay on the phone. They are not in the cloud backup and go at sign-out, in every open tab, even when the rest of someone's data has to stay because it isn't backed up. Shows someone follows are backed up like other settings, if they turned backup on.
 - Chapters come only from the show itself: chapter tags in its feed, or times in its notes. Chapter files kept elsewhere (podcast:chapters) are not fetched, because the feeds Worker visits only the address Apple lists for a show.
 - NOT LIVE: chapters need the feeds Worker deployed again, which waits for the user's yes. Everything else works with the Worker that is live now.
+
+## 26 Dec 2026: No waiting report is left out of the staff queue ([[ADM-001]], [[SAFE-002]]; made while building, open to the user's change)
+- The chat queue used to load the first 300 reports in order of the reported person's id, handled ones too, so after 300 some waiting ones would never have shown. The Connect queue loaded the newest 200, so the longest waiting dropped out first. Nobody was affected in chat: on 25 Dec 2026 the live project had no reports.
+- Urgent, normal and handled reports are now loaded separately, the longest waiting first, up to 300 of each kind that waits. If there may be more, the screen says so. COST_FLAG: a read for each report shown.
+- Reports with no status or priority, from before the console, are no longer looked for: the live project had none on 25 Dec 2026, and the rules refuse new ones without both.
+- Before a case closes, the server is asked whether another report on the group still waits.
+- A moderator can't be warned when the report still waiting is about them, because that would tell them they were reported. Their closing the case only pauses access: another moderator still has the report, and opening it opens the case again. The messages are kept either way.
+- If the Connect queue can't load, it says so, instead of "Nothing waiting here." With no signal, the chat queue says it can't reach the reports, and fills in once it does.
+- NOT LIVE: needs four new indexes. The emulator doesn't check indexes, so after deploying them, open the staff screen signed in as staff and confirm both queues load. Deploy those first and wait until they are built, then publish the app, or the staff queues can't load. The rules don't change. Both wait for the user's yes.
+
+## 25 Dec 2026: Vibe Check together ([[GAM-102]] to [[GAM-107]], [[GAM-111]]; made while building, open to the user's change)
+
+- "Which Bible duo are you two?" is answered together: one phone, one agreed answer each time.
+- "Who said that?" tells the room whose answer it was, so it is off until the group turns it on, the switch says what it does, and the first question says it again. The choice is never remembered: each new group turns it on for itself, and changing who is playing turns it off.
+- Only results from quizzes someone took alone are kept, under You. Nothing from a duo or a group is saved, because it is about other people too. Forgetting one keeps the quiz's name and the time, so an older copy on another phone can't bring it back.
+- A group of three or more is named after what most of its results bring. When two are level it is "the whole body" (1 Corinthians 12:14).
 
 ## 25 Dec 2026: Game Night ([[GAM-004]], [[GAM-006]]; made while building, open to the user's change)
 

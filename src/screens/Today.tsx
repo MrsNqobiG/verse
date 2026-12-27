@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../components/Icons';
 import { getChapter, quoteMatches, refLabel } from '../lib/bible';
 import { speak, stopSpeaking } from '../lib/a11y';
@@ -12,12 +12,12 @@ import { QUIZZES, QUIZ_OF_THE_WEEK } from '../lib/vibe';
 import { ABOUT, skyOfDay } from '../lib/sky/places';
 import { verseOfDay } from '../lib/daily';
 import { Tip } from '../ui/Tip';
-import { Feather, HandHeart, Leaf } from 'lucide-react';
+import { Feather, HandHeart, Phone, Leaf } from 'lucide-react';
 
 // Eight check-in words on a bezel: four sit on the golden line, slide along it (like turning a watch bezel) for the rest.
 const MOODS = ['Still', 'Seeking', 'Weary', 'Grateful', 'Hopeful', 'Joyful', 'Stretched', 'Restless'];
 const N = MOODS.length;
-const QUIZ_CARD: Record<string, string> = { character: 'Bible Character', trope: 'Church Trope', disciple: 'Disciple Energy', snack: 'Bible Snack' };
+const QUIZ_CARD: Record<string, string> = { character: 'Bible Character', trope: 'Church Trope', disciple: 'Disciple Energy', snack: 'Bible Snack', duo: 'Bible Duo' };
 const hello = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const BARS = [3, 5, 8, 4, 12, 18, 9, 22, 28, 14, 6, 10, 20, 26, 12, 5, 8, 16, 7, 4, 10, 14, 6, 3];
 
@@ -122,6 +122,7 @@ export default function Today() {
                 <button onClick={() => go('/study/gentle')}><Leaf size={24} strokeWidth={1.5} aria-hidden="true" />Something gentle</button>
                 <button onClick={() => go('/study/journals')}><Feather size={24} strokeWidth={1.5} aria-hidden="true" />Write it down</button>
                 <button onClick={() => go('/connect')}><HandHeart size={24} strokeWidth={1.5} aria-hidden="true" />Pray</button>
+                <Link to="/help"><Phone size={24} strokeWidth={1.5} aria-hidden="true" />Talk to someone</Link>
               </nav>}
             </div>
           </div>
