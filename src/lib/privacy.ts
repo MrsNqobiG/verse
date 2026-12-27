@@ -2,6 +2,7 @@ import { peek } from './pending';
 import { forgetTranslations } from './offlineBible';
 import { forget, unfinished } from './study/leavingNotes';
 import { GAME_GUESTS } from './games/guests';
+import { RECORDS_KEY, forBackup } from './games/progress';
 import { forgetChapters } from './scripture/provider';
 // POPIA: everything optional starts OFF (s.11 consent, s.10 minimality). Data stays on this device unless the person turns sync on.
 export type Consents = { sync: boolean; crashReports: boolean; reminders: boolean; personalised: boolean; chat: boolean; community: boolean; usage: boolean };
@@ -43,7 +44,9 @@ const keys = () => Object.keys(localStorage).filter((k) => k.startsWith(PREFIX))
 /** Everything Verse holds about this person on this device, as one readable file (POPIA s.23 access). `uid`: who is signed in. */
 export function exportData(uid?: string): string {
   const out: Record<string, unknown> = {};
-  for (const k of keys()) { if (k.startsWith(PREFIX + 'bible:') || GAME_GUESTS.includes(k.slice(PREFIX.length))) continue; const v = localStorage.getItem(k); try { out[k.slice(PREFIX.length)] = JSON.parse(v!); } catch { out[k.slice(PREFIX.length)] = v; } }
+  for (const k of keys()) { if (k.startsWith(PREFIX + 'bible:') || GAME_GUESTS.includes(k.slice(PREFIX.length))) continue;
+    const kept = localStorage.getItem(k), v = kept !== null && k === PREFIX + RECORDS_KEY ? forBackup(kept) : kept; // an old record can hold other players' names
+    try { out[k.slice(PREFIX.length)] = JSON.parse(v!); } catch { out[k.slice(PREFIX.length)] = v; } }
   // Groups being left can belong to another account that uses this phone, so only this person's own go in (STU-102).
   const mine = uid ? unfinished(uid) : []; if (mine.length) out['study-leaving'] = mine;
   return JSON.stringify({ app: 'Verse', exported: new Date().toISOString(), data: out }, null, 2);

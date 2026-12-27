@@ -134,10 +134,14 @@ export function afterSignOut() {
   stopSync();
   const m = readMeta();
   if (m.uid && backedUp(m)) { announce(clearPersonal()); writeMeta({}); }
-  // The names and scores of whoever played on this phone, and what you listened to, go whether or not there's a backup (LEG-001). Said out loud even when nothing was stored:
-  // on a full phone the player holds it only in memory.
+  // The names and scores of whoever played on this phone, and what you listened to, go whether or not there's a backup
+  // (LEG-001). An old record can still hold names of its own (records.ts), so those go too, and the progress stays.
+  // Said out loud even when nothing was stored: on a full phone the player holds it only in memory.
   const always = [...GAME_GUESTS, 'pod-listening'];
-  try { for (const k of always) localStorage.removeItem(PREFIX + k); } catch { /* storage blocked, so nothing is in it */ }
+  try {
+    for (const k of always) localStorage.removeItem(PREFIX + k);
+    const old = localStorage.getItem(PREFIX + RECORDS_KEY); if (old && /"(wins|h2h)"/.test(old)) localStorage.setItem(PREFIX + RECORDS_KEY, forBackup(old));
+  } catch { /* storage blocked, so nothing is in it */ }
   announce(always);
 }
 
