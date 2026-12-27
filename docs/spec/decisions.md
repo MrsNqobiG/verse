@@ -2,6 +2,18 @@
 
 Newest first. Each one names the spec IDs it changes.
 
+## 25 Dec 2026: two phones on one account (ARC-010, made while building, open to the user's change)
+- Before this, two phones with backup on could wipe each other's work: whichever backed up last replaced the other's journals, prayers, plans and sermon notes, and just opening an empty page could replace a written one.
+- Now each thing a person changes is dated on the phone (`edits-log`), and the two phones are merged item by item. Entries added on either phone are kept, a deletion stands, chapters ticked on each phone in the same plan are all kept, and study history is joined.
+- If the same entry is edited on both phones before they catch up, the later edit wins whole. We don't join two versions of one paragraph, because the result could be something nobody wrote.
+- Opening a page isn't a change, so an empty page never replaces a written one.
+- A backup is only written over the one the phone last saw. If the other phone got there first, it looks again and merges.
+- Deletions are remembered for 400 days. A phone left off longer than that can bring a deleted entry back.
+- Dates for phone-only and private answers are never backed up.
+- Discreet mode is merged apart from the country, so a new country on one phone can't switch it off on another (DISC-001). What a phone has downloaded is never copied to another.
+- Both phones need this version. An older one still replaces the whole backup when it saves.
+- Changes show up on the other phone when it next opens the app or saves something, not live.
+
 ## 25 Dec 2026: getting someone to real help (SUP-009, made while building, open to the user's change)
 - When a journal page, note, prayer, Prayer Wall request or Verse Drop sounds like suicide, self-harm or being hurt by someone, a card appears with a number to call. It never stops anyone writing, keeping or posting.
 - The words are checked on the phone against a list of phrases. What is found is never saved, counted or sent (LEG-001), and staff are not told. The card says so. Opening Get help now is never counted either, even with usage counts on: not as a visit, a day of use, a screen, a failure or a crash. The page's address never says why someone came.

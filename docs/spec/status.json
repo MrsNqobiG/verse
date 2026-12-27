@@ -9,7 +9,7 @@
   },
   "ARC-010": {
     "s": "partial",
-    "note": "Offline Bible chapters cached; plans and journals stored on device"
+    "note": "Offline Bible chapters cached; plans, journals, cards and notes stored on the phone. With backup on, two phones are merged item by item and the later change wins"
   },
   "ONB-001": {
     "s": "partial",
