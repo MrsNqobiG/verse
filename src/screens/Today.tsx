@@ -6,7 +6,7 @@ import { getChapter, quoteMatches, refLabel } from '../lib/bible';
 import { speak, stopSpeaking } from '../lib/a11y';
 import { chosenVoice } from '../lib/naturalVoice';
 import { usePersist } from '../lib/store';
-import { onQuiet, quiet } from '../lib/quiet';
+import { onQuiet, quiet, sounds } from '../lib/quiet';
 import { haptic, play } from '../lib/sound';
 import { QUIZZES, QUIZ_OF_THE_WEEK } from '../lib/vibe';
 import { ABOUT, skyOfDay } from '../lib/sky/places';
@@ -68,7 +68,7 @@ export default function Today() {
     const aloud = () => setPlaying(speak(`${d.quote.replace(/\n/g, ' ')} ${d.label}.`, () => setPlaying(false)));
     if (!d.audio) { aloud(); return; }
     const voice = chosenVoice();
-    const a = new Audio(`/audio/${d.audio}-${voice}.wav`); clip.current = a;
+    const a = sounds('today', new Audio(`/audio/${d.audio}-${voice}.wav`)); clip.current = a;
     a.onloadedmetadata = () => setSecs(Math.round(a.duration));
     a.onended = () => setPlaying(false);
     a.play().then(() => setPlaying(true)).catch((e: Error) => { if (e?.name !== 'AbortError') aloud(); }); // stopped before it began isn't a failure

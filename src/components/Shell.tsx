@@ -10,7 +10,7 @@ import { installSoundWiring } from '../lib/soundWiring';
 import { notify, Toaster } from '../ui/kit';
 import PodBar from './PodBar';
 import { onQuiet } from '../lib/quiet';
-import { Mic } from 'lucide-react';
+import VoiceLayer from './VoiceLayer';
 
 const TABS = [['/today', 'Today', 'home'], ['/bible', 'Bible', 'book'], ['/study', 'Study', 'open'], ['/content', 'Content', 'content'], ['/connect', 'Connect', 'people']] as const;
 
@@ -79,7 +79,7 @@ export default function Shell() {
       </aside>
       <main id="main" tabIndex={-1} style={{ flex: 1, minWidth: 0, outline: 'none' }}><Outlet /></main>
       {/* Phones have no Voice button in view, so a live microphone always says so here, with the way to stop it. */}
-      {voiceOn && <button className="mic-on" onClick={stopVoice}><Mic size={18} aria-hidden="true" />Listening. Tap to stop</button>}
+      {voiceOn && <VoiceLayer />}
       <div className="dock-fade" aria-hidden="true" />
       <nav className="dock" aria-label="Main"><Tabs /></nav>
       <PodBar />

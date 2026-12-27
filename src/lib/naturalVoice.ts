@@ -2,6 +2,7 @@
 // preparing the next verse while the current one plays, so there are no gaps.
 // Falls back to the phone's own voice (a11y.speakVerses) until the natural voice has been downloaded and switched on.
 
+import { sounds } from './quiet';
 export const VOICES = [
   ['af_heart', 'Heart', 'Warm and gentle'],
   ['af_bella', 'Bella', 'Bright and friendly'],
@@ -98,6 +99,7 @@ export function speakNatural(texts: string[], start: number, speed: number, onVe
   return true;
 }
 
+sounds('heart', { get paused() { return current === null; } });
 export function stopNatural() {
   run++;
   try { current?.stop(); } catch { /* already stopped */ }

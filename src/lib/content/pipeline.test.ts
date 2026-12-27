@@ -70,7 +70,7 @@ describe('the source register (PIPE-004)', () => {
 
 describe('review (PIPE-001, PIPE-003, PIPE-005)', () => {
   // Files whose sentences are labels, messages or credits, so there is nothing in them for an expert to read.
-  const NOT_CONTENT = ['arena/duel', 'bible', 'connect/network', 'connect/wall', 'content/catalog', 'content/player', 'content/sources', 'games/solo', 'hearing', 'privacy', 'scripture/catalog', 'study/empathy/index', 'study/focus', 'study/leaving', 'study/original', 'study/planner', 'study/together', 'sync', 'usage/stats'].map((f) => `src/lib/${f}.ts`);
+  const NOT_CONTENT = ['arena/duel', 'bible', 'connect/network', 'connect/wall', 'content/catalog', 'content/player', 'content/sources', 'games/solo', 'hearing', 'privacy', 'scripture/catalog', 'study/empathy/index', 'study/focus', 'study/leaving', 'study/original', 'study/planner', 'study/together', 'sync', 'usage/stats', 'voiceCommands', 'voiceScreen'].map((f) => `src/lib/${f}.ts`);
   /** Two words or more, from a capital to a full stop, however many share a string. */
   const sentences = (t: { text: string }) => t.text.match(/\p{Lu}[^.!?]*\s[^.!?]*[.!?]+(?=[\s"'’”)]|$)/gu)?.length ?? 0;
   const speaks = (texts: { text: string }[]) => texts.some((t) => refsIn(t.text).length > 0) || texts.reduce((n, t) => n + sentences(t), 0) > 2;
