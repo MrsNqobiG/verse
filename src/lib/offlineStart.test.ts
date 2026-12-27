@@ -73,6 +73,15 @@ describe('when signal goes while a new version is being saved', () => {
     const late = old.visit(); await fresh.visit(); arrive(); await late;
     expect((kept.get('/index.html') as { n: number }).n).toBe(3);
   });
+  it.each([['the same time', { date: 'Sat, 26 Dec 2026 12:00:00 GMT' }], ['no time', {}]])('with no locks and %s on both, an older page that comes last does win, still opens, and goes at the next visit', async (_, headers) => {
+    const stamped = (n: number) => ({ ...page(n), headers: new Headers(headers as Record<string, string>) }), kept = new Map<string, unknown>([['/index.html', page(1)]]);
+    let arrive = () => {}; const slow = new Promise<void>((r) => { arrive = r; });
+    const old = worker(kept, async (u) => { if (u !== '/index.html') return { ok: true }; await slow; return stamped(2); }), fresh = worker(kept, async (u) => (u === '/index.html' ? stamped(3) : { ok: true }));
+    const offline = worker(kept, async () => { throw new Error('offline'); });
+    const late = old.visit(); await fresh.visit(); expect(await offline.open()).toBe(3);
+    arrive(); await late; expect(await offline.open()).toBe(2); // the gap decisions.md accepts
+    await fresh.visit(); expect(await offline.open()).toBe(3);
+  });
   it('one worker finishing never throws away a newer page another has just put by', async () => {
     const kept = new Map<string, unknown>([['/index.html', page(1)], ['/index.next.html', page(2)], ['/assets/app-2.js', {}]]), set = kept.set.bind(kept);
     kept.set = (k, v) => { if (k === '/index.html') set('/index.next.html', page(3)); return set(k, v); }; // the other worker, at the worst moment
