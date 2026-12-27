@@ -247,6 +247,6 @@ Newest first. Each one names the spec IDs it changes.
 ## 25 Dec 2026: Vibe Check together (GAM-102 to GAM-107, GAM-111; made while building, open to the user's change)
 
 - "Which Bible duo are you two?" is answered together: one phone, one agreed answer each time.
-- "Who said that?" tells the room whose answer it was, so it is off until the group turns it on, the switch says what it does, and the first question says it again. The choice is never remembered: each new group turns it on for itself.
+- "Who said that?" tells the room whose answer it was, so it is off until the group turns it on, the switch says what it does, and the first question says it again. The choice is never remembered: each new group turns it on for itself, and changing who is playing turns it off.
 - Only results from quizzes someone took alone are kept, under You. Nothing from a duo or a group is saved, because it is about other people too. Forgetting one keeps the quiz's name and the time, so an older copy on another phone can't bring it back.
 - A group of three or more is named after what most of its results bring. When two are level it is "the whole body" (1 Corinthians 12:14).

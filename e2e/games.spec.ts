@@ -191,7 +191,12 @@ test('a group guesses, finds out who said what, and hears what it adds up to', a
   expect(await page.evaluate(() => Object.values(localStorage).join().includes('loaves'))).toBe(false);
   await vibe(page, 'snack'); // the next group starts with "Who said that?" off
   for (const n of ['Dee', 'Eli']) { await page.getByLabel('Player name').fill(n); await page.getByRole('button', { name: 'Add player' }).click(); }
-  await expect(page.getByRole('switch', { name: 'Who said that?' })).not.toBeChecked();
+  const said = page.getByRole('switch', { name: 'Who said that?' });
+  await expect(said).not.toBeChecked();
+  await said.click(); await expect(said).toBeChecked();
+  await page.getByRole('button', { name: 'Remove Eli' }).click(); // someone else takes the phone, without leaving the quiz
+  await page.getByLabel('Player name').fill('Fay'); await page.getByRole('button', { name: 'Add player' }).click();
+  await expect(said).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 

@@ -32,6 +32,7 @@ export default function Quiz({ id, onClose }: { id: string; onClose: () => void 
   const [shown, setShown] = useState(0); // results revealed so far in a group
   const [extras, setExtras] = usePersist<Extras>('vibe-extras', EXTRAS);
   const [saidOn, setSaidOn] = useState(false); // never remembered: each group says yes for itself, and a rematch is the same group
+  const regroup = (names: string[]) => { setPlayers(names); if (saidOn) { setSaidOn(false); notify('New line-up, so "Who said that?" is off. Turn it on if everyone\'s happy with it.'); } };
   const [guesses, setGuesses] = useState<string[][]>([]); // guesses[guesser][player]
   const [guesser, setGuesser] = useState(0);
   const [lots, setLots] = useState(() => new Lots());
@@ -58,7 +59,7 @@ export default function Quiz({ id, onClose }: { id: string; onClose: () => void 
   const addPlayer = () => {
     const name = draft.trim().slice(0, 20); if (!name) return;
     if (players.includes(name)) { notify(`There's already a ${name}. Add a surname, or a nickname.`); return; }
-    tap(); setPlayers([...players, name]); setDraft('');
+    tap(); regroup([...players, name]); setDraft('');
   };
   const afterGuesses = (): Stage => (saidOn && whoSaid(quiz, picks, lots).length ? 'said' : 'reveal');
   const answer = (rid: string) => {
@@ -102,7 +103,7 @@ export default function Quiz({ id, onClose }: { id: string; onClose: () => void 
             <input id="pname" className="lobby-in" value={draft} maxLength={20} placeholder="Add a name" autoComplete="off" onChange={(e) => setDraft(e.target.value)} />
             <button className="round" type="submit" aria-label="Add player"><Plus size={22} /></button>
           </form>}
-          {players.length > 0 && <ul className="chips-row" aria-label="Players">{players.map((p) => <li key={p}><button className="chip" aria-label={`Remove ${p}`} onClick={() => setPlayers(players.filter((x) => x !== p))}>{p} <X size={14} aria-hidden="true" /></button></li>)}</ul>}
+          {players.length > 0 && <ul className="chips-row" aria-label="Players">{players.map((p) => <li key={p}><button className="chip" aria-label={`Remove ${p}`} onClick={() => regroup(players.filter((x) => x !== p))}>{p} <X size={14} aria-hidden="true" /></button></li>)}</ul>}
           {players.length > 1 && <div className="vibe-extras" role="group" aria-label={duo ? 'Extras' : 'Extra rounds'}>
             {!duo && <><Row icon={Target} label="Guess each other's results" sw={{ on: extras.guess, set: (guess) => setExtras({ ...extras, guess }) }} />
             <Row icon={Quote} tint="rose" label="Who said that?" sw={{ on: saidOn, set: setSaidOn }} /></>}
