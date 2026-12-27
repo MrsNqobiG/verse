@@ -8,6 +8,7 @@ import { Lots } from '../lib/games/lots';
 import { shareCard } from '../lib/connect/card';
 import { APP_NAME } from '../lib/brand';
 import { usePersist } from '../lib/store';
+import { keepVibe } from '../lib/vibeKept';
 import { play } from '../lib/sound';
 import { notify, Row, tap } from '../ui/kit';
 
@@ -15,8 +16,8 @@ import { notify, Row, tap } from '../ui/kit';
 // answers in private before passing it on. A group can also guess each other's results and "Who said that?" before the
 // reveal. Live rooms across several phones need the real-time backend and arrive with game night (GAM-001).
 type Stage = 'lobby' | 'pass' | 'question' | 'guess-pass' | 'guess' | 'said' | 'reveal';
-type Extras = { guess: boolean; said: boolean; talk: boolean };
-const EXTRAS: Extras = { guess: false, said: false, talk: true };
+type Extras = { guess: boolean; talk: boolean };
+const EXTRAS: Extras = { guess: false, talk: true };
 const MOST = 12;
 
 export default function Quiz({ id, onClose }: { id: string; onClose: () => void }) {
@@ -30,23 +31,23 @@ export default function Quiz({ id, onClose }: { id: string; onClose: () => void 
   const [turn, setTurn] = useState(0); // index into the flattened (question, player) order
   const [shown, setShown] = useState(0); // results revealed so far in a group
   const [extras, setExtras] = usePersist<Extras>('vibe-extras', EXTRAS);
+  const [saidOn, setSaidOn] = useState(false); // never remembered: each group says yes for itself, and a rematch is the same group
   const [guesses, setGuesses] = useState<string[][]>([]); // guesses[guesser][player]
   const [guesser, setGuesser] = useState(0);
   const [lots, setLots] = useState(() => new Lots());
-  const [, setResults] = usePersist<Record<string, string>>('vibe-results', {});
   const group = !duo && players.length > 1;
   const n = duo ? 1 : Math.max(players.length, 1);
   const qi = Math.floor(turn / n), pi = turn % n;
   const total = quiz ? quiz.questions.length * n : 0;
   const answered = !['lobby', 'pass', 'question'].includes(stage);
   const results = useMemo<Result[]>(() => (quiz && answered ? picks.map((p) => score(quiz, p)) : []), [quiz, answered, picks]);
-  const said = useMemo(() => (quiz && answered && group && extras.said ? whoSaid(quiz, picks, lots) : []), [answered]);
+  const said = useMemo(() => (quiz && answered && group && saidOn ? whoSaid(quiz, picks, lots) : []), [answered]);
   const pair = players.join(' and ');
 
   useEffect(() => {
     if (stage !== 'reveal' || !quiz) return;
     play('achievement'); tap([10, 40, 20]);
-    if (!group && !duo) setResults((r) => ({ ...r, [quiz.id]: results[0].id }));
+    if (!group && !duo) keepVibe(quiz.id, results[0].id);
   }, [stage]);
   if (!quiz) return null;
 
@@ -59,14 +60,14 @@ export default function Quiz({ id, onClose }: { id: string; onClose: () => void 
     if (players.includes(name)) { notify(`There's already a ${name}. Add a surname, or a nickname.`); return; }
     tap(); setPlayers([...players, name]); setDraft('');
   };
-  const afterGuesses = (): Stage => (extras.said && whoSaid(quiz, picks, lots).length ? 'said' : 'reveal');
+  const afterGuesses = (): Stage => (saidOn && whoSaid(quiz, picks, lots).length ? 'said' : 'reveal');
   const answer = (rid: string) => {
     tap(10); play('tap');
     const all = picks.map((p, i) => (i === pi ? [...p.slice(0, qi), rid] : p));
     setPicks(all);
     const next = turn + 1;
     if (next < total) { setTurn(next); setStage(group ? 'pass' : 'question'); return; }
-    setStage(!group ? 'reveal' : extras.guess ? 'guess-pass' : extras.said && whoSaid(quiz, all, lots).length ? 'said' : 'reveal');
+    setStage(!group ? 'reveal' : extras.guess ? 'guess-pass' : saidOn && whoSaid(quiz, all, lots).length ? 'said' : 'reveal');
   };
   const lockIn = (mine: string[]) => {
     tap(10); setGuesses(guesses.map((g, i) => (i === guesser ? mine : g)));
@@ -102,17 +103,17 @@ export default function Quiz({ id, onClose }: { id: string; onClose: () => void 
             <button className="round" type="submit" aria-label="Add player"><Plus size={22} /></button>
           </form>}
           {players.length > 0 && <ul className="chips-row" aria-label="Players">{players.map((p) => <li key={p}><button className="chip" aria-label={`Remove ${p}`} onClick={() => setPlayers(players.filter((x) => x !== p))}>{p} <X size={14} aria-hidden="true" /></button></li>)}</ul>}
-          {!duo && players.length > 1 && <div className="vibe-extras" role="group" aria-label="Extra rounds">
-            <Row icon={Target} label="Guess each other's results" sw={{ on: extras.guess, set: (guess) => setExtras({ ...extras, guess }) }} />
-            <Row icon={Quote} tint="rose" label="Who said that?" sw={{ on: extras.said, set: (v) => setExtras({ ...extras, said: v }) }} />
+          {players.length > 1 && <div className="vibe-extras" role="group" aria-label={duo ? 'Extras' : 'Extra rounds'}>
+            {!duo && <><Row icon={Target} label="Guess each other's results" sw={{ on: extras.guess, set: (guess) => setExtras({ ...extras, guess }) }} />
+            <Row icon={Quote} tint="rose" label="Who said that?" sw={{ on: saidOn, set: setSaidOn }} /></>}
             <Row icon={MessageCircle} tint="gold" label="Something to talk about" sw={{ on: extras.talk, set: (talk) => setExtras({ ...extras, talk }) }} />
-            {extras.said && <p className="res-note left" role="status">Who said that? reads a few answers out loud, then says whose they were. Make sure everyone's happy with that.</p>}
+            {!duo && saidOn && <p className="res-note left" role="status">Who said that? reads a few answers out loud, then says whose they were. Make sure everyone's happy with that.</p>}
           </div>}
           <button className={`${duo ? 'btn-sunset' : 'btn-ghost'} lobby-btn`} disabled={players.length < 2} onClick={() => begin(players)}>{players.length < 2 ? (duo ? 'Add both names' : 'Add at least 2 players') : duo ? `Start, ${pair}` : `Start with ${players.length} players`}</button>
         </div>
       </section>}
 
-      {stage === 'pass' && <Hand kicker={`Question ${qi + 1} of ${quiz.questions.length}`} to={players[pi]} note={extras.said && qi === 0 ? 'No peeking, everyone else. A few answers get read out at the end.' : 'No peeking, everyone else.'} onReady={() => setStage('question')} />}
+      {stage === 'pass' && <Hand kicker={`Question ${qi + 1} of ${quiz.questions.length}`} to={players[pi]} note={saidOn && qi === 0 ? 'No peeking, everyone else. A few answers get read out at the end.' : 'No peeking, everyone else.'} onReady={() => setStage('question')} />}
 
       {stage === 'question' && <section className="quiz-q" key={turn} aria-live="polite">
         <p className="kicker">{group ? `${players[pi]} · ` : duo ? `${pair} · ` : ''}Question {qi + 1} of {quiz.questions.length}</p>
@@ -124,7 +125,7 @@ export default function Quiz({ id, onClose }: { id: string; onClose: () => void 
       {stage === 'guess' && <Guess key={guesser} players={players} me={guesser} options={quiz.results} onDone={lockIn} />}
       {stage === 'said' && <WhoSaid rounds={said} players={players} onDone={() => { tap(); setStage('reveal'); }} />}
 
-      {stage === 'reveal' && !group && <ResultCard r={results[0]} pair={duo ? pair : ''} talk={duo ? lots : undefined} again={() => begin(duo ? players : [''])} read={() => read(results[0].open)}
+      {stage === 'reveal' && !group && <ResultCard r={results[0]} pair={duo ? pair : ''} talk={duo && extras.talk ? lots : undefined} again={() => begin(duo ? players : [''])} read={() => read(results[0].open)}
         share={() => shareCard(duo ? pair : quiz.title, `${duo ? 'We are' : 'I got'} ${results[0].title}. ${results[0].tag}. (${results[0].ref})`, `${quiz.title} On ${APP_NAME}`)} />}
       {stage === 'reveal' && group && <section className="reveal-list" aria-live="polite">
         <p className="kicker">The results are in</p>
@@ -150,7 +151,7 @@ export default function Quiz({ id, onClose }: { id: string; onClose: () => void 
             {extras.guess && <Scores scores={guessScores(players, guesses, results)} />}
             <div className="res-acts">
               <button className="btn-ghost" onClick={() => begin(players)}><RotateCcw size={20} aria-hidden="true" />Rematch</button>
-              <button className="btn-sunset" onClick={() => shareCard(room ? `We are ${room.title}` : quiz.title, results.map((r, i) => `${players[i]}: ${r.title}`).join('. '), `${quiz.title} On ${APP_NAME}`)}><Share2 size={20} aria-hidden="true" />Share</button>
+              <button className="btn-sunset" onClick={() => shareCard(room ? `We are ${room.title}` : quiz.title, results.map((r, i) => `${players[i]}: ${r.title}`).join('\n'), `${quiz.title} On ${APP_NAME}`)}><Share2 size={20} aria-hidden="true" />Share</button>
             </div>
             <p className="res-note">For fun and reflection. Nothing from this round is kept unless you share it.</p>
           </>}

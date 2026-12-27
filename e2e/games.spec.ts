@@ -189,6 +189,9 @@ test('a group guesses, finds out who said what, and hears what it adds up to', a
   await expect(page.locator('.score-list li').first()).toHaveText(/Ana\s*2 right/);
   await clean(page);
   expect(await page.evaluate(() => Object.values(localStorage).join().includes('loaves'))).toBe(false);
+  await vibe(page, 'snack'); // the next group starts with "Who said that?" off
+  for (const n of ['Dee', 'Eli']) { await page.getByLabel('Player name').fill(n); await page.getByRole('button', { name: 'Add player' }).click(); }
+  await expect(page.getByRole('switch', { name: 'Who said that?' })).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 
@@ -196,10 +199,16 @@ test('a duo agrees on one answer, and only a solo result is kept under You', asy
   const errors = watch(page);
   await vibe(page, 'duo');
   for (const n of ['Ana', 'Ben']) { await page.getByLabel('Player name').fill(n); await page.getByRole('button', { name: 'Add player' }).click(); }
+  await expect(page.getByRole('switch', { name: 'Something to talk about' })).toBeVisible();
+  await page.getByRole('switch', { name: 'Something to talk about' }).click();
   await page.getByRole('button', { name: 'Start, Ana and Ben' }).click();
   for (let q = 1; q <= 9; q++) { await expect(page.getByText(`Question ${q} of 9`)).toBeVisible(); await page.locator('.answer').first().click(); }
   await expect(page.getByText('Ana and Ben, you are')).toBeVisible();
+  await expect(page.locator('.vibe-talk')).toHaveCount(0);
   await clean(page);
+  await page.goto('/you'); // looking at the empty shelf stores nothing
+  await expect(page.getByText('Nothing here yet. Two minutes')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('verse:vibe-results'))).toBeNull();
   await page.goto('/connect/play?quiz=snack');
   await page.getByRole('button', { name: 'Just me' }).click();
   for (let q = 1; q <= 6; q++) { await expect(page.getByText(`Question ${q} of 6`)).toBeVisible(); await page.locator('.answer').first().click(); }
@@ -208,6 +217,8 @@ test('a duo agrees on one answer, and only a solo result is kept under You', asy
   const shelf = page.getByRole('region', { name: 'Your vibe checks' });
   await expect(shelf.getByRole('listitem')).toHaveCount(1);
   await expect(shelf.getByText('Manna')).toBeVisible();
+  await shelf.getByRole('button', { name: /Bible snack/i }).click(); // the result itself, not the quiz again
+  await expect(shelf.getByRole('button', { name: /^Read / })).toBeVisible();
   await clean(page);
   await shelf.getByRole('button', { name: 'Forget Manna' }).click();
   await expect(shelf.getByText('Nothing here yet.')).toBeVisible();
