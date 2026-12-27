@@ -11,7 +11,11 @@ const FAKES: Record<string, string> = {
     export const roleOf = async () => 'moderator'; export const countAbout = async () => 412; export const sanctionOf = async () => null; export const context = async () => [];
     export const groupFor = async () => ({ name: 'Tuesday Table', kind: 'circle', church: '', names: { ben: 'Ben' }, memberIds: ['ana', 'ben'] });
     export const watchReports = async (u, cb) => { if (window.__many < 0) return () => {}; cb([r(1, { reason: 'Something sexual', priority: 'urgent' }), ...Array.from({ length: window.__many ?? 2 }, (_, i) => r(i + 2))]); return () => {}; };`,
-  'src/lib/connect/staff.ts': `export const postReports = async () => { if (window.__cut) throw new Error('offline'); return []; };`,
+  'src/lib/connect/staff.ts': `export const postReports = async () => { if (window.__cut) throw new Error('offline'); return []; }; export const applications = postReports;
+    const c = { id: 'c1', name: 'Grace Church', denom: 'Baptist', address: '1 Main Rd', cc: 'ZA', city: 'Durban', times: 'Sundays 9:00', stream: '' };
+    export const churchesToCheck = async () => { await postReports(); return [{ ...c, times: window.__edited ? 'Sundays 11:00' : c.times }]; };
+    export const verifyChurch = async () => { window.__edited = true; throw new Error('changed'); };`,
+  'src/lib/connect/network.ts': `export const listOrgs = async () => []; export const needsMin = async () => 3;`,
 };
 const open = async (page: Page, many = 2) => {
   await page.addInitScript((n) => { (window as unknown as Record<string, unknown>).__many = n; localStorage.setItem('verse:onboarded', 'true'); }, many);
@@ -54,4 +58,24 @@ test('when the Connect reports cannot be loaded, it never says nothing is waitin
   await page.evaluate(() => { (window as unknown as Record<string, unknown>).__cut = false; });
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Nothing waiting here.')).toBeVisible();
+});
+test('partners and churches that cannot be loaded are never called empty', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { (window as unknown as Record<string, unknown>).__cut = true; });
+  await page.locator('.scr-in').getByText('Connect', { exact: true }).click();
+  for (const [tab, what] of [['Partners', 'applications'], ['Churches', 'listings']]) {
+    await page.getByRole('tab', { name: tab }).click();
+    await expect(page.getByText(`We couldn't load the ${what}, so there may be some waiting`, { exact: false })).toBeVisible();
+    expect(await page.getByText(/Nothing waiting here|No applications waiting/).count()).toBe(0);
+  }
+  await clean(page);
+});
+test('a church that changed its listing is shown again instead of being listed', async ({ page }) => {
+  await open(page); page.on('dialog', (d) => void d.accept('Called them'));
+  await page.locator('.scr-in').getByText('Connect', { exact: true }).click(); await page.getByRole('tab', { name: 'Churches' }).click();
+  await expect(page.getByText('Sundays 9:00')).toBeVisible();
+  await page.getByRole('button', { name: 'List it' }).click();
+  await expect(page.getByText(/This changed since you opened it, so nothing was saved/)).toBeVisible();
+  await expect(page.getByText('Sundays 11:00')).toBeVisible();
+  await clean(page);
 });

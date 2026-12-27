@@ -1,6 +1,6 @@
 # M1 Foundations
 
-66 not built, 17 partial, 1 overridden, 1 mockup
+64 not built, 19 partial, 1 overridden, 1 mockup
 
 Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM)]] · [[3.0 Architecture (ARC)]] · [[3.13 Legal compliance (LEG) — South Africa first]] · [[3.5 Notifications (NOT)]] · [[3.2 Identity and onboarding (ONB)]]
 
@@ -30,8 +30,8 @@ Sections: [[3.1 Accessibility (ACC)]] · [[10. Admin and moderation console (ADM
 - [[ADM-004]] (not built) Copy library manager (COPY-): edit, review status, gentle-mode flag.
 - [[ADM-005]] (not built) Check-in verse mapping manager (CHK-007).
 - [[ADM-006]] (not built) Game content manager: decks, question packs, user-submitted decks review.
-- [[ADM-007]] (not built) Partner applications, approvals, spot-checks, suspensions; need verification oversight; region unlock threshol…
-- [[ADM-008]] (not built) Church listings: claims, verification, church admin roles, sermon-game approvals.
+- [[ADM-007]] (partial) Partner applications, approvals, spot-checks, suspensions; need verification oversight; region unlock threshol…
+- [[ADM-008]] (partial) Church listings: claims, verification, church admin roles, sermon-game approvals.
 - [[ADM-009]] (not built) State of the Church thresholds and Pulse report preview.
 - [[ADM-010]] (not built) Feature flags and remote config.
 - [[ADM-011]] (not built) Privacy: data subject requests, consent records, operator register, breach response (LEG-005, LEG-007, LEG-010…

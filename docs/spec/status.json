@@ -285,7 +285,7 @@
   },
   "SAFE-001": {
     "s": "partial",
-    "note": "Report on every chat message, and on everything in Study together, with legal categories. Nobody reads reports until ADM-001 exists"
+    "note": "Report on every chat message, and on everything in Study together, with legal categories. Staff read them in the moderation screen (ADM-001)"
   },
   "SAFE-003": {
     "s": "partial",
@@ -309,7 +309,15 @@
   },
   "ADM-001": {
     "s": "partial",
-    "note": "Chat reports queue with urgent/normal targets (1h/24h), evidence view scoped to open cases, remove/restore/warn/suspend/ban/escalate, audit log, team roles. Urgent, normal and handled reports load separately, longest waiting first, so none that waits is left out (needs the new indexes deployed). Covers chat and Study together; Connect posts have their own queue."
+    "note": "Chat reports queue with urgent/normal targets (1h/24h), evidence view scoped to open cases, remove/restore/warn/suspend/ban/escalate, audit log, team roles. Urgent, normal and handled reports load separately, longest waiting first, so none that waits is left out. Covers chat and Study together; Connect posts have their own queue."
+  },
+  "ADM-007": {
+    "s": "partial",
+    "note": "Applications waiting, longest first, with approve, decline and ask for more; spot-checks; suspensions; the number of partners that opens Needs in a region. Not done: need verification oversight"
+  },
+  "ADM-008": {
+    "s": "partial",
+    "note": "Church listings to check, longest waiting first, listed only as staff read them. Not done: church admin roles and sermon-game approvals"
   },
   "SAFE-002": {
     "s": "partial",
