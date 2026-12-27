@@ -60,8 +60,10 @@ export function standings(n: Night, upTo = n.stops.length): [string, number][] {
 /** Sides are compared by points per person, so the smaller side isn't behind before it starts. */
 export function sideScores(n: Night): [string, number][] {
   const all = Object.fromEntries(standings(n));
-  return SIDES.map((name, s): [string, number] => { const who = n.names.filter((p) => n.sides?.[p] === s); return [name, Math.round((who.reduce((t, p) => t + all[p], 0) / Math.max(who.length, 1)) * 10) / 10]; });
+  return SIDES.map((name, s): [string, number] => { const who = n.names.filter((p) => n.sides?.[p] === s); return [name, who.reduce((t, p) => t + all[p], 0) / Math.max(who.length, 1)]; });
 }
+/** Two decimal places always tell two sides of five or fewer apart. */
+export const each = (points: number) => Math.round(points * 100) / 100;
 const scored = (n: Night) => n.stops.some((s) => s.points);
 export const mvps = (n: Night) => { const s = standings(n); return scored(n) ? s.filter(([, p]) => p === s[0][1]).map(([p]) => p) : []; };
 
@@ -88,7 +90,11 @@ export const isScored = (id: string) => !UNSCORED.has(id);
 
 /** What was saved, if it still makes sense. A night from an older version of the app is dropped, not guessed at. */
 export function readNight(v: unknown): Night | null {
-  const n = v as Night | null;
-  const ok = n && Array.isArray(n.names) && n.names.length > 1 && Array.isArray(n.stops) && n.stops.length > 0 && n.stops.every((s) => SLOTS.some((x) => x.id === s?.slot) && s.id in SEATS);
-  return ok ? n : null;
+  const n = v as Night | null; if (!n || typeof n !== 'object') return null;
+  const names = n.names, here = (p: unknown) => names.includes(p as string);
+  if (!Array.isArray(names) || names.length < 2 || !names.every((p) => typeof p === 'string') || !Number.isFinite(n.seed) || typeof n.begun !== 'boolean') return null;
+  const table = (t: unknown, right: (x: unknown) => boolean) => t === undefined || (!!t && typeof t === 'object' && Object.entries(t).every(([p, x]) => here(p) && right(x)));
+  const stop = (s: Stop) => !!s && SLOTS.some((x) => x.id === s.slot) && typeof s.id === 'string' && Object.hasOwn(SEATS, s.id)
+    && (s.done === undefined || s.done === 'played' || s.done === 'skipped') && table(s.points, Number.isFinite) && (s.top === undefined || (Array.isArray(s.top) && s.top.every(here)));
+  return Array.isArray(n.stops) && n.stops.length > 0 && n.stops.every(stop) && table(n.sides, (x) => x === 0 || x === 1) ? n : null;
 }

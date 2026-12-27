@@ -1,5 +1,7 @@
 // Game Night's lineup and awards (GAM-004). Awards go to people in the room, so they are only ever kind: a win earns the
 // game's own title, and everyone else gets one that is true of anybody who stayed.
+// Written for the app. The Bible jokes lean on: Peter on the water (Matthew 14:28-31), the plagues (Exodus 7-12), manna kept
+// too long (Exodus 16:19-20), the ark (Genesis 6:14-16) and Martha and Mary (Luke 10:38-42). Draft until read (PIPE-001).
 export const SLOTS = [
   { id: 'ice', name: 'Icebreaker', games: ['most-likely', 'flock', 'nhie'] },
   { id: 'serious', name: 'Getting competitive', games: ['sword', 'spell', 'stranger'] },

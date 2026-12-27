@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awards, buildNight, choices, comeback, drop, finish, mvps, pickSides, placePoints, readNight, record, sideScores, standings, swap, upNext, type Night } from './night';
+import { awards, buildNight, choices, comeback, drop, each, finish, mvps, pickSides, placePoints, readNight, record, sideScores, standings, swap, upNext, type Night } from './night';
 import { AWARDS, FOR_EVERYONE, SEATS, SLOTS, UNSCORED } from './content/night';
 
 const four = ['Ana', 'Ben', 'Cat', 'Dan'];
@@ -55,6 +55,9 @@ describe('scores that carry', () => {
     const n = record({ ...night('flock'), sides: { Ana: 0, Ben: 0, Cat: 1, Dan: 1 } }, 0, score(9, 7, 4, 0));
     expect(sideScores(n)).toEqual([['Gold', 4], ['Violet', 1.5]]);
     expect(pickSides(five, false).sides).toBeUndefined();
+    // 29 between five is just ahead of 23 between four, and both the winner and the numbers shown say so.
+    const nine = Array.from({ length: 9 }, (_, i) => `P${i}`), close: Night = { names: nine, seed: 1, begun: true, sides: Object.fromEntries(nine.map((p, i) => [p, i < 5 ? 0 : 1])), stops: [{ slot: 'ice', id: 'flock', done: 'played', points: Object.fromEntries(nine.map((p, i) => [p, [9, 5, 5, 5, 5, 8, 5, 5, 5][i]])) }] };
+    const [g, v] = sideScores(close); expect(g[1]).toBeGreaterThan(v[1]); expect([each(g[1]), each(v[1])]).toEqual([5.8, 5.75]);
   });
 });
 
@@ -78,5 +81,8 @@ describe('the end of the night', () => {
   it('drops a saved night it does not understand', () => {
     expect(readNight(null)).toBeNull(); expect(readNight({ names: four, stops: [{ slot: 'ice', id: 'gone' }] })).toBeNull(); expect(readNight({ names: four })).toBeNull();
     const n = night('flock'); expect(readNight(n)).toBe(n);
+    const full = pickSides(record(n, 0, score(3, 2, 1, 0)), true); expect(readNight(full)).toBe(full);
+    const stop = (x: object) => ({ ...n, stops: [{ slot: 'ice', id: 'flock', ...x }] });
+    for (const bad of ['x', 7, [], stop({ id: 'constructor' }), stop({ top: 4 }), stop({ top: ['Zed'] }), stop({ points: { Ana: 'lots' } }), stop({ done: 'maybe' }), { ...n, sides: { Ana: 2 } }, { ...n, seed: undefined }, { ...n, names: [1, 2] }, { ...n, stops: [null] }]) expect(readNight(bad), JSON.stringify(bad)).toBeNull();
   });
 });

@@ -158,6 +158,14 @@ describe('startSync never wipes a backup', () => {
     afterSignOut();
     expect(m.has('verse:games:names')).toBe(false); expect(m.has('verse:games:people')).toBe(false); expect(m.has('verse:games:night')).toBe(false);
   });
+  it('clears the names of whoever played at every sign-out, even when the rest has to stay', async () => {
+    const { afterSignOut } = await import('./sync');
+    for (const meta of ['{"uid":"a"}', '{"uid":"a","dirty":true,"at":5}']) {
+      const m = env({ 'verse:games:names': '["Thabo"]', 'verse:games:people': '{"wins":{"Thabo":1}}', 'verse:games:night': '{"names":["Thabo"]}', 'verse:plans': '"mine"', 'verse:sync-meta': meta });
+      afterSignOut();
+      expect([...m.keys()].filter((k) => k.startsWith('verse:games:'))).toEqual([]); expect(m.get('verse:plans')).toBe('"mine"');
+    }
+  });
   it('backs up the newer value the phone could not store, and clears it with the rest', async () => {
     const { clearPersonal } = await import('./sync');
     const s = fake({ 'verse:notes': '"old"', 'verse:consents': '{}' }), pending = new Map([['notes', '"newer"'], ['prayers', '"held"'], ['consents', '{"x":1}']]);

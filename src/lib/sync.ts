@@ -5,6 +5,7 @@ import { pullBackup, pushBackup } from './cloud';
 import { MARK_KEYS, mergeMarks } from './scripture/marks';
 import { UPGRADED, upgradeMarks } from './scripture/upgrade';
 import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
+import { GAME_GUESTS } from './games/guests';
 import { VIBES_KEY, mergeVibes } from './vibeKept';
 import { unsaved } from './pending';
 
@@ -14,7 +15,7 @@ const DEVICE_ONLY = ['bible:', 'audio:', 'offline:', 'speech-ok', 'mic-told', 'c
  *  here). Nobody named or heard agreed to a backup, so they stay on the device (LEG-001, LEG-003), but they are cleared with
  *  the rest when the person signs out or someone else takes over. Verses a person chooses to put in their own sermon notes
  *  are backed up with the notes; the sheet says so first (Live.tsx). */
-const GUESTS = ['games:names', 'games:people', 'games:night', 'heard', 'pod-listening']; // and which podcasts you listen to (MED-030)
+const GUESTS = [...GAME_GUESTS, 'heard', 'pod-listening']; // and which podcasts you listen to (MED-030)
 const isGuest = (fullKey: string) => GUESTS.some((g) => fullKey === PREFIX + g);
 export const syncable = (fullKey: string) => fullKey.startsWith(PREFIX) && !isGuest(fullKey) && !DEVICE_ONLY.some((p) => fullKey.slice(PREFIX.length).startsWith(p));
 
@@ -133,10 +134,11 @@ export function afterSignOut() {
   stopSync();
   const m = readMeta();
   if (m.uid && backedUp(m)) { announce(clearPersonal()); writeMeta({}); }
-  // What you listened to goes whether or not there's a backup (LEG-001). Said out loud even when nothing was stored:
+  // The names and scores of whoever played on this phone, and what you listened to, go whether or not there's a backup (LEG-001). Said out loud even when nothing was stored:
   // on a full phone the player holds it only in memory.
-  try { localStorage.removeItem(PREFIX + 'pod-listening'); } catch { /* storage blocked, so nothing is in it */ }
-  announce(['pod-listening']);
+  const always = [...GAME_GUESTS, 'pod-listening'];
+  try { for (const k of always) localStorage.removeItem(PREFIX + k); } catch { /* storage blocked, so nothing is in it */ }
+  announce(always);
 }
 
 let stop: (() => void) | null = null;

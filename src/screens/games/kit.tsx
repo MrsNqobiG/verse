@@ -97,7 +97,8 @@ export const NightContext = createContext<NightGame | null>(null);
 export const useNight = () => useContext(NightContext);
 
 /** Lobby: add the players' names. Remembers the last group. In a Game Night the group is already set. */
-export function Players(p: { min?: number; max?: number; onStart: (names: string[]) => void; intro?: ReactNode; solo?: string }) {
+type LobbyProps = { min?: number; max?: number; onStart: (names: string[]) => void; intro?: ReactNode; solo?: string; /** For one evening only: these names are not kept for next time. */ tonight?: { names: string[] } };
+export function Players(p: LobbyProps) {
   const night = useNight();
   if (!night) return <Lobby {...p} />;
   return <section className="quiz-q">
@@ -106,9 +107,9 @@ export function Players(p: { min?: number; max?: number; onStart: (names: string
     <button className="btn-sunset lobby-btn" onClick={() => { tap(); play('success'); p.onStart(night.names); }}>Start with {night.names.length}</button>
   </section>;
 }
-function Lobby({ min = 2, max = 10, onStart, intro, solo }: { min?: number; max?: number; onStart: (names: string[]) => void; intro?: ReactNode; solo?: string }) {
+function Lobby({ min = 2, max = 10, onStart, intro, solo, tonight }: LobbyProps) {
   const [last, setLast] = usePersist<string[]>('games:names', []);
-  const [names, setNames] = useState<string[]>(last.filter((n) => !(n in {})).slice(0, max));
+  const [names, setNames] = useState<string[]>((tonight?.names.length ? tonight.names : last).filter((n) => !(n in {})).slice(0, max));
   const [draft, setDraft] = useState('');
   const add = () => {
     const n = draft.trim().slice(0, 16); if (!n) return;
@@ -128,7 +129,7 @@ function Lobby({ min = 2, max = 10, onStart, intro, solo }: { min?: number; max?
         <button className="round" type="submit" aria-label="Add player"><Plus size={22} /></button>
       </form>
       {names.length > 0 && <ul className="chips-row" aria-label="Players">{names.map((p) => <li key={p}><button className="chip" aria-label={`Remove ${p}`} onClick={() => setNames(names.filter((x) => x !== p))}>{p} <X size={14} aria-hidden="true" /></button></li>)}</ul>}
-      <button className="btn-sunset lobby-btn" disabled={names.length < min} onClick={() => { tap(); play('success'); setLast(names); onStart(names); }}>
+      <button className="btn-sunset lobby-btn" disabled={names.length < min} onClick={() => { tap(); play('success'); if (!tonight) setLast(names); onStart(names); }}>
         {names.length < min ? `Add at least ${min} players` : `Start with ${names.length}`}
       </button>
       <p className="res-note left">Names stay on this phone.</p>
@@ -223,11 +224,11 @@ export function Podium({ game, title, scores, onRematch, onRevenge, winners, not
   useEffect(() => {
     if (done.current) return; done.current = true;
     play('achievement'); tap([10, 40, 20]);
-    setBadges(recordGame(game, top, others, undefined, computer).newBadges);
+    setBadges((night ? recordGame(game, []) : recordGame(game, top, others, undefined, computer)).newBadges); // a night's results live and end with the night
     if (inNight) night.onScores(scores, { winners, lowWins });
   }, []);
   const [a, b] = ranked;
-  const riv = a && b && a[0] && b[0] ? rivalry(game, title, a[0], b[0]) : null;
+  const riv = !night && a && b && a[0] && b[0] ? rivalry(game, title, a[0], b[0]) : null;
   const solo = ranked.length === 1;
   const recap = solo ? `${title} on ${APP_NAME}: ${ranked[0][1]} ${unit}.` : `${title} on ${APP_NAME}. ${ranked.map(([n, p], i) => `${i + 1}. ${n} (${p})`).join(', ')}.${riv ? ` ${riv}` : ''}`;
   return <section className="podium" aria-live="polite">

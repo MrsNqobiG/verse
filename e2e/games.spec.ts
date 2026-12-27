@@ -271,6 +271,7 @@ test('a game night carries scores, survives a refresh, and ends with an award ea
   await page.getByRole('button', { name: /^Play / }).click();
   await page.getByRole('button', { name: /^Leave / }).click(); // left early: nothing scored
   await expect(page.getByText(/nobody's points moved/)).toBeVisible();
+  await expect(page.locator('.score-list li')).toHaveText([/Ben\s*5 pts/, /Ana\s*3 pts/]);
   await page.getByRole('button', { name: 'Skip it' }).click();
   await page.getByRole('button', { name: 'Skip it' }).click();
   await expect(page.getByRole('heading', { name: 'Ben takes MVP' })).toBeFocused();
@@ -278,12 +279,14 @@ test('a game night carries scores, survives a refresh, and ends with an award ea
   expect(await serious(page), 'accessibility').toEqual([]); expect(await sideways(page), 'sideways scroll (px)').toBeLessThanOrEqual(1);
   await page.getByRole('button', { name: 'Say goodnight' }).click();
   await expect(page.getByRole('button', { name: 'Start game night' })).toBeVisible();
+  expect(await page.evaluate(() => Object.values(localStorage).join().includes('Ana')), 'a name from the night is still stored').toBe(false);
   expect(errors, 'page errors').toEqual([]);
 });
 test('an anonymous game stays anonymous in a game night, and the night goes on', async ({ page }) => {
   await startNight(page);
   await page.getByRole('button', { name: "Let's go" }).click();
   await playLamps(page, true);
+  await clean(page);
   await page.getByRole('button', { name: 'On with the night' }).click();
   await expect(page.locator('.night-line li').first()).toHaveText(/Done/);
   await expect(page.locator('.score-list')).toHaveCount(0);

@@ -6,9 +6,10 @@ import { GAMES, GameHost } from './index';
 import { GameArt } from './art';
 import { GameFrame, Kicker, NightContext, Players } from './kit';
 import { SLOTS } from '../../lib/games/content/night';
-import { NIGHT_KEY, SIDES, awards, buildNight, choices, drop, finish, isScored, mvps, pickSides, readNight, record, sideScores, standings, swap, upNext, type Night } from '../../lib/games/night';
+import { NIGHT_KEY, SIDES, awards, buildNight, choices, drop, each, finish, isScored, mvps, pickSides, readNight, record, sideScores, standings, swap, upNext, type Night } from '../../lib/games/night';
 import { newSeed } from '../../lib/games/lots';
 import { usePersist } from '../../lib/store';
+import { kept } from '../../lib/pending';
 import { shareCard } from '../../lib/connect/card';
 import { APP_NAME } from '../../lib/brand';
 import { play } from '../../lib/sound';
@@ -21,7 +22,12 @@ const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} an
 export default function GameNight({ onExit }: { onExit: () => void }) {
   const [saved, setSaved] = usePersist<unknown>(NIGHT_KEY, null);
   const night = readNight(saved);
-  const set = (f: (n: Night) => Night) => setSaved((v: unknown) => { const n = readNight(v); return n ? f(n) : v; });
+  const [who, setWho] = useState<string[]>([]); // kept only while changing who's playing
+  // Another tab may have moved on. A tap only changes the night it was looking at, and the lineup only before it begins.
+  const set = (f: (n: Night) => Night) => setSaved((v: unknown) => { const n = readNight(v); return n && n.seed === night?.seed ? f(n) : v; });
+  const plan = (f: (n: Night) => Night) => set((n) => (n.begun ? n : f(n)));
+  const clear = () => setSaved((v: unknown) => { const n = readNight(v); return n && n.seed !== night?.seed ? v : null; });
+  useEffect(() => { const on = (e: StorageEvent) => { if (e.key === null || e.key === 'verse:' + NIGHT_KEY) window.dispatchEvent(new CustomEvent('verse-store', { detail: NIGHT_KEY })); }; window.addEventListener('storage', on); return () => window.removeEventListener('storage', on); }, []);
   const [playing, setPlaying] = useState(-1); // which stop is open; a refresh comes back to the lineup
   const [tried, setTried] = useState(-1); // a stop someone opened and left before its scores were in
   const [length, setLength] = useState<3 | 5>(3);
@@ -36,9 +42,9 @@ export default function GameNight({ onExit }: { onExit: () => void }) {
     </NightContext.Provider>;
   }
   const help = <p>One phone, one group, a few games in a row. Each game gives 5 points for first, 3 for second, 2 for third and 1 for everyone else, so one big score can't run away with the night. People who are level get the same.</p>;
-  const frame = (body: React.ReactNode) => <GameFrame title="Game night" gam="GAM-004" onExit={onExit} help={help}>{body}</GameFrame>;
+  const frame = (body: React.ReactNode) => <GameFrame title="Game night" gam="GAM-004" onExit={onExit} help={help}>{night && !kept(NIGHT_KEY) && <p className="res-note left" role="status">Your phone is out of space, so tonight's scores only last until you close the app.</p>}{body}</GameFrame>;
 
-  if (!night) return frame(<Players min={2} max={10} onStart={(names) => setSaved(buildNight(names, length, newSeed()))} intro={<>
+  if (!night) return frame(<Players min={2} max={10} tonight={{ names: who }} onStart={(names) => setSaved(buildNight(names, length, newSeed()))} intro={<>
     <h2 ref={head} tabIndex={-1} className="quiz-title night-h">Who's in tonight?</h2>
     <div className="seg" role="group" aria-label="How long">{([[3, 'Three games'], [5, 'Five games']] as const).map(([v, l]) => <button key={v} aria-pressed={length === v} onClick={() => { tap(); setLength(v); }}>{l}</button>)}</div>
   </>} />);
@@ -49,13 +55,13 @@ export default function GameNight({ onExit }: { onExit: () => void }) {
     <ol className="night-list">{night.stops.map((s, i) => { const g = game(s.id); return <li key={s.slot}>
       <span className="night-art"><GameArt id={g.id} icon={g.icon} /></span>
       <span className="night-what"><small>{slotName(s.slot)}</small><b>{g.title}</b><span>{g.blurb}</span></span>
-      {choices(s.slot, night.names.length).length > 1 && <button className="ibtn" aria-label={`Swap ${g.title}`} onClick={() => { tap(); set((n) => swap(n, i)); }}><RefreshCw size={18} /></button>}
-      {night.stops.length > 1 && <button className="ibtn" aria-label={`Leave out ${g.title}`} onClick={() => { tap(); set((n) => drop(n, i)); }}><X size={18} /></button>}
+      {choices(s.slot, night.names.length).length > 1 && <button className="ibtn" aria-label={`Swap ${g.title}`} onClick={() => { tap(); plan((n) => swap(n, i)); }}><RefreshCw size={18} /></button>}
+      {night.stops.length > 1 && <button className="ibtn" aria-label={`Leave out ${g.title}`} onClick={() => { tap(); plan((n) => drop(n, i)); }}><X size={18} /></button>}
     </li>; })}</ol>
-    {night.names.length > 3 && <div className="night-extras"><Row icon={Swords} label="Play as two sides" sw={{ on: !!night.sides, set: (on) => set((n) => pickSides(n, on)) }} /></div>}
+    {night.names.length > 3 && <div className="night-extras"><Row icon={Swords} label="Play as two sides" sw={{ on: !!night.sides, set: (on) => plan((n) => pickSides(n, on)) }} /></div>}
     {night.sides && <Sides night={night} />}
     <button className="btn-sunset lobby-btn" onClick={() => { tap(12); play('success'); set((n) => ({ ...n, begun: true })); }}>Let's go</button>
-    <button className="btn-ghost lobby-btn" onClick={() => { tap(); setSaved(null); }}><Users size={18} aria-hidden="true" />Change who's playing</button>
+    <button className="btn-ghost lobby-btn" onClick={() => { tap(); setWho(night.names); clear(); }}><Users size={18} aria-hidden="true" />Change who's playing</button>
   </section>);
 
   if (now >= 0) {
@@ -88,7 +94,7 @@ export default function GameNight({ onExit }: { onExit: () => void }) {
       <button className="btn-ghost" onClick={() => { tap(); setTried(-1); set((n) => pickSides(buildNight(n.names, n.stops.length > 3 ? 5 : 3, newSeed()), !!n.sides)); }}><ArrowRight size={18} aria-hidden="true" />Go again</button>
       <button className="btn-sunset" onClick={() => shareCard('Game night', card, `${night.names.length} players on ${APP_NAME}`)}><Share2 size={18} aria-hidden="true" />Share</button>
     </div>
-    <button className="btn-ghost lobby-btn" onClick={() => { tap(); setSaved(null); onExit(); }}>Say goodnight</button>
+    <button className="btn-ghost lobby-btn" onClick={() => { tap(); clear(); onExit(); }}>Say goodnight</button>
     <p className="res-note">Names and scores stay on this phone. Goodnight clears them.</p>
   </section>);
 }
@@ -99,6 +105,6 @@ function Sides({ night }: { night: Night }) {
 function Table({ night, title }: { night: Night; title: string }) {
   const best = mvps(night);
   return <div className="podium"><h3 className="kicker">{title}</h3>
-    {night.sides && <><ul className="score-list">{sideScores(night).map(([s, p]) => <li key={s}><span>{s}</span><b>{p} each</b></li>)}</ul><Sides night={night} /></>}
+    {night.sides && <><ul className="score-list">{sideScores(night).map(([s, p]) => <li key={s}><span>{s}</span><b>{each(p)} each</b></li>)}</ul><Sides night={night} /></>}
     <ol className="score-list">{standings(night).map(([p, v]) => <li key={p} className={best.includes(p) ? 'top' : ''}><span>{p}</span><b>{v} {v === 1 ? 'pt' : 'pts'}</b></li>)}</ol></div>;
 }

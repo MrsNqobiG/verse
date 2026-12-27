@@ -257,5 +257,5 @@ Newest first. Each one names the spec IDs it changes.
 - Sides are compared by points per person, so a smaller side isn't behind before it starts.
 - Everyone goes home with one award. A win earns that game's title; anyone without one gets a title that is true of anybody who stayed.
 - Never Have I Ever stays anonymous in a game night if the group chose that: no names, so no points.
-- The evening's names and scores stay on the phone, never in a backup, and go when someone taps "Say goodnight" or signs out.
+- The evening's names and scores stay on the phone, never in a backup, and go when someone taps "Say goodnight" or signs out, backed up or not. Nothing from the night is added to the last group's names or to who has beaten whom. Names from any game are left out of "Download my data", because they are other people's.
 - "Start game night" on Play now opens this. It used to open the quiz of the week, which is still on the shelf below.
