@@ -105,11 +105,11 @@
   },
   "CHK-001": {
     "s": "partial",
-    "note": "Check-in on Today"
+    "note": "Today: a tap on the dial. Voice and a reminder that opens it are not built. Never mandatory; nothing counts as chosen until tapped."
   },
   "CHK-002": {
     "s": "partial",
-    "note": "Feeling choice"
+    "note": "Eight words on the dial and ten more feelings in \"Add a bit more\". No emoji or spoken feeling yet."
   },
   "STU-010": {
     "s": "built",
@@ -1134,5 +1134,33 @@
   "PIPE-005": {
     "s": "partial",
     "note": "The tests stop content being marked checked or live while it needs a source, and keep the marker itself off the screen and out of the data files. Not done: keeping the content itself back. Chapter notes, family trees, world history and the sky descriptions still need sources and show as they are. Whether drafts may show at all is the user's call (PIPE-001)"
+  },
+  "CHK-003": {
+    "s": "built",
+    "note": "Low, okay or good, optional."
+  },
+  "CHK-004": {
+    "s": "built",
+    "note": "Badly, okay or well, optional."
+  },
+  "CHK-005": {
+    "s": "built",
+    "note": "The seven tags, optional."
+  },
+  "CHK-006": {
+    "s": "built",
+    "note": "Support, Wisdom, Celebrate and Just my plan, each opening an existing part of the app."
+  },
+  "CHK-009": {
+    "s": "built",
+    "note": "Opens the phone's own share sheet with a short message. They choose who gets it; nothing about the check-in is in it."
+  },
+  "CHK-011": {
+    "s": "built",
+    "note": "Your week (/today/week): by week, delete a day or all of it, download as text. On this phone only, cleared at sign-out, a year kept."
+  },
+  "CHK-012": {
+    "s": "built",
+    "note": "Six or more check-ins across about two weeks, four in five heavy and the latest one too. Shown at most once in two weeks. Wording waits for a mental-health professional before launch."
   }
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, BookOpen, Clapperboard, GraduationCap, Hand, House, Library, Puzzle, UserRound, Phone } from 'lucide-react';
+import { Bell, BookOpen, Clapperboard, GraduationCap, Hand, House, Library, Puzzle, UserRound, CalendarHeart, Phone } from 'lucide-react';
 import { SubHeader } from '../components/TopActions';
 import { parseRef, refLabel } from '../lib/bible';
 import { noticed } from '../lib/care/notice';
@@ -17,9 +17,10 @@ export const PLACES: [string, string, string][] = [
   ['Notifications', '/notifications', 'alerts, reminders'],
   ['Sources', '/sources', 'credits, licences, where it comes from, copyright, reviewed'],
   ['You', '/you', 'profile, settings, theme, text size, sounds, privacy, delete my data, download my data'],
+  ['Your week', '/today/week', 'check in, mood, feelings, sleep, energy, history, how i have been'],
   ['Get help now', '/help', 'helplines, crisis, emergency, suicide, self harm, abuse, depressed, anxious, talk to someone, counsellor'],
 ];
-const ICONS = [House, BookOpen, GraduationCap, Clapperboard, Hand, Puzzle, Bell, Library, UserRound, Phone];
+const ICONS = [House, BookOpen, GraduationCap, Clapperboard, Hand, Puzzle, Bell, Library, UserRound, CalendarHeart, Phone];
 const TRY = ['Psalm 23', 'John 3:16', 'Romans 8', 'Genesis 1'];
 const plain = (s: string) => s.toLowerCase().replace(/[-\u2010-\u2015\s]+/g, ' ').trim(); // self-harm is self harm
 export function searchPlaces(q: string) {

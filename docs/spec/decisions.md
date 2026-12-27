@@ -244,6 +244,13 @@ Newest first. Each one names the spec IDs it changes.
 - If the Connect queue can't load, it says so, instead of "Nothing waiting here." With no signal, the chat queue says it can't reach the reports, and fills in once it does.
 - NOT LIVE: needs four new indexes. The emulator doesn't check indexes, so after deploying them, open the staff screen signed in as staff and confirm both queues load. Deploy those first and wait until they are built, then publish the app, or the staff queues can't load. The rules don't change. Both wait for the user's yes.
 
+## 25 Dec 2026: the fuller check-in and Your week (CHK-, made while building, open to the user's change)
+- The dial stays the whole check-in. Feelings, energy, sleep and what's on your mind sit behind "Add a bit more", and all of it is optional.
+- It is health information, so it stays on this phone: never in the backup, never counted, and cleared at sign-out whether or not there is a backup. Older saved feelings are no longer backed up either. The cost is that a new phone starts with an empty history.
+- Your week shows words, never scores, charts or streaks. A missed day says "No check-in" and nothing else.
+- After about two weeks of mostly heavy check-ins, one card asks if they want to tell someone. It names no condition, and "Not now" keeps it quiet for two weeks.
+- Left out: matched verses (CHK-007) and the early-warning plan (CHK-010) wait for a mental-health professional. Shaping the day (CHK-008, TOD-004) and State of the Church (CHK-013) are not built.
+
 ## 25 Dec 2026: Vibe Check together (GAM-102 to GAM-107, GAM-111; made while building, open to the user's change)
 
 - "Which Bible duo are you two?" is answered together: one phone, one agreed answer each time.

@@ -144,19 +144,21 @@ describe('startSync never wipes a backup', () => {
     vi.mocked(cloud.pushBackup).mockImplementationOnce(async () => { m.set('verse:plans', '"two"'); });
     await startSync('a');
     expect(JSON.parse(m.get('verse:sync-meta')!).dirty).toBe(true);
-    m.set('verse:pod-listening', '{"now":null}'); vi.mocked(window.dispatchEvent).mockClear?.();
+    m.set('verse:pod-listening', '{"now":null}'); m.set('verse:checkins', '{"2026-12-25":{"word":"Weary"}}'); m.set('verse:mood-Fri Dec 25 2026', '2'); vi.mocked(window.dispatchEvent).mockClear?.();
     afterSignOut();
     expect(m.get('verse:plans')).toBe('"two"');
     expect(m.has('verse:pod-listening')).toBe(false); // what they listened to goes even when the rest has to stay (MED-030)
+    expect(m.has('verse:checkins')).toBe(false); expect(m.has('verse:mood-Fri Dec 25 2026')).toBe(false); // and so does how they've been (CHK-011)
   });
   it("never backs up guests' names, and clears them when the owner signs out", async () => {
     const cloud = await import('./cloud'); const { startSync, afterSignOut } = await import('./sync');
-    const m = env({ 'verse:games:names': '["Thabo"]', 'verse:games:people': '{"wins":{"Thabo":1}}', 'verse:plans': '"mine"', 'verse:sync-meta': '{"uid":"a","dirty":true,"at":5}' });
+    const m = env({ 'verse:checkins': '{"2026-12-25":{"word":"Weary"}}', 'verse:mood-Fri Dec 25 2026': '2', 'verse:games:names': '["Thabo"]', 'verse:games:people': '{"wins":{"Thabo":1}}', 'verse:plans': '"mine"', 'verse:sync-meta': '{"uid":"a","dirty":true,"at":5}' });
     vi.mocked(cloud.pushBackup).mockClear();
     await startSync('a');
     expect(vi.mocked(cloud.pushBackup).mock.calls[0][1]).toEqual({ plans: '"mine"' });
     afterSignOut();
     expect(m.has('verse:games:names')).toBe(false); expect(m.has('verse:games:people')).toBe(false);
+    expect(m.has('verse:checkins')).toBe(false); expect(m.has('verse:mood-Fri Dec 25 2026')).toBe(false);
   });
   it('backs up the newer value the phone could not store, and clears it with the rest', async () => {
     const { clearPersonal } = await import('./sync');

@@ -17,10 +17,10 @@ export type Event = [kind: Kind, what: string, n?: number];
 export type Batch = { d: 'phone' | 'computer'; i: 0 | 1; e: Event[] };
 export const MAX_EVENTS = 25;
 
-/** Never counted, not even as "other", and however it's typed, as the router takes /HELP and /%68elp too: going here says something about how a person is (SUP-009, LEG-001). */
+/** Never counted, not even as "other", and however it's typed, as the router takes /HELP and /%68elp too: going here says something about how a person is (SUP-009, CHK-011, LEG-001). */
 export const uncounted = (path: string) => {
-  const first = path.split('/').find(Boolean) ?? '';
-  try { return decodeURIComponent(first).toLowerCase() === 'help'; } catch { return false; } // not a real address, so not Help either
+  const [first = '', second = ''] = path.split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p).toLowerCase(); } catch { return ''; } }); // not a real address, so not one of these either
+  return first === 'help' || (first === 'today' && second === 'week');
 };
 export const screenOf = (path: string) => { const p = path.replace(/^\/+|\/+$/g, ''); return (SCREENS as readonly string[]).includes(p) ? p : 'other'; };
 const CRASH = /^(?:[A-Za-z]{0,31}(?:Error|Exception)|Unknown)@(?:unknown:0:0|[\w.-]{1,55}\.m?[jt]sx?:\d{1,7}:\d{1,7})$/;
