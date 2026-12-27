@@ -5,6 +5,7 @@ import { pullBackup, pushBackup } from './cloud';
 import { MARK_KEYS, mergeMarks } from './scripture/marks';
 import { UPGRADED, upgradeMarks } from './scripture/upgrade';
 import { RECORDS_KEY, forBackup, mergeRecords } from './games/progress';
+import { VIBES_KEY, mergeVibes } from './vibeKept';
 import { unsaved } from './pending';
 
 const PREFIX = 'verse:';
@@ -37,19 +38,20 @@ export function apply(data: Record<string, string>, store: Storage = localStorag
   const touched = [...MARK_KEYS].some((k) => text(data, k) !== undefined);
   for (const [k, theirs] of Object.entries(touched ? { ...data, ...both } : data)) {
     if (!syncable(PREFIX + k) || typeof theirs !== 'string') continue;
-    const v = k === RECORDS_KEY ? mergeRecords(store.getItem(PREFIX + k), theirs) : theirs;
+    const v = k === RECORDS_KEY ? mergeRecords(store.getItem(PREFIX + k), theirs) : k === VIBES_KEY ? mergeVibes(store.getItem(PREFIX + k), theirs) : theirs;
     if (store.getItem(PREFIX + k) !== v) { store.setItem(PREFIX + k, v); changed.push(k); }
   }
   return changed;
 }
 
-/** Bring in only what two phones can both add to: Bible marks and game progress. Other settings here may be newer, so they
+/** Bring in only what two phones can both add to: Bible marks, game progress and kept vibe checks. Other settings here may be newer, so they
  *  are left alone. A value this phone has no room to store still counts, and still goes into the backup. */
 export function join(data: Record<string, string>, store: Storage = localStorage, pending: Map<string, string> = unsaved): string[] {
   const mine = (k: string) => pending.get(k) ?? store.getItem(PREFIX + k);
   const theirs = (k: string) => (typeof data[k] === 'string' ? data[k] : undefined);
   const both = mergeMarks(Object.fromEntries([...MARK_KEYS].map((k) => [k, mine(k)])), Object.fromEntries([...MARK_KEYS].map((k) => [k, theirs(k)])));
   if (theirs(RECORDS_KEY) !== undefined) both[RECORDS_KEY] = mergeRecords(mine(RECORDS_KEY), data[RECORDS_KEY]);
+  if (theirs(VIBES_KEY) !== undefined) both[VIBES_KEY] = mergeVibes(mine(VIBES_KEY), data[VIBES_KEY]);
   const changed: string[] = [];
   for (const [k, v] of Object.entries(both)) {
     if (mine(k) === v) continue;

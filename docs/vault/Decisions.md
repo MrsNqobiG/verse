@@ -250,3 +250,10 @@ Newest first. Each one names the spec IDs it changes.
 - Your week shows words, never scores, charts or streaks. A missed day says "No check-in" and nothing else.
 - After about two weeks of mostly heavy check-ins, one card asks if they want to tell someone. It names no condition, and "Not now" keeps it quiet for two weeks.
 - Left out: matched verses ([[CHK-007]]) and the early-warning plan ([[CHK-010]]) wait for a mental-health professional. Shaping the day ([[CHK-008]], [[TOD-004]]) and State of the Church ([[CHK-013]]) are not built.
+
+## 25 Dec 2026: Vibe Check together ([[GAM-102]] to [[GAM-107]], [[GAM-111]]; made while building, open to the user's change)
+
+- "Which Bible duo are you two?" is answered together: one phone, one agreed answer each time.
+- "Who said that?" tells the room whose answer it was, so it is off until the group turns it on, the switch says what it does, and the first question says it again. The choice is never remembered: each new group turns it on for itself, and changing who is playing turns it off.
+- Only results from quizzes someone took alone are kept, under You. Nothing from a duo or a group is saved, because it is about other people too. Forgetting one keeps the quiz's name and the time, so an older copy on another phone can't bring it back.
+- A group of three or more is named after what most of its results bring. When two are level it is "the whole body" (1 Corinthians 12:14).
