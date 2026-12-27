@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
+import { VibeShelf } from '../components/VibeShelf';
 import { Link, useNavigate } from 'react-router-dom';
 import { SubHeader } from '../components/TopActions';
 import { usePersist } from '../lib/store';
@@ -201,6 +202,8 @@ export default function You() {
           </form>
         </>}
     </section>}
+
+    <VibeShelf />
 
     <section className="glass set-card" aria-labelledby="h-privacy">
       <h2 id="h-privacy" className="set-title">Privacy</h2>
