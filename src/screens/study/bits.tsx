@@ -9,9 +9,9 @@ import { trim, type Activity } from '../../lib/study/growth';
 import { toDay } from '../../lib/study/plans';
 import { TitleBar, notify, tap } from '../../ui/kit';
 
-export function Page({ title, hint, children, back }: { title: string; hint?: ReactNode; children: ReactNode; back?: () => void }) {
+export function Page({ title, hint, children, back, className = '' }: { className?: string; title: string; hint?: ReactNode; children: ReactNode; back?: () => void }) {
   const go = useNavigate();
-  return <div className="scr st"><div className="scr-in">
+  return <div className={`scr st ${className}`.trim()}><div className="scr-in">
     <TitleBar title={title} lead={<button className="ibtn" aria-label="Back" onClick={() => { tap(); if (back) back(); else go(-1); }}><ArrowLeft size={20} /></button>} />
     {hint && <p className="hint">{hint}</p>}
     {children}

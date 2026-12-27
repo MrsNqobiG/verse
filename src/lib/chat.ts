@@ -6,7 +6,7 @@ import { cloud } from './cloud';
 
 export type Profile = { by: number; bm: number; name: string };
 export type Group = { id: string; kind: 'partner' | 'circle'; name: string; church: string; owner: string; memberIds: string[]; names: Record<string, string>; closing?: boolean };
-export type Message = { id: string; from: string; text: string; at: number; ref?: string; hidden?: boolean; kind?: 'nudge' | 'checkin' };
+export type Message = { id: string; from: string; text: string; at: number; ref?: string; hidden?: boolean; kind?: 'nudge' | 'checkin' | 'pin' };
 export type Sanction = { kind: 'warn' | 'suspend' | 'ban' | 'lifted'; until?: number; reason: string };
 
 export const CAP = { partner: 2, circle: 12 } as const;
@@ -108,6 +108,7 @@ const REST = ['quiet', 'goals', 'studies'] as const;
 async function clearWritten(gid: string, uid: string): Promise<boolean> {
   const [{ db }, f] = await fs();
   let kept = false;
+  await (await import('./content/partyCloud')).clearParty(gid); // MED-060: ids and times, nobody's words, so it is never kept
   for (const c of [...REST, ...WRITTEN]) await clearPages(async () => (await f.getDocsFromServer(f.query(f.collection(db, 'groups', gid, c), f.limit(50)))).docs, (d) => f.deleteDoc(d.ref)).catch(async (e) => {
     if (!denied(e)) throw e;
     kept = true;
@@ -137,17 +138,21 @@ async function stepOut(gid: string, uid: string): Promise<boolean> {
   // STU-107, STU-018: my chair in the quiet room goes and the studies I lead are handed back in the same step, so nobody
   // leaves their name behind, and a leave that is called off changes nothing.
   const { seated, led } = await (await import('./study/togetherCloud')).beforeLeaving(gid, uid);
-  const go = (leader: '' | 'left') => f.runTransaction(db, async (t) => {
+  const party = await (await import('./content/partyCloud')).leavingParty(gid, uid); // MED-060: my seat, requests and vote, in the same step
+  const go = (step: (typeof party)[number], leader: '' | 'left') => f.runTransaction(db, async (t) => {
     const s = await t.get(ref);
     if (!s.exists() || leaving(asGroup(gid, s.data()), uid) !== 'leave') return false;
-    const now = await Promise.all(led.map((r) => t.get(r)));
+    const [getUp, ...now] = await Promise.all([step?.(t), ...led.map((r) => t.get(r))] as const);
+    getUp?.();
     for (const x of now) if (x.data()?.leader === uid) t.update(x.ref, { leader });
     if (seated) t.delete(f.doc(db, 'groups', gid, 'quiet', uid));
     t.update(ref, { memberIds: f.arrayRemove(uid), [`names.${uid}`]: f.deleteField() });
     return true;
   });
-  // The rules live since 23 Dec 2026 only know how to end a study, so that is the second try.
-  return go('left').catch((e) => { if (!denied(e) || !led.length) throw e; return go(''); });
+  // The rules live since 23 Dec 2026 only know how to end a study, so that is the second try. Each is one whole step: refused, it did nothing.
+  const ways = party.flatMap((step) => (led.length ? ['left', ''] as const : ['left'] as const).map((leader) => () => go(step, leader)));
+  for (const way of ways.slice(0, -1)) try { return await way(); } catch (e) { if (!denied(e) && (e as { code?: string }).code !== 'not-found') throw e; }
+  return ways[ways.length - 1]();
 }
 /** What leaving does: the last person out closes the group for good. Null if they aren't in it. */
 export const leaving = (g: Group | null, uid: string) => !g?.memberIds.includes(uid) ? null : g.memberIds.length > 1 ? 'leave' : 'close';
@@ -169,9 +174,9 @@ export async function leaveGroup(gid: string, uid: string, agreed?: 'leave' | 'c
   }
 }
 
-export async function watchMessages(gid: string, cb: (m: Message[]) => void, fail: () => void) {
+export async function watchMessages(gid: string, cb: (m: Message[]) => void, fail: () => void, newest = 100) {
   const [{ db }, f] = await fs();
-  const q = f.query(f.collection(db, 'groups', gid, 'messages'), f.orderBy('at', 'desc'), f.limit(100));
+  const q = f.query(f.collection(db, 'groups', gid, 'messages'), f.orderBy('at', 'desc'), f.limit(newest));
   return f.onSnapshot(q, (s) => cb(s.docs.map((d) => {
     const x = d.data({ serverTimestamps: 'estimate' }) as { from: string; text: string; at: { toMillis(): number }; ref?: string; hidden?: boolean; kind?: Message['kind'] };
     return { id: d.id, from: x.from, text: x.text, ref: x.ref, hidden: x.hidden, kind: x.kind, at: x.at?.toMillis?.() ?? Date.now() };
@@ -220,12 +225,16 @@ export const REPORT_REASONS = ['Harassment or bullying', 'Something sexual', 'As
 /** SAFE-002: the urgent queue covers child safety, violence and self-harm. Must match urgentReason() in firestore.rules. */
 export const URGENT_REASONS: readonly string[] = ['Something sexual', 'Asking to meet or move to another app', 'Violence or threats', 'Self-harm worry'];
 /** `coll` says where it was said: the chat, or Study together. */
-export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'from' | 'text'>, reason: string, coll: 'messages' | 'shared' = 'messages') {
+export async function report(by: string, gid: string, m: Pick<Message, 'id' | 'from' | 'text' | 'ref'> & { kind?: string }, reason: string, coll: 'messages' | 'shared' = 'messages') {
   const [{ db }, f] = await fs();
-  const b = f.writeBatch(db); // the report, and the group opened to moderators until they close the case
-  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: (REPORT_REASONS as readonly string[]).includes(reason) ? reason : 'Something else', at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal', ...(coll === 'shared' ? { coll } : {}) });
+  const file = (more: object) => { const b = f.writeBatch(db); // the report, and the group opened to moderators until they close the case
+  b.set(f.doc(f.collection(db, 'reports')), { by, gid, mid: m.id, about: m.from, text: m.text, reason: (REPORT_REASONS as readonly string[]).includes(reason) ? reason : 'Something else', at: f.serverTimestamp(), status: 'open', priority: URGENT_REASONS.includes(reason) ? 'urgent' : 'normal', ...(coll === 'shared' ? { coll } : {}), ...more });
   b.set(f.doc(db, 'cases', gid), { at: f.serverTimestamp(), open: true });
-  await b.commit();
+  return b.commit(); };
+  if (!m.ref) return file({});
+  // What it points to is evidence too: a verse, or the video and second of a pin. The rules live since 25 Dec 2026 don't
+  // take that yet, so a report they refuse goes again without it. A report must never be lost.
+  await file({ ref: m.ref, ...(m.kind === 'pin' && coll === 'messages' ? { kind: 'pin' } : {}) }).catch((e) => { if (!denied(e)) throw e; return file({}); });
 }
 const asSanction = (x: Record<string, unknown>): Sanction => { const d = x as { kind: Sanction['kind']; until?: { toMillis(): number }; reason: string }; return { kind: d.kind, reason: d.reason, until: d.until?.toMillis() }; };
 /** The same, live, so a pause that is set or lifted while a screen is open shows there. No signal before the first answer is a failure. */
@@ -250,7 +259,7 @@ export async function exportChat(uid: string) {
   const profile = await getProfile(uid);
   const groups = (await f.getDocs(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs.map((d) => ({ id: d.id, name: d.data().name, kind: d.data().kind }));
   const mine = (await f.getDocs(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs.map((d) => ({ group: d.ref.parent.parent?.id, text: d.data().text, ref: d.data().ref }));
-  return { profile, groups, messages: mine, together: await (await import('./study/togetherCloud')).exportTogether(uid) };
+  return { profile, groups, messages: mine, together: await (await import('./study/togetherCloud')).exportTogether(uid), parties: await (await import('./content/partyCloud')).exportParties(groups.map((g) => g.id), uid) };
 }
 /** LEG-005 / POPIA s.24: remove this person's chat data before the account goes. */
 export async function deleteChat(uid: string) {
@@ -258,18 +267,23 @@ export async function deleteChat(uid: string) {
   // Without a profile there is nothing here (someone who never set up chat must never be blocked from deleting their
   // account), except the last look below, if it was cut off after the profile went.
   // Only the server's word counts for that: a look-up that fails stops here, before anything is deleted, to be tried again.
-  if (!(await f.getDocFromServer(f.doc(db, 'profiles', uid))).exists()) { await (await import('./study/togetherCloud')).deleteTogether(uid); return; }
   const mine = async () => (await f.getDocsFromServer(f.query(f.collection(db, 'groups'), f.where('memberIds', 'array-contains', uid)))).docs;
-  // A close that was cut off comes first: until it is finished, my own words in a reported group are held.
-  for (const d of await mine()) if (d.data().closing) await leaveGroup(d.id, uid);
-  await (await import('./study/togetherCloud')).deleteTogether(uid); // shares, comments, study notes, Amens
-  for (const d of (await f.getDocsFromServer(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
-  for (const d of await mine()) await leaveGroup(d.id, uid);
+  const clear = async () => {
+    // A close that was cut off comes first: until it is finished, my own words in a reported group are held.
+    for (const d of await mine()) if (d.data().closing) await leaveGroup(d.id, uid);
+    await (await import('./study/togetherCloud')).deleteTogether(uid); // shares, comments, study notes, Amens
+    for (const d of (await f.getDocsFromServer(f.query(f.collectionGroup(db, 'messages'), f.where('from', '==', uid)))).docs) await f.deleteDoc(d.ref);
+    for (const d of await mine()) await leaveGroup(d.id, uid); // and my part in each one's party (MED-060)
+  };
+  const known = (await f.getDocFromServer(f.doc(db, 'profiles', uid))).exists();
+  await clear();
+  if (!known) return;
   const b = f.writeBatch(db); // an empty marker stops the profile being re-made with a new birth date
   b.delete(f.doc(db, 'profiles', uid));
   b.set(f.doc(db, 'profileGone', uid), {});
   await b.commit();
-  // Once more, now that nothing can be added: without a profile the rules let nobody join, post or lead. Another phone could
-  // have picked a study up again until then. If this fails, so does deleting the account, and trying again starts here.
-  await (await import('./study/togetherCloud')).deleteTogether(uid);
+  // Once more, now that nothing can be added: without a profile the rules let nobody join, post, lead or sit down at a party.
+  // Until then another phone of mine could have joined a group again, or picked a study up. If this fails, so does deleting
+  // the account, and trying again starts here.
+  await clear();
 }

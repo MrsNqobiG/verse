@@ -25,12 +25,12 @@ export function parseLink(raw: string): Embed | null {
 }
 
 /** The address the player iframe loads. Captions on, related videos kept to the same channel, and open to lib/content/player. */
-export function embedUrl(e: Embed, o: { muted?: boolean; origin?: string } = {}): string {
+export function embedUrl(e: Embed, o: { muted?: boolean; origin?: string; start?: number; /** Wait for a tap instead of starting. */ wait?: boolean } = {}): string {
   const base = 'https://www.youtube-nocookie.com/embed';
-  const q = `autoplay=1&rel=0&cc_load_policy=1&playsinline=1&enablejsapi=1${o.muted ? '&mute=1' : ''}${o.origin ? `&origin=${encodeURIComponent(o.origin)}` : ''}`;
+  const q = `autoplay=${o.wait ? 0 : 1}&rel=0&cc_load_policy=1&playsinline=1&enablejsapi=1${o.muted ? '&mute=1' : ''}${o.origin ? `&origin=${encodeURIComponent(o.origin)}` : ''}`;
   if (e.kind === 'playlist') return `${base}/videoseries?list=${e.id}&${q}`;
   if (e.kind === 'channel') return `${base}/live_stream?channel=${e.id}&${q}`; // a church's live service
-  return `${base}/${e.id}?${q}`;
+  return `${base}/${e.id}?${q}${o.start ? `&start=${Math.floor(o.start)}` : ''}`;
 }
 
 /** YouTube's free oEmbed endpoint: the title and channel come from YouTube, never typed in by us. Channels have none. */

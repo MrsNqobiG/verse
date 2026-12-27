@@ -138,6 +138,18 @@ describe('holes found in review', () => {
     await assertFails(staff('max', m, { hidden: false, text: 'something else' }, { update: true, report: 'r1' }));
     await assertSucceeds(staff('max', m, { hidden: false, text: 'nasty' }, { update: true, report: 'r1' }));
   });
+  it('acts on the message that was reported, never on another put in its place (SAFE-002, MED-060)', async () => {
+    const m = 'groups/g1/messages/m1', A = 'aaaaaaaaaaa@754', B = 'bbbbbbbbbbb@10', pin = { from: 'ben', text: 'Pinned', kind: 'pin', at: new Date() };
+    await seed('cases/g1', { at: new Date(), open: true });
+    await seed('reports/r1', { ...report({ text: 'Pinned', ref: A, kind: 'pin' }), at: new Date() });
+    const remove = (r = 'r1') => staff('max', m, { hidden: true, text: '' }, { update: true, report: r }), restore = (text = 'Pinned', r = 'r1') => staff('max', m, { hidden: false, text }, { update: true, report: r });
+    for (const other of [{ ...pin, ref: B }, { ...pin, ref: A, from: 'ana' }, { ...pin, ref: A, text: 'Something else' }, { from: 'ben', text: 'Pinned', ref: A, at: new Date() }]) { await seed(m, other); await assertFails(remove()); }
+    await seed(m, { ...pin, ref: B, text: '', hidden: true }); await assertFails(restore());
+    await seed(m, { ...pin, ref: A }); await assertSucceeds(remove()); await assertSucceeds(restore());
+    // An older app's report doesn't say it was a pin: it can be removed on that, but no video goes back up on it.
+    await seed('reports/r2', { ...report({ text: 'Pinned' }), at: new Date() });
+    await assertSucceeds(remove('r2')); await assertFails(restore('Pinned', 'r2')); await assertSucceeds(restore());
+  });
   it('a moderator cannot handle a report about themselves', async () => {
     await seed('groups/g1/messages/m9', { from: 'max', text: 'hi', at: new Date() });
     await seed('reports/r9', { ...report({ mid: 'm9', about: 'max', text: 'hi' }), at: new Date() });

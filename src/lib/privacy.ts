@@ -10,13 +10,13 @@ export const CONSENT_COPY: Record<keyof Consents, [string, string]> = {
   reminders: ['Gentle reminders', 'A daily nudge for your reading or check-in. You choose the time.'],
   usage: ['Share how I use the app', 'Counts which screens and games get used, what fails, and your city and country worked out from your connection, so we know what to fix and where. No name, no account, no ID. Never what you write, pray, feel or read. Handled by Cloudflare and deleted after three months.'],
   crashReports: ['Send crash reports', 'If the app breaks, send the kind of error and which line of our code broke, with your city and country. No name, messages or prayers in it.'],
-  chat: ['Partner chat', 'Chat with Partners and Circles you invite. Messages are stored in Johannesburg so your group can read them, along with anything you choose to share in Study together. Chat is for adults: your birth month and year are kept privately to check you are 18 or older. Needs you to sign in.'],
+  chat: ['Partner chat', 'Chat with Partners and Circles you invite. Messages are stored in Johannesburg so your group can read them, along with anything you choose to share in Study together. At a watch or listen party, your group also sees that you are there, what you ask for and how you vote and react. Chat is for adults: your birth month and year are kept privately to check you are 18 or older. Needs you to sign in.'],
   community: ['Prayer Wall and Verse Drop', 'Post and pray on the shared Prayer Wall, answer Verse Drops and sign up for the Prayer Room. Posts are stored in Johannesburg and seen by other signed-in people; you choose whether your name and town show. Posting is for 13 and up. Needs you to sign in.'],
   sync: ['Back up and sync', 'Keep your highlights, notes, plans and settings safe and on all your devices. Stored privately in Johannesburg, South Africa. Needs you to sign in.'],
 };
 
 /** When each choice was made, and under which wording (LEG-002). Bump the version when CONSENT_COPY changes meaning. */
-export const CONSENT_VERSION = '2026-12-23';
+export const CONSENT_VERSION = '2026-12-25';
 type Choice = { what: keyof Consents; yes: boolean; at: string; version: string };
 /** Keeps the newest 200 and always the last choice of each kind. False means the phone wouldn't store it, so a yes must
  *  not be acted on: there would be nothing to show for it. A no always counts. */

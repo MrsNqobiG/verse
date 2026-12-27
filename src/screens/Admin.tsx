@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, Ban, Check, Clock, Copy, Eye, EyeOff, Flag, History, PauseCircle, RotateCcw, ShieldAlert, Trash2, UserCog, Users } from 'lucide-react';
+import { clock, readPin } from '../lib/content/party';
 import { useAccount } from '../lib/useAccount';
 import { cloudConfigured } from '../lib/cloud';
 import type { Message, Sanction } from '../lib/chat';
-import {
+import { isReported,
   byDue, closeCaseIfDone, context, countAbout, more, QUEUE, openCase, sanctionOf, dueText, groupFor, listStaff, recentAudit, roleOf, sanction, setHidden, setRole, setStatus, shielded, watchReports,
   type AuditEntry, type Report, type Role, type Staff,
 } from '../lib/moderation';
@@ -16,6 +17,12 @@ import StaffUsage from './StaffUsage';
 // Moderation console (ADM-001; SAFE-002 queue with targets; SAFE-005 sanctions; SAFE-006 shielding). Web, staff only.
 // Roles and the audit trail are enforced by firestore.rules; this screen only hides what a role can't do anyway.
 const FAILED = 'That didn\'t go through. You may not have permission, or the connection dropped.';
+/** What a message pointed to: a verse, or the video a pinned moment offered (MED-060). A pin's words come from the sender's app, so go by this.
+ *  Only a real pin is a video: anyone can point an ordinary message at something shaped like one. */
+function PointsTo({ of, kind }: { of?: string; kind?: string }) {
+  const at = kind === 'pin' ? readPin(of) : null;
+  return at ? <a className="points-to" href={`https://www.youtube.com/watch?v=${at.id}&t=${at.s}s`} target="_blank" rel="noreferrer">Open the video it points to, at {clock(at.s)}</a> : of ? <p className="row-sub">Points to: {of}</p> : null;
+}
 const when = (t: number) => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
 export default function Admin() {
@@ -104,7 +111,7 @@ function Detail({ uid, role, r, back }: { uid: string; role: Role; r: Report; ba
   useEffect(() => { groupFor(r.gid).then(setGroup).catch(() => setGroup(null)); loadContext(); loadSanction(); countAbout(r.about).then((n) => setOthers(n - 1)).catch(() => {}); }, [r.gid]);
   const active = !!current && (current.kind === 'ban' || (current.kind === 'suspend' && (current.until ?? 0) > Date.now()));
   const name = (u: string) => group?.names[u] ?? 'Someone who left';
-  const reported = msgs?.find((m) => m.id === r.mid);
+  const reported = msgs?.find((m) => isReported(r, m));
   const due = dueText(r);
 
   const run = async (label: string, f: () => Promise<void>, close?: string) => {
@@ -132,7 +139,7 @@ function Detail({ uid, role, r, back }: { uid: string; role: Role; r: Report; ba
       <Head icon={Flag} title={r.coll ? 'Reported in Study together' : 'Reported message'} />
       <div className="evidence">
         <b>{name(r.about)}</b>
-        {show ? <p>{r.text}</p> : <button className="btn-ghost" onClick={() => setShow(true)}><Eye size={16} />Show the message</button>}
+        {show ? <><p>{r.text}</p><PointsTo of={r.ref} kind={r.kind} />{/* only what was filed: the message there now may not be the one reported */}</> : <button className="btn-ghost" onClick={() => setShow(true)}><Eye size={16} />Show the message</button>}
         {reported?.hidden && <p className="row-sub">Removed from the group. This copy is kept with the report.</p>}
         {!reported && msgs && msgs.length > 0 && <p className="row-sub">The sender has since deleted it. This copy was checked when the report was filed.</p>}
       </div>
@@ -143,9 +150,10 @@ function Detail({ uid, role, r, back }: { uid: string; role: Role; r: Report; ba
 
       <Head icon={History} title="Conversation around it" info="Visible only while this group has an open report. Closing the last report ends your access." />
       {msgs === null ? <p className="hint" role="status">Loading…</p> : msgs.length === 0 ? <p className="hint">No messages can be shown.</p> :
-        <ol className="evidence-log">{msgs.map((m) => <li key={m.id} className={`${m.id === r.mid ? 'hit' : ''} ${m.from === r.about ? 'same' : ''}`}>
+        <ol className="evidence-log">{msgs.map((m) => <li key={m.id} className={`${m === reported ? 'hit' : ''} ${m.from === r.about ? 'same' : ''}`}>
           <b>{name(m.from)}</b> <time>{when(m.at)}</time>{m.hidden && <em> · removed</em>}
           <p>{m.hidden ? '(removed)' : show || m.id !== r.mid ? m.text : '(hidden until you choose to look)'}</p>
+          {!m.hidden && (show || m.id !== r.mid) && <PointsTo of={m.ref} kind={m.kind} />}
         </li>)}</ol>}
 
       {r.about === uid && <p className="note-card"><AlertTriangle size={16} aria-hidden="true" />This report is about you, so another moderator has to handle it.</p>}

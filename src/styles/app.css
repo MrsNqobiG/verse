@@ -269,6 +269,7 @@ img { display: block; max-width: 100%; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch span { transition: none; } }
 @media (max-width: 1023px) { .top-actions .avatar, .avatar-btn .avatar { width: 13cqw; height: 13cqw; max-width: 52px; max-height: 52px; } }
 .link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; min-height: 24px; }
+.points-to { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; }
 
 /* The live sky behind every screen (user direction, 20 Dec 2026). Pages sit on a translucent veil over it. */
 body { background: #050A1A; }
