@@ -143,12 +143,12 @@ test('a card put away in one place is put away everywhere, and the other kind st
   for (const [file, js] of Object.entries(fakes)) await page.route((u) => u.pathname === `/${file}` && !u.searchParams.has('real'), (r) => r.fulfill({ contentType: 'text/javascript', body: `export * from '/${file}?real';\n${js}` }));
   await page.addInitScript(() => localStorage.setItem('verse:consents', JSON.stringify({ community: true })));
   await page.goto('/connect');
-  const wall = page.getByRole('button', { name: 'Wall', exact: true }), list = page.getByRole('button', { name: 'My list' }), box = page.getByLabel("What's on your heart?"), away = page.getByRole('button', { name: 'Put this away' });
+  const wall = page.getByRole('button', { name: 'Wall', exact: true }), list = page.getByRole('button', { name: 'My list', exact: true }), box = page.getByLabel("What's on your heart?"), away = page.getByRole('button', { name: 'Put this away' });
   await page.getByRole('button', { name: '+ Ask for prayer' }).click();
   await page.getByLabel('What can people pray for?').fill('My husband beats me'); await expect(hurt(page)).toBeVisible();
   await list.click(); await page.getByRole('button', { name: '+ New' }).click();
   await box.fill('I want to die'); await expect(heavy(page)).toBeVisible(); await away.click(); await expect(heavy(page)).toHaveCount(0);
-  await wall.click(); await expect(hurt(page)).toBeVisible(); // a different card, so it stays
+  await wall.click(); await expect(page.getByLabel('What can people pray for?')).toBeVisible(); await expect(hurt(page)).toBeVisible(); // a different card, so it stays
   await list.click(); await page.getByRole('button', { name: '+ New' }).click();
   await box.fill('My husband beats me'); await expect(hurt(page)).toBeVisible(); await away.click(); await expect(hurt(page)).toHaveCount(0);
   await wall.click(); await expect(page.getByLabel('What can people pray for?')).toBeVisible(); await expect(hurt(page)).toHaveCount(0);
