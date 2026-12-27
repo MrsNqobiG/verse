@@ -25,6 +25,7 @@ export const CONTENT: Item[] = [
   { id: 'method', title: 'How to study the Bible', files: [`${S}method.ts`, `${S}growth.ts`], sources: ['Written for the app', 'Learning research', 'Dr Justin Sung'], stage: 'draft', needs: ['theology', 'psychology'] },
   { id: 'questions', title: 'Questions in Study and for partners', files: [`${S}session.ts`, 'src/lib/chat.ts'], sources: ['Written for the app'], stage: 'draft', needs: ['theology', 'psychology'] },
   { id: 'plans', title: 'Reading plans and themes', files: [`${S}plans.ts`, `${S}themes.ts`], sources: ['Theographic Bible Metadata', 'Nave’s Topical Bible', 'OpenBible.info', 'Written for the app'], stage: 'draft', needs: ['theology'] },
+  { id: 'care', title: 'Get help now, and what each helpline is for', files: ['src/lib/care/lines.ts'], sources: ['Each helpline’s own website, read on 25 Dec 2026', 'Written for the app'], stage: 'draft', needs: ['psychology', 'theology'] },
   { id: 'sky', title: 'What’s in the sky on Today', files: ['src/lib/sky/places.ts'], sources: ['d3-celestial, Olaf Frohn', 'NEEDS_SOURCE: a named source for each description'], stage: 'draft', needs: ['science'] },
 ];
 /** Why a part can't be at the stage it claims, or nothing when it can. */

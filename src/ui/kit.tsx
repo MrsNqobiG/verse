@@ -1,4 +1,5 @@
 // Verse UI kit: the few pieces every screen shares. Visual-first, details on demand, phone-native gestures.
+import { Link } from 'react-router-dom';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Drawer } from 'vaul';
 import { ChevronRight, X, type LucideIcon } from 'lucide-react';
@@ -104,14 +105,15 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
 }
 
 /** Settings-style row: coloured icon tile, label, optional value, and a switch or a chevron. */
-export function Row({ icon: Ico, tint = 'violet', label, value, onClick, sw, disabled }: { icon: LucideIcon; tint?: string; label: string; value?: ReactNode; onClick?: () => void; sw?: { on: boolean; set: (v: boolean) => void }; disabled?: boolean }) {
+export function Row({ icon: Ico, tint = 'violet', label, value, onClick, to, sw, disabled }: { icon: LucideIcon; tint?: string; label: string; value?: ReactNode; onClick?: () => void; /** Somewhere to go: a real link. */ to?: string; sw?: { on: boolean; set: (v: boolean) => void }; disabled?: boolean }) {
   const inner = <>
     <span className={`ic ${tint}`} aria-hidden="true"><Ico size={18} /></span>
     <span className="row-label">{label}</span>
     {value != null && <span className="row-value">{value}</span>}
-    {sw ? <span className="sw" data-on={sw.on} aria-hidden="true"><i /></span> : onClick && <ChevronRight size={18} className="chev" aria-hidden="true" />}
+    {sw ? <span className="sw" data-on={sw.on} aria-hidden="true"><i /></span> : (onClick || to) && <ChevronRight size={18} className="chev" aria-hidden="true" />}
   </>;
   if (sw) return <button className="row" role="switch" aria-checked={sw.on} aria-label={label} disabled={disabled} onClick={() => { tap(); sw.set(!sw.on); }}>{inner}</button>;
+  if (to) return <Link className="row" to={to}>{inner}</Link>;
   if (onClick) return <button className="row" disabled={disabled} onClick={onClick}>{inner}</button>;
   return <div className="row">{inner}</div>;
 }

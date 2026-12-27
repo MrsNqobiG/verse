@@ -7,7 +7,7 @@ import { peek } from '../lib/pending';
 import { NO_PLACE } from '../lib/connect/wall';
 import { CONSENT_COPY, CONSENT_DEFAULTS, NOT_KEPT, logConsent, type Consents } from '../lib/privacy';
 import { QUIET, USAGE_URL, count, flush, mayCount, standing } from '../lib/usage/send';
-import { crashOf, screenOf } from '../lib/usage/events';
+import { crashOf, screenOf, uncounted } from '../lib/usage/events';
 import { Sheet, notify } from '../ui/kit';
 
 /** Counts screens, finished games, failed actions and crashes for people who said yes, and asks once (ARC-012, LEG-002). */
@@ -21,28 +21,31 @@ export default function UsageBoot() {
   const [open, setOpen] = useState(false);
   const [crash, setCrash] = useState(false); // its own yes, never ticked for them (LEG-002)
   const here = useRef(pathname); here.current = pathname;
+  const opened = useRef(pathname); // the page the app was opened on
   const today = dayKey();
 
   // One visit a day at most, worked out here so nothing has to identify the phone.
   useEffect(() => {
-    if (USAGE_URL && days.at(-1) !== today) setDays([...days, today].slice(-2));
-  }, [today]);
+    if (USAGE_URL && !uncounted(pathname) && days.at(-1) !== today) setDays([...days, today].slice(-2)); // nor does opening Get help make it a day of use (SUP-009)
+  }, [today, pathname]);
   // Discreet mode from a backup counts here too, and outlasts signing out (DISC-001).
   useEffect(() => { if (place.discreet) setQuiet(true); }, [place.discreet]);
   // Runs again the moment someone says yes or leaves discreet mode, so that day counts too. "new" is the first visit this phone ever shared.
   useEffect(() => {
     const last = peek('usage-visit', ''); // read now: another tab may have counted today already
-    if (!mayCount('visit') || last === today) return;
+    // Opening Get help is never a visit (SUP-009). Going somewhere else afterwards is, without how long that opening took.
+    if (uncounted(pathname) || !mayCount('visit') || last === today) return;
     count('visit', last ? 'back' : 'new');
     const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-    if (nav?.domContentLoadedEventEnd) count('load', 'open', Math.min(120_000, Math.round(nav.domContentLoadedEventEnd)));
+    if (nav?.domContentLoadedEventEnd && !uncounted(opened.current)) count('load', 'open', Math.min(120_000, Math.round(nav.domContentLoadedEventEnd)));
     setLast(today);
-  }, [today, consents.usage, place.discreet, quiet]);
-  useEffect(() => { count('view', screenOf(pathname)); }, [pathname]);
+  }, [today, consents.usage, place.discreet, quiet, pathname]);
+  useEffect(() => { if (!uncounted(pathname)) count('view', screenOf(pathname)); }, [pathname]);
   useEffect(() => {
     const game = () => { const id = new URLSearchParams(location.search).get('game'); if (id) count('game', id); };
-    const note = (e: Event) => { if (/Check your connection/.test(String((e as CustomEvent).detail))) count('fail', screenOf(here.current)); };
-    const error = (e: ErrorEvent) => count('crash', crashOf(e.error)), reject = (e: PromiseRejectionEvent) => count('crash', crashOf(e.reason));
+    const note = (e: Event) => { if (!uncounted(here.current) && /Check your connection/.test(String((e as CustomEvent).detail))) count('fail', screenOf(here.current)); };
+    const broke = (e: unknown) => { if (!uncounted(here.current)) count('crash', crashOf(e)); };
+    const error = (e: ErrorEvent) => broke(e.error), reject = (e: PromiseRejectionEvent) => broke(e.reason);
     const hide = () => { if (document.visibilityState === 'hidden') flush(); };
     window.addEventListener('verse-game-done', game); window.addEventListener('verse-note', note); window.addEventListener('error', error); window.addEventListener('unhandledrejection', reject); document.addEventListener('visibilitychange', hide);
     return () => { window.removeEventListener('verse-game-done', game); window.removeEventListener('verse-note', note); window.removeEventListener('error', error); window.removeEventListener('unhandledrejection', reject); document.removeEventListener('visibilitychange', hide); };
@@ -61,7 +64,7 @@ export default function UsageBoot() {
     if (ok && !place.discreet) setQuiet(false);
     setConsents({ ...consents, usage: ok, crashReports: crashes || before });
     if (yes && !ok) notify(NOT_KEPT);
-    if (ok) { count('view', screenOf(pathname)); }
+    if (ok && !uncounted(pathname)) { count('view', screenOf(pathname)); }
   };
   return <Sheet open={open} onClose={() => { setOpen(false); setAsked(true); }} title="Help us fix things faster?" icon={BarChart3}>
     <div className="stack">

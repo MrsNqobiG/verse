@@ -436,7 +436,7 @@ body { background: var(--st-space); }
 @media (min-width: 1024px) { .doors { grid-template-columns: repeat(4, minmax(0, 1fr)); } .doors .game-art { aspect-ratio: 1; } }
 /* Today: ways on after the check-in, and two pictures instead of two paragraphs. */
 .ways { display: flex; justify-content: center; gap: 8px; margin: -10px 0 14px; }
-.ways button { flex: 1; max-width: 130px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 8px; gap: 6px; text-align: center; font: 500 calc(14px * var(--type-scale))/1.25 var(--font-body); color: var(--text-primary); }
+.ways :is(a, button) { flex: 1; max-width: 130px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 8px; gap: 6px; text-align: center; font: 500 calc(14px * var(--type-scale))/1.25 var(--font-body); color: var(--text-primary); }
 .ways svg { color: var(--st-champagne); }
 .today .resume { padding: 12px 0; border-radius: 0; }
 .today .resume .t1 { color: var(--text-primary); }
@@ -446,7 +446,7 @@ body { background: var(--st-space); }
 .tonight b { min-width: 0; font: 600 calc(15px * var(--type-scale))/1.25 var(--font-body); }
 .mic-on { position: fixed; z-index: 40; top: calc(env(safe-area-inset-top) + 10px); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 99px; background: #F7B267; color: #1B1236; font: 600 15px/1 var(--font-body); white-space: nowrap; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
 @media (min-width: 1024px) { .mic-on { display: none; } }
-@media (prefers-reduced-motion: no-preference) { .ways button { animation: settle 420ms var(--ease-out) both; } .ways button:nth-child(2) { animation-delay: 60ms; } .ways button:nth-child(3) { animation-delay: 120ms; } }
+@media (prefers-reduced-motion: no-preference) { .ways :is(a, button) { animation: settle 420ms var(--ease-out) both; } .ways :is(a, button):nth-child(2) { animation-delay: 60ms; } .ways :is(a, button):nth-child(3) { animation-delay: 120ms; } }
 /* Search: places as symbols on the sky, not nine boxes. */
 .group.tiles.three { gap: 18px 6px; }
 .group.tiles.three .row { min-height: 84px; padding: 6px 2px; align-items: center; justify-content: flex-start; gap: 10px; text-align: center; background: none; border: 0; box-shadow: none; }
