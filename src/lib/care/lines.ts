@@ -31,7 +31,7 @@ export const PLACES: Place[] = [
   { cc: 'NZ', name: 'New Zealand', urgent: [{ what: 'Any emergency', number: '111', source: 'https://1737.org.nz' }],
     lines: [{ name: '1737', what: 'A trained counsellor, about anything.', when: 'Day and night', free: true, for: 'self', ways: [call('1737'), text('1737')], source: 'https://1737.org.nz/how-1737-works' }] },
   { cc: 'GB', name: 'United Kingdom', urgent: [{ what: 'Any emergency', number: '999', source: 'https://giveusashout.org/about-us/faq/' }],
-    lines: [SAMARITANS, { name: 'Shout', what: 'For when typing is easier than talking.', when: 'Day and night', free: true, for: 'self', ways: [{ ...text('85258', 'SHOUT'), note: 'A few small networks may charge' }], source: 'https://giveusashout.org/about-us/faq/' }] },
+    lines: [SAMARITANS, { name: 'Shout', what: 'For when typing is easier than talking.', when: 'Day and night', for: 'self', ways: [{ ...text('85258', 'SHOUT'), note: 'Free, though a few small networks may charge' }], source: 'https://giveusashout.org/about-us/faq/' }] },
   { cc: 'US', name: 'United States', urgent: [],
     lines: [{ name: '988 Suicide & Crisis Lifeline', what: 'For when you want to die, or you’re scared for someone who does.', when: 'Day and night, every day', free: true, for: 'self', ways: [call('988'), text('988')], source: 'https://988lifeline.org' }] },
 ];
@@ -46,5 +46,8 @@ const ZONES: [RegExp, string][] = [
 export function hereCc(zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''): string {
   return ZONES.find(([re]) => re.test(zone))?.[1] ?? '';
 }
+/** The country they said they're in on Get help. It wins over the clock until the app closes, and is never kept or sent. */
+export const said: { cc?: string } = {};
+export const whereCc = () => said.cc ?? hereCc();
 /** The one line to show first for what someone wrote. */
 export const firstLine = (cc: string, need: 'self' | 'hurt') => placeOf(cc)?.lines.find((l) => l.for === need);

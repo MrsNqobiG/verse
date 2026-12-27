@@ -38,7 +38,7 @@ test('a prayer on my list keeps the card after it is added, and leads to the rig
   await page.getByLabel("What's on your heart?").fill('My husband beats me');
   await page.getByRole('button', { name: 'Add to my list' }).click();
   await expect(page.getByRole('link', { name: /Call 0800 428 428/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Other ways to get help' }).click();
+  await page.getByRole('link', { name: 'Other numbers and countries' }).click();
   await expect(page.locator('.help-lines h2').first()).toHaveText('GBV Command Centre');
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe('/help'); // nothing about why, for whoever holds the phone next
   await page.goto('/you'); await page.getByRole('link', { name: 'Get help now' }).click();
@@ -68,6 +68,14 @@ test('searching for words like these finds help first', async ({ page }) => {
   await page.goto('/search');
   await page.getByLabel('Search Verse').fill('I want to die');
   await expect(page.getByRole('link', { name: /Get help now/ })).toBeVisible();
+});
+
+test('the card names the country its number is for, and picking another on Get help changes it (SUP-009)', async ({ page }) => {
+  await page.goto('/study/journals?j=guilt-grace'); await page.getByRole('textbox').first().fill('I just want to die');
+  await expect(page.getByRole('link', { name: /Call 0800 567 567.*South Africa/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Other numbers and countries' }).click(); await page.getByLabel('Where are you?').selectOption('United Kingdom');
+  await page.goBack(); const box = page.getByRole('textbox').first(); await box.fill('I want to end my life');
+  await expect(page.getByRole('link', { name: /Call 116 123.*United Kingdom/ })).toHaveAttribute('href', 'tel:116123'); await expect(page.getByRole('link', { name: /0800 567 567/ })).toHaveCount(0);
 });
 
 const heavy = (page: Page) => page.getByText('That sounds really heavy.'), hurt = (page: Page) => page.getByText('What’s happening to you isn’t okay.');
@@ -121,7 +129,7 @@ test('Get help opened in a new tab leaves nothing behind in this one', async ({ 
   await page.goto('/connect');
   await page.getByRole('button', { name: /My list/ }).first().click(); await page.getByRole('button', { name: '+ New' }).click();
   await page.getByLabel("What's on your heart?").fill('My husband beats me'); await expect(hurt(page)).toBeVisible();
-  const other = context.waitForEvent('page'); await page.getByRole('link', { name: 'Other ways to get help' }).click({ modifiers: ['ControlOrMeta'] }); await (await other).close();
+  const other = context.waitForEvent('page'); await page.getByRole('link', { name: 'Other numbers and countries' }).click({ modifiers: ['ControlOrMeta'] }); await (await other).close();
   await page.evaluate(() => { history.pushState({}, '', '/help'); window.dispatchEvent(new PopStateEvent('popstate')); }); // the same tab, without a reload
   await expect(page.locator('.help-lines h2').first()).toHaveText('Suicide Crisis Helpline');
 });

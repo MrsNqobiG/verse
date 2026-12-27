@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FINDER, PLACES, firstLine, hereCc, placeOf } from './lines';
+import { FINDER, PLACES, firstLine, hereCc, placeOf, said, whereCc } from './lines';
 import { needsIn, noticed } from './notice';
 
 // The phrases below are only for testing. Bible words in them are the King James Version (public domain): Philippians 1:21,
@@ -41,6 +41,8 @@ describe('the numbers', () => {
   });
   it('says a service is free only where all of it is', () => {
     const pieta = placeOf('IE')!.lines[0]; expect(pieta.free).toBeUndefined(); expect(pieta.ways.map((w) => [w.how, !!w.free, w.note])).toEqual([['call', true, undefined], ['text', false, 'Your normal text rate applies']]);
+    for (const l of lines) if (l.free) expect(l.ways.filter((w) => w.note), l.name).toEqual([]); // never "free" beside a warning about cost
+    const shout = placeOf('GB')!.lines.find((l) => l.name === 'Shout')!; expect(shout.free).toBeUndefined(); expect(shout.ways[0].free).toBeUndefined(); expect(shout.ways[0].note).toContain('may charge');
   });
   // Written out again by hand, so a slip in the list can't pass unseen.
   it('has the South African numbers exactly', () => {
@@ -52,6 +54,9 @@ describe('the numbers', () => {
     expect(firstLine('ZA', 'self')?.name).toBe('Suicide Crisis Helpline'); expect(firstLine('ZA', 'hurt')?.name).toBe('GBV Command Centre');
     for (const p of PLACES) expect(firstLine(p.cc, 'self'), p.name).toBeTruthy();
     expect(firstLine('', 'self')).toBeUndefined(); expect(firstLine('GB', 'hurt')).toBeUndefined(); expect(FINDER).toMatch(/^https/);
+  });
+  it('goes by the country they picked over the clock, even when that is somewhere else', () => {
+    expect(whereCc()).toBe(hereCc()); said.cc = 'GB'; expect(whereCc()).toBe('GB'); said.cc = ''; expect(whereCc()).toBe(''); delete said.cc;
   });
   it('knows the country from the clock, and says so when it does not', () => {
     expect(['Africa/Johannesburg', 'Europe/London', 'Europe/Dublin', 'America/Toronto', 'America/Indiana/Knox', 'Australia/Perth', 'Pacific/Auckland'].map((z) => hereCc(z))).toEqual(['ZA', 'GB', 'IE', 'CA', 'US', 'AU', 'NZ']);

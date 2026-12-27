@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, MessageCircle, MessageSquare, Phone } from 'lucide-react';
 import { SubHeader } from '../components/TopActions';
-import { CHECKED, FINDER, PLACES, hereCc, placeOf, type Way } from '../lib/care/lines';
+import { CHECKED, FINDER, PLACES, placeOf, said, whereCc, type Way } from '../lib/care/lines';
 import { lastTap } from '../lib/care/useCare';
 
 const ICON = { call: Phone, text: MessageSquare, whatsapp: MessageCircle };
@@ -9,7 +9,7 @@ const label = (w: Way) => w.how === 'call' ? (w.show.startsWith('*') ? `Ask for 
 
 /** Get help now (SUP-009). Everything on it is in the app already, so it opens with no signal and no sign-in. */
 export default function Help() {
-  const [cc, setCc] = useState(hereCc), [hurt] = useState(lastTap.hurt);
+  const [cc, setCc] = useState(whereCc), [hurt] = useState(lastTap.hurt);
   useEffect(() => { lastTap.hurt = false; }, []); // for this visit only
   const place = placeOf(cc);
   const lines = place ? [...place.lines].sort((a, b) => Number(hurt && b.for === 'hurt') - Number(hurt && a.for === 'hurt')) : [];
@@ -18,7 +18,7 @@ export default function Help() {
     <SubHeader title="Get help now" />
     <p className="help-lead">Real people, ready to listen. You don’t need the right words, and you don’t have to be sure it’s serious enough.</p>
     <label className="help-cc"><span className="set-label">Where are you?</span>
-      <select className="field" value={cc} onChange={(e) => setCc(e.target.value)}><option value="">Somewhere else</option>{PLACES.map((p) => <option key={p.cc} value={p.cc}>{p.name}</option>)}</select></label>
+      <select className="field" value={cc} onChange={(e) => { said.cc = e.target.value; setCc(e.target.value); }}><option value="">Somewhere else</option>{PLACES.map((p) => <option key={p.cc} value={p.cc}>{p.name}</option>)}</select></label>
     <section className="help-urgent" aria-labelledby="h-urgent">
       <h2 id="h-urgent">If someone is in danger right now</h2>
       {place?.urgent.length ? <div className="help-nums">{place.urgent.map((u) => <a key={u.number} href={`tel:${u.number}`}><b>{u.number}</b><span>{u.what}</span></a>)}</div>
