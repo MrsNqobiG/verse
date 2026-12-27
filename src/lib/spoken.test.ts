@@ -21,7 +21,7 @@ describe('reading a spoken verse (ARC-008, BIB-033)', () => {
   });
 });
 describe('voice commands (ACC-003)', () => {
-  it.each([['open Bible', '/bible'], ['go to study', '/study'], ['home', '/today'], ['Show me the prayer wall', '/connect'], ['music', '/content'], ['open games please', '/connect/play'], ['John three sixteen', '/bible?ref=John%203%3A16']])('%s', (s, go) => expect(commandFor(s)).toEqual({ go }));
+  it.each([['open Bible', '/bible'], ['get help', '/help'], ['I need help', '/help'], ['talk to someone', '/help'], ['go to study', '/study'], ['home', '/today'], ['Show me the prayer wall', '/connect'], ['music', '/content'], ['open games please', '/connect/play'], ['John three sixteen', '/bible?ref=John%203%3A16']])('%s', (s, go) => expect(commandFor(s)).toEqual({ go }));
   it('hears the rest', () => {
     expect(commandFor('sounds off')).toEqual({ sound: false }); expect(commandFor('turn the sound on')).not.toEqual({ sound: false }); expect(commandFor('stop')).toEqual({ stop: true });
     expect(commandFor('Next chapter.')).toEqual({ say: 'next chapter' });

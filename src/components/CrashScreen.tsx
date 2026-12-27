@@ -1,12 +1,12 @@
 import { Component, type ReactNode } from 'react';
 import { count } from '../lib/usage/send';
-import { crashOf } from '../lib/usage/events';
+import { crashOf, uncounted } from '../lib/usage/events';
 
 /** When a screen breaks, say so and offer a way back, instead of a blank page (NFR-006, NFR-009). */
 export default class CrashScreen extends Component<{ children: ReactNode }, { broken: boolean }> {
   state = { broken: false };
   static getDerivedStateFromError() { return { broken: true }; }
-  componentDidCatch(e: unknown) { count('crash', crashOf(e)); }
+  componentDidCatch(e: unknown) { if (!uncounted(location.pathname)) count('crash', crashOf(e)); } // nothing that happens on Get help is counted (SUP-009)
   render() {
     if (!this.state.broken) return this.props.children;
     return <main className="page px bg-twilight" style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}><section className="glass pass" role="alert">
