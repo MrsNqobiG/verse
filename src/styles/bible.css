@@ -47,6 +47,10 @@
 .bible .paragraph .para { margin: 0 0 1em; line-height: calc(1.7 * var(--rd-line)); font-size: calc(17px * var(--type-scale) * var(--rd-size)); }
 .bible .paragraph .v { display: inline; padding: 1px 0; margin: 0; border-radius: 4px; line-height: inherit; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .bible .paragraph .v.reading { box-shadow: 0 2px 0 var(--rd-brand); }
+/* The word being read (BIB-013). Colours are written out, as older browsers can't read variables in here. */
+::highlight(spoken) { background-color: #4B2E83; color: #FFFFFF; }
+[data-theme=sepia] ::highlight(spoken) { background-color: #7A4300; color: #FFFFFF; }
+:root:not([data-theme=light], [data-theme=sepia]) ::highlight(spoken) { background-color: #D9C8FF; color: #1B1240; }
 .bible .sec-head { margin: 8px 0 0; font: 600 calc(17px * var(--type-scale) * var(--rd-size))/1.35 var(--font-body); color: var(--rd-accent); break-after: avoid; }
 .bible .paragraph .sec-head { margin: 1.2em 0 .5em; }
 .bible .psalm-title { margin: 0; font: italic 400 calc(15px * var(--type-scale) * var(--rd-size))/1.5 var(--font-scripture-serif); color: var(--rd-soft); }

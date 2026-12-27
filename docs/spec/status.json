@@ -69,7 +69,7 @@
   },
   "BIB-013": {
     "s": "partial",
-    "note": "Recorded narration for KJV and BSB, the Heart voice or the phone's voice for the rest in the version's own language, speed, and a sleep timer that reads on through chapters. Not done: word highlighting and Bible Brain recordings (needs their licence), and background playback, which waits for the phone builds"
+    "note": "Recorded narration for KJV and BSB, the Heart voice or the phone's voice for the rest in the version's own language, speed, and a sleep timer that reads on through chapters. Each word is highlighted as it is read: exactly with a phone voice that reports its words, and closely with Heart, whose words are placed from her pauses. Not done: word highlighting on the recorded narration, which comes without word timings, Bible Brain recordings (needs their licence), and background playback, which waits for the phone builds"
   },
   "BIB-014": {
     "s": "built",
