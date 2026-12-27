@@ -26,6 +26,7 @@ const GAMES: Record<string, (p: Page) => Promise<Locator>> = {
   refuge: soloThen('svg.refuge'),
   manna: async (p) => { await solo(p); return p.getByRole('button', { name: /draw 6 lots/ }); },
   frogs: soloThen('.frog-pile'),
+  pilgrim: async (p) => { await solo(p); await p.getByRole('button', { name: 'Set out' }).click(); await p.getByRole('button', { name: 'Draw two lots' }).click(); return p.locator('.pr-walk').first(); },
   'connect-verses': async (p) => { for (const o of (await p.locator('.cv-opt').all()).slice(0, 3)) await o.click(); await p.getByRole('button', { name: 'Check my links' }).click(); return p.getByRole('button', { name: 'Next verse' }); },
   where: async (p) => { await p.locator('.bmap').focus(); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Enter'); return p.getByRole('button', { name: 'Next place' }); },
   'word-detective': async (p) => { await p.locator('.wd-w').first().click(); return p.locator('.wd-w.hit, .wd-w.miss').first(); },
@@ -149,4 +150,33 @@ test('a setting still applies across the app when the phone cannot store it', as
   await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Parchment' }).click();
   await page.getByRole('link', { name: 'Bible', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia'); // set by the shell, not by the screen that changed it
+});
+
+test("Pilgrim's Road: a group walks from Setting Out to Home, says no once, and reads its life stories", async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = watch(page), btn = (name: string | RegExp) => page.getByRole('button', { name });
+  await open(page, 'pilgrim');
+  await page.getByLabel(/Pilgrim mode/).check(); await page.getByLabel(/Group decides/).check();
+  await names(page, ['Ana', 'Ben']);
+  await page.getByLabel('Wearing').first().selectOption('wellies'); await btn('Set out').click();
+  let forks = 0, checked = 0;
+  for (let turn = 0; turn < 16; turn++) {
+    const me = turn % 2 ? 'Ben' : 'Ana';
+    if (await btn(`${me} is Home. Cheer someone on`).isVisible()) await btn(`${me} is Home. Cheer someone on`).click();
+    else { await btn(`${me}: draw two lots`).click(); await expect(page.locator('.pr-walk')).toHaveCount(2); await page.locator('.pr-walk').last().click(); }
+    const event = page.locator('.pr-event'); await expect(event.locator('h2')).toBeFocused();
+    const on = event.getByRole('button', { name: /^Pass to|^The sun sets/ });
+    if (await event.locator('.pr-way').count()) {
+      await event.locator('.pr-way').first().click();
+      if (await btn('No (once a game)').count()) { expect(await serious(page), 'the group fork').toEqual([]); await btn('No (once a game)').click(); await expect(event.locator('h2')).toBeFocused(); await event.locator('.pr-way').nth(1).click(); }
+      forks++;
+    } else if (await event.locator('.pr-who').count()) await event.locator('.pr-who').first().click();
+    else if (await event.getByRole('button', { name: 'Pass', exact: true }).count()) await event.getByRole('button', { name: 'Pass', exact: true }).click();
+    if (checked++ < 3) { expect(await serious(page), 'accessibility').toEqual([]); expect(await sideways(page)).toBeLessThanOrEqual(1); }
+    await on.click();
+  }
+  expect(forks).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText('Everyone got Home')).toBeVisible();
+  await expect(page.locator('.pr-life')).toHaveCount(2); await expect(page.locator('.pr-life').first()).toContainText('Ana set out in wellies');
+  expect(await serious(page), 'the ending').toEqual([]); expect(await sideways(page)).toBeLessThanOrEqual(1); expect(errors, 'page errors').toEqual([]);
 });

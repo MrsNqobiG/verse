@@ -57,6 +57,9 @@ describe('game records', () => {
     expect(R.setBack('purple')).toBe(true); expect(R.backCss()).toBe(R.COSMETICS[1].css);
     R.setBack('gone'); expect(R.backCss()).toBe(R.COSMETICS[0].css);
   });
+  it("keeps Pilgrim's Road off the leaderboards: it isn't a race", () => {
+    R.recordGame('pilgrim', ['Ana'], ['Ben']); expect(done.at(-1)).toEqual({ computer: true });
+  });
   it('tells the arena once for each saved game, and says when it was the computer', () => {
     R.recordGame('snap', ['Ana'], ['Ben']); expect(done).toEqual([{ computer: false }]);
     R.recordGame('snap', ['You'], ['Barnabas'], undefined, true); expect(done[1]).toEqual({ computer: true });

@@ -2,7 +2,7 @@
 // Names are working titles: every game name is LEGAL_REVIEW (GAM-010) and none uses a trademarked title or look.
 import { Component, lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Club, Cpu, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword, Mic2, Shield, Moon, LayoutGrid, Quote } from 'lucide-react';
+import { Club, Cpu, Fish, Home, Layers3, Copy, HandHeart, TrendingUp, Castle, Wheat, Bug, Link2, MapPin, ScanSearch, Sword, Mic2, Shield, Moon, LayoutGrid, Quote, Signpost } from 'lucide-react';
 import { BookOpenCheck, Brain, CalendarDays, Grid3x3, ListOrdered, Mic, MessageSquareQuote, Search, Shuffle, Layers, Flame, Users, Lamp, Scale, Megaphone, Sheet, Tent, Heart, Drama, Brush, Phone, Map, BookUser, Waves } from 'lucide-react';
 import { setAdults } from './kit';
 import { GameArt } from './art';
@@ -23,6 +23,7 @@ const cards = () => import('./cards');
 const boards = () => import('./boards');
 const datag = () => import('./datagames');
 const big = () => import('./biggames');
+const pilgrim = () => import('./pilgrim');
 
 export const GAMES: GameDef[] = [
   { id: 'versle', gam: 'GAM-060', title: 'Versle', blurb: "Today's five-letter Bible word", kind: 'daily', icon: CalendarDays, C: from(solo, 'Versle') },
@@ -57,6 +58,7 @@ export const GAMES: GameDef[] = [
   { id: 'amen', gam: 'GAM-074', title: 'Amen!', blurb: 'Match colours. Say Amen at one', kind: 'board', icon: HandHeart, C: from(cards, 'AmenGame') },
   { id: 'serpents', gam: 'GAM-041', title: 'Serpents & Ladders', blurb: 'Climb high, mind the serpents', kind: 'board', icon: TrendingUp, C: from(boards, 'SerpentsLadders') },
   { id: 'refuge', gam: 'GAM-040', title: 'City of Refuge', blurb: 'Camp to Tabernacle, bump and forgive', kind: 'board', icon: Castle, C: from(boards, 'CityOfRefuge') },
+  { id: 'pilgrim', gam: 'GAM-027', title: "Pilgrim's Road", blurb: 'A whole life, one step at a time. Everyone gets Home', kind: 'board', icon: Signpost, C: from(pilgrim, 'PilgrimsRoad') },
   { id: 'manna', gam: 'GAM-073', title: 'Manna', blurb: 'Gather, or push your luck', kind: 'board', icon: Wheat, C: from(boards, 'Manna') },
   { id: 'frogs', gam: 'GAM-048', title: 'Frogs & Locusts', blurb: 'Dodge the plagues. Keep your staff', kind: 'board', icon: Bug, C: from(boards, 'FrogsLocusts') },
   { id: 'connect-verses', gam: 'GAM-065', title: 'Connect the Verses', blurb: 'Find the three real cross references', kind: 'solo', icon: Link2, C: from(datag, 'ConnectVerses') },
@@ -70,7 +72,7 @@ export const GAMES: GameDef[] = [
   { id: 'holy-moly', gam: 'GAM-020', title: 'Holy Moly', blurb: 'Fill the blank, win the judge', kind: 'board', icon: Quote, C: from(big, 'HolyMoly') },
 ];
 /** Games with a computer opponent. It runs on the phone: free, and it works with no signal. */
-export const VS_COMPUTER = new Set(['snap', 'pairs', 'fishers', 'families', 'amen', 'serpents', 'refuge', 'manna', 'frogs']);
+export const VS_COMPUTER = new Set(['snap', 'pairs', 'fishers', 'families', 'amen', 'serpents', 'refuge', 'manna', 'frogs', 'pilgrim']);
 export const BookIcon = BookOpenCheck;
 
 /** A game that could not load (no signal, or a new version went out while this one was open) says so and offers a way on. */
