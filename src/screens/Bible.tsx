@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import CareNote from '../components/CareNote';
+import { CareCard } from '../components/CareNote';
+import { useCare } from '../lib/care/useCare';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AudioLines, Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronLeft, Columns3, Copy, Gauge, Headphones, Highlighter, ImageIcon, Languages, Layers, Library, Moon, NotebookPen, Eraser, Share2, Type } from 'lucide-react';
 import { Icon, Logo } from '../components/Icons';
@@ -59,7 +60,7 @@ export default function Bible() {
   const [, setLog] = usePersist<Log>(LOG_KEY, {});
   const [open, setOpen] = useState<Open>(null);
   const [panel, setPanel] = useState<'menu' | 'note' | 'compare'>('menu');
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(''); const care = useCare(panel === 'note' ? draft : ''); // SUP-009
   // Keep your place (research: the top complaint): the verse at the top of the screen is saved and restored.
   const [place, setPlace] = usePersist<{ key: string; verse: number }>('reader-place', { key: '', verse: 1 });
   const [focus, setFocus] = usePersist('reader-focus', false);
@@ -287,6 +288,7 @@ export default function Bible() {
         <footer className="notices">{(compare ? [version, ...beside] : [version]).map((v) => { const x = v === version ? n : notice(v); return <p key={v}>{x.name} · {x.licence}</p>; })}<p>Text via the Free Use Bible API{compare ? `. ${NUMBERING_SOURCE}` : ''}</p></footer>
       </div>
 
+      <div className="care-float"><CareCard care={care} here={!sel} /></div>
       <Sheet open={!!sel} onClose={() => setSel(null)} title={sel ? selLabel : 'Verse'} icon={Highlighter} tall={panel === 'compare'}>
         {sel && panel !== 'compare' && <p className="sel-text" lang={langTag(version)} dir={info(version).dir}>{sel.text}</p>}
         {panel === 'menu' && <>
@@ -304,7 +306,7 @@ export default function Bible() {
             <Row icon={Share2} tint="ocean" label="Share" onClick={share} />
           </div>
         </>}
-        <CareNote text={panel === 'note' ? draft : ''} />
+        <CareCard care={care} />
         {panel === 'note' && <div className="note-edit">
           <label htmlFor="note" className="sr-only">Your note on this verse</label>
           <textarea id="note" autoFocus rows={5} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What's this verse saying to you?" />

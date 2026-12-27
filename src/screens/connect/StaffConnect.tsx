@@ -3,6 +3,7 @@ import { BadgeCheck, Building2, EyeOff, Flag, Handshake, SlidersHorizontal } fro
 import { Head, Seg, notify } from '../../ui/kit';
 import { countryName } from '../../lib/connect/countries';
 import { KIND_LABEL, listOrgs, needsMin, spotCheck, type Church, type Org } from '../../lib/connect/network';
+import { QUEUE } from '../../lib/moderation';
 import { applications, churchesToCheck, decide, postReports, recordCheck, setNeedsMin, setOrgStatus, settleReport, verifyChurch, type AppRow, type PostReport } from '../../lib/connect/staff';
 
 // Connect work for staff (ADM-007, ADM-008, SAFE-002): post reports, partner applications and spot-checks,
@@ -22,16 +23,20 @@ export default function StaffConnect({ uid, role }: { uid: string; role: 'super'
 function Posts({ uid }: { uid: string }) {
   const [list, setList] = useState<PostReport[] | null>(null);
   const [show, setShow] = useState<string[]>([]);
-  const load = () => postReports().then(setList).catch(() => { setList([]); notify(FAILED); });
+  const [failed, setFailed] = useState(false);
+  const load = () => { setFailed(false); return postReports().then(setList).catch(() => setFailed(true)); };
   useEffect(() => { load(); }, []);
   const act = async (r: PostReport, hide: boolean) => {
     const note = ask(hide ? 'Hide this post. Note for the log (optional):' : 'Keep it up. Note for the log (optional):'); if (note === null) return;
     try { await settleReport(uid, r, hide, note || undefined); notify(hide ? 'Hidden and closed.' : 'Kept and closed.'); load(); } catch { notify(FAILED); }
   };
+  // Never "nothing waiting" when it couldn't look: someone may be waiting for help.
+  if (failed) return <div className="note-card" role="status"><p>We couldn't load the reports, so there may be some waiting. Check your connection, then try again.</p><button className="btn quiet" onClick={() => void load()}>Try again</button></div>;
   if (list === null) return <p className="hint" role="status">Loading…</p>;
   const open = list.filter((r) => r.status === 'open').sort((a, b) => (a.priority === b.priority ? a.at - b.at : a.priority === 'urgent' ? -1 : 1));
   return <>
     <p className="hint">Reports on the Prayer Wall and Verse Drop. Same targets as chat: urgent within an hour, the rest within a day.</p>
+    {(['urgent', 'normal'] as const).some((p) => open.filter((r) => r.priority === p).length >= QUEUE) && <p className="note-card">There may be more than shown here. The ones that have waited longest come first, and the rest show up as you handle them.</p>}
     {open.length === 0 ? <p className="empty">Nothing waiting here.</p> : open.map((r) => <div key={r.id} className="listing">
       <b>{r.priority === 'urgent' ? <Flag size={14} aria-hidden="true" /> : null} {r.reason}</b>
       <p className="meta-line">{r.path.startsWith('wall') ? 'Prayer Wall' : 'Verse Drop'} · filed {when(r.at)}</p>

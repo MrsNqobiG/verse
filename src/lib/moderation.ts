@@ -32,16 +32,38 @@ export async function roleOf(uid: string): Promise<Role | null> {
   catch { return null; }
 }
 
+/** How many waiting reports of each priority the queue loads at once, and how many handled ones. COST_FLAG: one read per report. */
+export const QUEUE = 300, HANDLED = 50;
+/** The queue, live. Urgent, normal and handled reports are asked for separately, and those that have waited longest come
+ *  first, so neither handled ones nor a pile of normal ones can push an urgent one out of sight (SAFE-002). */
 export async function watchReports(uid: string, cb: (r: Report[]) => void, fail: () => void) {
   const [{ db }, f] = await fs();
   // Staff never see reports about themselves (enforced by the rules, so the query must say so too).
-  const q = f.query(f.collection(db, 'reports'), f.where('about', '!=', uid), f.orderBy('about'), f.orderBy('at', 'desc'), f.limit(300)); // COST_FLAG: one read per report
-  return f.onSnapshot(q, (s) => cb(s.docs.map((d) => {
-    const x = d.data({ serverTimestamps: 'estimate' });
-    // Reports filed before the console existed have no status or priority: treat them as open, priority from the reason.
-    return { ...(x as Omit<Report, 'id' | 'at' | 'handledAt'>), id: d.id, at: ms(x.at), handledAt: x.handledAt ? ms(x.handledAt) : undefined,
-      status: x.status ?? 'open', priority: isUrgent(x.reason) ? 'urgent' : 'normal' };
-  })), fail);
+  const mine = f.where('about', '!=', uid), all = f.collection(db, 'reports');
+  const waiting = (p: Report['priority']) => f.query(all, f.where('priority', '==', p), f.where('status', 'in', ['open', 'escalated']), mine, f.orderBy('at', 'asc'), f.limit(QUEUE));
+  const parts: (Report[] | undefined)[] = [undefined, undefined, undefined];
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const offs = [waiting('urgent'), waiting('normal'), f.query(all, f.where('status', '==', 'closed'), mine, f.orderBy('handledAt', 'desc'), f.limit(HANDLED))].map((q, i) => f.onSnapshot(q, { includeMetadataChanges: true }, (s) => {
+    if (!parts[i] && s.metadata.fromCache) return; // no signal yet: an empty phone is not an empty queue
+    parts[i] = s.docs.map((d) => {
+      const x = d.data({ serverTimestamps: 'estimate' });
+      return { ...(x as Omit<Report, 'id' | 'at' | 'handledAt'>), id: d.id, at: ms(x.at), handledAt: x.handledAt ? ms(x.handledAt) : undefined, priority: isUrgent(x.reason) ? 'urgent' : 'normal' };
+    });
+    // A report that is handled or reopened leaves one part and joins another a moment apart: wait for both, so it never blinks out.
+    clearTimeout(t);
+    t = setTimeout(() => { if (parts.every((x) => x)) cb([...new Map(parts.flatMap((x) => x!).map((r) => [r.id, r])).values()]); }, 30);
+  }, fail));
+  return () => { clearTimeout(t); offs.forEach((off) => off()); };
+}
+/** Whether more may be waiting than the queue has loaded. They show up as the older ones are handled. */
+export const more = (rs: Report[]) => {
+  const full = (p: Report['priority']) => rs.filter((r) => r.priority === p && r.status !== 'closed').length >= QUEUE;
+  return { urgent: full('urgent'), normal: full('normal') };
+};
+/** Every report about this person, handled or not. */
+export async function countAbout(who: string) {
+  const [{ db }, f] = await fs();
+  return (await f.getCountFromServer(f.query(f.collection(db, 'reports'), f.where('about', '==', who)))).data().count;
 }
 
 export async function groupFor(gid: string) {
@@ -95,7 +117,14 @@ export async function setStatus(uid: string, r: Report, status: Report['status']
   await audited(uid, status === 'escalated' ? 'escalate' : status === 'closed' ? 'close report' : 'reopen report', ref.path, note,
     (b, audit, now) => b.update(ref, { status, priority: r.priority, outcome, handledBy: uid, handledAt: now, audit, ...(note ? { note: note.slice(0, 500) } : {}) }), r.id);
 }
-/** Ends moderator access to a group's messages, once no report about it is still open. */
+/** Ends moderator access to a group's messages, unless a report on it still waits. The server is asked, because the queue may
+ *  not have loaded them all. One about the person closing it can't be seen here, and saying so would tell them they were
+ *  reported. Another moderator still has it, and opening it opens the case again. */
+export async function closeCaseIfDone(uid: string, gid: string) {
+  const [{ db }, f] = await fs();
+  const q = f.query(f.collection(db, 'reports'), f.where('gid', '==', gid), f.where('status', 'in', ['open', 'escalated']), f.where('about', '!=', uid), f.orderBy('about'), f.limit(1));
+  if ((await f.getDocsFromServer(q)).empty) await closeCase(uid, gid);
+}
 export async function closeCase(uid: string, gid: string) {
   const ref = await docRef(`cases/${gid}`);
   await audited(uid, 'close case', ref.path, undefined, (b, audit, now) => b.set(ref, { at: now, open: false, audit }));

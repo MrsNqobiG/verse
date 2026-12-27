@@ -55,6 +55,8 @@ export function goalLine(g: Pick<Goal, 'total' | 'read'>): string {
 // ---- Group study (STU-018)
 export type GroupStudy = { id: string; leader: string; ref: string; length: Length; level: Level; step: number; key?: string; at: number };
 export const STUCK_MS = 6 * 36e5;
+/** What a leader who leaves the group puts in place of their own id: still running, nobody leading. Must match firestore.rules. */
+export const LEFT = 'left';
 export type Role = 'leading' | 'following' | 'stuck' | 'ended';
 /** 'stuck': the leader has left the group, or nothing has moved for six hours, so anyone may take over. */
 export function roleIn(s: Pick<GroupStudy, 'leader' | 'at'>, g: Pick<Group, 'memberIds'>, me: string, now = Date.now()): Role {

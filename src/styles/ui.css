@@ -754,3 +754,11 @@ code.uid { display: block; padding: 10px; border-radius: 10px; background: rgba(
 [data-theme=sepia] :is(.dock, .rail) { background: var(--bg-dock) !important; border-color: var(--border-subtle) !important; box-shadow: var(--shadow-dock) !important; }
 [data-theme=sepia] .tab { color: var(--text-secondary); }
 [data-theme=sepia] .tab[aria-current=page] { color: var(--accent-primary) !important; font-weight: 600; }
+
+/* Where everything comes from (/sources) */
+.src-list { list-style: none; margin: 0; padding: 4px 0 12px; display: grid; gap: 18px; }
+.src-list li { overflow-wrap: anywhere; } .src-list b { font: 500 var(--fs-md)/1.4 var(--font-body); color: var(--text-primary); }
+.src-list p { margin: 2px 0; font: 400 var(--fs-sm)/1.5 var(--font-body); color: var(--text-primary); }
+.src-list small { display: block; font: 400 var(--fs-sm)/1.5 var(--font-body); color: var(--text-secondary); }
+.src-list a { color: inherit; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+.src-list.tight { gap: 10px; }

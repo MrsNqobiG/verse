@@ -1,6 +1,7 @@
 // How to study the Bible (STU-006): the method Study is built on, taught openly. The idea of thinking, grouping and
 // connecting before memorising follows learning methods taught by Dr Justin Sung (STU-001). He isn't involved in the app
 // and hasn't endorsed it. Where a lesson leans on research, the paper is named.
+export const METHOD_SOURCE = "Built on learning methods taught by Dr Justin Sung, who isn't involved in the app and hasn't endorsed it.";
 export type Lesson = { id: string; title: string; mins: number; say: string[]; tryIt: string; go?: { label: string; to: string }; research?: string };
 export const LESSONS: Lesson[] = [
   { id: 'look', title: 'Look at the whole thing first', mins: 3, say: ['Before you read closely, find the edges. Who is in it? Where are we? What happens at the start and at the end?', "You're building a shelf before you put anything on it. Details stick much better when they have somewhere to go."], tryIt: 'Skim Luke 19:1–10. Say what happens in one breath.', go: { label: 'Try it on Luke 19', to: '/study/session?ref=Luke%2019' } },

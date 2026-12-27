@@ -1,5 +1,6 @@
 import { peek } from './pending';
 import { forgetTranslations } from './offlineBible';
+import { forget, unfinished } from './study/leavingNotes';
 import { forgetChapters } from './scripture/provider';
 // POPIA: everything optional starts OFF (s.11 consent, s.10 minimality). Data stays on this device unless the person turns sync on.
 export type Consents = { sync: boolean; crashReports: boolean; reminders: boolean; personalised: boolean; chat: boolean; community: boolean; usage: boolean };
@@ -38,15 +39,20 @@ export function agreed(what: keyof Consents, since: string): boolean {
 const PREFIX = 'verse:';
 const keys = () => Object.keys(localStorage).filter((k) => k.startsWith(PREFIX));
 
-/** Everything Verse holds about this person on this device, as one readable file (POPIA s.23 access). */
-export function exportData(): string {
+/** Everything Verse holds about this person on this device, as one readable file (POPIA s.23 access). `uid`: who is signed in. */
+export function exportData(uid?: string): string {
   const out: Record<string, unknown> = {};
   for (const k of keys()) { if (k.startsWith(PREFIX + 'bible:')) continue; const v = localStorage.getItem(k); try { out[k.slice(PREFIX.length)] = JSON.parse(v!); } catch { out[k.slice(PREFIX.length)] = v; } }
+  // Groups being left can belong to another account that uses this phone, so only this person's own go in (STU-102).
+  const mine = uid ? unfinished(uid) : []; if (mine.length) out['study-leaving'] = mine;
   return JSON.stringify({ app: 'Verse', exported: new Date().toISOString(), data: out }, null, 2);
 }
 
-/** Erase everything Verse stored on this device (POPIA s.24 deletion). Offline Bible text is kept unless `all`. */
-export function eraseData(all = true) {
+/** Erase everything Verse stored on this device (POPIA s.24 deletion). Offline Bible text is kept unless `all`. `uid`: whose account
+ *  went with it. If someone else left a group on this phone and asked for their Study things to go, the note to finish that
+ *  is the only one there is, so it stays until that is done (STU-102). It has ids and a time in it, no names. */
+export function eraseData(all = true, uid?: string) {
+  if (uid) for (const x of unfinished(uid)) forget(uid, x.gid);
   for (const k of keys()) if (all || !(k.startsWith(PREFIX + 'bible:') || k.startsWith(PREFIX + 'offline:'))) localStorage.removeItem(k);
   if (all) { void forgetTranslations(); void forgetChapters(); }
 }

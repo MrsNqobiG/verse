@@ -10,6 +10,6 @@ tags: [spec, safe, partial]
 
 Human moderation queue with priority levels and target response times; urgent queue for child safety and violence.
 
-**Status:** partial · Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If a group closes while a report is open, its messages are kept as evidence, unreadable once the case closes. Removing them after that is manual. Works live once the Firestore rules are deployed.
+**Status:** partial · Urgent and normal queues with response targets for chat reports. No alerting to staff yet. If a group ever had a case, closing it keeps what people wrote as evidence, unreadable once the case closes. Every new report comes with a case; one from before cases existed may have none, and then only the report's own copy is kept. The user chose to keep it for now (25 Dec 2026); how long is LEGAL_REVIEW. Removing it is manual. Works live once the Firestore rules are deployed.
 
 Section: [[3.9 Moderation and safety (SAFE)]] · Milestone: [[Cross-cutting]]

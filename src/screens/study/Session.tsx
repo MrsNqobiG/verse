@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import CareNote from '../../components/CareNote';
+import { CareCard } from '../../components/CareNote';
+import { useCare } from '../../lib/care/useCare';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Map as MapIcon, Sparkles } from 'lucide-react';
 import { getChapter, parseRef, type Verse } from '../../lib/bible';
@@ -46,6 +47,7 @@ export default function Session() {
   const [qs, setQs] = usePersist<Q[]>('study:questions', []);
   const [ask, setAsk] = useState('');
   useEffect(() => { window.scrollTo({ top: 0 }); }, [at]);
+  const care = useStepCare(live ? steps[at].kind : undefined, r.book, r.chapter, live?.answers[at], at);
 
   if (!live) return <Page title={ref} hint="Before, through, after. Skip anything you like, and leave whenever you like: it'll open right where you stopped.">
     {headsUp(r.book, r.chapter) && <p className="note-card">{headsUp(r.book, r.chapter)}</p>}
@@ -66,7 +68,7 @@ export default function Session() {
     <header className="ses-top"><button className="ibtn" aria-label="Leave the session. It keeps your place" onClick={() => go(-1)}><ArrowLeft size={20} /></button>
       <div><h1>{ref}</h1><p aria-live="polite">{stage(step).charAt(0) + stage(step).slice(1).toLowerCase()} · step {at + 1} of {steps.length}</p></div></header>
     <div className="ses-dots" aria-hidden="true">{steps.map((_, i) => <i key={i} data-on={i <= at || undefined} />)}</div>
-    <main className="ses-body"><StepView step={step} book={r.book} chapter={r.chapter} verses={verses === 'err' ? 'err' : verses} level={level} value={live.answers[at] ?? ''} set={answer} answers={steps.map((s, i) => (s.kind === 'digest' && live.answers[i]?.trim() ? [s.prompt, live.answers[i]] : null)).filter((x): x is string[] => !!x)} /></main>
+    <main className="ses-body"><StepView step={step} book={r.book} chapter={r.chapter} verses={verses === 'err' ? 'err' : verses} level={level} value={live.answers[at] ?? ''} set={answer} answers={steps.map((s, i) => (s.kind === 'digest' && live.answers[i]?.trim() ? [s.prompt, live.answers[i]] : null)).filter((x): x is string[] => !!x)} /><CareCard care={care} /></main>
     {!end && at > 0 && <form className="ask-row" onSubmit={(e) => { e.preventDefault(); if (!ask.trim()) return; setQs((l) => [...l, newQ(ask, ref, Date.now())]); setAsk(''); notify('Saved to your questions.'); }}>
       <label className="sr-only" htmlFor="ses-q">Got a question?</label><input id="ses-q" className="field2" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder="Got a question? Park it here" /><button className="btn quiet" disabled={!ask.trim()}>Save</button></form>}
     <nav className="ses-nav" aria-label="Session steps"><button className="btn quiet" disabled={at === 0} onClick={() => move(-1)}><ArrowLeft size={16} aria-hidden="true" />Back</button>
@@ -74,7 +76,14 @@ export default function Session() {
   </div></div>;
 }
 
-export function StepView({ step, book, chapter, verses, level, value, set, answers }: { step: Step; book: string; chapter: number; verses: Verse[] | null | 'err'; level: Level; value: string; set: (v: string) => void; answers: string[][] }) {
+type StepProps = { step: Step; book: string; chapter: number; verses: Verse[] | null | 'err'; level: Level; value: string; set: (v: string) => void; answers: string[][] };
+/** What they write in a step, watched by the screen the steps are on: so the next step, or another tab, doesn't take the card away (SUP-009).
+ *  `at` is which step it is: the last words on one are judged on the way to the next. */
+export function useStepCare(kind: Step['kind'] | undefined, book: string, chapter: number, value = '', at = 0) {
+  const [after] = usePersist(`journal:${book} ${chapter}`, { text: '', share: 'private' });
+  return useCare([kind === 'digest' ? value : '', kind === 'after' ? after.text : ''], `${book} ${chapter} ${at}`);
+}
+export function StepView({ step, book, chapter, verses, level, value, set, answers }: StepProps) {
   const go = useNavigate(), ref = `${book} ${chapter}`;
   const [last, setLast] = usePersist('beyond:last', 0);
   const [now] = useState(() => Date.now());
@@ -94,12 +103,12 @@ export function StepView({ step, book, chapter, verses, level, value, set, answe
       {card && here && (showCard(last, now) ? <><p className="hint"><Sparkles size={14} aria-hidden="true" /> There's a card for this one.</p><ButGod c={BEYOND.find((b) => b.id === card.id)!} onFlip={() => setLast(now)} /></> : null)}
     </>;
   }
-  if (step.kind === 'digest') return <><h2><label htmlFor="digest">{step.prompt}</label></h2><p className="hint">Look away from the text and answer from memory. Messy is fine. The questions in a session are ours, and still a draft.</p><textarea id="digest" className="field2 area" rows={6} value={value} onChange={(e) => set(e.target.value)} /><CareNote text={value} /></>;
+  if (step.kind === 'digest') return <><h2><label htmlFor="digest">{step.prompt}</label></h2><p className="hint">Look away from the text and answer from memory. Messy is fine. The questions in a session are ours, and still a draft.</p><textarea id="digest" className="field2 area" rows={6} value={value} onChange={(e) => set(e.target.value)} /></>;
   if (step.kind === 'lens') return <><h2>{LENS_NAME[step.lens]}</h2><div className="study inline-lens"><div className="lens">
     {step.lens === 'EMPATHY' ? <EmpathyLens book={book} chapter={chapter} /> : step.lens === 'CONNECTIONS' ? <><p className="hint">What does verse 1 remind you of? Have a guess, then look.</p><ConnectionsLens book={book} chapter={chapter} verse={1} /></> : step.lens === 'LANGUAGE' ? <Originals book={book} chapter={chapter} /> : <><BookFactsCard book={book} /><PlacesAuto book={book} chapter={chapter} verse={1} />{level >= 4 && <ReadersCard book={book} chapter={chapter} verse={1} />}</>}</div></div></>;
   if (step.kind === 'map') return <><h2>Put it on one page</h2><p>Drop in the people, places and turning points. Join the ones that belong together, and mark the verse that holds it all up.</p><button className="btn block" onClick={() => go(`/study/map?ref=${encodeURIComponent(ref)}`)}><MapIcon size={18} aria-hidden="true" />Open a map for {ref}</button><p className="hint">Come back when you're done. This will still be here.</p></>;
   if (step.kind === 'review') return <><h2>Now without looking</h2><p>Tell the whole chapter in five sentences, out loud or to yourself. Then check what you said along the way.</p>{answers.length ? <dl className="facts">{answers.map(([q, a]) => <div key={q + a}><dt>{q}</dt><dd>{a}</dd></div>)}</dl> : <p className="hint">You didn't write anything down, which is allowed.</p>}</>;
-  return <><h2><label htmlFor="after">What jumped off the page?</label></h2><textarea id="after" className="field2 area" rows={6} value={journal.text} onChange={(e) => setJournal({ ...journal, text: e.target.value })} /><CareNote text={journal.text} /><p className="hint">Private. It's saved with your notes on {ref}.</p>
+  return <><h2><label htmlFor="after">What jumped off the page?</label></h2><textarea id="after" className="field2 area" rows={6} value={journal.text} onChange={(e) => setJournal({ ...journal, text: e.target.value })} /><p className="hint">Private. It's saved with your notes on {ref}.</p>
     <div className="btn-row"><button className="chip" onClick={() => go(`/study/journals?ref=${encodeURIComponent(ref)}`)}>Try a guided journal</button><button className="chip" onClick={() => go(`/study/cards?add=${encodeURIComponent(ref)}`)}>Remember a verse</button>
       {journal.text.trim() && <button className="chip" onClick={() => { tap(); setSharing(true); }}>Share this thought</button>}</div>
     <ShareSheet draft={sharing ? { what: 'insight', ref, text: journal.text } : null} wall onClose={() => setSharing(false)} /></>;
